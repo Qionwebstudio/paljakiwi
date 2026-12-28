@@ -144,6 +144,7 @@ function V.heroSize(g)
 end
 local function enemyArt(e)
   if e.kind == "boss" then return Art.get("divine/" .. DIVINE[e.dir]) end
+  if e.monster then return Art.get("monsters/" .. R.MONSTERS[e.monster + 1]) end
   return Art.get(R.TIER_DIRS[e.tier] .. "/" .. G.animalIds[e.animal + 1])
 end
 
@@ -164,7 +165,7 @@ function V.consume(g, play)
       -- 상대가 작아지며 입으로 빨려 든다
       sparks[#sparks + 1] = { art = enemyArt(e.a), size = e.a.size, x = e.x, y = e.y, t = 0, life = .38 }
       rings[#rings + 1] = { follow = true, x = 0, y = 0, r = 80, c = ELEMENT[e.a.element + 1], t = -.25, life = .3 }
-      for _ = 1, e.a.kind == "wild" and 9 or 24 do
+      for _ = 1, e.a.kind == "wild" and 9 or e.a.kind == "lone" and 16 or 24 do
         if #sparks < 90 then sparks[#sparks + 1] = { x = e.x + rnd(-40, 40), y = e.y - rnd(0, 70), t = 0, life = .3 + rnd() * .25, c = ELEMENT[e.a.element + 1], r = rnd(4, 9) } end
       end
       local a = e.a.element + 1
@@ -358,7 +359,8 @@ for k = 1, 4 do HOUSES[k].y = HOUSES[k][2] end
 local function drawEnemy(g, e)
   local s = e.born * (2 - e.born)
   lg.setColor(0, 0, 0, .25); lg.ellipse("fill", e.x, e.y, e.size * .38 * s, e.size * .11 * s)
-  if e.kind == "elite" then color(GOLD, .7); lg.setLineWidth(4); lg.ellipse("line", e.x, e.y, e.size * .5, e.size * .17) end
+  if e.kind == "elite" then color(GOLD, .7); lg.setLineWidth(4); lg.ellipse("line", e.x, e.y, e.size * .5, e.size * .17)
+  elseif e.kind == "lone" then color(RED, .75); lg.setLineWidth(4); lg.ellipse("line", e.x, e.y, e.size * .5, e.size * .17) end   -- 센 요괴
   local l = e.lunge and max(0, e.lunge) or 0
   local bob = e.moved and abs(sin(V.time * 9 + e.hx)) * 7 or 0
   if e.slow > 0 then lg.setColor(.6, .8, 1) else lg.setColor(1, 1, 1) end
@@ -414,19 +416,17 @@ local function waitMark(g, e)
   lg.setColor(0, 0, 0, .42); lg.circle("fill", 0, 0, r)
   if p > 0 then color(c, .85); lg.arc("fill", 0, 0, r - 8, -pi / 2, -pi / 2 + p * 2 * pi) end
   color(INK, .9); lg.setLineWidth(12); lg.circle("line", 0, 0, r)
-  color(e.kind == "wild" and c or GOLD); lg.setLineWidth(7); lg.circle("line", 0, 0, r)
+  color(e.kind == "wild" and c or e.kind == "lone" and RED or GOLD); lg.setLineWidth(7); lg.circle("line", 0, 0, r)
   lg.pop()
   local s = math.ceil(e.dead)
   if e.waitSeen ~= s then e.waitSeen, e.waitText = s, clock(s) end
   outlined(e.waitText, e.hx - 60, e.hy - 14, 120, "center", 24, CREAM, .9)
 end
 
--- 소환 동물: 새끼 그림으로 작게, 뒤에 그 동물 오행 색 빛. (p.x, p.y) = 몸 가운데
+-- 소환 동물: 새끼 그림으로 작게, 동물만 그린다(둘레 원 없음, 2026-12-28 사용자 요청). (p.x, p.y) = 몸 가운데
 local function drawPal(g, p)
   local size = 58
   local l = p.lunge and max(0, p.lunge) or 0
-  color(ELEMENT[p.element + 1], .3); lg.circle("fill", p.x, p.y, size * .5)
-  color(ELEMENT[p.element + 1], .8); lg.setLineWidth(3); lg.circle("line", p.x, p.y, size * .5)
   lg.setColor(1, 1, 1)
   Art.stand(Art.get(ART[1][p.animal + 1]), p.x + l * p.face * 14, p.y + size * .45, size, p.face > 0)
 end

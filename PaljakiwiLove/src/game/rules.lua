@@ -217,22 +217,26 @@ local KIND = {
   wild  = { hp = 1, atk = 1, gold = 1, exp = 1, size = 92 },
   elite = { hp = 5, atk = 1.5, gold = 6, exp = 6, size = 150 },
   boss  = { hp = 14, atk = 1.8, gold = 25, exp = 25, size = 250 },
+  lone  = { hp = 4, atk = 1.5, gold = 5, exp = 5, size = 140 },   -- 혼자 다니는 센 요괴(천명록 적 그림, 2026-12-28)
 }
+R.MONSTERS = { "boar", "imp", "warden", "wisp" }          -- 요괴 그림: 멧돼지 요괴·도깨비·석상 수문장·도깨비불
+R.HOLD = 1e9                                              -- 무리가 다 잡힐 때까지 쓰러진 채 기다림
 function R.enemyStats(ring, kind, era)
   local d, k, e = ring - 1, KIND[kind], era - 1
   return 18 * 2.6 ^ d * k.hp * 14 ^ e, 3.4 * 2.35 ^ d * k.atk * 9 ^ e, 4 * 1.8 ^ d * k.gold * 4 ^ e, 4 * 1.9 ^ d * k.exp * 5 ^ e
 end
--- 흡수량: 보통은 고리 번호(1~6), 우두머리 5배, 신수 25배
-function R.absorbAmount(ring, kind) return ring * (kind == "boss" and 25 or kind == "elite" and 5 or 1) end
--- 잡은 뒤 다시 나오기까지(사용자 결정 2026-12-28): 보통 2분(먼 고리일수록 길게), 우두머리 20분, 신수 30분
+-- 흡수량: 보통은 고리 번호(1~6), 요괴 3배, 우두머리 5배, 신수 25배
+function R.absorbAmount(ring, kind) return ring * (kind == "boss" and 25 or kind == "elite" and 5 or kind == "lone" and 3 or 1) end
+-- 잡은 뒤 다시 나오기까지(사용자 결정 2026-12-28): 보통 무리 2분(먼 고리일수록 길게), 요괴 5분, 우두머리 20분, 신수 30분
+-- 보통 동물은 무리마다 시계 하나: 무리를 모두 잡아야 시계가 돌기 시작하고, 다 되면 무리가 함께 나온다
 function R.respawn(e)
-  if e.kind == "boss" then return 30 * 60 elseif e.kind == "elite" then return 20 * 60 end
+  if e.kind == "boss" then return 30 * 60 elseif e.kind == "elite" then return 20 * 60 elseif e.kind == "lone" then return 5 * 60 end
   return 120 + (e.ring - 1) * 20
 end
 function R.sight(e) return e.kind == "boss" and 420 or 110 + e.ring * 25 end   -- 가까운 고리일수록 순하다
 local function place(g, kind, ring, dir, d, l, animal)
   local x, y = M.world(dir, d, l)
-  local e = { kind = kind, ring = ring, dir = dir, hx = x, hy = y, animal = animal, size = KIND[kind].size + (kind == "wild" and ring * 5 or 0) }
+  local e = { kind = kind, ring = ring, dir = dir, hx = x, hy = y, animal = animal, size = KIND[kind].size + ((kind == "wild" or kind == "lone") and ring * 5 or 0) }
   e.element = dir - 1                      -- 맵의 오행 = 그 맵 동물 지지의 오행
   e.tier = min(4, floor((ring - 1) / 2) + (kind == "elite" and 2 or 1) + (g.era - 1))
   e.x, e.y, e.face, e.swing, e.slow, e.dead, e.born, e.cast, e.wait, e.angry = x, y, -1, .5, 0, 0, 1, 0, 3, 0
@@ -254,15 +258,25 @@ local function harden(g)
   end
 end
 function R.populate(g)
-  g.enemies, g.bosses, g.near, g.scan, g.timed, g.waiting = {}, {}, {}, 0, {}, {}
-  -- 무리 하나: 네댓 마리. 길 바로 옆에는 두지 않아 길 위는 비교적 안전하다
-  local function pack(dir, ring, d, l)
+  g.enemies, g.bosses, g.near, g.scan, g.timed, g.waiting, g.packs = {}, {}, {}, 0, {}, {}, {}
+  local function open(dir, d, l)
     local x, y = M.world(dir, d, l)
-    if M.safeAt(dir, x, y, 420) or math.abs(l) > M.half(dir, d, l < 0 and -1 or 1) - 170 then return end
+    return not (M.safeAt(dir, x, y, 420) or math.abs(l) > M.half(dir, d, l < 0 and -1 or 1) - 170)
+  end
+  -- 무리 하나: 네댓 마리. 길 바로 옆에는 두지 않아 길 위는 비교적 안전하다
+  -- 무리(p)는 다시 나오기 시계 하나와 땅 표시 자리(가운데)를 가진다
+  local function pack(dir, ring, d, l)
+    if not open(dir, d, l) then return end
     local animals = M.REGIONS[dir].animals
-    for _ = 1, 4 + g.draw(2) do
-      place(g, "wild", ring, dir, d + g.draw(240) - 120, l + g.draw(240) - 120, animals[g.draw(#animals) + 1])
+    local p = { kind = "wild", ring = ring, dir = dir, element = dir - 1, dead = 0, hx = 0, hy = 0, members = {} }
+    local n = 4 + g.draw(2)
+    for k = 1, n do
+      local e = place(g, "wild", ring, dir, d + g.draw(240) - 120, l + g.draw(240) - 120, animals[g.draw(#animals) + 1])
+      e.pack, p.members[k] = p, e
+      p.hx, p.hy = p.hx + e.hx / n, p.hy + e.hy / n
     end
+    p.size = KIND.wild.size + ring * 5 + 150
+    g.packs[#g.packs + 1] = p
   end
   for dir = 1, 5 do
     for ring = 1, R.RINGS do
@@ -275,6 +289,12 @@ function R.populate(g)
         local way = k % 2 == 0 and 1 or -1
         local d = from + (k - .5) / 10 * M.RING
         pack(dir, ring, d, M.road(dir, d) + way * (1000 + g.draw(2000)))
+      end
+      for k = 1, 3 do                                       -- 혼자 다니는 센 요괴: 무리 사이사이에 한 마리씩
+        local way = (k + ring + dir) % 2 == 0 and 1 or -1
+        local d = from + (k - .5) / 3 * M.RING + 120
+        local l = M.road(dir, d) + way * (650 + g.draw(900))
+        if open(dir, d, l) then place(g, "lone", ring, dir, d, l).monster = g.draw(#R.MONSTERS) end
       end
       if ring % 2 == 0 then
         local d, l = M.side(dir, ring)
@@ -365,9 +385,17 @@ local function eat(g, e)
       emit(g, "era", g.x, g.y, g.era)
     else harden(g) end
   else
-    g.eaten[e.animal + 1] = g.eaten[e.animal + 1] + 1
-    if e.animal == g.animal then grow = grow * 2 end      -- 같은 종은 2배(컨셉 후보: 흡수 성장)
-    e.dead = R.respawn(e)
+    if e.animal then
+      g.eaten[e.animal + 1] = g.eaten[e.animal + 1] + 1
+      if e.animal == g.animal then grow = grow * 2 end    -- 같은 종은 2배(컨셉 후보: 흡수 성장)
+    end
+    local p = e.pack
+    if p then                                             -- 무리: 마지막 한 마리를 잡아야 시계가 돈다
+      e.dead = R.HOLD
+      local left = false
+      for k = 1, #p.members do if p.members[k].dead <= 0 then left = true end end
+      if not left then p.dead = R.respawn(p) end
+    else e.dead = R.respawn(e) end
     if e.kind == "elite" then R.gainCharm(g, e.element, 1) end
   end
   R.gainExp(g, grow)
@@ -376,7 +404,7 @@ end
 local function strike(g, e, mult, element, spell)   -- spell: 부적이면 주문력, 아니면 공격력
   if e.dead > 0 then return end
   local crit = g.draw(1000) < g.stats.crit * 1000
-  local damage = (spell and g.stats.spell or g.stats.atk) * mult * R.elementRate(element, e.element) * (crit and g.stats.critDamage or 1) * (e.kind == "wild" and 1 or g.stats.bossDamage)
+  local damage = (spell and g.stats.spell or g.stats.atk) * mult * R.elementRate(element, e.element) * (crit and g.stats.critDamage or 1) * ((e.kind == "elite" or e.kind == "boss") and g.stats.bossDamage or 1)
   e.hp, e.angry = e.hp - damage, 4
   emit(g, "hit", e.x, e.y - e.size * .8, damage, crit)
   if e.hp <= 0 then eat(g, e) end
@@ -516,9 +544,20 @@ local function scan(g, dt)
   local near, waiting = g.near, g.waiting
   for i = #near, 1, -1 do near[i] = nil end
   for i = #waiting, 1, -1 do waiting[i] = nil end
+  for i = 1, #g.packs do
+    local p = g.packs[i]
+    if p.dead > 0 then
+      p.dead = p.dead - .25
+      if p.dead <= 0 then                                 -- 무리가 함께 다시 나온다
+        p.dead = 0
+        for k = 1, #p.members do local e = p.members[k]; e.dead, e.hp, e.x, e.y, e.born, e.angry, e.moved = 0, e.maxHp, e.hx, e.hy, 0, 0, false end
+      elseif p.dir == g.island and (p.hx - g.x) ^ 2 + (p.hy - g.y) ^ 2 < R.NEAR ^ 2 then waiting[#waiting + 1] = p end
+    end
+  end
   for i = 1, #g.enemies do
     local e = g.enemies[i]
-    if e.dead > 0 then
+    if e.pack and e.dead > 0 then                         -- 무리 시계를 따른다
+    elseif e.dead > 0 then
       e.dead = e.dead - .25
       if e.dead <= 0 then e.dead, e.hp, e.x, e.y, e.born, e.angry, e.moved = 0, e.maxHp, e.hx, e.hy, 0, 0, false
       elseif e.dir == g.island and (e.hx - g.x) ^ 2 + (e.hy - g.y) ^ 2 < R.NEAR ^ 2 then waiting[#waiting + 1] = e end   -- 다시 나올 자리 표시용

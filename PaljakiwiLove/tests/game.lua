@@ -53,8 +53,17 @@ return function(check)
   local bit = false
   for _ = 1, 300 do R.step(t, 1 / 60, 0, 0); for _, ev in ipairs(t.events) do if ev.kind == "palBite" then bit = true end end; clear(t) end
   check("동료 물기", bit, true)
-  t.scan = 0; R.step(t, 1 / 60, 0, 0)
-  check("다시 나올 자리 표시", #t.waiting > 0 and t.waiting[1].dead > 0, true)
+  -- 무리마다 시계 하나: 다 잡아야 돈다
+  local pk = e2.pack
+  for _, m in ipairs(pk.members) do if m.dead <= 0 then m.hp = 1e-9; t.island, t.x, t.y, t.scan = m.dir, m.x - 60, m.y, 0; R.step(t, 1 / 60, 0, 0); clear(t) end end
+  check("무리 시계는 다 잡혀야", pk.dead > 0, true)
+  t.x, t.y, t.scan = pk.hx, pk.hy, 0; R.step(t, 1 / 60, 0, 0)
+  local shown = 0
+  for _, w in ipairs(t.waiting) do if w == pk then shown = shown + 1 end; if w.pack then shown = -99 end end
+  check("다시 나올 자리 표시(무리 하나)", shown, 1)
+  local saw = pk.dead
+  for _ = 1, 3 do t.scan = 0; R.step(t, 1 / 60, 0, 0) end
+  check("무리 시계 흐름", pk.dead < saw, true)
   -- 소환 동물 관계: 子丑 육합 + 子午 충 + 申子辰 삼합 = ×1.30 / 辰辰 자형 ×0.85 / 寅巳 형 ×0.9
   check("육합 子丑·寅亥", G.sixPair(0, 1) and G.sixPair(2, 11) and not G.sixPair(0, 0), true); check("형 子卯·寅申", G.punish(0, 3) and G.punish(2, 8) and not G.punish(2, 3), true)
   local syn = R.new(0, rng(1))
@@ -99,15 +108,16 @@ return function(check)
   R.step(me, 1 / 60, 0, 0); check("도착하자마자 다시 열리지 않음", me.pad, false)
 
   local g = R.new(0, rng(7))
-  local match, calm, road, sea = true, true, true, false
+  local match, calm, road, sea, lone = true, true, true, false, 0
   for _, e in ipairs(g.enemies) do
-    if e.kind ~= "boss" and G.branchElement(e.animal) ~= e.element then match = false end
+    if e.animal and e.kind ~= "boss" and G.branchElement(e.animal) ~= e.element then match = false end
+    if e.kind == "lone" then lone = lone + 1 end
     local d, l = M.locate(e.dir, e.hx, e.hy)
     if math.abs(l) > M.half(e.dir, d, l < 0 and -1 or 1) then sea = true end
     if e.hx ^ 2 + e.hy ^ 2 < 1300 ^ 2 then calm = false end
     if e.kind == "wild" and math.abs(l - M.road(e.dir, d)) < R.sight(e) - 40 then road = false end
   end
-  check("맵 오행과 동물 오행", match, true)
+  check("맵 오행과 동물 오행", match, true); check("센 요괴 곳곳에", lone > 40, true)
   check("마을 가까이에는 상대 없음", calm, true)
   -- 오행 흡수: 표시된 만큼, 맡은 능력만 오른다
   local w = R.new(0, rng(11))
@@ -119,7 +129,7 @@ return function(check)
     for k, name in ipairs(names) do if (w.stats[name] > before[k]) ~= (k == i) then right = false end end
   end
   check("오행마다 맡은 능력", right, true)
-  check("흡수량", R.absorbAmount(1, "wild") .. "," .. R.absorbAmount(2, "elite") .. "," .. R.absorbAmount(6, "boss"), "1,10,150")
+  check("흡수량", R.absorbAmount(1, "wild") .. "," .. R.absorbAmount(2, "elite") .. "," .. R.absorbAmount(6, "boss"), "1,10,150"); check("요괴 흡수량", R.absorbAmount(2, "lone"), 6)
   check("길 한가운데는 안전", road, true); check("바다에 놓인 상대 없음", sea, false)
 
   -- 호리병: 가득 차면 돌아가지 않아도 담긴다
@@ -157,7 +167,7 @@ return function(check)
   check("자리비움 상한", R.offline(g, 1e9), R.offline(g, 8 * 3600))
 
   -- 잡은 뒤 다시 나오기: 보통 2분(멀수록 길게), 우두머리 20분, 신수 30분. 우두머리·신수 시간은 저장된다
-  check("다시 나오기", R.respawn({ kind = "wild", ring = 1 }) .. "," .. R.respawn({ kind = "wild", ring = 6 }) .. "," .. R.respawn({ kind = "elite" }) .. "," .. R.respawn({ kind = "boss" }), "120,220,1200,1800")
+  check("다시 나오기", R.respawn({ kind = "wild", ring = 1 }) .. "," .. R.respawn({ kind = "wild", ring = 6 }) .. "," .. R.respawn({ kind = "lone" }) .. "," .. R.respawn({ kind = "elite" }) .. "," .. R.respawn({ kind = "boss" }), "120,220,300,1200,1800")
   local wt = R.new(0, rng(6))
   wt.timed[3].dead, wt.bosses[2].dead = 500, 1700; R.snapshot(wt)
   local wb = R.start(Save.decode(Save.encode(wt, 1)), rng(6))

@@ -80,12 +80,22 @@ local function shots()
   end
   visit("road", 1, 1, 1300, 0, 1)
   visit("wood", 5, 1, 2950, 260, .9)
-  -- 다시 나오기 표시: 가까운 상대 몇을 잡힌 것으로 두고 한 장
-  local n = 0
-  for _, e in ipairs(game.near) do
-    if n < 5 and math.abs(e.hx - game.x) < 380 and math.abs(e.hy - game.y) < 600 then n = n + 1; e.dead = R.respawn(e) * (1 - .18 * n) end
+  -- 다시 나오기 표시: 가까운 무리 하나를 다 잡힌 것으로 두고 한 장(무리마다 시계 하나)
+  local best, bd
+  for _, p in ipairs(game.packs) do
+    local d = (p.hx - game.x) ^ 2 + (p.hy - game.y) ^ 2
+    if p.dir == game.island and (not bd or d < bd) then best, bd = p, d end
+  end
+  if best then
+    for _, e in ipairs(best.members) do e.dead = R.HOLD end
+    best.dead = R.respawn(best) * .6
   end
   game.scan = 0; run(.05); V.noticeTime = 0; shoot("respawn")
+  -- 혼자 다니는 센 요괴 옆에서 한 장
+  for _, e in ipairs(game.enemies) do
+    if e.kind == "lone" and e.dir == game.island and e.monster == 2 then game.x, game.y, game.hp, game.scan = e.hx + 200, e.hy - 80, game.stats.hp, 0; break end
+  end
+  run(.1); V.noticeTime = 0; shoot("monster")
   game.absorb = { 84, 132, 61, 45, 97 }; game.charms = { 3, 1, 1, 9, 1 }; game.equip = { 1, 1, 0, 1, 1 }; game.hand = { 48, 12, 26, 9 }; game.luck = 4
   game.gold, game.pouch = 5000, 20; R.refresh(game)
   visit("fire", 16, 2, 6100, 300, .6)
