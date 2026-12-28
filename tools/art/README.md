@@ -20,3 +20,4 @@ Add-Type -Path tools/art/Sheet.cs -ReferencedAssemblies System.Drawing
 GPT 픽셀아트 그림에서 실제 픽셀 간격(색이 바뀌는 자리의 주기)을 찾아 한 칸 = 1픽셀로 줄인다. 반투명 제거, 32색, 여백 6px.
 - `python -I tools/art/pixel_grid.py 원본.png 결과.png [--block 21.2] [--colors 32]`
 - `--clean`: 스내퍼 결과의 반투명만 없애고 여백을 맞춘다.
+- `--size 40`: 격자가 고르지 않은 그림은 몸 긴 변을 40칸으로 바로 줄인다(희미한 번짐은 몸 크기에서 뺀다).

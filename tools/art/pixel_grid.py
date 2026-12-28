@@ -2,6 +2,7 @@
 # Pixel Snapper가 격자를 잘못 읽었을 때(너무 촘촘하게) 쓴다. 스내퍼 결과 다듬기(--clean)도 한다.
 #   python -I tools/art/pixel_grid.py 원본.png 결과.png [--block 21.2] [--colors 32]
 #   python -I tools/art/pixel_grid.py 스내퍼.png 결과.png --clean
+#   python -I tools/art/pixel_grid.py 원본.png 결과.png --size 40   (격자가 고르지 않은 그림: 몸 긴 변을 40칸으로 바로 줄인다)
 # 결과: 반투명 없음(알파 128 기준), 색 수 제한, 투명 여백 잘라 사방 6px.
 import sys
 import numpy as np
@@ -65,6 +66,20 @@ def finish(a, colors):
     return pad
 
 
+def shrink(a, size):
+    """몸 긴 변을 size칸으로 칸 평균으로 줄인다(미리 곱한 알파로 가장자리 번짐 방지)"""
+    im = Image.fromarray(a, "RGBA")
+    im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 128 else 0).getbbox())   # 희미한 번짐은 몸 크기에서 뺀다
+    k = size / max(im.size)
+    w, h = max(1, round(im.width * k)), max(1, round(im.height * k))
+    f = np.asarray(im).astype(np.float32) / 255
+    f[..., :3] *= f[..., 3:4]
+    r = np.asarray(Image.fromarray((f * 255 + .5).astype(np.uint8)).resize((w, h), Image.BOX)).astype(np.float32) / 255
+    al = r[..., 3:4]
+    rgb = np.where(al > 0, r[..., :3] / np.maximum(al, 1e-6), 0)
+    return np.dstack([np.clip(rgb * 255, 0, 255), np.where(al[..., 0] > .5, 255, 0)]).astype(np.uint8)
+
+
 def main():
     args = sys.argv[1:]
     src, dst = args[0], args[1]
@@ -73,6 +88,8 @@ def main():
     a[:4, :, 3] = a[-4:, :, 3] = a[:, :4, 3] = a[:, -4:, 3] = 0   # 캔버스 끝에 붙은 희미한 선은 버린다
     if "--clean" in args:
         im = finish(a, 0)
+    elif "--size" in args:
+        im = finish(shrink(a, int(args[args.index("--size") + 1])), colors)
     else:
         b, ox, oy, score = detect(a)
         if "--block" in args: b = float(args[args.index("--block") + 1])
