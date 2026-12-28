@@ -1,0 +1,33 @@
+# LÖVE 개발 · 그림 변환 · Android 빌드
+
+## 설치·도구
+- LÖVE 11.5: `C:\Program Files\LOVE\` (`love.exe` 창만, `lovec.exe` 콘솔 함께). 다른 컴퓨터에서도 같은 버전을 깐다.
+- VS Code 확장 `sumneko.lua`(추천 목록에 있음). `.luarc.json`이 LuaJIT·`love` 자동완성을 켠다. 처음 열 때 "LÖVE 환경 적용" 물으면 수락.
+- 글꼴: `assets/fonts/Galmuri11.ttf`(SIL OFL 1.1, 상업 사용 가능, 라이선스 `Galmuri-OFL.txt`). 기본 폰트에는 한글이 없다.
+
+## 실행·시험
+| 할 일 | VS Code (Ctrl+Shift+B / 작업 실행) | 터미널 |
+|---|---|---|
+| 게임 실행 | `게임 실행` | `powershell -ExecutionPolicy Bypass -File tools/love/run.ps1` |
+| 규칙 시험 | `시험` | `… run.ps1 --test` (실패 있으면 종료 코드 1) |
+| 스크린샷 | — | `… run.ps1 --shot` → `%APPDATA%\LOVE\paljakiwi\shot.png` |
+| .love 묶기 | `.love 묶기` | `… tools/love/pack.ps1` → `build/paljakiwi.love` |
+
+- 탐색기에서 `PaljakiwiLove` 폴더를 `love.exe` 위로 끌어다 놓아도 실행된다.
+- 저장 파일 위치: `%APPDATA%\LOVE\paljakiwi\` (`conf.lua`의 `t.identity`).
+- 화면은 게임 좌표 720×1280(세로, 임시)으로 그리고 창 크기에 맞춰 늘린다(`main.lua`의 `fit`).
+
+## 그림: GPT → Pixel Snapper → 게임
+1. **GPT(Codex)로 생성**: 요청에 "pixel art sprite, 64x64 grid, transparent background, limited palette, no anti-aliasing, side view facing left"처럼 격자 크기·투명 배경·방향을 적는다. 원본은 `ArtConcepts/<날짜>_<작업명>/`에 둔다.
+2. **Pixel Snapper로 변환**: `https://spritefusion.com/pixel-snapper`에서 색 수를 정하고(캐릭터 16에서 시작, 뭉개지면 24~32) PNG를 올린 뒤 내려받는다. 같은 묶음은 같은 색 수로 변환한다. 여러 장은 명령줄 버전(`pip install pixel-snapper`, `k_colors`)도 있다.
+3. **확인**: 투명 배경인지, 픽셀 크기가 고른지 본다(AGENTS.md "그림 분리·연결 기준", `tools/art/`).
+4. **저장**: 최종본을 `PaljakiwiLove/assets/art/<종류>/<영어소문자>.png`로 저장하고 HANDOFF에 적는다.
+5. **게임에서 그리기**: `nearest` 필터(`main.lua`에서 켬)와 정수 배율(2·3·4배)로 그린다.
+
+## Android(Google Play) 빌드 — 출시 직전에 세팅
+1. 필요한 것: Android Studio(SDK·NDK), JDK 17, Git.
+2. `git clone --recurse-submodules -b 11.5 https://github.com/love2d/love-android` (이 저장소 밖에 둔다).
+3. `tools/love/pack.ps1`로 만든 `build/paljakiwi.love`를 `love-android/app/src/embed/assets/game.love`로 복사.
+4. `app/build.gradle`(또는 `gradle.properties`)에서 앱 ID(`app.paljakiwi` 등)·버전·이름, `app/src/main/res/`에서 아이콘을 바꾼다. 세로 고정은 `AndroidManifest.xml`의 `screenOrientation`.
+5. 시험 APK: `gradlew assembleEmbedNoRecordDebug` / Play 올리기(AAB): `gradlew bundleEmbedNoRecordRelease` + 서명 키(키 파일은 git에 올리지 않는다).
+6. Play는 매년 최신 target API를 요구한다. 빌드 전에 love-android 최신 안내를 확인한다.

@@ -1,20 +1,10 @@
-# Unity (PaljakiwiUnity/)
-PaljakiwiUnity/[Ll]ibrary/
-PaljakiwiUnity/[Tt]emp/
-PaljakiwiUnity/[Oo]bj/
-PaljakiwiUnity/[Bb]uild/
-PaljakiwiUnity/[Bb]uilds/
-PaljakiwiUnity/[Ll]ogs/
-PaljakiwiUnity/[Uu]ser[Ss]ettings/
-PaljakiwiUnity/[Mm]emoryCaptures/
-PaljakiwiUnity/*.csproj
-PaljakiwiUnity/*.sln
-PaljakiwiUnity/*.slnx
-PaljakiwiUnity/.vs/
-PaljakiwiUnity/.vscode/
-PaljakiwiUnity/*.apk
-PaljakiwiUnity/*.aab
-PaljakiwiUnity/*.keystore
+# LÖVE 묶음·Android 빌드
+build/
+*.love
+*.apk
+*.aab
+*.keystore
+*.jks
 
 # OS
 .DS_Store

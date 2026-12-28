@@ -1,0 +1,7 @@
+{
+  "runtime.version": "LuaJIT",
+  "runtime.path": ["?.lua", "?/init.lua"],
+  "workspace.library": ["${3rd}/love2d/library"],
+  "workspace.checkThirdParty": false,
+  "diagnostics.globals": ["love"]
+}
