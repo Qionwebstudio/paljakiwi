@@ -27,6 +27,7 @@
 
 ## 협업 규칙 (Codex와 Claude가 번갈아 작업)
 - 저장소는 GitHub 비공개 저장소(`https://github.com/Qionwebstudio/paljakiwi`, 브랜치 `main`)로 여러 컴퓨터(데스크톱·노트북)에서 이어 작업한다.
+- 작업 폴더는 OneDrive 밖에 둔다(예: `C:\Users\<이름>\paljakiwi`). OneDrive 바탕 화면·문서 폴더에 두지 않는다(2026-12-28 사용자 결정).
 - 시작할 때: 먼저 `git pull`로 최신 기록을 받는다. 그다음 이 파일과 `HANDOFF.md`를 읽는다. 이력이 필요하면 `git log --oneline -5`를 본다.
 - 끝날 때: `HANDOFF.md`를 **최신 상태로 덮어쓰고**(15줄 이내, 지난 기록은 지움) 커밋한 뒤 `git push`로 올린다.
   - 형식: 날짜 / 작업한 도구 / 한 일 / 다음 할 일 / 알려진 문제
