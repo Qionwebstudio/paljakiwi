@@ -41,7 +41,8 @@ end
 -- 같은 동물을 여러 칸에 넣을 수 있다(자형이 생길 수 있게).
 R.TEAM = 6
 R.TEAM_OPEN = { 1, 5, 10, 15, 20, 25 }
-R.PAL_RADIUS = 160          -- 오각형 반지름
+R.PAL_RADIUS = 150          -- 오각형 반지름
+R.PAL_LIFT = 85             -- 오각형 가운데: 내 발끝에서 이만큼 위(몸 가운데)
 R.PAL_TURN = 1.1            -- 오각형이 도는 빠르기(초당 라디안)
 function R.teamOpen(g)
   local n = 0
@@ -479,10 +480,11 @@ function R.pals(g)
   g.pals = list
   R.teamBonus(g)
 end
--- 오각형 꼭짓점(칸 2~6 → 꼭짓점 0~4). 위에서 보듯 납작하게
+-- 오각형 꼭짓점(칸 2~6 → 꼭짓점 0~4). 바닥이 아니라 화면을 바라보는 면에서 바퀴처럼 돈다(2026-12-28 사용자 요청)
+-- 돌려주는 자리는 소환 동물 몸 가운데
 function R.palSpot(g, slot)
   local a = g.orbit + (slot - 2) * 2 * pi / 5 - pi / 2
-  return g.x + cos(a) * R.PAL_RADIUS, g.y - 20 + sin(a) * R.PAL_RADIUS * .62
+  return g.x + cos(a) * R.PAL_RADIUS, g.y - R.PAL_LIFT + sin(a) * R.PAL_RADIUS
 end
 local function pals(g, dt, home)
   local s, mult = g.stats, g.synergy.all
@@ -496,8 +498,8 @@ local function pals(g, dt, home)
     if math.abs(dx) > .5 then p.face = dx > 0 and 1 or -1 end
     p.bite = p.bite - dt * s.haste
     if not home and g.down <= 0 and p.bite <= 0 then
-      local e = nearestTo(g, p.x, p.y, 220)
-      if e and (e.x - p.x) ^ 2 + (e.y - p.y) ^ 2 < (60 + e.size * .42) ^ 2 then
+      local e = nearestTo(g, p.x, p.y + R.PAL_LIFT, 260)
+      if e and (e.x - p.x) ^ 2 + (e.y - e.size * .4 - p.y) ^ 2 < (60 + e.size * .42) ^ 2 then   -- 상대 몸 가운데까지
         p.bite = .8
         emit(g, "palBite", e.x, e.y, p)
         strike(g, e, R.palMult(g.alv[p.animal + 1]) * mult, p.element)

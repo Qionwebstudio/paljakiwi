@@ -404,15 +404,14 @@ local function drawHero(g)
   hpBar(g.x - 70, g.y - size - 36, 140, 30, ratio, V.heroColor(ratio), hpText(g))
 end
 
--- 동료: 새끼 그림으로 작게, 발밑 고리는 그 동물의 오행 색
+-- 소환 동물: 새끼 그림으로 작게, 뒤에 그 동물 오행 색 빛. (p.x, p.y) = 몸 가운데
 local function drawPal(g, p)
   local size = 58
-  local bob = p.moving and abs(sin(V.time * 12 + p.animal)) * 8 or 0
   local l = p.lunge and max(0, p.lunge) or 0
-  lg.setColor(0, 0, 0, .25); lg.ellipse("fill", p.x, p.y, size * .38, size * .12)
-  color(ELEMENT[p.element + 1], .8); lg.setLineWidth(3); lg.ellipse("line", p.x, p.y, size * .46, size * .15)
+  color(ELEMENT[p.element + 1], .3); lg.circle("fill", p.x, p.y, size * .5)
+  color(ELEMENT[p.element + 1], .8); lg.setLineWidth(3); lg.circle("line", p.x, p.y, size * .5)
   lg.setColor(1, 1, 1)
-  Art.stand(Art.get(ART[1][p.animal + 1]), p.x + l * p.face * 18, p.y - bob, size, p.face > 0)
+  Art.stand(Art.get(ART[1][p.animal + 1]), p.x + l * p.face * 14, p.y + size * .45, size, p.face > 0)
 end
 
 local function world(g)
@@ -429,26 +428,12 @@ local function world(g)
     color(GOLD, .25 + .15 * sin(V.time * 5)); lg.circle("fill", g.spillX, g.spillY, 62)
     for i = 0, 6 do coin(g.spillX + cos(i * 2.4) * (12 + i * 5), g.spillY + sin(i * 2.4) * (8 + i * 3), 11) end
   end
-  if #g.pals > 0 and g.down <= 0 then
-    lg.setLineWidth(3); color(CREAM, .18)
-    local fx, fy = R.palSpot(g, 6)
-    for k = 2, 6 do local x, y = R.palSpot(g, k); lg.line(fx, fy + 20, x, y + 20); fx, fy = x, y end   -- 오각형(발밑)
-    local s = g.synergy
-    lg.setLineWidth(5)
-    for i = 1, #s.pairs do
-      local p = s.pairs[i]
-      local x1, y1 = R.palSpot(g, p[1]); local x2, y2 = R.palSpot(g, p[2])
-      color(INK, .6); lg.setLineWidth(9); lg.line(x1, y1 - 18, x2, y2 - 18)
-      color(SYN_COLOR[p[3]], .75 + .25 * sin(V.time * 4)); lg.setLineWidth(5); lg.line(x1, y1 - 18, x2, y2 - 18)
-    end
-  end
   for i = #order, 1, -1 do order[i] = nil end
   for i = 1, #g.near do
     local e = g.near[i]
     if e.dead <= 0 and abs(e.x - g.x) < 520 and e.y - g.y > -720 and e.y - g.y < 960 then order[#order + 1] = e end
   end
   order[#order + 1] = g
-  if g.down <= 0 then for i = 1, #g.pals do order[#order + 1] = g.pals[i] end end
   if g.x * g.x + g.y * g.y < 2.2e6 then
     order[#order + 1] = pillarSpot
     for k = 1, 4 do order[#order + 1] = HOUSES[k] end
@@ -463,8 +448,18 @@ local function world(g)
   table.sort(order, byFoot)
   for i = 1, #order do
     local o = order[i]
-    if o == g then drawHero(g) elseif o.pal then drawPal(g, o) elseif o == pillarSpot then for k = 1, 4 do pillar(g, k) end
+    if o == g then drawHero(g) elseif o == pillarSpot then for k = 1, 4 do pillar(g, k) end
     elseif o.totem then totem(o.x, o.y, ELEMENT[g.island]) elseif o[1] then house(o[1], o[2], g.island, o[3]) else drawEnemy(g, o) end
+  end
+  if #g.pals > 0 and g.down <= 0 then
+    local s = g.synergy
+    for i = 1, #s.pairs do
+      local p = s.pairs[i]
+      local x1, y1 = R.palSpot(g, p[1]); local x2, y2 = R.palSpot(g, p[2])
+      color(INK, .6); lg.setLineWidth(9); lg.line(x1, y1, x2, y2)
+      color(SYN_COLOR[p[3]], .75 + .25 * sin(V.time * 4)); lg.setLineWidth(5); lg.line(x1, y1, x2, y2)
+    end
+    for i = 1, #g.pals do drawPal(g, g.pals[i]) end
   end
   for i = 1, #g.shots do
     local s = g.shots[i]
