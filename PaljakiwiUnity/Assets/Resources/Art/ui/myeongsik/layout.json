@@ -1,0 +1,564 @@
+﻿{
+    "version":  2,
+    "coordinateSystem":  "왼쪽 위 원점, 오른쪽 +x, 아래 +y, 픽셀 단위",
+    "source":  {
+                   "file":  "시안-명식판조립-요소간격정리.png",
+                   "w":  1920,
+                   "h":  819,
+                   "boardOrigin":  [
+                                       37,
+                                       7
+                                   ]
+               },
+    "board":  {
+                  "w":  1584,
+                  "h":  801,
+                  "file":  "board.png"
+              },
+    "pillars":  [
+                    {
+                        "label":  [
+                                      227,
+                                      87,
+                                      212,
+                                      69
+                                  ],
+                        "pill":  [
+                                     249,
+                                     160,
+                                     166,
+                                     55
+                                 ],
+                        "polarity":  "yang",
+                        "top":  [
+                                    187,
+                                    220,
+                                    281,
+                                    178
+                                ],
+                        "bottom":  [
+                                       187,
+                                       421,
+                                       281,
+                                       188
+                                   ],
+                        "resonance":  [
+                                          255,
+                                          380,
+                                          152,
+                                          49
+                                      ],
+                        "tier":  [
+                                     245,
+                                     604,
+                                     175,
+                                     49
+                                 ],
+                        "button":  [
+                                       249,
+                                       666,
+                                       170,
+                                       63
+                                   ],
+                        "stemText":  [
+                                         222,
+                                         233,
+                                         137,
+                                         104
+                                     ],
+                        "stemNameText":  [
+                                             234,
+                                             330,
+                                             110,
+                                             45
+                                         ],
+                        "branchText":  [
+                                           211,
+                                           432,
+                                           129,
+                                           107
+                                       ],
+                        "nameText":  [
+                                         216,
+                                         538,
+                                         134,
+                                         47
+                                     ],
+                        "animal":  [
+                                       343,
+                                       480,
+                                       104,
+                                       110
+                                   ],
+                        "elementTopText":  [
+                                               407,
+                                               235,
+                                               40,
+                                               42
+                                           ],
+                        "elementBottomText":  [
+                                                  407,
+                                                  436,
+                                                  40,
+                                                  42
+                                              ],
+                        "columnIcon":  [
+                                           289,
+                                           671,
+                                           80,
+                                           50
+                                       ],
+                        "taegeukIcon":  [
+                                            335,
+                                            165,
+                                            44,
+                                            44
+                                        ]
+                    },
+                    {
+                        "label":  [
+                                      504,
+                                      87,
+                                      212,
+                                      69
+                                  ],
+                        "pill":  [
+                                     526,
+                                     160,
+                                     167,
+                                     55
+                                 ],
+                        "polarity":  "yin",
+                        "top":  [
+                                    468,
+                                    220,
+                                    281,
+                                    178
+                                ],
+                        "bottom":  [
+                                       468,
+                                       421,
+                                       281,
+                                       188
+                                   ],
+                        "resonance":  [
+                                          536,
+                                          380,
+                                          152,
+                                          49
+                                      ],
+                        "tier":  [
+                                     526,
+                                     604,
+                                     175,
+                                     49
+                                 ],
+                        "button":  [
+                                       526,
+                                       666,
+                                       170,
+                                       63
+                                   ],
+                        "stemText":  [
+                                         503,
+                                         233,
+                                         137,
+                                         104
+                                     ],
+                        "stemNameText":  [
+                                             515,
+                                             330,
+                                             110,
+                                             45
+                                         ],
+                        "branchText":  [
+                                           492,
+                                           432,
+                                           129,
+                                           107
+                                       ],
+                        "nameText":  [
+                                         497,
+                                         538,
+                                         134,
+                                         47
+                                     ],
+                        "animal":  [
+                                       624,
+                                       480,
+                                       104,
+                                       110
+                                   ],
+                        "elementTopText":  [
+                                               688,
+                                               235,
+                                               40,
+                                               42
+                                           ],
+                        "elementBottomText":  [
+                                                  688,
+                                                  436,
+                                                  40,
+                                                  42
+                                              ],
+                        "columnIcon":  [
+                                           566,
+                                           671,
+                                           80,
+                                           50
+                                       ],
+                        "taegeukIcon":  [
+                                            567,
+                                            165,
+                                            44,
+                                            44
+                                        ]
+                    },
+                    {
+                        "label":  [
+                                      781,
+                                      87,
+                                      212,
+                                      69
+                                  ],
+                        "pill":  [
+                                     803,
+                                     160,
+                                     167,
+                                     55
+                                 ],
+                        "polarity":  "yin",
+                        "top":  [
+                                    746,
+                                    220,
+                                    281,
+                                    178
+                                ],
+                        "bottom":  [
+                                       746,
+                                       421,
+                                       281,
+                                       188
+                                   ],
+                        "resonance":  [
+                                          814,
+                                          380,
+                                          152,
+                                          49
+                                      ],
+                        "tier":  [
+                                     804,
+                                     604,
+                                     175,
+                                     49
+                                 ],
+                        "button":  [
+                                       803,
+                                       666,
+                                       170,
+                                       63
+                                   ],
+                        "stemText":  [
+                                         781,
+                                         233,
+                                         137,
+                                         104
+                                     ],
+                        "stemNameText":  [
+                                             793,
+                                             330,
+                                             110,
+                                             45
+                                         ],
+                        "branchText":  [
+                                           770,
+                                           432,
+                                           129,
+                                           107
+                                       ],
+                        "nameText":  [
+                                         775,
+                                         538,
+                                         134,
+                                         47
+                                     ],
+                        "animal":  [
+                                       902,
+                                       480,
+                                       104,
+                                       110
+                                   ],
+                        "elementTopText":  [
+                                               966,
+                                               235,
+                                               40,
+                                               42
+                                           ],
+                        "elementBottomText":  [
+                                                  966,
+                                                  436,
+                                                  40,
+                                                  42
+                                              ],
+                        "columnIcon":  [
+                                           843,
+                                           671,
+                                           80,
+                                           50
+                                       ],
+                        "taegeukIcon":  [
+                                            844,
+                                            165,
+                                            44,
+                                            44
+                                        ]
+                    },
+                    {
+                        "label":  [
+                                      1060,
+                                      87,
+                                      212,
+                                      69
+                                  ],
+                        "pill":  [
+                                     1082,
+                                     160,
+                                     166,
+                                     55
+                                 ],
+                        "polarity":  "yang",
+                        "top":  [
+                                    1023,
+                                    220,
+                                    281,
+                                    178
+                                ],
+                        "bottom":  [
+                                       1023,
+                                       421,
+                                       281,
+                                       188
+                                   ],
+                        "resonance":  [
+                                          1091,
+                                          380,
+                                          152,
+                                          49
+                                      ],
+                        "tier":  [
+                                     1081,
+                                     604,
+                                     175,
+                                     49
+                                 ],
+                        "button":  [
+                                       1080,
+                                       666,
+                                       170,
+                                       63
+                                   ],
+                        "stemText":  [
+                                         1058,
+                                         233,
+                                         137,
+                                         104
+                                     ],
+                        "stemNameText":  [
+                                             1070,
+                                             330,
+                                             110,
+                                             45
+                                         ],
+                        "branchText":  [
+                                           1047,
+                                           432,
+                                           129,
+                                           107
+                                       ],
+                        "nameText":  [
+                                         1052,
+                                         538,
+                                         134,
+                                         47
+                                     ],
+                        "animal":  [
+                                       1179,
+                                       480,
+                                       104,
+                                       110
+                                   ],
+                        "elementTopText":  [
+                                               1243,
+                                               235,
+                                               40,
+                                               42
+                                           ],
+                        "elementBottomText":  [
+                                                  1243,
+                                                  436,
+                                                  40,
+                                                  42
+                                              ],
+                        "columnIcon":  [
+                                           1120,
+                                           671,
+                                           80,
+                                           50
+                                       ],
+                        "taegeukIcon":  [
+                                            1168,
+                                            165,
+                                            44,
+                                            44
+                                        ]
+                    }
+                ],
+    "right":  {
+                  "label":  [
+                                1289,
+                                118,
+                                135,
+                                61
+                            ],
+                  "all":  [
+                              1314,
+                              202,
+                              109,
+                              74
+                          ],
+                  "stems":  [
+                                1314,
+                                302,
+                                109,
+                                74
+                            ],
+                  "branches":  [
+                                   1314,
+                                   452,
+                                   109,
+                                   74
+                               ]
+              },
+    "summon":  {
+                   "free":  [
+                                1587,
+                                182,
+                                273,
+                                93
+                            ],
+                   "button":  [
+                                  1568,
+                                  284,
+                                  292,
+                                  292
+                              ]
+               },
+    "glowPad":  2,
+    "files":  {
+                  "label":  "pillar-label.png",
+                  "pillYang":  "pill-yang.png",
+                  "pillYin":  "pill-yin.png",
+                  "resonance":  "badge-resonance.png",
+                  "tier":  "badge-tier.png",
+                  "button":  "button-wood.png",
+                  "rightLabel":  "label-myeongsik.png",
+                  "rightButton":  "button-wood-square.png",
+                  "free":  "tag-free.png",
+                  "summon":  "summon.png",
+                  "summonOff":  "summon-off.png",
+                  "glow":  "tile-glow.png"
+              },
+    "notes":  [
+                  "선택 원본 exec-9c8c2c7b: 판 원점은 원본 (37,7). 선택 요소의 좌표는 이 원점을 뺀 값.",
+                  "천간 281×178, 지지 281×188. BoardReferenceRect에서 같은 화면 배율을 적용해 종횡비 보존.",
+                  "공명은 두 칸 사이, 등급은 지지 칸 하단. 동시 표시.",
+                  "기존 배경·리롤·소환 좌표는 변경하지 않음. BoardControlTileRect가 리롤 배치에 기존 계산을 사용.",
+                  "한자·한글·동물은 별도 표시. 글자 획과 가려진 질감은 생성 원본과 픽셀 단위 동일하지 않음."
+              ],
+    "preview":  {
+                    "top":  [
+                                "earth-yang",
+                                "earth-yin",
+                                "fire-yin",
+                                "earth-yang"
+                            ],
+                    "bottom":  [
+                                   "earth-yang",
+                                   "metal-yin",
+                                   "water-yin",
+                                   "earth-yang"
+                               ],
+                    "resonance":  [
+                                      0,
+                                      3
+                                  ],
+                    "tier":  [
+                                 0,
+                                 3
+                             ]
+                },
+    "iconSlots":  {
+                      "reroll":  [
+                                     1338,
+                                     207,
+                                     62,
+                                     62
+                                 ],
+                      "swapTop":  [
+                                      1337,
+                                      307,
+                                      64,
+                                      64
+                                  ],
+                      "swapBottom":  [
+                                         1337,
+                                         457,
+                                         64,
+                                         64
+                                     ],
+                      "star":  [
+                                   1674,
+                                   335,
+                                   84,
+                                   84
+                               ],
+                      "freeReroll":  [
+                                         1627,
+                                         203,
+                                         48,
+                                         48
+                                     ]
+                  },
+    "animals":  {
+                    "rat":  "animal-rat.png",
+                    "ox":  "animal-ox.png",
+                    "tiger":  "animal-tiger.png",
+                    "rabbit":  "animal-rabbit.png",
+                    "dragon":  "animal-dragon.png",
+                    "snake":  "animal-snake.png",
+                    "horse":  "animal-horse.png",
+                    "goat":  "animal-goat.png",
+                    "monkey":  "animal-monkey.png",
+                    "rooster":  "animal-rooster.png",
+                    "dog":  "animal-dog.png",
+                    "pig":  "animal-pig.png"
+                },
+    "animalImage":  {
+                        "w":  412,
+                        "h":  412,
+                        "direction":  "left",
+                        "contentMaxSide":  400,
+                        "padding":  6,
+                        "sizing":  "알파 가중 실제 면적 통일, 동물 간 면적 차이 1% 미만",
+                        "baseline":  405,
+                        "drawMode":  "종횡비 유지, 가로 가운데·발끝 아래 맞춤",
+                        "slot":  "pillars[].animal"
+                    },
+    "polarityStyle":  {
+                          "yang":  "밝은 오행색",
+                          "yin":  "깊고 어두운 오행색",
+                          "yangText":  "#382515",
+                          "yinText":  "#fff2d6",
+                          "note":  "양 칸의 글자는 어둡게, 음 칸은 밝게 표시. 알약 글자에도 같은 기준 적용."
+                      }
+}

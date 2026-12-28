@@ -1,0 +1,25 @@
+# Unity (PaljakiwiUnity/)
+PaljakiwiUnity/[Ll]ibrary/
+PaljakiwiUnity/[Tt]emp/
+PaljakiwiUnity/[Oo]bj/
+PaljakiwiUnity/[Bb]uild/
+PaljakiwiUnity/[Bb]uilds/
+PaljakiwiUnity/[Ll]ogs/
+PaljakiwiUnity/[Uu]ser[Ss]ettings/
+PaljakiwiUnity/[Mm]emoryCaptures/
+PaljakiwiUnity/*.csproj
+PaljakiwiUnity/*.sln
+PaljakiwiUnity/*.slnx
+PaljakiwiUnity/.vs/
+PaljakiwiUnity/.vscode/
+PaljakiwiUnity/*.apk
+PaljakiwiUnity/*.aab
+PaljakiwiUnity/*.keystore
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Claude Code 개인 설정
+.claude/settings.local.json
