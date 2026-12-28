@@ -15,3 +15,8 @@ Add-Type -Path tools/art/Sheet.cs -ReferencedAssemblies System.Drawing
 - `GoldBoardParts.Extract(source, output, x, y, w, h, glyph, circle)`: 복원한 금장 명식판의 카드·버튼·아이콘을 투명 PNG로 분리한다. `Overview(dir, output)`으로 전체 확인 그림을 만든다. 좌표는 `ui/myeongsik-gold/layout.json`, 재조립 예제는 `ArtConcepts/2026-12-23_명식판부품분리/재조립검토.ps1` 참고.
 
 장면별 위아래 범위 측정은 AGENTS.md 기준 5의 숫자 비교에 쓴다(원본 시트와 ±2px).
+
+## pixel_grid.py (Python)
+GPT 픽셀아트 그림에서 실제 픽셀 간격(색이 바뀌는 자리의 주기)을 찾아 한 칸 = 1픽셀로 줄인다. 반투명 제거, 32색, 여백 6px.
+- `python -I tools/art/pixel_grid.py 원본.png 결과.png [--block 21.2] [--colors 32]`
+- `--clean`: 스내퍼 결과의 반투명만 없애고 여백을 맞춘다.

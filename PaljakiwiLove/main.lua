@@ -114,6 +114,13 @@ local function shots()
   game.x, game.y = M.world(4, 11050, M.road(4, 11050) - 350); game.island = 4; game.hp, game.scan = game.stats.hp, 0
   run(1.5); V.flash, V.noticeTime = 0, 0; shoot("team-field")
   V.team, V.slot = true, 5; shoot("team"); V.team = false
+  -- 돼지 픽셀아트 확인: 내 동물을 돼지로 바꿔 새끼·영수 한 장씩(물 섬, 돼지 무리 곁)
+  game.animal, game.team[1] = 11, 11; R.pals(game)
+  for _, lv in ipairs({ 5, 36 }) do
+    game.level = lv; R.refresh(game)
+    game.island = 5; game.x, game.y = M.world(5, 3000, M.road(5, 3000) + 700); game.hp, game.scan = game.stats.hp, 0
+    run(.6); V.flash, V.noticeTime = 0, 0; shoot("pig-" .. lv)
+  end
 end
 
 function love.load(args)

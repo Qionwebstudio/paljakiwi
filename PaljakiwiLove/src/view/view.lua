@@ -364,7 +364,8 @@ local function drawEnemy(g, e)
   local l = e.lunge and max(0, e.lunge) or 0
   local bob = e.moved and abs(sin(V.time * 9 + e.hx)) * 7 or 0
   if e.slow > 0 then lg.setColor(.6, .8, 1) else lg.setColor(1, 1, 1) end
-  Art.stand(enemyArt(e), e.x + l * e.face * 24, e.y - bob, e.size * s, e.face > 0, 1, 1 + .02 * sin(V.time * 4 + e.hx))
+  local art = enemyArt(e)
+  Art.stand(art, e.x + l * e.face * 24, e.y - bob, Art.fixed(art, e.size) * s, e.face > 0, 1, 1 + .02 * sin(V.time * 4 + e.hx))
   local top = e.y - e.size - 52
   if e.kind ~= "boss" then                       -- 상대 체력은 언제나 빨간색
     hpBar(e.x - 55, top - 12, 110, 28, e.hp / e.maxHp, RED, hpText(e))
@@ -391,7 +392,8 @@ local function drawHero(g)
   local puff = 1 + .16 * (V.gulp or 0)
   local red = (V.heroFlash or 0) * .6
   lg.setColor(1, 1 - red, 1 - red)
-  Art.stand(Art.get(ART[R.tier(g.level)][g.animal + 1]), x, y, size, g.face > 0, puff, puff, tilt)
+  local art = Art.get(ART[R.tier(g.level)][g.animal + 1])
+  Art.stand(art, x, y, Art.fixed(art, size), g.face > 0, puff, puff, tilt)
   if g.equip[4] == 1 and g.down <= 0 and not M.safeAt(g.island, g.x, g.y) then        -- 금 칼날
     local n = 1 + R.charmGrade(g.charms[4])
     for i = 1, n do
@@ -505,7 +507,7 @@ local function world(g)
     local p = min(1, s.t / s.life)
     local x, y = s.x + (g.x - s.x) * p * p, s.y + (g.y - 45 - s.y) * p * p - 45 * sin(p * pi)
     if not s.art then local a = (1 - p) * p * 90; x, y = x + cos(p * 9 + s.r) * a, y + sin(p * 9 + s.r) * a * .6 end      -- 소용돌이
-    if s.art then lg.setColor(1, 1, 1); Art.center(s.art, x, y - s.size * .4 * (1 - p), s.size * (1 - .85 * p))
+    if s.art then lg.setColor(1, 1, 1); Art.center(s.art, x, y - s.size * .4 * (1 - p), s.size * (1 - .85 * p), true)
     else color(s.c); lg.circle("fill", x, y, s.r * (1 - p * .4)) end
   end
   for i = 1, #floats do
