@@ -21,6 +21,7 @@
 ## 그림: GPT → Pixel Snapper → 게임
 1. **GPT(Codex)로 생성**: 요청에 "pixel art sprite, 64x64 grid, transparent background, limited palette, no anti-aliasing, side view facing left"처럼 격자 크기·투명 배경·방향을 적는다. 원본은 `ArtConcepts/<날짜>_<작업명>/`에 둔다.
 2. **Pixel Snapper로 변환**: `https://spritefusion.com/pixel-snapper`에서 색 수를 정하고(캐릭터 16에서 시작, 뭉개지면 24~32) PNG를 올린 뒤 내려받는다. 같은 묶음은 같은 색 수로 변환한다. 여러 장은 명령줄 버전(`pip install pixel-snapper`, `k_colors`)도 있다.
+   - **단계별 격자(2026-12-28)**: 십이지 4단계는 격자를 고정한다. 새끼 48×48 · 성체 64×64 · 왕 80×80 · 영수 96×64(가로로 긴 몸). 게임은 네 단계를 같은 정수 배율로 그려 화면의 픽셀 크기가 같다. 캐릭터는 격자 안에 사방 여백 3칸 이상, 발끝은 아래에서 3칸 위. 색 수는 묶음 전체 32. 그림자는 그리지 않는다(게임이 그린다).
 3. **확인**: 투명 배경인지, 픽셀 크기가 고른지 본다(AGENTS.md "그림 분리·연결 기준", `tools/art/`).
 4. **저장**: 최종본을 `PaljakiwiLove/assets/art/<종류>/<영어소문자>.png`로 저장하고 HANDOFF에 적는다.
 5. **게임에서 그리기**: `nearest` 필터(`main.lua`에서 켬)와 정수 배율(2·3·4배)로 그린다.
