@@ -114,7 +114,7 @@ function Art.get(path)
   end
   a = { img = img, pixel = pixel, cx = floor((x0 + x1) / 2), cy = floor((y0 + y1) / 2), foot = foot, w = x1 - x0, h = y1 - y0 }
   -- 걷기 프레임(떠 있는 영수는 빼고): a.walk = { 앞, 뒤 } 같은 자리·크기의 그림
-  if pixel and path:sub(1, 8) ~= "spirits/" then
+  if pixel and path:sub(1, 8) ~= "spirits/" and path:sub(1, 6) ~= "field/" and path:sub(1, 6) ~= "icons/" then
     local f = walkFrames(data, w, h, y1 - 1)
     if f then
       a.walk = {}

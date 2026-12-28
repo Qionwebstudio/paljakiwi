@@ -17,5 +17,6 @@
 - `2026-12-28_쥐-격자고정/` · Codex(GPT)·Pixel Snapper·Claude · 쥐 4단계 원본·스내퍼·격자맞춤·줄임(pixel_grid.py --size)·비교·게임 스크린샷 · 최종본 `PaljakiwiLove/assets/art/{cubs,adults,kings,spirits}/rat.png`(줄임 40·50·60·88칸)
 - `2026-12-28_걷기프레임-코드/` · Claude · 코드로 만든 걷기 프레임(다리 번갈아 들기) 확인 그림·움직이는 GIF · 게임 그림 아님(프레임은 art.lua가 불러올 때 만든다)
 - `2026-12-28_시제품8-픽셀UI/` · Claude · 우리 형식 픽셀 UI(계단 모서리·먹색 판·금빛 갈색 테두리·단추 두께) 스크린샷 5장 · 게임 그림 아님
-- `2026-12-28_전장-섬장식/` · GPT(Codex) imagegen·격자/색 변환 · 전장 시트 6장과 생성 원본 6장 · 최종본 `ArtConcepts/2026-12-28_전장-섬장식/{wood,fire,earth,metal,water,common}.png`
-- `2026-12-28_UI-아이콘/` · GPT(Codex) imagegen·8px 격자 변환 · UI 아이콘 8개 원본·최종 시트 · 최종본 `ArtConcepts/2026-12-28_UI-아이콘/icons.png`
+- `2026-12-28_전장-섬장식/` · GPT(Codex) imagegen·격자/색 변환 · 전장 시트 6장과 생성 원본 6장 · `분리/`는 Claude가 나눈 낱장 · 최종본 `PaljakiwiLove/assets/art/field/`(집은 72칸·지붕 오행 색으로 맞춤)
+- `2026-12-28_UI-아이콘/` · GPT(Codex) imagegen·8px 격자 변환 · UI 아이콘 8개 원본·최종 시트 · 최종본 `PaljakiwiLove/assets/art/icons/`(명식·부적·십이지·처음·소리), 보따리·엽전·지도는 `분리/`에 보관
+- `2026-12-28_시제품9-전장장식-메뉴/` · Claude · 섬 장식 그림과 오른쪽 세로 메뉴·접는 정보판을 넣은 스크린샷 9장 · 게임 그림 아님

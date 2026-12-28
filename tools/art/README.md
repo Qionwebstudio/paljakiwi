@@ -21,3 +21,9 @@ GPT 픽셀아트 그림에서 실제 픽셀 간격(색이 바뀌는 자리의 �
 - `python -I tools/art/pixel_grid.py 원본.png 결과.png [--block 21.2] [--colors 32]`
 - `--clean`: 스내퍼 결과의 반투명만 없애고 여백을 맞춘다.
 - `--size 40`: 격자가 고르지 않은 그림은 몸 긴 변을 40칸으로 바로 줄인다(희미한 번짐은 몸 크기에서 뺀다).
+
+## split_sheet.py (Python)
+
+격자 맞춘 시트(한 칸 = 1픽셀, 큰 그림 윗줄·작은 그림 아랫줄)를 낱장으로 나눈다. 이름 수와 그림 수가 다르면 저장하지 않고 멈춘다.
+
+- `python -I tools/art/split_sheet.py 격자맞춤.png 저장폴더 이름1,이름2,...`

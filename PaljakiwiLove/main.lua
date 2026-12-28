@@ -102,6 +102,8 @@ local function shots()
   visit("earth", 20, 3, 7800, 0, .8)
   visit("metal", 26, 4, 11050, -350, .45)
   visit("water", 34, 5, M.BOSS, 170, .2)
+  V.infoOpen = true; shoot("info"); V.infoOpen = false
+  V.bag = true; shoot("bag"); V.bag = false
   V.map = true; shoot("map"); V.map = false
   game.x, game.y = M.safe[5][1].padX, M.safe[5][1].padY; run(.1); V.noticeTime = 0; shoot("portal"); V.portal = false
   V.panel = true; shoot("pillars"); V.panel = false; V.restart = true; shoot("restart"); V.restart = false
@@ -193,6 +195,8 @@ local function act(id, arg)
   elseif id == "pillars" then V.panel = not V.panel
   elseif id == "reroll" then ok = R.reroll(game, arg); save()
   elseif id == "flip" then ok = R.flip(game, arg); save()
+  elseif id == "info" then V.infoOpen = not V.infoOpen
+  elseif id == "book" then V.team, V.slot = true, R.teamOpen(game) >= 2 and 2 or 1
   elseif id == "bag" then V.bag = not V.bag
   elseif id == "charm" then ok = R.toggleCharm(game, arg)
   elseif id == "fortune" then ok = R.chooseFortune(game, arg); save()

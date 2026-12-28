@@ -321,28 +321,25 @@ local function road(i, from, to, width, c)
     end
   end
 end
-local function decoration(i, x, y, n)
-  local c = LANDS[i][3]
-  local s = 16 + n % 5 * 5
-  lg.setColor(0, 0, 0, .16); lg.ellipse("fill", x, y, s * 1.1, s * .35)
-  color(c)
-  if i == 1 then             -- 나무
-    lg.setColor(.3, .2, .16); lg.rectangle("fill", x - 4, y - 18, 8, 18)
-    color(c); lg.circle("fill", x, y - 20 - s, s * 1.15); lg.circle("fill", x - s * .7, y - 12 - s * .6, s * .8); lg.circle("fill", x + s * .7, y - 12 - s * .6, s * .8)
-    lg.setColor(.3, .52, .34); lg.circle("fill", x - s * .3, y - 26 - s, s * .45)
-  elseif i == 2 then         -- 달아오른 바위
-    lg.polygon("fill", x - s * 1.2, y, x - s * .6, y - s * 1.2, x + s * .3, y - s * 1.5, x + s * 1.2, y)
-    color(ELEMENT[2]); lg.setLineWidth(3); lg.line(x - s * .4, y - 4, x, y - s * .7, x + s * .3, y - s * 1.1)
-  elseif i == 3 then         -- 억새와 흙더미
-    if n % 2 == 0 then lg.ellipse("fill", x, y - s * .3, s * 1.4, s * .7); lg.setColor(.75, .57, .34); lg.ellipse("fill", x - s * .3, y - s * .5, s * .7, s * .3)
-    else lg.setLineWidth(4); for k = -2, 2 do lg.setColor(.52, .4, .2); lg.line(x + k * 5, y, x + k * 10, y - s * 1.5); lg.setColor(.95, .87, .62); lg.circle("fill", x + k * 10, y - s * 1.5, 5) end end
-  elseif i == 4 then         -- 선돌
-    lg.polygon("fill", x - s * .6, y, x - s * .3, y - s * 2, x + s * .4, y - s * 2.3, x + s * .7, y)
-    lg.setColor(.6, .64, .72); lg.polygon("fill", x + s * .1, y, x + s * .4, y - s * 2.3, x + s * .7, y)
-  else                       -- 못과 연잎
-    lg.ellipse("fill", x, y, s * 2.1, s * .95); lg.setColor(.75, .87, .97, .5); lg.ellipse("fill", x - s * .5, y - s * .25, s * .7, s * .2)
-    lg.setColor(.3, .6, .5); lg.ellipse("fill", x + s * .8, y + s * .2, s * .5, s * .22)
-  end
+-- 섬 장식 그림(assets/art/field): 큰 장식 4종은 발 위치 순서로, 작은 무늬 6종은 땅에 깔아 그린다
+local ISLES = { "wood", "fire", "earth", "metal", "water" }
+local BIG = { { "pine", "oak", "bamboo", "stump" }, { "rock", "vent", "deadtree", "crystal" }, { "mound", "reed", "boulder", "dolmen" },
+  { "menhir", "crystal", "ore", "sword" }, { "pond", "reed", "lotus", "shellrock" } }
+local PROPS, DETAILS, HOUSE_ART = {}, {}, {}
+for i = 1, 5 do
+  PROPS[i], DETAILS[i], HOUSE_ART[i] = {}, {}, "field/house-" .. ISLES[i]
+  for k = 1, 4 do PROPS[i][k] = "field/" .. ISLES[i] .. "-" .. BIG[i][k] end
+  for k = 1, 6 do DETAILS[i][k] = "field/" .. ISLES[i] .. "-d" .. (i == 5 and k == 3 and 2 or k) end    -- 물결(water-d3)은 점처럼 보여 연잎으로 대신
+end
+local props, propCount = {}, 0                   -- 이번 화면의 큰 장식(표 재사용)
+local function shadow(a, x, y) lg.setColor(0, 0, 0, .2); lg.ellipse("fill", x, y - 2, a.w * .95, max(6, a.w * .24)) end
+local function still(a, x, y, flip) Art.stand(a, x, y, Art.fixed(a, 0), flip) end
+-- 내 동물이 뒤에 가려지면 비쳐 보이게
+local function drawProp(g, o)
+  local a = o.prop
+  shadow(a, o.x, o.y)
+  local hidden = o.y > g.y and o.y - g.y < a.h * 2 and abs(o.x - g.x) < a.w + 30
+  lg.setColor(1, 1, 1, hidden and .5 or 1); still(a, o.x, o.y, o.flip)
 end
 local function ground(g)
   local i = g.island
@@ -360,15 +357,23 @@ local function ground(g)
   strip(i, from, to, 42, { .87, .79, .58 })                                -- 모래톱
   strip(i, from, to, 0, LANDS[i][1])
   local size = 150
+  propCount = 0
   for pass = 1, 2 do          -- 무늬 → 길 → 장식 순서로 그려 길이 가려지지 않게 한다
-    for cy = floor((g.y - 720) / size), floor((g.y + 860) / size) do
+    for cy = floor((g.y - 720) / size), floor((g.y + 960) / size) do
       for cx = floor((g.x - 460) / size), floor((g.x + 460) / size) do
         local n = (cx * 73856093 + cy * 19349663) % 9973
         local x, y = cx * size + n % 110, cy * size + n * 7 % 110
         local dd, l = M.locate(i, x, y)
         if abs(l) < M.half(i, dd, l < 0 and -1 or 1) - 70 and not M.safeAt(i, x, y, 50) then
           if n % 5 == 0 then
-            if pass == 2 and not M.onRoad(i, x - 45, y) and not M.onRoad(i, x + 45, y) and not M.onRoad(i, x, y - 30) then decoration(i, x, y, n) end
+            if pass == 2 and not M.onRoad(i, x - 60, y) and not M.onRoad(i, x + 60, y) and not M.onRoad(i, x, y - 30) then
+              propCount = propCount + 1
+              local o = props[propCount] or {}
+              props[propCount] = o
+              o.prop, o.x, o.y, o.flip = Art.get(PROPS[i][floor(n / 5) % 4 + 1]), x, y, floor(n / 20) % 2 == 0
+            end
+          elseif n % 5 <= 2 then
+            if pass == 2 and not M.onRoad(i, x - 30, y) and not M.onRoad(i, x + 30, y) then lg.setColor(1, 1, 1); still(Art.get(DETAILS[i][floor(n / 5) % 6 + 1]), x, y, floor(n / 30) % 2 == 0) end
           elseif pass == 1 then color(LANDS[i][2]); lg.ellipse("fill", x, y, 20 + n % 4 * 10, 9 + n % 3 * 4) end
         end
       end
@@ -377,34 +382,24 @@ local function ground(g)
   end
 end
 
--- 포탈: 다섯 기운이 도는 돌 고리
+-- 포탈: 돌문 그림 앞에 다섯 기운이 피어오른다
 local function portal(x, y)
-  lg.setColor(0, 0, 0, .25); lg.ellipse("fill", x, y + 6, 72, 34)
-  lg.setColor(.36, .35, .45); lg.ellipse("fill", x, y, 68, 32)
-  lg.setColor(.16, .14, .3); lg.ellipse("fill", x, y - 3, 54, 24)
+  local a = Art.get("field/portal")
+  shadow(a, x, y); lg.setColor(1, 1, 1); still(a, x, y)
   for k = 1, 5 do
-    local a = V.time * 1.3 + k * pi * .4
-    color(ELEMENT[k], .35); lg.ellipse("fill", x + cos(a) * 26, y - 3 + sin(a) * 11, 22, 10)
+    local t = V.time * 1.3 + k * pi * .4
     local up = (V.time * .6 + k * .2) % 1
-    color(ELEMENT[k], 1 - up); lg.circle("fill", x + cos(a) * 44, y - 6 + sin(a) * 18 - up * 90, 7 * (1 - up * .6))
+    color(ELEMENT[k], 1 - up); lg.circle("fill", x + cos(t) * 44, y - 6 + sin(t) * 10 - up * 110, 7 * (1 - up * .6))
   end
 end
-local function house(x, y, i, s)
-  lg.setColor(0, 0, 0, .2); lg.ellipse("fill", x, y + 2, 62 * s, 14 * s)
-  lg.setColor(.9, .85, .73); lg.rectangle("fill", x - 44 * s, y - 46 * s, 88 * s, 46 * s)
-  lg.setColor(.42, .29, .22); lg.rectangle("fill", x - 14 * s, y - 36 * s, 28 * s, 36 * s)
-  lg.rectangle("fill", x - 46 * s, y - 48 * s, 6 * s, 48 * s); lg.rectangle("fill", x + 40 * s, y - 48 * s, 6 * s, 48 * s)
-  color(ELEMENT[i]); lg.polygon("fill", x - 66 * s, y - 44 * s, x - 36 * s, y - 82 * s, x + 36 * s, y - 82 * s, x + 66 * s, y - 44 * s)
-  lg.setColor(0, 0, 0, .22); lg.polygon("fill", x - 66 * s, y - 44 * s, x - 60 * s, y - 52 * s, x + 60 * s, y - 52 * s, x + 66 * s, y - 44 * s)
+local function house(x, y, i)
+  local a = Art.get(HOUSE_ART[i])
+  shadow(a, x, y); lg.setColor(1, 1, 1); still(a, x, y)
 end
--- 장승 한 쌍: 쉼터 표시
-local function totem(x, y, c)
-  lg.setColor(0, 0, 0, .25); lg.ellipse("fill", x, y, 24, 8)
-  lg.setColor(.46, .31, .21); lg.rectangle("fill", x - 16, y - 108, 32, 108, 6)
-  color(c); lg.rectangle("fill", x - 22, y - 122, 44, 18, 5)
-  color(CREAM); lg.circle("fill", x - 7, y - 88, 7); lg.circle("fill", x + 7, y - 88, 7)
-  color(INK); lg.circle("fill", x - 6, y - 87, 3); lg.circle("fill", x + 6, y - 87, 3)
-  color(CREAM); lg.rectangle("fill", x - 9, y - 68, 18, 7, 2)
+-- 장승 한 쌍: 쉼터 표시(하나는 뒤집어 마주 보게)
+local function totem(x, y, flip)
+  local a = Art.get("field/jangseung")
+  shadow(a, x, y); lg.setColor(1, 1, 1); still(a, x, y, flip)
 end
 local HOUSES = { { -290, -150, 1 }, { 292, -130, .95 }, { -250, 245, .9 }, { 280, 270, 1 } }
 local function yard(g)
@@ -416,7 +411,6 @@ local function yard(g)
       lg.setColor(.71, .58, .4); lg.circle("fill", s.x, s.y, s.r, 72)
       lg.setColor(.79, .67, .48); lg.circle("fill", s.x, s.y, s.r - 18, 72)
       color(ELEMENT[i], .5); lg.setLineWidth(6); lg.circle("line", s.x, s.y, s.r - 34, 72)
-      portal(s.padX, s.padY)
     end
   end
 end
@@ -437,6 +431,7 @@ end
 local order = {}
 local function byFoot(a, b) return a.y < b.y end
 local pillarSpot = { y = -92 }
+local gates = { { gate = true }, { gate = true }, { gate = true } }
 local totems = { { totem = true }, { totem = true }, { totem = true }, { totem = true } }
 for k = 1, 4 do HOUSES[k].y = HOUSES[k][2] end
 local function drawEnemy(g, e)
@@ -570,18 +565,23 @@ local function world(g)
     order[#order + 1] = pillarSpot
     for k = 1, 4 do order[#order + 1] = HOUSES[k] end
   end
-  for k = 1, 4 do totems[k].y = 1e9 end
+  for k = 1, propCount do order[#order + 1] = props[k] end
+  for k = 1, #M.safe[g.island] do
+    local s, t = M.safe[g.island][k], gates[k]
+    if abs(s.padX - g.x) < 520 and abs(s.padY - g.y) < 1000 then t.x, t.y = s.padX, s.padY - 16; order[#order + 1] = t end
+  end
   for n = 2, 3 do
     local s = M.safe[g.island][n]
     if abs(s.x - g.x) < 700 and abs(s.y - g.y) < 1000 then
-      for k = 1, 2 do local t = totems[(n - 2) * 2 + k]; t.x, t.y = s.x + (k == 1 and -46 or 46), s.y - 70; order[#order + 1] = t end
+      for k = 1, 2 do local t = totems[(n - 2) * 2 + k]; t.x, t.y, t.flip = s.x + (k == 1 and -46 or 46), s.y - 70, k == 2; order[#order + 1] = t end
     end
   end
   table.sort(order, byFoot)
   for i = 1, #order do
     local o = order[i]
     if o == g then drawHero(g) elseif o == pillarSpot then for k = 1, 4 do pillar(g, k) end
-    elseif o.totem then totem(o.x, o.y, ELEMENT[g.island]) elseif o[1] then house(o[1], o[2], g.island, o[3]) else drawEnemy(g, o) end
+    elseif o.prop then drawProp(g, o) elseif o.gate then portal(o.x, o.y)
+    elseif o.totem then totem(o.x, o.y, o.flip) elseif o[1] then house(o[1], o[2], g.island) else drawEnemy(g, o) end
   end
   if #g.pals > 0 and g.down <= 0 then
     local s = g.synergy
@@ -654,7 +654,7 @@ end
 local function guideTo(g, x, y, kind)
   local dx, dy = x - g.x, y - g.y
   if abs(dx) < 330 and dy > -430 and dy < 560 then return end
-  local s = min((dx > 0 and 150 or 300) / max(1, abs(dx)), (dy < 0 and 370 or 480) / max(1, abs(dy)))
+  local s = min((dx > 0 and 150 or 200) / max(1, abs(dx)), (dy < 0 and 370 or 480) / max(1, abs(dy)))
   local px, py, a = CX + dx * s, CY + dy * s, math.atan2(dy, dx)
   if kind == "home" then V.guideX, V.guideY = px, py
   elseif abs(px - V.guideX) < 80 and abs(py - V.guideY) < 80 then px = px + (px > CX and -90 or 90) end
@@ -725,11 +725,10 @@ local function header(g)
   coin(462, 46, 15); text(num("gold", g.gold), 486, 33, 110, "left", 24, GOLD)
   luckMark(604, 46, 13); text(num("luck", g.luck), 622, 33, 40)
   button("sound", nil, 648, 4, 72, 84)
-  color(V.sound and CREAM or DIM); lg.polygon("fill", 662, 40, 671, 40, 683, 29, 683, 65, 671, 54, 662, 54)
-  lg.setLineWidth(3)
-  if V.sound then lg.arc("line", "open", 684, 47, 12, -.9, .9) else lg.line(690, 40, 704, 54); lg.line(704, 40, 690, 54) end
+  lg.setColor(1, 1, 1, V.sound and 1 or .35); Art.center(Art.get("icons/sound"), 684, 46, 48)
+  if not V.sound then color(RED); lg.setLineWidth(5); lg.line(664, 26, 704, 66) end
   minimap(g)
-  text(M.REGIONS[g.island].name, 560, 254, 158, "center", 24, CREAM)
+  outlined(M.REGIONS[g.island].name, 560, 254, 158, "center", 24, CREAM)
   if g.era > 1 then outlined(memo("era", g.era, function(v) return v .. "운" end), 560, 284, 158, "center", 24, GOLD) end
   local b = g.bosses[g.island]
   if b.dead <= 0 and b.moved and (b.x - g.x) ^ 2 + (b.y - g.y) ^ 2 < 640 ^ 2 then
@@ -739,7 +738,7 @@ local function header(g)
   end
 end
 
--- ── 오른쪽 정보창: 흡수한 오행과 그것이 올려 주는 능력 ──
+-- ── 왼쪽 정보판: 흡수한 오행. 누르면 펴져 올려 주는 능력까지 보인다 ──
 local ABILITY = {
   { "체력", function(s) return s.hp end, function(v) return V.number(v) end },
   { "공격", function(s) return s.atk end, function(v) return V.number(v) end },
@@ -749,8 +748,22 @@ local ABILITY = {
 }
 V.glow = { 0, 0, 0, 0, 0 }
 local function info(g)
-  local x, y = 548, 322
-  panel(x, y, 164, 402, .8)
+  local x, y = 8, 210
+  local w, h = V.infoOpen and 164 or 96, V.infoOpen and 422 or 262
+  button("info", nil, x, y, w, h)
+  panel(x, y, w, h, .8)
+  local ax, ay, d = x + w / 2, y + h - 14, V.infoOpen and -8 or 8            -- 펴기 ▼ · 접기 ▲
+  color(GOLD); lg.polygon("fill", ax - 12, ay - d / 2, ax + 12, ay - d / 2, ax, ay + d / 2)
+  if not V.infoOpen then
+    for i = 1, 5 do
+      local ry = y + 8 + (i - 1) * 46
+      if V.glow[i] > 0 then color(ELEMENT[i], .45 * V.glow[i]); lg.rectangle("fill", x + 4, ry - 2, w - 8, 44, 8) end
+      box(x + 8, ry + 2, 36, 36, ELEMENT[i], 8)
+      text(G.elementHanja[i], x + 8, ry + 9, 36, "center", 24, INK)
+      text(num("abs" .. i, g.absorb[i]), x + 42, ry + 9, 48, "right", 24, ELEMENT[i])
+    end
+    return
+  end
   for i = 1, 5 do
     local ry, a = y + 8 + (i - 1) * 78, ABILITY[i]
     if V.glow[i] > 0 then color(ELEMENT[i], .45 * V.glow[i]); lg.rectangle("fill", x + 4, ry - 2, 156, 76, 10) end
@@ -768,21 +781,6 @@ local function charm(x, y, s, i, on)
   color(on and CREAM or LINE); lg.rectangle("fill", x - 21 * s, y - 31 * s, 42 * s, 62 * s, 4)
   color(ELEMENT[i], on and 1 or .5); lg.rectangle("fill", x - 21 * s, y - 31 * s, 42 * s, 9 * s); lg.rectangle("fill", x - 21 * s, y + 22 * s, 42 * s, 9 * s)
   text(G.elementHanja[i], x - 30, y - 18, 60, "center", 36, on and INK or DIM)
-end
-local function charmButton(g)
-  local x, y = 24, 118 + 40
-  local shown = 0
-  button("bag", nil, x - 10, y - 10, 90 + 4 * 0, 330)
-  for i = 1, 5 do
-    if g.equip[i] == 1 then charm(x + 32, y + 36 + shown * 76, 1, i, true); shown = shown + 1 end
-  end
-  for k = shown + 1, 4 do
-    local open = k <= R.slots(g)
-    local cy = y + 36 + (k - 1) * 76
-    color(INK, open and .6 or .3); lg.rectangle("fill", x + 8, cy - 34, 48, 68, 5)
-    if open then color(CREAM, .7); lg.rectangle("fill", x + 29, cy - 12, 6, 24); lg.rectangle("fill", x + 20, cy - 3, 24, 6)
-    else color(CREAM, .35); lg.rectangle("fill", x + 22, cy - 2, 20, 15, 3); lg.setLineWidth(3); lg.circle("line", x + 32, cy - 5, 7) end
-  end
 end
 
 -- ── 명식: 네 기둥 간지(복으로 다시 뽑기·음양 바꾸기). 돈으로 올리는 기둥 세우기는 없앴다 ──
@@ -863,15 +861,6 @@ local function offline()
   button("close", nil, 230, 636, 260, 80); box(230, 640, 260, 72, GOLD); text("받기", 230, 656, 260, "center", 36, INK)
 end
 
--- 명식 단추: 어디서든 연다. 복이 있으면 반짝인다
-local function pillarButton(g)
-  local x, y, can = 600, 930, g.luck > 0
-  button("pillars", nil, x - 8, y - 8, 116, 116)
-  color(INK, .85); lg.circle("fill", x + 50, y + 50, 52); color(can and GOLD or LINE); lg.setLineWidth(5); lg.circle("line", x + 50, y + 50, 50 + (can and 2 * sin(V.time * 6) or 0))
-  for k = 0, 3 do color(g.hand[k + 1] >= 0 and GOLD or DIM); lg.rectangle("fill", x + 22 + k * 15, y + 32, 10, 38, 2) end
-  color(CREAM); lg.rectangle("fill", x + 18, y + 72, 64, 5, 2)
-end
-
 -- ── 동물 칸: 화면 밑 8칸과 십이지 창 ──
 local GANJI = {}
 for c = 0, 59 do GANJI[c + 1] = G.name(c) end
@@ -897,7 +886,7 @@ local function slot(g, k, x, y, size, picked)
   end
   if picked then color(GOLD, .7 + .3 * sin(V.time * 6)); lg.setLineWidth(5); lg.rectangle("line", x - 5, y - 5, size + 10, size + 10, 15) end
 end
-local function news(g)          -- 돌리거나 강화할 수 있으면 1번째 칸에 금빛 점
+local function news(g)          -- 돌리거나 강화할 수 있으면 십이지 단추에 금빛 점
   if g.gold >= R.spinCost(g) then return true end
   for a = 0, 11 do if R.canUpgrade(g, a) then return true end end
   return false
@@ -907,7 +896,6 @@ local function teamBar(g)
   panel(8, y - 14, W - 16, SLOT_SIZE + 28, .75)
   for k = 1, R.TEAM do slot(g, k, slotX(k), y, SLOT_SIZE, false) end
   if V.slotGlow > 0 then local x = slotX(R.teamOpen(g)); color(GOLD, V.slotGlow); lg.setLineWidth(6); lg.rectangle("line", x - 6, y - 6, SLOT_SIZE + 12, SLOT_SIZE + 12, 15) end
-  if news(g) then local x = slotX(1) + SLOT_SIZE - 6; color(INK); lg.circle("fill", x, y + 4, 14); color(GOLD); lg.circle("fill", x, y + 4, 10 + sin(V.time * 6) * 2) end
   -- 소환 동물 관계: 칸 위에 이름·개수, 오른쪽 끝에 배율
   local s, bx = g.synergy, 24
   for i = 1, #SYN do
@@ -975,13 +963,25 @@ local function teamPanel(g)
   button("team", nil, 250, 1182, 220, 88); box(250, 1186, 220, 80, GOLD); text("닫기", 250, 1202, 220, "center", 36, INK)
 end
 
--- 다시 시작 단추(왼쪽 아래)와 묻는 창
-local function restartButton()
-  local x, y = 70, 980
-  button("restart", nil, x - 50, y - 50, 100, 100)
-  color(INK, .8); lg.circle("fill", x, y, 44); color(LINE); lg.setLineWidth(4); lg.circle("line", x, y, 44)
-  color(CREAM); lg.setLineWidth(6); lg.arc("line", "open", x, y, 20, -pi * .35, pi * 1.35)
-  lg.polygon("fill", x + 4, y - 32, x + 24, y - 20, x + 4, y - 8)
+-- ── 오른쪽 세로 메뉴: 부적 모양(한지색 종이 + 위쪽 띠) 단추에 아이콘과 짧은 글자 ──
+local MENU = { { "pillars", "icons/pillars", "명식", ELEMENT[5] }, { "bag", "icons/charm", "부적" }, { "book", "icons/book", "십이지", ELEMENT[1] }, { "restart", "icons/restart", "처음", RED } }
+local function menu(g)
+  for k = 1, #MENU do
+    local m, x, y = MENU[k], 628, 316 + (k - 1) * 104
+    local held = button(m[1], nil, x - 4, y - 4, 92, 104) and 4 or 0
+    box(x, y + held, 84, 94, CREAM, 10)
+    if m[4] then color(m[4]); lg.rectangle("fill", x + 8, y + 6 + held, 68, 8)
+    else                                          -- 부적: 띠 대신 낀 부적의 오행 넷(빈 칸 짙게, 잠긴 칸 옅게)
+      local n = 0
+      for i = 1, 5 do if g.equip[i] == 1 and n < 4 then color(ELEMENT[i]); lg.rectangle("fill", x + 8 + n * 18, y + 6 + held, 14, 8); n = n + 1 end end
+      for j = n, 3 do color(INK, j < R.slots(g) and .6 or .2); lg.rectangle("fill", x + 8 + j * 18, y + 6 + held, 14, 8) end
+    end
+    lg.setColor(1, 1, 1); Art.center(Art.get(m[2]), x + 42, y + 40 + held, 50)
+    text(m[3], x, y + 66 + held, 84, "center", 24, INK)
+    if k == 1 and g.luck > 0 or k == 3 and news(g) then
+      color(INK); lg.circle("fill", x + 80, y + 4, 14); color(GOLD); lg.circle("fill", x + 80, y + 4, 10 + sin(V.time * 6) * 2)
+    end
+  end
 end
 local function restartMenu()
   veil()
@@ -1073,7 +1073,7 @@ function V.drawBirth(keep)
     end
     if me then color(CREAM); lg.setLineWidth(5); lg.rectangle("line", x + 18, 554, 88, 88, 11) end       -- 일간 = 나
   end
-  house(190, 990, home, 1.15); house(545, 1000, home, 1)
+  house(190, 990, home); house(545, 1000, home)
   lg.setColor(0, 0, 0, .25); lg.ellipse("fill", 360, 1050, 80, 20)
   lg.setColor(1, 1, 1); Art.stand(Art.get("cubs/" .. G.animalIds[(keep or p[1] % 12) + 1]), 360, 1050 - abs(sin(V.time * 3)) * 8, 200, true)
   outlined(M.REGIONS[home].name .. " 마을", 0, 776, W, "center", 48, CREAM)
@@ -1110,7 +1110,7 @@ function V.draw(g)
   local s = nearestSafe(g)
   guideTo(g, s.x, s.y, "home")
   if g.spill > 0 and g.spillAt == g.island then guideTo(g, g.spillX, g.spillY, "spill") end
-  header(g); info(g); charmButton(g); pillarButton(g); restartButton(); teamBar(g)
+  header(g); info(g); menu(g); teamBar(g)
   if V.practice and not V.team then practicePanel(g) end
   local st = V.stick
   if st then
@@ -1132,6 +1132,14 @@ function V.load()
   for _, size in ipairs({ 24, 36, 48, 72 }) do font[size] = lg.newFont("assets/fonts/Galmuri11.ttf", size) end
   canvas = lg.newCanvas(W / Art.PIXEL, H / Art.PIXEL)
   canvas:setFilter("nearest", "nearest")
+  -- 들판·단추 그림은 미리 읽어 걷는 중에 끊기지 않게 한다
+  for i = 1, 5 do
+    Art.get(HOUSE_ART[i])
+    for k = 1, 4 do Art.get(PROPS[i][k]) end
+    for k = 1, 6 do Art.get(DETAILS[i][k]) end
+  end
+  for k = 1, #MENU do Art.get(MENU[k][2]) end
+  Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
 end
 
 return V
