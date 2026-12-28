@@ -100,6 +100,25 @@ return function(check)
     if #M.hills[i] < 3 or #M.lakes[i] < 1 or #M.patches[i] < 10 then theme = false end
     for _, f in ipairs(M.lakes[i]) do local x, y = M.push(i, f.x + 5, f.y); if M.lakeAt(i, x, y) then clear2 = false end end
   end
+  local gates = true
+  for i = 1, 5 do
+    for k = 1, 2 do
+      local s = M.gates[i][k]
+      if not M.inside(i, s.x, s.y, 200) or not M.onRoad(i, s.x, s.y) or M.lakeAt(i, s.inX, s.inY, 60) or M.gateAt(i, s.inX, s.inY) then gates = false end
+      local ox, oy = M.offset(i, s.to)            -- 마주 보는 포탈은 바다 건너 바로 앞
+      for n = 1, 2 do local o = M.gates[s.to][n]; if o.to == i then local d = ((o.x + ox - s.x) ^ 2 + (o.y + oy - s.y) ^ 2) ^ .5; if math.abs(d - (M.APART - 2 * M.GATE)) > 1 then gates = false end end end
+      local c = R.new(0, rng(3)); c.island, c.x, c.y, c.pouch = i, s.x, s.y, 5
+      R.step(c, 1 / 60, 0, 0)
+      if c.island ~= s.to or not M.inside(c.island, c.x, c.y, 200) then gates = false end
+      R.step(c, 1 / 60, 0, 0); if c.island ~= s.to then gates = false end
+    end
+    for k = 0, 359 do                             -- 이웃 섬과 겹치지 않음
+      local a = math.rad(k); local r = M.shore[i][k * 2 + 1]
+      local x, y = M.center[i].x + math.cos(a) * r, M.center[i].y + math.sin(a) * r
+      for j = 1, 5 do if j ~= i then local ox, oy = M.offset(i, j); if M.inside(j, x - ox, y - oy) then gates = false end end end
+    end
+  end
+  check("이웃 섬끼리 건너가기 포탈", gates, true)
   check("큰길에 못·언덕 없음, 못에서 밀려남", clear2, true); check("섬마다 언덕·못·땅 무늬", theme, true)
   local function pace(x, y, push)                 -- 1초 동안 간 거리
     local r = R.new(0, rng(3)); r.enemies, r.packs, r.near, r.island, r.x, r.y = {}, {}, {}, 1, x, y

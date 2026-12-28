@@ -47,8 +47,8 @@
 ├─ build/                  .love·APK 결과물 (git 제외)
 └─ PaljakiwiLove/          LÖVE 11.5 게임 (LuaJIT = Lua 5.1). 이 폴더가 .love 파일이 된다
    ├─ conf.lua · main.lua   창 설정 · 시작점(입력·저장·시간 진행)
-   ├─ src/game/             map.lua(오행 섬 해안·구불길 설계도·쉼터·포탈 자리·언덕·못·땅 무늬) · rules.lua(사냥·오행 흡수·상극·호리병·명식·부적·신수·대운·동물 칸·소환 오각형·소환 관계·명식판 돌리기) · save.lua(저장 글) — 순수 Lua
-   ├─ src/view/             view.lua(화면) · art.lua(그림 불러오기·발끝 맞춤) · sfx.lua(코드로 만든 효과음)
+   ├─ src/game/             map.lua(오각형 월드·오행 섬 해안·구불길 설계도·쉼터·포탈·건너가기 포탈 자리·언덕·못·땅 무늬) · rules.lua(사냥·오행 흡수·상극·호리병·명식·부적·신수·대운·동물 칸·소환 오각형·소환 관계·명식판 돌리기) · save.lua(저장 글) — 순수 Lua
+   ├─ src/view/             view.lua(화면) · art.lua(그림 불러오기·발끝 맞춤·아이콘 하얀 테두리) · sfx.lua(코드로 만든 효과음)
    ├─ src/saju/             ganji.lua(천간·지지 표·공명·음양 전환·합충형) · saju.lua(생년월일시 → 사주 네 기둥·풀이) — 순수 Lua
    ├─ tests/                run.lua(시험 시작·사주) · game.lua(사냥·저장 시험, 1시간 자동 사냥 모의). .love에는 안 들어감
    └─ assets/               art/ 그림 (cubs/ adults/ kings/ spirits/ 십이지 4단계, divine/ 신수, monsters/ 센 요괴(천명록 적), field/ 섬 장식·집·포탈·장승, icons/ 단추 아이콘, animals/ 명식판 동물 칸, ui/ 명식판 부품) · fonts/ Galmuri11(OFL)

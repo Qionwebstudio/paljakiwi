@@ -293,6 +293,7 @@ function R.populate(g)
   for dir = 1, 5 do
     local spots = { M.bosses[dir].x, M.bosses[dir].y }
     for k = 1, 3 do spots[#spots + 1] = M.elites[dir][k].x; spots[#spots + 1] = M.elites[dir][k].y end
+    for k = 1, 2 do spots[#spots + 1] = M.gates[dir][k].x; spots[#spots + 1] = M.gates[dir][k].y end
     for ring = 1, R.RINGS do
       local near = 330 + ring * 25
       for k = 1, 22 do                                      -- 반은 길가, 반은 길에서 먼 곳
@@ -642,6 +643,17 @@ function R.travel(g, island)
   return true
 end
 
+-- 건너가기 포탈: 들어서기만 하면 마주 보는 이웃 섬 물가로 바로 건너간다. 들고 있는 정기는 그대로다
+function R.cross(g, to)
+  local x, y = M.landing(g.island, to)
+  if not x then return false end
+  g.island, g.x, g.y, g.shots, g.scan, g.pad = to, x, y, {}, 0, false
+  for i = #g.near, 1, -1 do g.near[i] = nil end
+  for i = #g.waiting, 1, -1 do g.waiting[i] = nil end
+  emit(g, "arrive", x, y, to)
+  return true
+end
+
 -- dt초 진행. mx, my: 끄는 방향(길이 0..1)
 function R.step(g, dt, mx, my)
   if g.pending > 0 then return end
@@ -670,6 +682,8 @@ function R.step(g, dt, mx, my)
     g.x, g.y = M.push(g.island, M.clamp(g.island, g.x + mx * v, g.y + my * v))
     if math.abs(mx) > .1 then g.face = mx > 0 and 1 or -1 end
   end
+  local gate = M.gateAt(g.island, g.x, g.y)
+  if gate then R.cross(g, gate.to) end
   local home = M.safeAt(g.island, g.x, g.y)
   g.calm = g.calm + dt
   g.hp = min(s.hp, g.hp + s.hp * (home and .3 or (g.calm > 3 and s.regen * 4 or s.regen) * s.regenSpeed) * dt)

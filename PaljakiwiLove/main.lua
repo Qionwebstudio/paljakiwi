@@ -105,7 +105,7 @@ local function shots()
   V.infoOpen = true; shoot("info"); V.infoOpen = false
   V.settings = true; shoot("settings"); V.settings = false; V.profile = true; shoot("profile"); V.profile = false
   V.bag = true; shoot("bag"); V.bag = false
-  V.map = true; shoot("map"); for i = 1, 4 do game.island = i; shoot("map" .. i) end; game.island = 5; V.map = false
+  V.map = true; shoot("map"); for i = 1, 4 do game.island = i; shoot("map" .. i) end; game.island = 5; V.world = true; shoot("world"); V.map, V.world = false, false
   game.x, game.y = M.safe[5][1].padX, M.safe[5][1].padY; run(.1); V.noticeTime = 0; shoot("portal"); V.portal = false
   V.panel = true; shoot("pillars"); V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
@@ -116,7 +116,7 @@ local function shots()
   for _, a in ipairs({ 0, 1, 8, 4, 6 }) do game.alv[a + 1] = math.max(1, game.alv[a + 1]); R.place(game, k, a); k = k + 1 end   -- 子丑 육합, 申子辰 삼합, 子午 충
   game.x, game.y = M.along(4, .62); game.y = game.y - 350; game.island = 4; game.hp, game.scan = game.stats.hp, 0
   run(1.5); V.flash, V.noticeTime = 0, 0; shoot("team-field")
-  V.team, V.slot = true, 5; shoot("team"); V.team = false
+  V.team, V.slot = true, 5; shoot("team"); V.filter = 3; shoot("team-filter"); V.team, V.filter = false, nil
   -- 돼지 픽셀아트 확인: 내 동물을 돼지로 바꿔 새끼·영수 한 장씩(물 섬, 돼지 무리 곁)
   game.animal, game.team[1] = 11, 11; R.pals(game)
   for _, lv in ipairs({ 5, 36 }) do
@@ -134,6 +134,8 @@ local function shots()
       game.x, game.y = big.x + big.r * .5, big.y + (name == "hill" and 0 or big.r * .8); game.hp = game.stats.hp; run(.4); V.noticeTime = 0; shoot(name .. i)
     end
   end
+  for i = 1, 5 do local s = M.gates[i][1]; game.island, game.x, game.y = i, s.inX, s.inY; run(.3); V.flash, V.noticeTime = 0, 0; shoot("gate" .. i) end
+  for i = 1, 2 do local s = M.gates[2][i]; game.island, game.x, game.y = 2, M.clamp(2, s.x + s.dx * 2000 + 200, s.y + s.dy * 2000); run(.3); shoot("strait" .. i) end
   game.island = 1; game.x, game.y = M.along(1, .06); V.stick = { x = 360, y = 960, mx = .8, my = .6 }; run(1.2, .8, .6); shoot("boost"); V.stick = nil
   V.practice = true; shoot("practice"); V.practice = false
   -- 4방향 확인: 아래로 걷기(앞모습이 있으면 앞모습)
@@ -203,7 +205,9 @@ local function act(id, arg)
     V.portal = false
     ok = R.travel(game, arg); save()
   elseif id == "portal" then V.portal = false
-  elseif id == "map" then V.map = not V.map
+  elseif id == "map" then V.map, V.world, V.mapAt = not V.map, false, nil
+  elseif id == "world" then V.world = true
+  elseif id == "mapIsland" then V.world, V.mapAt = false, arg
   elseif id == "pillars" then V.panel = not V.panel
   elseif id == "reroll" then ok = R.reroll(game, arg); save()
   elseif id == "flip" then ok = R.flip(game, arg); save()
@@ -222,7 +226,8 @@ local function act(id, arg)
   elseif id == "unslot" then ok = R.place(game, V.slot, -1); save()
   elseif id == "upgrade" then ok = R.upgrade(game, arg); save()
   elseif id == "spin" then ok = R.spin(game); save()
-  elseif id == "team" then V.team = false
+  elseif id == "team" then V.team, V.filter = false, nil
+  elseif id == "filter" then V.filter = arg > 0 and arg or nil
   elseif id == "restart" then V.restart = true
   elseif id == "restartNo" then V.restart = false
   elseif id == "restartYes" then             -- 처음부터: 지금 저장은 따로 남기고(되살리기용) 사주 고르기 화면으로

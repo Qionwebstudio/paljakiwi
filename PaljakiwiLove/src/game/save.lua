@@ -1,7 +1,7 @@
 -- 저장 글 만들기·읽기. 순수 Lua. 한 줄에 "이름=값"이라 항목이 늘어도 이전 저장을 이어 쓸 수 있다(없는 항목은 기본값).
 local G = require("src.saju.ganji")
 local Save = {}
-Save.VERSION = 3
+Save.VERSION = 4
 
 local numbers = { "animal", "level", "exp", "gold", "pouch", "luck", "era", "pending", "x", "y", "spill", "spillX", "spillY", "restX", "restY", "home", "island", "restAt", "spillAt", "born", "spins" }
 local defaults = { level = 1, era = 1, restY = 90 }
@@ -37,7 +37,7 @@ function Save.decode(text)
     g.gold, g.pouch, g.spill = g.gold + g.pouch + g.spill, 0, 0
     g.x, g.y, g.restX, g.restY = 0, 90, 0, 90
   end
-  if tonumber(raw.version) < 3 then       -- 2판(길쭉한 섬) → 3판(넓은 섬): 자리가 달라져 마을에서 이어 하고, 쏟은 정기는 담아 준다
+  if tonumber(raw.version) < 4 then       -- 2판(길쭉한 섬)·3판(넓은 섬) → 4판(오각형 월드, 섬 방향이 바뀜): 자리가 달라져 마을에서 이어 하고, 쏟은 정기는 담아 준다
     g.gold, g.spill = g.gold + g.spill, 0
     g.x, g.y, g.restX, g.restY = 0, 90, 0, 90
   end

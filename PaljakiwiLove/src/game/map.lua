@@ -1,5 +1,7 @@
 -- 지도(순수 Lua). 오행마다 가로세로로 넓은 섬 하나. 한쪽 물가의 마을에서 구불구불한 큰길이 반대편 신수 터까지 이어지고,
--- 샛길이 갈라져 우두머리 터로 가거나 다시 큰길과 만난다. 섬끼리는 포탈로 오간다.
+-- 샛길이 갈라져 우두머리 터로 가거나 다시 큰길과 만난다.
+-- 월드: 다섯 섬이 오각형을 이룬다. 전통 오행 상생 그림처럼 화가 맨 위, 시계 방향으로 토·금·수·목. 이웃 섬은 상생 관계다.
+-- 이웃한 섬끼리는 마주 보는 물가의 건너가기 포탈(M.gates)로 바로 오간다. 마을·쉼터 포탈은 아무 섬이나 고른다.
 -- 순서는 상생(목→화→토→금→수). 동물은 그 오행의 지지다(전통: 寅卯 목, 巳午 화, 辰戌丑未 토, 申酉 금, 亥子 수).
 -- 좌표: 섬마다 마을 가운데가 (0,0). (d, l) = 마을에서 섬 가운데 쪽으로 간 거리, 옆으로 벗어난 거리.
 local M = {}
@@ -12,23 +14,27 @@ M.REST_RADIUS = 240
 M.PAD = 62                   -- 포탈 반지름
 M.ROAD, M.PATH = 85, 55      -- 큰길·샛길 반폭
 M.REGIONS = {
-  { name = "푸른 숲", animals = { 2, 3 }, angle = 0, plan = 1, flip = 1 },
-  { name = "불타는 들", animals = { 5, 6 }, angle = -50, plan = 2, flip = 1 },
-  { name = "누런 언덕", animals = { 4, 10, 1, 7 }, angle = -90, plan = 3, flip = 1 },
-  { name = "은빛 벌", animals = { 8, 9 }, angle = 180, plan = 1, flip = -1 },
-  { name = "깊은 못", animals = { 11, 0 }, angle = -135, plan = 2, flip = -1 },
+  { name = "푸른 숲", animals = { 2, 3 }, angle = 198, plan = 1, flip = 1 },
+  { name = "불타는 들", animals = { 5, 6 }, angle = -90, plan = 2, flip = 1 },
+  { name = "누런 언덕", animals = { 4, 10, 1, 7 }, angle = -18, plan = 3, flip = 1 },
+  { name = "은빛 벌", animals = { 8, 9 }, angle = 54, plan = 1, flip = -1 },
+  { name = "깊은 못", animals = { 11, 0 }, angle = 126, plan = 2, flip = -1 },
 }
 -- 길 설계도 셋(d, l). main: 큰길(마을 → 신수), rest: 쉼터가 놓일 큰길 점 번호, side: 샛길(앞 셋의 끝은 2·4·6번째 고리 우두머리 터)
+-- angle: 오각형 가운데에서 본 섬 방향. 마을은 오각형 안쪽, 신수 터는 바깥쪽 끝이다
+M.GATE, M.APART = 6000, 13300        -- 섬 가운데에서 건너가기 포탈까지, 이웃한 두 섬 가운데 사이
+M.GATE_RADIUS = 70
+local GD, GL = M.MIDDLE - M.GATE * math.cos(math.rad(54)), M.GATE * math.sin(math.rad(54))     -- 포탈 자리(d, ±l). +l이 다음(내가 생하는) 섬 쪽
 local PLANS = {
   { main = { 0,0, 1000,100, 2200,1500, 3600,3300, 5200,2900, 5300,900, 4700,-1300, 6000,-3000, 7900,-2700, 8700,-700, 8500,1300, 9700,2100, 10700,1100, 11200,0 }, rest = { 5, 9 },
     side = { { 4700,-1300, 3600,-2100, 2700,-3600 }, { 5200,2900, 6200,3300, 6900,4400 }, { 8700,-700, 9600,-1800, 10500,-3000 },
-      { 6200,3300, 7500,2500, 8500,1300 }, { 1000,100, 2300,-700, 3600,-2100 } } },
+      { 6200,3300, 7500,2500, 8500,1300 }, { 1000,100, 2300,-700, 3600,-2100 }, { 3600,3300, 2700,3900, GD,GL }, { 3600,-2100, 3900,-3500, 3100,-4500, GD,-GL } } },
   { main = { 0,0, 1000,0, 2000,-1400, 3700,-2300, 5000,-1000, 4400,900, 3300,2400, 4600,4100, 6700,4000, 7500,2200, 7100,300, 8000,-1500, 9700,-1700, 10700,-900, 11200,0 }, rest = { 7, 11 },
     side = { { 3700,-2300, 2900,-2900, 2700,-3900 }, { 5000,-1000, 5700,-2300, 6600,-3800 }, { 7500,2200, 8900,2100, 10300,3000 },
-      { 5700,-2300, 6900,-2500, 8000,-1500 }, { 1000,0, 1900,1300, 3300,2400 } } },
+      { 5700,-2300, 6900,-2500, 8000,-1500 }, { 1000,0, 1900,1300, 3300,2400 }, { 3300,2400, 2600,3500, GD,GL }, { 2900,-2900, 1900,-3400, 1700,-4200, GD,-GL } } },
   { main = { 0,0, 1000,-200, 2500,800, 3100,2700, 4900,3700, 6300,2400, 5700,500, 4300,-700, 4100,-2700, 5900,-4000, 7900,-3500, 8500,-1600, 8100,400, 9200,1900, 10600,1400, 11200,200 }, rest = { 5, 10 },
     side = { { 4100,-2700, 3300,-2900, 2600,-3600 }, { 6300,2400, 6900,2900, 7400,3900 }, { 8500,-1600, 9500,-2000, 10700,-2900 },
-      { 5700,500, 6900,900, 8100,400 }, { 1000,-200, 2400,-1300, 4300,-700 } } },
+      { 5700,500, 6900,900, 8100,400 }, { 1000,-200, 2400,-1300, 4300,-700 }, { 3100,2700, 2300,3600, GD,GL }, { 4100,-2700, 3900,-3900, 3100,-4700, GD,-GL } } },
 }
 local sin, cos, floor, abs, min, max, pi, sqrt, atan2 = math.sin, math.cos, math.floor, math.abs, math.min, math.max, math.pi, math.sqrt, math.atan2
 for _, r in ipairs(M.REGIONS) do r.a = math.rad(r.angle); r.cos, r.sin = cos(r.a), sin(r.a) end
@@ -92,6 +98,37 @@ local function curve(i, plan, half, wave)
   end
   out.knots[n] = #out / 2
   return out
+end
+-- 월드 좌표에서 섬 가운데. 섬 안 좌표와 방향이 같다(돌리지 않는다)
+M.place = {}
+for i = 1, 5 do
+  local a, r = M.REGIONS[i].a, M.APART / (2 * sin(pi / 5))
+  M.place[i] = { x = cos(a) * r, y = sin(a) * r }
+end
+-- 섬 i의 좌표계에서 본 섬 j의 원점(j 섬 좌표에 더하면 i 섬 좌표가 된다)
+function M.offset(i, j)
+  local ax, ay = M.world(i, M.MIDDLE, 0); local bx, by = M.world(j, M.MIDDLE, 0)
+  return M.place[j].x - bx - M.place[i].x + ax, M.place[j].y - by - M.place[i].y + ay
+end
+function M.neighbors(i) return i % 5 + 1, (i + 3) % 5 + 1 end        -- 다음(상생) 섬, 앞 섬
+M.gates = {}
+for i = 1, 5 do
+  local to, from = M.neighbors(i)
+  M.gates[i] = {}
+  for k = 1, 2 do
+    local x, y = M.world(i, GD, k == 1 and GL or -GL)
+    local ix, iy = M.world(i, M.MIDDLE, 0)
+    local dx, dy = (ix - x) / M.GATE, (iy - y) / M.GATE            -- 섬 안쪽 방향
+    M.gates[i][k] = { x = x, y = y, to = k == 1 and to or from, inX = x + dx * 190, inY = y + dy * 190, dx = -dx, dy = -dy }
+  end
+end
+-- 발밑의 건너가기 포탈
+function M.gateAt(i, x, y)
+  for k = 1, 2 do local s = M.gates[i][k]; if (x - s.x) ^ 2 + (y - s.y) ^ 2 < M.GATE_RADIUS ^ 2 then return s end end
+end
+-- 섬 to에 내리는 자리: i 섬 쪽 포탈의 조금 안쪽
+function M.landing(i, to)
+  for k = 1, 2 do local s = M.gates[to][k]; if s.to == i then return s.inX, s.inY end end
 end
 M.paths, M.elites, M.bosses = {}, {}, {}
 local CELL = 400
@@ -161,6 +198,12 @@ for i = 1, 5 do
     local a = k / M.SHORE * 2 * pi
     local r = M.RADIUS * (1 + .06 * sin(2 * a + i * 2.3) + .1 * sin(3 * a + i * 1.7) + .06 * sin(5 * a + i * 2.9) + .025 * sin(9 * a + i * 4.1))
     r = max(r, need[k]) + 60 * sin(17 * a + i) * sin(2 * a + i) + 45 * sin(41 * a + i * 2) * sin(3 * a)
+    -- 이웃 섬 쪽은 바닷길(폭 500)을 남기고 자른다
+    for n = 1, 2 do
+      local at = atan2(M.gates[i][n].dy, M.gates[i][n].dx)
+      local c = cos(a - at)
+      if c > .45 then r = min(r, (M.APART / 2 - 250) / c) end
+    end
     s[k + 1] = r
     far = max(far, abs(r * cos(a)), abs(r * sin(a)))
   end
@@ -236,6 +279,7 @@ for i = 1, 5 do
         local ok = true
         if blocks then
           ok = not M.safeAt(i, x, y, r * 1.3 + 120) and (x - M.bosses[i].x) ^ 2 + (y - M.bosses[i].y) ^ 2 > (r * 1.3 + 420) ^ 2
+          for k = 1, 2 do local e = M.gates[i][k]; if (x - e.x) ^ 2 + (y - e.y) ^ 2 < (r * 1.3 + 400) ^ 2 then ok = false end end
           for k = 1, 3 do local e = M.elites[i][k]; if (x - e.x) ^ 2 + (y - e.y) ^ 2 < (r * 1.3 + 380) ^ 2 then ok = false end end
           for k = 1, #solid do local o = solid[k]; if (x - o.x) ^ 2 + (y - o.y) ^ 2 < ((r + o.r) * 1.15 + 130) ^ 2 then ok = false; break end end
           ok = ok and M.roadGap(i, x, y) > r * 1.22 + 130

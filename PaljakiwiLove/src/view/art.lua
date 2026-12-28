@@ -153,4 +153,25 @@ function Art.center(a, x, y, size, free)
   love.graphics.draw(a.img, x, y, 0, s, s, a.cx, a.cy)
 end
 
+-- 아이콘: 하얀 테두리(그림 모양 그대로 t만큼 둘러싼다) 위에 그림. 반투명(꺼짐)이면 테두리도 옅게
+local white
+local AROUND = { -1, 0, 1, 0, 0, -1, 0, 1, -.7, -.7, .7, -.7, -.7, .7, .7, .7 }
+function Art.icon(a, x, y, size, alpha, t)
+  white = white or love.graphics.newShader("vec4 effect(vec4 c, Image i, vec2 t, vec2 s) { return vec4(c.rgb, c.a * step(.5, Texel(i, t).a)); }")
+  alpha, t = alpha or 1, t or 4
+  love.graphics.setShader(white); love.graphics.setColor(1, 1, 1, alpha < 1 and alpha * .4 or 1)
+  for k = 1, #AROUND, 2 do Art.center(a, x + floor(AROUND[k] * t / 2 + .5) * 2, y + floor(AROUND[k + 1] * t / 2 + .5) * 2, size) end
+  love.graphics.setShader(); love.graphics.setColor(1, 1, 1, alpha)
+  Art.center(a, x, y, size)
+end
+-- 글자 줄로 만든 작은 픽셀 그림(그림 파일이 없는 아이콘). colors: 글자 → 색
+function Art.glyph(rows, colors)
+  local w, h = #rows[1], #rows
+  local data = love.image.newImageData(w, h)
+  for y = 1, h do for x = 1, w do local c = colors[rows[y]:sub(x, x)]; if c then data:setPixel(x - 1, y - 1, c[1], c[2], c[3], 1) end end end
+  local img = love.graphics.newImage(data)
+  img:setFilter("nearest", "nearest")
+  return { img = img, pixel = true, cx = floor(w / 2), cy = floor(h / 2), foot = h, w = w, h = h }
+end
+
 return Art
