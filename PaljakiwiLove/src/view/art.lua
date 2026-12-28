@@ -15,6 +15,71 @@ function Art.fixed(a, size) if a.pixel then return math.max(a.w, a.h) * Art.PIXE
 -- 픽셀아트는 1~5% 숨쉬기 같은 작은 늘림을 무시한다(격자가 일렁이지 않게)
 local function tweak(a, k) if a.pixel and abs((k or 1) - 1) < .05 then return 1 end return k or 1 end
 
+-- ── 걷기 프레임: 픽셀아트 옆모습에서 다리를 찾아 번갈아 든다(2026-12-28) ──
+-- 다리 = 맨 아래 줄부터 위로, 한 줄에 덩어리가 둘 이상인 동안의 구역에서 바닥에 닿는 덩어리.
+-- 정렬한 다리를 하나 건너 하나씩(앞·뒤 대각선 짝) 2칸 넘게 들어 앞(왼쪽)으로, 디딘 다리는 뒤로 1칸 민다.
+local function walkFrames(data, w, h, bottom)
+  local function solid(x, y) local _, _, _, al = data:getPixel(x, y); return al > .5 end
+  local top
+  for y = bottom, 0, -1 do
+    local runs, inside = 0, false
+    for x = 0, w - 1 do local s = solid(x, y); if s and not inside then runs = runs + 1 end; inside = s end
+    if runs >= 2 then top = y
+    elseif top or y < bottom - 3 then break end    -- 맨 아래 3줄은 발 하나만 걸려도 건너뛴다
+  end
+  if not top or bottom - top < 2 then return nil end
+  top = math.max(top, bottom - floor(h * .35))
+  local label, legs = {}, {}
+  for y = top, bottom do
+    for x = 0, w - 1 do
+      local k = y * w + x
+      if not label[k] and solid(x, y) then
+        local leg, stack, low, minx = {}, { x, y }, y, x
+        label[k] = true
+        while #stack > 0 do
+          local py = table.remove(stack); local px = table.remove(stack)
+          leg[#leg + 1] = px; leg[#leg + 1] = py
+          if py > low then low = py end
+          if px < minx then minx = px end
+          for d = 1, 4 do
+            local nx, ny = px + (d == 1 and 1 or d == 2 and -1 or 0), py + (d == 3 and 1 or d == 4 and -1 or 0)
+            local nk = ny * w + nx
+            if nx >= 0 and nx < w and ny >= top and ny <= bottom and not label[nk] and solid(nx, ny) then label[nk] = true; stack[#stack + 1] = nx; stack[#stack + 1] = ny end
+          end
+        end
+        if low >= bottom - 3 and #leg >= 6 then leg.minx = minx; legs[#legs + 1] = leg end
+      end
+    end
+  end
+  if #legs < 2 then return nil end
+  table.sort(legs, function(a, b) return a.minx < b.minx end)
+  local zone = bottom - top + 1
+  local lift = math.max(2, floor(zone / 3))
+  local frames = {}
+  for f = 1, 2 do
+    local d = data:clone()
+    for pass = 1, 2 do                            -- 디딘 다리 먼저, 든 다리를 위에
+      for i = 1, #legs do
+        local up = i % 2 == f % 2
+        if (pass == 2) == up then
+          local leg, colors = legs[i], {}
+          local dx, dy = up and -1 or 1, up and -lift or 0
+          for k = 1, #leg, 2 do local r, g, b, al = data:getPixel(leg[k], leg[k + 1]); colors[k] = { r, g, b, al } end
+          for k = 1, #leg, 2 do d:setPixel(leg[k], leg[k + 1], 0, 0, 0, 0) end
+          for k = 1, #leg, 2 do
+            local nx, ny, c = leg[k] + dx, leg[k + 1] + dy, colors[k]
+            if nx >= 0 and nx < w and ny >= 0 then d:setPixel(nx, ny, c[1], c[2], c[3], c[4]) end
+          end
+        end
+      end
+    end
+    local img = love.graphics.newImage(d)
+    img:setFilter("nearest", "nearest")
+    frames[f] = img
+  end
+  return frames
+end
+
 function Art.get(path)
   local a = cache[path]
   if a then return a end
@@ -48,6 +113,14 @@ function Art.get(path)
     x1, y1 = x1 + 4, y1 + 4
   end
   a = { img = img, pixel = pixel, cx = floor((x0 + x1) / 2), cy = floor((y0 + y1) / 2), foot = foot, w = x1 - x0, h = y1 - y0 }
+  -- 걷기 프레임(떠 있는 영수는 빼고): a.walk = { 앞, 뒤 } 같은 자리·크기의 그림
+  if pixel and path:sub(1, 8) ~= "spirits/" then
+    local f = walkFrames(data, w, h, y1 - 1)
+    if f then
+      a.walk = {}
+      for k = 1, 2 do a.walk[k] = { img = f[k], pixel = true, cx = a.cx, cy = a.cy, foot = a.foot, w = a.w, h = a.h } end
+    end
+  end
   cache[path] = a
   return a
 end
@@ -57,6 +130,13 @@ function Art.stand(a, x, y, size, flip, sx, sy, angle)
   local s = scale(a, size)
   if a.pixel then x, y = floor(x / Art.PIXEL + .5) * Art.PIXEL, floor(y / Art.PIXEL + .5) * Art.PIXEL end   -- 픽셀 칸에 맞춘다
   love.graphics.draw(a.img, x, y, angle or 0, s * tweak(a, sx) * (flip and -1 or 1), s * tweak(a, sy), a.cx, a.foot)
+end
+
+-- 걷는 중의 그림: 앞 → 서기 → 뒤 → 서기 (t = 걸음 시간)
+function Art.step(a, t)
+  if not a.walk then return a end
+  local p = floor(t * 10) % 4
+  return p == 0 and a.walk[1] or p == 2 and a.walk[2] or a
 end
 
 function Art.center(a, x, y, size, free)

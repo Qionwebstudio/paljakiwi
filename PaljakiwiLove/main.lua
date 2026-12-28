@@ -121,6 +121,24 @@ local function shots()
     game.island = 5; game.x, game.y = M.world(5, 3000, M.road(5, 3000) + 700); game.hp, game.scan = game.stats.hp, 0
     run(.6); V.flash, V.noticeTime = 0, 0; shoot("pig-" .. lv)
   end
+  -- 걷기 프레임 확인: 돼지·쥐 새끼·성체·왕의 서기·앞·뒤를 4배로
+  local Art = require("src.view.art")
+  love.graphics.setCanvas({ canvas, stencil = true }); love.graphics.clear(.31, .47, .35, 1)
+  local y = 20
+  for _, id in ipairs({ "pig", "rat" }) do
+    for t, dir in ipairs({ "cubs", "adults", "kings" }) do
+      local a = Art.get(dir .. "/" .. id)
+      local x = 20 + (t - 1) * 230
+      local frames = { a, a.walk and a.walk[1] or a, a.walk and a.walk[2] or a }
+      for k = 1, 3 do
+        love.graphics.setColor(1, 1, 1)
+        love.graphics.draw(frames[k].img, x + (k - 1) * 0, y + (k - 1) * 200, 0, 2, 2)
+      end
+    end
+    y = y + 620
+  end
+  love.graphics.setCanvas()
+  canvas:newImageData():encode("png", "shot-walk.png")
 end
 
 function love.load(args)

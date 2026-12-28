@@ -362,9 +362,14 @@ local function drawEnemy(g, e)
   if e.kind == "elite" then color(GOLD, .7); lg.setLineWidth(4); lg.ellipse("line", e.x, e.y, e.size * .5, e.size * .17)
   elseif e.kind == "lone" then color(RED, .75); lg.setLineWidth(4); lg.ellipse("line", e.x, e.y, e.size * .5, e.size * .17) end   -- 센 요괴
   local l = e.lunge and max(0, e.lunge) or 0
-  local bob = e.moved and abs(sin(V.time * 9 + e.hx)) * 7 or 0
-  if e.slow > 0 then lg.setColor(.6, .8, 1) else lg.setColor(1, 1, 1) end
   local art = enemyArt(e)
+  local bob = e.moved and abs(sin(V.time * 9 + e.hx)) * 7 or 0
+  if e.moved and art.walk then                   -- 다리가 있는 픽셀 동물: 걷기 프레임 + 1칸 들썩임
+    local t = V.time * (e.slow > 0 and .5 or 1) + e.hx % 7
+    bob = floor(t * 10) % 2 == 1 and Art.PIXEL or 0
+    art = Art.step(art, t)
+  end
+  if e.slow > 0 then lg.setColor(.6, .8, 1) else lg.setColor(1, 1, 1) end
   Art.stand(art, e.x + l * e.face * 24, e.y - bob, Art.fixed(art, e.size) * s, e.face > 0, 1, 1 + .02 * sin(V.time * 4 + e.hx))
 end
 -- 체력 막대·글자는 픽셀 화면 위에 원래 해상도로 얹는다
@@ -386,7 +391,13 @@ end
 local function drawHero(g)
   local size = V.heroSize(g)
   local x, y, tilt = g.x, g.y, 0
-  if g.moving and g.down <= 0 then y = y - abs(sin(V.time * 12)) * 11; tilt = sin(V.time * 12) * .06 end
+  local art = Art.get(ART[R.tier(g.level)][g.animal + 1])
+  if g.moving and g.down <= 0 then
+    if art.walk then                             -- 다리가 있는 픽셀 동물: 걷기 프레임 + 1칸 들썩임
+      if floor(V.time * 10) % 2 == 1 then y = y - Art.PIXEL end
+      art = Art.step(art, V.time)
+    else y = y - abs(sin(V.time * 12)) * 11; tilt = sin(V.time * 12) * .06 end
+  end
   if g.down > 0 then tilt = -g.face * min(1, (1.6 - g.down) * 4) * 1.4 end
   local l = V.lunge or 0
   if l > 0 then x, y = x + V.lungeX * l * .3, y + V.lungeY * l * .3 end
@@ -395,7 +406,6 @@ local function drawHero(g)
   local puff = 1 + .16 * (V.gulp or 0)
   local red = (V.heroFlash or 0) * .6
   lg.setColor(1, 1 - red, 1 - red)
-  local art = Art.get(ART[R.tier(g.level)][g.animal + 1])
   Art.stand(art, x, y, Art.fixed(art, size), g.face > 0, puff, puff, tilt)
   if g.equip[4] == 1 and g.down <= 0 and not M.safeAt(g.island, g.x, g.y) then        -- 금 칼날
     local n = 1 + R.charmGrade(g.charms[4])
