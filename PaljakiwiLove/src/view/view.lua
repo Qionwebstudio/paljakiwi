@@ -9,7 +9,7 @@ local V = { time = 0, shake = 0, noticeTime = 0, bag = false, hint = true, stick
 local lg = love.graphics
 local W, H = 720, 1280
 local CX, CY = 360, 590                       -- 내 동물이 놓이는 화면 자리
-local floor, min, max, sin, cos, abs, pi = math.floor, math.min, math.max, math.sin, math.cos, math.abs, math.pi
+local floor, min, max, sin, cos, abs, pi, sqrt = math.floor, math.min, math.max, math.sin, math.cos, math.abs, math.pi, math.sqrt
 local font = {}
 local INK, PANEL, CARD, LINE = { .07, .07, .12 }, { .11, .11, .18 }, { .17, .17, .26 }, { .29, .29, .4 }
 local CREAM, DIM, GOLD, RED = { .97, .93, .83 }, { .62, .61, .68 }, { .97, .77, .34 }, { .9, .33, .3 }
@@ -292,33 +292,48 @@ function V.update(g, dt)
 end
 
 -- ── 섬 땅 ──
-local STEP = 130
-local function strip(i, from, to, grow, c)
-  color(c)
-  for k = floor(from / STEP), floor(to / STEP) do
-    local a, b = max(-M.TAIL, k * STEP), min(M.LENGTH, (k + 1) * STEP)
-    if a < b then
-      local x1, y1 = M.world(i, a, -M.half(i, a, -1) - grow); local x2, y2 = M.world(i, a, M.half(i, a, 1) + grow)
-      local x3, y3 = M.world(i, b, M.half(i, b, 1) + grow); local x4, y4 = M.world(i, b, -M.half(i, b, -1) - grow)
-      lg.polygon("fill", x1, y1, x2, y2, x3, y3, x4, y4)
+-- 섬 모양은 바뀌지 않으므로 부채꼴 메시로 한 번만 만든다(가운데가 0,0)
+local islands = {}
+local function buildIslands()
+  for i = 1, 5 do
+    local v = { { 0, 0 } }
+    for k = 0, M.SHORE do
+      local a = k / M.SHORE * 2 * pi
+      v[#v + 1] = { cos(a) * M.shore[i][k + 1], sin(a) * M.shore[i][k + 1] }
     end
+    islands[i] = lg.newMesh(v, "fan", "static")
   end
 end
+local function strip(i, grow, c)                  -- grow: 물가에서 바깥으로 넓히는 폭
+  local k = 1 + grow / M.RADIUS
+  color(c); lg.draw(islands[i], M.center[i].x, M.center[i].y, 0, k, k)
+end
+-- 화면에 걸친 길 조각만 잇고, 가장자리는 크기가 다른 동그라미로 풀밭과 섞이게 한다. inset: 테두리 안쪽으로 줄이는 폭
 local path = {}
-local function road(i, from, to, width, c)
-  for k = #path, 1, -1 do path[k] = nil end
-  for d = max(0, floor(from / 60) * 60), min(M.BOSS, to), 60 do
-    local x, y = M.world(i, d, M.road(i, d))
-    path[#path + 1] = x; path[#path + 1] = y
-  end
-  color(c); lg.setLineWidth(width); lg.setLineJoin("bevel")
-  if #path >= 4 then lg.line(path) end
-  for ring = 2, 6, 2 do
-    local d, l = M.side(i, ring)
-    if d > from - 200 and d < to + 200 then
-      local x1, y1 = M.world(i, d, M.road(i, d)); local x2, y2 = M.world(i, d, l)
-      lg.setLineWidth(width * .62); lg.line(x1, y1, x2, y2); lg.circle("fill", x2, y2, width * .9)
+local function road(g, i, inset, c)
+  color(c); lg.setLineJoin("bevel")
+  for n = 1, #M.paths[i] do
+    local p = M.paths[i][n]
+    local half = p.half - inset
+    lg.setLineWidth(half * 2)
+    local size = 0
+    for k = 1, #p + 1, 2 do
+      local x, y = p[k], p[k + 1]
+      if x and abs(x - g.x) < 640 and abs(y - g.y) < 1060 then
+        path[size + 1], path[size + 2] = x, y; size = size + 2
+        local px, py = p[k - 2] or p[k + 2], p[k - 1] or p[k + 3]
+        local dx, dy = x - px, y - py
+        local len = max(1, sqrt(dx * dx + dy * dy))
+        local h = (k * 7919 + n * 104729) % 97
+        local e = half - 8
+        lg.circle("fill", x - dy / len * e, y + dx / len * e, 14 + h % 5 * 5); lg.circle("fill", x + dy / len * e, y - dx / len * e, 14 + h % 7 * 4)
+      elseif size > 0 then
+        for j = #path, size + 1, -1 do path[j] = nil end
+        if size >= 4 then lg.line(path) end
+        size = 0
+      end
     end
+    if n <= 4 then lg.circle("fill", p[#p - 1], p[#p], n == 1 and 190 - inset or 150 - inset) end    -- 신수·우두머리 터
   end
 end
 -- 섬 장식 그림(assets/art/field): 큰 장식 4종은 발 위치 순서로, 작은 무늬 6종은 땅에 깔아 그린다
@@ -351,11 +366,9 @@ local function ground(g)
       lg.setColor(1, 1, 1, .1); lg.arc("line", "open", x, cy * 90, 22, pi * 1.2, pi * 1.8)
     end
   end
-  local d = M.locate(i, g.x, g.y)
-  local from, to = d - 960, d + 960
-  strip(i, from, to, 62 + 8 * sin(V.time * 1.4), { .8, .9, .92 })          -- 물거품
-  strip(i, from, to, 42, { .87, .79, .58 })                                -- 모래톱
-  strip(i, from, to, 0, LANDS[i][1])
+  strip(i, 62 + 8 * sin(V.time * 1.4), { .8, .9, .92 })          -- 물거품
+  strip(i, 42, { .87, .79, .58 })                                -- 모래톱
+  strip(i, 0, LANDS[i][1])
   local size = 150
   propCount = 0
   for pass = 1, 2 do          -- 무늬 → 길 → 장식 순서로 그려 길이 가려지지 않게 한다
@@ -363,9 +376,9 @@ local function ground(g)
       for cx = floor((g.x - 460) / size), floor((g.x + 460) / size) do
         local n = (cx * 73856093 + cy * 19349663) % 9973
         local x, y = cx * size + n % 110, cy * size + n * 7 % 110
-        local dd, l = M.locate(i, x, y)
-        if abs(l) < M.half(i, dd, l < 0 and -1 or 1) - 70 and not M.safeAt(i, x, y, 50) then
-          if n % 5 == 0 then
+        if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) then
+          local grove = sin(x / 520 + i) + sin(y / 430 + i * 2) + sin((x + y) / 610) > .9        -- 장식이 모여 숲·바위밭을 이루는 곳
+          if grove and n % 5 <= 2 or n % 11 == 0 then
             if pass == 2 and not M.onRoad(i, x - 60, y) and not M.onRoad(i, x + 60, y) and not M.onRoad(i, x, y - 30) then
               propCount = propCount + 1
               local o = props[propCount] or {}
@@ -378,7 +391,7 @@ local function ground(g)
         end
       end
     end
-    if pass == 1 then road(i, from, to, 170, LANDS[i][5]); road(i, from, to, 142, LANDS[i][6]) end
+    if pass == 1 then road(g, i, 0, LANDS[i][5]); road(g, i, 14, LANDS[i][6]) end
   end
 end
 
@@ -676,22 +689,19 @@ end
 
 -- 섬 지도: (cx, cy)를 섬 가운데로, k배로 줄여 그린다
 local function islandMap(g, i, cx, cy, k)
-  local mx, my = M.world(i, M.LENGTH / 2 - 350, 0)
+  local mx, my = M.center[i].x, M.center[i].y
   local function at(x, y) return cx + (x - mx) * k, cy + (y - my) * k end
-  for d = -M.TAIL, M.LENGTH, 300 do
-    local b = min(M.LENGTH, d + 300)
-    local x1, y1 = at(M.world(i, d, -M.half(i, d, -1))); local x2, y2 = at(M.world(i, d, M.half(i, d, 1)))
-    local x3, y3 = at(M.world(i, b, M.half(i, b, 1))); local x4, y4 = at(M.world(i, b, -M.half(i, b, -1)))
-    color(LANDS[i][1]); if (x1 - x3) ^ 2 + (y1 - y3) ^ 2 > 1 then lg.polygon("fill", x1, y1, x2, y2, x3, y3, x4, y4) end
+  lg.push(); lg.translate(cx, cy); lg.scale(k); lg.translate(-mx, -my)
+  strip(i, 2.5 / k, { .87, .79, .58 }); strip(i, 0, LANDS[i][1])
+  lg.setLineJoin("bevel")
+  for pass = 1, 2 do
+    color(LANDS[i][pass == 1 and 5 or 6])
+    for n = #M.paths[i], 1, -1 do
+      local p = M.paths[i][n]
+      lg.setLineWidth(max(p.half * 2, (n == 1 and 2.4 or 1.6) / k) + (pass == 1 and 2 / k or 0)); lg.line(p)
+    end
   end
-  color(LANDS[i][6]); lg.setLineWidth(max(2, 150 * k))
-  local px, py = at(0, 0)
-  for d = 300, M.BOSS, 300 do local x, y = at(M.world(i, d, M.road(i, d))); lg.line(px, py, x, y); px, py = x, y end
-  for ring = 2, 6, 2 do
-    local d, l = M.side(i, ring)
-    local x1, y1 = at(M.world(i, d, M.road(i, d))); local x2, y2 = at(M.world(i, d, l))
-    lg.line(x1, y1, x2, y2)
-  end
+  lg.pop()
   for n = 1, #M.safe[i] do local s = M.safe[i][n]; local x, y = at(s.x, s.y); color(CREAM); lg.circle("fill", x, y, max(3, s.r * k)) end
   for n = 1, #g.enemies do
     local e = g.enemies[n]
@@ -709,7 +719,7 @@ end
 local function minimap(g)
   button("map", nil, 566, 104, 146, 146)
   panel(566, 104, 146, 146, .7)
-  islandMap(g, g.island, 639, 177, .0066)
+  islandMap(g, g.island, 639, 177, 68 / M.extent[g.island])
 end
 
 local function header(g)
@@ -1064,8 +1074,8 @@ end
 local function bigMap(g)
   veil()
   outlined(M.REGIONS[g.island].name, 0, 150, W, "center", 48, GOLD)
-  color(LANDS[g.island][4]); lg.rectangle("fill", 30, 230, 660, 760, 20)
-  islandMap(g, g.island, 360, 610, .031)
+  color(LANDS[g.island][4]); lg.rectangle("fill", 20, 250, 680, 700, 20)
+  islandMap(g, g.island, 360, 600, 325 / M.extent[g.island])
   button("map", nil, 230, 1040, 260, 90); box(230, 1044, 260, 80, GOLD); text("닫기", 230, 1064, 260, "center", 36, INK)
 end
 
@@ -1179,6 +1189,7 @@ end
 
 function V.load()
   for _, size in ipairs({ 24, 36, 48, 72 }) do font[size] = lg.newFont("assets/fonts/Galmuri11.ttf", size) end
+  buildIslands()
   canvas = lg.newCanvas(W / Art.PIXEL, H / Art.PIXEL)
   canvas:setFilter("nearest", "nearest")
   -- 들판·단추 그림은 미리 읽어 걷는 중에 끊기지 않게 한다

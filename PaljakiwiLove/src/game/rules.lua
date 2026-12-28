@@ -234,8 +234,7 @@ function R.respawn(e)
   return 120 + (e.ring - 1) * 20
 end
 function R.sight(e) return e.kind == "boss" and 420 or 110 + e.ring * 25 end   -- 가까운 고리일수록 순하다
-local function place(g, kind, ring, dir, d, l, animal)
-  local x, y = M.world(dir, d, l)
+local function place(g, kind, ring, dir, x, y, animal)
   local e = { kind = kind, ring = ring, dir = dir, hx = x, hy = y, animal = animal, size = KIND[kind].size + ((kind == "wild" or kind == "lone") and ring * 5 or 0) }
   e.element = dir - 1                      -- 맵의 오행 = 그 맵 동물 지지의 오행
   e.tier = min(4, floor((ring - 1) / 2) + (kind == "elite" and 2 or 1) + (g.era - 1))
@@ -259,52 +258,58 @@ local function harden(g)
 end
 function R.populate(g)
   g.enemies, g.bosses, g.near, g.scan, g.timed, g.waiting, g.packs = {}, {}, {}, 0, {}, {}, {}
-  local function open(dir, d, l)
-    local x, y = M.world(dir, d, l)
-    return not (M.safeAt(dir, x, y, 420) or math.abs(l) > M.half(dir, d, l < 0 and -1 or 1) - 170)
-  end
+  local function open(dir, x, y) return M.inside(dir, x, y, 260) and not M.safeAt(dir, x, y, 420) end
   -- 무리 하나: 네댓 마리. 길 바로 옆에는 두지 않아 길 위는 비교적 안전하다
   -- 무리(p)는 다시 나오기 시계 하나와 땅 표시 자리(가운데)를 가진다
-  local function pack(dir, ring, d, l)
-    if not open(dir, d, l) then return end
+  local function pack(dir, ring, x, y)
     local animals = M.REGIONS[dir].animals
     local p = { kind = "wild", ring = ring, dir = dir, element = dir - 1, dead = 0, hx = 0, hy = 0, members = {} }
     local n = 4 + g.draw(2)
     for k = 1, n do
-      local e = place(g, "wild", ring, dir, d + g.draw(240) - 120, l + g.draw(240) - 120, animals[g.draw(#animals) + 1])
+      local e = place(g, "wild", ring, dir, x + g.draw(240) - 120, y + g.draw(240) - 120, animals[g.draw(#animals) + 1])
       e.pack, p.members[k] = p, e
       p.hx, p.hy = p.hx + e.hx / n, p.hy + e.hy / n
     end
     p.size = KIND.wild.size + ring * 5 + 150
     g.packs[#g.packs + 1] = p
   end
+  -- 그 고리 안의 빈 자리를 찾는다: 길에서 near~far 떨어지고 이미 놓은 자리(spots)와 gap 넘게 떨어진 곳
+  local function spot(dir, ring, near, far, gap, spots)
+    local from = M.START + (ring - 1) * M.RING
+    for _ = 1, 60 do
+      local a, r = (g.draw(3000) / 3000 - .5) * pi, from + g.draw(ring == R.RINGS and 2400 or M.RING)
+      local x, y = M.world(dir, r * cos(a), r * sin(a))
+      if open(dir, x, y) then
+        local ok = true
+        for k = 1, #spots, 2 do if (x - spots[k]) ^ 2 + (y - spots[k + 1]) ^ 2 < gap * gap then ok = false; break end end
+        if ok then
+          local road = M.roadGap(dir, x, y)
+          if road >= near and road <= far then spots[#spots + 1] = x; spots[#spots + 1] = y; return x, y end
+        end
+      end
+    end
+  end
   for dir = 1, 5 do
+    local spots = { M.bosses[dir].x, M.bosses[dir].y }
+    for k = 1, 3 do spots[#spots + 1] = M.elites[dir][k].x; spots[#spots + 1] = M.elites[dir][k].y end
     for ring = 1, R.RINGS do
-      local from = M.START + (ring - 1) * M.RING
-      for k = 1, 10 do                                      -- 길가 무리: 왼쪽·오른쪽 번갈아
-        local d, way = from + (k - .5) / 10 * M.RING, (k + ring) % 2 == 0 and 1 or -1
-        pack(dir, ring, d, M.road(dir, d) + way * (330 + ring * 25 + g.draw(130)))
+      local near = 330 + ring * 25
+      for k = 1, 22 do                                      -- 반은 길가, 반은 길에서 먼 곳
+        local x, y = spot(dir, ring, near, k % 2 == 0 and near + 260 or 9999, 560, spots)
+        if x then pack(dir, ring, x, y) end
       end
-      for k = 1, 10 do                                      -- 길에서 먼 무리(섬이 넓어 많이 둔다)
-        local way = k % 2 == 0 and 1 or -1
-        local d = from + (k - .5) / 10 * M.RING
-        pack(dir, ring, d, M.road(dir, d) + way * (1000 + g.draw(2000)))
-      end
-      for k = 1, 3 do                                       -- 혼자 다니는 센 요괴: 무리 사이사이에 한 마리씩
-        local way = (k + ring + dir) % 2 == 0 and 1 or -1
-        local d = from + (k - .5) / 3 * M.RING + 120
-        local l = M.road(dir, d) + way * (650 + g.draw(900))
-        if open(dir, d, l) then place(g, "lone", ring, dir, d, l).monster = g.draw(#R.MONSTERS) end
+      for _ = 1, 3 do                                       -- 혼자 다니는 센 요괴: 무리 사이사이에 한 마리씩
+        local x, y = spot(dir, ring, 500, 1600, 380, spots)
+        if x then place(g, "lone", ring, dir, x, y).monster = g.draw(#R.MONSTERS) end
       end
       if ring % 2 == 0 then
-        local d, l = M.side(dir, ring)
+        local at = M.elites[dir][ring / 2]
         local animals = M.REGIONS[dir].animals
-        local e = place(g, "elite", ring, dir, d, l, animals[ring / 2 % #animals + 1])
+        local e = place(g, "elite", ring, dir, at.x, at.y, animals[ring / 2 % #animals + 1])
         g.timed[#g.timed + 1] = e
       end
     end
-    local d = M.BOSS
-    local boss = place(g, "boss", R.RINGS, dir, d, M.road(dir, d), 4)
+    local boss = place(g, "boss", R.RINGS, dir, M.bosses[dir].x, M.bosses[dir].y, 4)
     g.timed[#g.timed + 1] = boss
     g.bosses[dir] = boss
   end

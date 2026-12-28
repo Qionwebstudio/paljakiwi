@@ -85,15 +85,13 @@ return function(check)
   -- 지도
   local ok, land = true, true
   for i = 1, 5 do
-    for d = 500, 17500, 500 do
-      local l = M.road(i, d)
-      local x, y = M.world(i, d, l)
-      local dd = M.locate(i, x, y)
-      if math.abs(dd - d) > .01 or not M.onRoad(i, x, y) or math.abs(l) > M.half(i, d, l < 0 and -1 or 1) - 100 then ok = false end
+    for t = 0, 1, .02 do
+      local x, y = M.along(i, t)
+      if not M.onRoad(i, x, y) or not M.inside(i, x, y, 300) then ok = false end
     end
+    for k = 1, 3 do local e = M.elites[i][k]; if not M.inside(i, e.x, e.y, 300) or M.ring(e.x, e.y) ~= k * 2 then ok = false; print("우두머리 자리", i, k, M.ring(e.x, e.y)) end end
     local x, y = M.clamp(i, M.world(i, 40000, 9000))
-    local d, l = M.locate(i, x, y)
-    if d > M.LENGTH or l > M.half(i, d, 1) then land = false end
+    if not M.inside(i, x, y) then land = false end
     for _, s in ipairs(M.safe[i]) do if not M.onPad(i, s.padX, s.padY) or M.onPad(i, s.x, s.y + 90) then land = false end end
   end
   check("길이 섬 안에 이어짐", ok, true); check("바다로 못 나감·포탈 자리", land, true)
@@ -112,10 +110,9 @@ return function(check)
   for _, e in ipairs(g.enemies) do
     if e.animal and e.kind ~= "boss" and G.branchElement(e.animal) ~= e.element then match = false end
     if e.kind == "lone" then lone = lone + 1 end
-    local d, l = M.locate(e.dir, e.hx, e.hy)
-    if math.abs(l) > M.half(e.dir, d, l < 0 and -1 or 1) then sea = true end
+    if not M.inside(e.dir, e.hx, e.hy) then sea = true end
     if e.hx ^ 2 + e.hy ^ 2 < 1300 ^ 2 then calm = false end
-    if e.kind == "wild" and math.abs(l - M.road(e.dir, d)) < R.sight(e) - 40 then road = false end
+    if e.kind == "wild" and M.roadGap(e.dir, e.hx, e.hy) < R.sight(e) - 40 then road = false end
   end
   check("맵 오행과 동물 오행", match, true); check("센 요괴 곳곳에", lone > 40, true)
   check("마을 가까이에는 상대 없음", calm, true)
@@ -252,6 +249,8 @@ return function(check)
   for _, k in ipairs({ "hand", "pillars", "charms", "equip", "beaten", "absorb", "natal", "eaten", "fortunes" }) do
     check("저장 " .. k, table.concat(b[k], ","), table.concat(s[k], ","))
   end
+  local moved = Save.decode("version=2\nanimal=3\ngold=5\nspill=7\nx=9000\nisland=2\nrestX=7000\n")
+  check("길쭉한 섬 저장 → 마을", moved.x == 0 and moved.restX == 0 and moved.island == 2, true); check("쏟은 정기 담음", moved.gold, 12)
   check("깨진 저장", Save.decode("abc"), nil)
   check("항목 빠진 저장", Save.decode("version=1\nanimal=3\n").hand[1], -1)
   local old = Save.decode("version=1\nanimal=3\ngold=5\npouch=7\nx=2000\nbeaten=1,0,1,0\n")

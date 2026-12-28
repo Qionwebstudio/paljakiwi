@@ -73,13 +73,13 @@ local function shots()
   run(.2); V.noticeTime = 0; shoot("village")
   V.hint = false
   -- 확인용으로 힘을 올려 섬마다 한 장
-  local function visit(name, level, i, d, side, hp)
+  local function visit(name, level, i, t, side, hp)     -- t: 큰길의 어디쯤(0..1)
     game.level, game.island = level, i; R.refresh(game)
-    game.x, game.y = M.world(i, d, M.road(i, d) + side); game.hp, game.scan = game.stats.hp, 0
+    game.x, game.y = M.along(i, t); game.y = game.y + side; game.hp, game.scan = game.stats.hp, 0
     run(1.2); game.hp = game.stats.hp * hp; V.flash, V.noticeTime = 0, 0; shoot(name)
   end
-  visit("road", 1, 1, 1300, 0, 1)
-  visit("wood", 5, 1, 2950, 260, .9)
+  visit("road", 1, 1, .06, 0, 1)
+  visit("wood", 5, 1, .15, 260, .9)
   -- 다시 나오기 표시: 가까운 무리 하나를 다 잡힌 것으로 두고 한 장(무리마다 시계 하나)
   local best, bd
   for _, p in ipairs(game.packs) do
@@ -98,14 +98,14 @@ local function shots()
   run(.1); V.noticeTime = 0; shoot("monster")
   game.absorb = { 84, 132, 61, 45, 97 }; game.charms = { 3, 1, 1, 9, 1 }; game.equip = { 1, 1, 0, 1, 1 }; game.hand = { 48, 12, 26, 9 }; game.luck = 4
   game.gold, game.pouch = 5000, 20; R.refresh(game)
-  visit("fire", 16, 2, 6100, 300, .6)
-  visit("earth", 20, 3, 7800, 0, .8)
-  visit("metal", 26, 4, 11050, -350, .45)
-  visit("water", 34, 5, M.BOSS, 170, .2)
+  visit("fire", 16, 2, .4, 300, .6)
+  visit("earth", 20, 3, .27, 0, .8)
+  visit("metal", 26, 4, .62, -350, .45)
+  visit("water", 34, 5, 1, 170, .2)
   V.infoOpen = true; shoot("info"); V.infoOpen = false
   V.settings = true; shoot("settings"); V.settings = false; V.profile = true; shoot("profile"); V.profile = false
   V.bag = true; shoot("bag"); V.bag = false
-  V.map = true; shoot("map"); V.map = false
+  V.map = true; shoot("map"); for i = 1, 4 do game.island = i; shoot("map" .. i) end; game.island = 5; V.map = false
   game.x, game.y = M.safe[5][1].padX, M.safe[5][1].padY; run(.1); V.noticeTime = 0; shoot("portal"); V.portal = false
   V.panel = true; shoot("pillars"); V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
@@ -114,14 +114,14 @@ local function shots()
   game.alv = { 3, 1, 0, 2, 1, 0, 1, 4, 0, 1, 0, 2 }; game.alv[game.animal + 1] = 2
   local k = 2
   for _, a in ipairs({ 0, 1, 8, 4, 6 }) do game.alv[a + 1] = math.max(1, game.alv[a + 1]); R.place(game, k, a); k = k + 1 end   -- 子丑 육합, 申子辰 삼합, 子午 충
-  game.x, game.y = M.world(4, 11050, M.road(4, 11050) - 350); game.island = 4; game.hp, game.scan = game.stats.hp, 0
+  game.x, game.y = M.along(4, .62); game.y = game.y - 350; game.island = 4; game.hp, game.scan = game.stats.hp, 0
   run(1.5); V.flash, V.noticeTime = 0, 0; shoot("team-field")
   V.team, V.slot = true, 5; shoot("team"); V.team = false
   -- 돼지 픽셀아트 확인: 내 동물을 돼지로 바꿔 새끼·영수 한 장씩(물 섬, 돼지 무리 곁)
   game.animal, game.team[1] = 11, 11; R.pals(game)
   for _, lv in ipairs({ 5, 36 }) do
     game.level = lv; R.refresh(game)
-    game.island = 5; game.x, game.y = M.world(5, 3000, M.road(5, 3000) + 700); game.hp, game.scan = game.stats.hp, 0
+    game.island = 5; game.x, game.y = M.along(5, .15); game.y = game.y + 500; game.hp, game.scan = game.stats.hp, 0
     run(.6); V.flash, V.noticeTime = 0, 0; shoot("pig-" .. lv)
   end
   V.practice = true; shoot("practice"); V.practice = false
