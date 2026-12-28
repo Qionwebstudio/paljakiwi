@@ -22,6 +22,44 @@ return function(check)
   for _, n in ipairs(R.handBonus({ 0, 13, 27, 59 }).letters) do sum = sum + n end
   check("여덟 글자", sum, 8)
 
+  -- 상극 피해: 극하는 쪽 +20%, 극당하는 쪽에게 받는 피해 -20%
+  check("목이 토를 침", R.elementRate(0, 2), 1.2); check("토가 목을 침", R.elementRate(2, 0), .8); check("상극 아님", R.elementRate(0, 1), 1)
+
+  -- 동물 칸: 1번째 칸은 시작 동물, 칸은 레벨로 열림, 명식판 돌리기 → 조각 → 강화 → 칸에 넣기
+  local t = R.new(6, rng(9))
+  check("1번째 칸 = 시작 동물", t.team[1], 6); check("시작 동물 LV1", t.alv[7], 1); check("1레벨 열린 칸", R.teamOpen(t), 1)
+  check("정기 없으면 못 돌림", R.spin(t), false)
+  t.gold = 1e6
+  local shards = 0
+  for _ = 1, 30 do R.spin(t) end
+  for i = 1, 12 do shards = shards + t.shards[i] end
+  check("한 번에 조각 4개", shards, 120); check("돌릴수록 비쌈", R.spinCost(t) > 30, true)
+  local pick = t.shards[1] >= 2 and 0 or nil
+  for a = 0, 11 do if not pick and a ~= 6 and t.shards[a + 1] >= 2 then pick = a end end
+  check("없는 동물은 못 넣음", R.place(t, 1, pick), false)
+  check("얻기", R.upgrade(t, pick), true); check("얻은 동물 LV1", t.alv[pick + 1], 1)
+  check("닫힌 칸에는 못 넣음", R.place(t, 2, pick), false)
+  t.level = 5; R.refresh(t)
+  check("5레벨 두 칸", R.teamOpen(t), 2)
+  check("2번째 칸에 넣기", R.place(t, 2, pick), true); check("동료 하나", #t.pals, 1)
+  check("나는 비울 수 없음", R.place(t, 1, -1), false)
+  local atk = t.stats.atk
+  t.shards[7] = 100; R.upgrade(t, 6)
+  check("내 동물 강화 → 공격", t.stats.atk > atk, true)
+  check("1번째 칸 바꾸면 내 동물", R.place(t, 1, pick) and t.animal, pick); check("자리 바꿈", t.team[2], 6)
+  -- 동료가 상대를 문다
+  local e2 = t.enemies[1]
+  t.island, t.x, t.y, t.scan = e2.dir, e2.x - 200, e2.y, 0
+  t.pals[1].x, t.pals[1].y = e2.x - 40, e2.y
+  local bit = false
+  for _ = 1, 120 do R.step(t, 1 / 60, 0, 0); for _, ev in ipairs(t.events) do if ev.kind == "palBite" then bit = true end end; clear(t) end
+  check("동료 물기", bit, true)
+  local tb = Save.decode(Save.encode(t, 1))
+  check("저장 칸", table.concat(tb.team, ","), table.concat(t.team, ",")); check("저장 조각", table.concat(tb.shards, ","), table.concat(t.shards, ","))
+  check("저장 동물 레벨", table.concat(tb.alv, ","), table.concat(t.alv, ",")); check("저장 돌린 수", tb.spins, 30)
+  local legacy = R.start(Save.decode("version=2\nanimal=4\nlevel=12\n"), rng(2))
+  check("옛 저장 1번째 칸", legacy.team[1], 4); check("옛 저장 동물 LV1", legacy.alv[5], 1)
+
   -- 지도
   local ok, land = true, true
   for i = 1, 5 do
@@ -41,7 +79,7 @@ return function(check)
   -- 내 사주로 시작: 2000-01-01 午시 = 己卯년 丙子월 戊午일 → 토끼띠, 일간 戊(토) → 누런 언덕 마을
   local me = R.new(R.birth(S.pillars(2000, 1, 1, 6)), rng(5))
   check("띠 동물", me.animal, 3); check("시작 섬", M.REGIONS[me.island].name, "누런 언덕"); check("첫 부적", me.equip[3], 1)
-  me.gold = 25; R.raise(me, 3); check("일주에 내 간지", G.name(me.hand[3]), "戊午")
+  check("일주에 내 간지", G.name(me.hand[3]), "戊午"); check("네 기둥 모두 새김", me.hand[1] >= 0 and me.hand[4] >= 0, true)
   check("포탈 밖에서는 이동 불가", R.travel(me, 1), false)
   me.x, me.y = M.safe[3][1].padX, M.safe[3][1].padY
   check("포탈 이동", R.travel(me, 1), true); check("도착 섬", me.island, 1)
@@ -60,7 +98,7 @@ return function(check)
   check("마을 가까이에는 상대 없음", calm, true)
   -- 오행 흡수: 표시된 만큼, 맡은 능력만 오른다
   local w = R.new(0, rng(11))
-  local names, right = { "regen", "atk", "defense", "critDamage", "haste" }, true
+  local names, right = { "hp", "atk", "regenSpeed", "critDamage", "spell" }, true
   for i = 1, 5 do
     local before = {}
     for k, name in ipairs(names) do before[k] = w.stats[name] end
@@ -78,9 +116,10 @@ return function(check)
   for _ = 1, 120 do R.step(g, 1 / 60, 0, 0); if g.gold > 0 then break end end
   check("가득 차면 담김", g.gold >= g.stats.pouch, true)
   check("먹은 만큼 흡수", g.absorb[e.element + 1] >= e.gain, true)
-  g.gold = 25
-  check("어디서든 기둥 세우기", R.raise(g, 1), true); check("간지 새김", g.hand[1] >= 0, true)
-  check("정기 부족", R.raise(g, 1), false); check("복 부족", R.reroll(g, 1), false)
+  check("돈으로 올리는 기둥 없음", R.raise, nil); check("복 부족", R.reroll(g, 1), false)
+  check("부적 칸은 레벨로", R.slots(g), 3)
+  local refund = R.start(Save.decode("version=2\nanimal=1\ngold=10\npillars=2,0,0,1\n"), rng(4))
+  check("옛 기둥 돌려받기", refund.gold, 10 + 25 + 40 + 25); check("옛 기둥 0", table.concat(refund.pillars, ","), "0,0,0,0")
 
   -- 저절로 낫기: 싸우는 중에도 조금씩, 3초 동안 안 맞으면 더 빨리
   g.x, g.y = M.world(g.island, 1000, 300); g.scan, g.hp, g.calm = 0, 1, 0
@@ -101,7 +140,7 @@ return function(check)
   local gold = g.gold
   g.spillX, g.spillY = g.x, g.y; R.step(g, 1 / 60, 0, 0)
   check("되찾음", g.gold - gold, 3)
-  check("기둥 없으면 자리비움 0", R.offline(R.new(0, rng(1)), 9999), 0)
+  check("1분 안 되면 자리비움 0", R.offline(R.new(0, rng(1)), 59), 0)
   check("자리비움 상한", R.offline(g, 1e9), R.offline(g, 8 * 3600))
 
   -- 다섯 신수를 모두 먹으면 다음 운
@@ -152,12 +191,24 @@ return function(check)
     clear(s)
     if s.pending > 0 then R.chooseFortune(s, 1); s.goal = nil end
     if tick % 60 == 0 then
-      local pick
-      for i = 1, 4 do if R.canRaise(s, i) and (not pick or s.pillars[i] < s.pillars[pick]) then pick = i end end
-      if pick then R.raise(s, pick) end
+      if tick % 1800 == 0 then                   -- 1분마다: 돌리고, 강화하고, 빈 칸에 넣는다
+        if s.gold > R.spinCost(s) * 3 then R.spin(s) end
+        for a = 0, 11 do R.upgrade(s, a) end
+        for k = 2, R.teamOpen(s) do
+          if s.team[k] < 0 then
+            for a = 0, 11 do
+              local used = false
+              for j = 1, 8 do if s.team[j] == a then used = true end end
+              if s.alv[a + 1] > 0 and s.team[k] < 0 and not used then R.place(s, k, a) end
+            end
+          end
+        end
+      end
     end
     if tick == 9000 or tick == 27000 or tick == 54000 or tick == 108000 then
-      log[#log + 1] = ("%d분 Lv%d 기둥%d"):format(tick / 1800, s.level, R.pillarSum(s))
+      local pals = 0
+      for k = 2, 8 do if s.team[k] >= 0 then pals = pals + 1 end end
+      log[#log + 1] = ("%d분 Lv%d 돌림%d 동료%d"):format(tick / 1800, s.level, s.spins, pals)
     end
   end
   print("모의 흡수 목화토금수: " .. table.concat(s.absorb, " ") .. (" / 공격 %.0f 체력 %.0f 받는 피해 %.0f%% 치명 %.1f배 속도 %.2f배"):format(s.stats.atk, s.stats.hp, s.stats.guard * 100, s.stats.critDamage, s.stats.haste))

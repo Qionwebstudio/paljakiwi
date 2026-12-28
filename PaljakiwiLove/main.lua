@@ -78,7 +78,7 @@ local function shots()
   end
   visit("road", 1, 1, 900, 0, 1)
   visit("wood", 5, 1, 1850, 260, .9)
-  game.absorb = { 84, 132, 61, 45, 97 }; game.charms = { 3, 1, 1, 9, 1 }; game.equip = { 1, 1, 0, 1, 1 }; game.pillars = { 7, 7, 7, 4 }; game.hand = { 48, 12, 26, 9 }; game.luck = 4
+  game.absorb = { 84, 132, 61, 45, 97 }; game.charms = { 3, 1, 1, 9, 1 }; game.equip = { 1, 1, 0, 1, 1 }; game.hand = { 48, 12, 26, 9 }; game.luck = 4
   game.gold, game.pouch = 5000, 20; R.refresh(game)
   visit("fire", 16, 2, 3300, 300, .6)
   visit("earth", 20, 3, 4100, 0, .8)
@@ -87,6 +87,15 @@ local function shots()
   V.map = true; shoot("map"); V.map = false
   game.x, game.y = M.safe[5][1].padX, M.safe[5][1].padY; run(.1); V.noticeTime = 0; shoot("portal"); V.portal = false
   V.panel = true; shoot("pillars"); V.panel = false
+  -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
+  game.gold = 9000
+  for _ = 1, 12 do R.spin(game) end
+  game.alv = { 3, 1, 0, 2, 1, 0, 1, 4, 0, 1, 0, 2 }; game.alv[game.animal + 1] = 2
+  local k = 2
+  for a = 0, 11 do if k <= 4 and game.alv[a + 1] > 0 and a ~= game.animal then R.place(game, k, a); k = k + 1 end end
+  game.x, game.y = M.world(4, 5600, M.road(4, 5600) - 350); game.island = 4; game.hp, game.scan = game.stats.hp, 0
+  run(1.5); V.flash, V.noticeTime = 0, 0; shoot("team-field")
+  V.team, V.slot = true, 5; shoot("team"); V.team = false
 end
 
 function love.load(args)
@@ -118,12 +127,19 @@ local function act(id, arg)
   elseif id == "portal" then V.portal = false
   elseif id == "map" then V.map = not V.map
   elseif id == "pillars" then V.panel = not V.panel
-  elseif id == "raise" then ok = R.raise(game, arg)
   elseif id == "reroll" then ok = R.reroll(game, arg); save()
   elseif id == "flip" then ok = R.flip(game, arg); save()
   elseif id == "bag" then V.bag = not V.bag
   elseif id == "charm" then ok = R.toggleCharm(game, arg)
   elseif id == "fortune" then ok = R.chooseFortune(game, arg); save()
+  elseif id == "slot" then                       -- 밑 8칸: 열린 칸이면 십이지 창을 열고 그 칸을 고른다
+    if arg <= R.teamOpen(game) then V.team, V.slot = true, arg
+    else V.say("LV " .. R.TEAM_OPEN[arg]); ok = false end
+  elseif id == "pick" then ok = R.place(game, V.slot, arg); save()
+  elseif id == "unslot" then ok = R.place(game, V.slot, -1); save()
+  elseif id == "upgrade" then ok = R.upgrade(game, arg); save()
+  elseif id == "spin" then ok = R.spin(game); save()
+  elseif id == "team" then V.team = false
   elseif id == "close" then V.offline = nil
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
   else return end
@@ -152,8 +168,8 @@ function love.update(dt)
     if saveTimer >= 10 then saveTimer = 0; save() end
   end
   V.update(game, dt)
-  -- 기둥 세우기와 생년월일은 누르고 있으면 이어진다
-  if V.held == "raise" or V.held == "turnUp" or V.held == "turnDown" then
+  -- 생년월일은 누르고 있으면 이어진다
+  if V.held == "turnUp" or V.held == "turnDown" then
     heldTime = heldTime + dt
     if heldTime > .4 then heldTime = heldTime - .06; act(V.held, V.heldArg) end
   end
