@@ -724,17 +724,14 @@ local function header(g)
   bar(312, 48, 110, 16, fill, GOLD)
   coin(462, 46, 15); text(num("gold", g.gold), 486, 33, 110, "left", 24, GOLD)
   luckMark(604, 46, 13); text(num("luck", g.luck), 622, 33, 40)
-  button("sound", nil, 648, 4, 72, 84)
-  lg.setColor(1, 1, 1, V.sound and 1 or .35); Art.center(Art.get("icons/sound"), 684, 46, 48)
-  if not V.sound then color(RED); lg.setLineWidth(5); lg.line(664, 26, 704, 66) end
   minimap(g)
   outlined(M.REGIONS[g.island].name, 560, 254, 158, "center", 24, CREAM)
   if g.era > 1 then outlined(memo("era", g.era, function(v) return v .. "운" end), 560, 284, 158, "center", 24, GOLD) end
   local b = g.bosses[g.island]
   if b.dead <= 0 and b.moved and (b.x - g.x) ^ 2 + (b.y - g.y) ^ 2 < 640 ^ 2 then
-    hpBar(110, 118, 430, 34, b.hp / b.maxHp, RED, hpText(b))
-    box(265, 156, 120, 44, INK, 9); box(268, 159, 114, 38, ELEMENT[b.element + 1], 8)
-    text(memo("bossGain", b, function(o) return G.elementHanja[o.element + 1] .. " " .. o.gain end), 265, 160, 120, "center", 36, INK)
+    hpBar(112, 206, 430, 34, b.hp / b.maxHp, RED, hpText(b))
+    box(267, 244, 120, 44, INK, 9); box(270, 247, 114, 38, ELEMENT[b.element + 1], 8)
+    text(memo("bossGain", b, function(o) return G.elementHanja[o.element + 1] .. " " .. o.gain end), 267, 248, 120, "center", 36, INK)
   end
 end
 
@@ -748,7 +745,7 @@ local ABILITY = {
 }
 V.glow = { 0, 0, 0, 0, 0 }
 local function info(g)
-  local x, y = 8, 210
+  local x, y = 8, 292
   local w, h = V.infoOpen and 164 or 96, V.infoOpen and 422 or 262
   button("info", nil, x, y, w, h)
   panel(x, y, w, h, .8)
@@ -963,25 +960,75 @@ local function teamPanel(g)
   button("team", nil, 250, 1182, 220, 88); box(250, 1186, 220, 80, GOLD); text("닫기", 250, 1202, 220, "center", 36, INK)
 end
 
--- ── 오른쪽 세로 메뉴: 부적 모양(한지색 종이 + 위쪽 띠) 단추에 아이콘과 짧은 글자 ──
-local MENU = { { "pillars", "icons/pillars", "명식", ELEMENT[5] }, { "bag", "icons/charm", "부적" }, { "book", "icons/book", "십이지", ELEMENT[1] }, { "restart", "icons/restart", "처음", RED } }
+-- ── 메뉴: 배경 없이 그림만, 아래에 검은 테두리 흰 글자. 왼쪽 위(설정·우편·프로필·VIP)와 오른쪽 세로(상점·명식·십이지) ──
+local WHITE = { 1, 1, 1 }
+local MENU = {                                    -- {단추, 그림, 글자, 가운데 x, 위 y}
+  { "settings", "icons/settings", "설정", 52, 102 }, { "mail", "icons/mail", "우편", 144, 102 }, { "profile", nil, "프로필", 236, 102 }, { "vip", nil, "VIP", 52, 196 },
+  { "shop", "icons/shop", "상점", 668, 316 }, { "pillars", "icons/pillars", "명식", 668, 416 }, { "book", "icons/book", "십이지", 668, 516 },
+}
 local function menu(g)
   for k = 1, #MENU do
-    local m, x, y = MENU[k], 628, 316 + (k - 1) * 104
-    local held = button(m[1], nil, x - 4, y - 4, 92, 104) and 4 or 0
-    box(x, y + held, 84, 94, CREAM, 10)
-    if m[4] then color(m[4]); lg.rectangle("fill", x + 8, y + 6 + held, 68, 8)
-    else                                          -- 부적: 띠 대신 낀 부적의 오행 넷(빈 칸 짙게, 잠긴 칸 옅게)
-      local n = 0
-      for i = 1, 5 do if g.equip[i] == 1 and n < 4 then color(ELEMENT[i]); lg.rectangle("fill", x + 8 + n * 18, y + 6 + held, 14, 8); n = n + 1 end end
-      for j = n, 3 do color(INK, j < R.slots(g) and .6 or .2); lg.rectangle("fill", x + 8 + j * 18, y + 6 + held, 14, 8) end
+    local m = MENU[k]
+    local id, x, y = m[1], m[4], m[5]
+    local dy = button(id, nil, x - 44, y - 2, 88, 90) and 4 or 0
+    lg.setColor(1, 1, 1)
+    if m[2] then Art.center(Art.get(m[2]), x, y + 28 + dy, 50)
+    elseif id == "profile" then Art.center(Art.get(ART[1][g.animal + 1]), x, y + 28 + dy, 54)      -- 내 동물 얼굴
+    else                                          -- VIP: 귀인(貴人) 금패. 그림이 오면 바꾼다
+      color(INK); lg.circle("fill", x, y + 28 + dy, 26); color(GOLD); lg.circle("fill", x, y + 28 + dy, 22)
+      color(RED); lg.circle("fill", x, y + 28 + dy, 17); text("貴", x - 20, y + 16 + dy, 40, "center", 24, CREAM)
     end
-    lg.setColor(1, 1, 1); Art.center(Art.get(m[2]), x + 42, y + 40 + held, 50)
-    text(m[3], x, y + 66 + held, 84, "center", 24, INK)
-    if k == 1 and g.luck > 0 or k == 3 and news(g) then
-      color(INK); lg.circle("fill", x + 80, y + 4, 14); color(GOLD); lg.circle("fill", x + 80, y + 4, 10 + sin(V.time * 6) * 2)
+    outlined(m[3], x - 60, y + 56 + dy, 120, "center", 24, WHITE)
+    if id == "pillars" and g.luck > 0 or id == "book" and news(g) then
+      color(INK); lg.circle("fill", x + 30, y + 6, 12); color(GOLD); lg.circle("fill", x + 30, y + 6, 8 + sin(V.time * 6) * 2)
     end
   end
+end
+-- 설정: 소리 켜고 끄기 · 처음부터
+local function settingsMenu()
+  veil()
+  box(110, 400, 500, 440, CARD, 18)
+  outlined("설정", 110, 430, 500, "center", 48, GOLD)
+  local dy = button("sound", nil, 150, 510, 420, 90) and 4 or 0
+  box(150, 512 + dy, 420, 80, LINE, 12)
+  lg.setColor(1, 1, 1, V.sound and 1 or .35); Art.center(Art.get("icons/sound"), 200, 552 + dy, 50)
+  text("소리", 250, 534 + dy, 150, "left", 36, CREAM); text(V.sound and "켬" or "끔", 430, 534 + dy, 110, "right", 36, V.sound and GOLD or DIM)
+  dy = button("restart", nil, 150, 614, 420, 90) and 4 or 0
+  box(150, 616 + dy, 420, 80, LINE, 12)
+  lg.setColor(1, 1, 1); Art.center(Art.get("icons/restart"), 200, 656 + dy, 50)
+  text("처음부터", 250, 638 + dy, 290, "left", 36, CREAM)
+  dy = button("settings", nil, 230, 734, 260, 80) and 4 or 0
+  box(230, 738 + dy, 260, 72, GOLD); text("닫기", 230, 754 + dy, 260, "center", 36, INK)
+end
+-- 프로필: 내 동물·사주 네 기둥·낀 부적(누르면 부적 창)
+local function profile(g)
+  veil()
+  box(60, 230, 600, 780, CARD, 18)
+  outlined("프로필", 60, 256, 600, "center", 48, GOLD)
+  lg.setColor(1, 1, 1); Art.center(Art.get(ART[R.tier(g.level)][g.animal + 1]), 200, 430, 200)
+  text(G.animalNames[g.animal + 1], 340, 370, 290, "left", 48, CREAM)
+  text(memo("lv", g.level, level), 340, 436, 140, "left", 36); text(R.TIER_NAMES[R.tier(g.level)], 480, 446, 130, "left", 24, DIM)
+  for i = 1, 4 do
+    local x, c = 100 + (i - 1) * 134, g.hand[i]
+    text(PILLARS[i], x, 560, 118, "center", 24, CREAM)
+    for k = 0, 1 do
+      local e = c < 0 and 0 or (k == 0 and G.stemElement(c) or G.branchElement(c)) + 1
+      box(x + 26, 592 + k * 72, 66, 66, e > 0 and ELEMENT[e] or INK, 8)
+      if e > 0 then text(k == 0 and G.stems[c % 10 + 1] or G.branches[c % 12 + 1], x + 26, 606 + k * 72, 66, "center", 36, INK) end
+    end
+  end
+  local dy = button("bag", nil, 90, 756, 540, 116) and 4 or 0
+  box(90, 758 + dy, 540, 108, LINE, 12)
+  lg.setColor(1, 1, 1); Art.center(Art.get("icons/charm"), 136, 812 + dy, 50)
+  text("부적", 176, 794 + dy, 100, "left", 36, CREAM)
+  local n = 0
+  for i = 1, 5 do if g.equip[i] == 1 and n < 4 then charm(320 + n * 76, 812 + dy, 1, i, true); n = n + 1 end end
+  for j = n, 3 do
+    color(INK, j < R.slots(g) and .7 or .3); lg.rectangle("fill", 296 + j * 76, 778 + dy, 48, 68, 5)
+    if j >= R.slots(g) then lock(320 + j * 76, 808 + dy, .35) end
+  end
+  dy = button("profile", nil, 230, 900, 260, 80) and 4 or 0
+  box(230, 904 + dy, 260, 72, GOLD); text("닫기", 230, 920 + dy, 260, "center", 36, INK)
 end
 local function restartMenu()
   veil()
@@ -1083,22 +1130,24 @@ end
 
 -- 연습 모드 단추: ◀ 동물 ▶ · 새끼·성체·왕·영수
 local function practicePanel(g)
-  local y, t = 104, R.tier(g.level)
+  local y, t = 300, R.tier(g.level)          -- 왼쪽 위 메뉴·신수 체력 막대 아래
+  lg.push(); lg.translate(16, 0)
   panel(96, y - 6, 460, 76, .85)
   for k = -1, 1, 2 do
     local x = k < 0 and 102 or 252
-    button("pAnimal", k, x, y, 56, 64); box(x, y, 56, 64, CREAM, 10)
+    button("pAnimal", k, x + 16, y, 56, 64); box(x, y, 56, 64, CREAM, 10)
     text(k < 0 and "◀" or "▶", x, y + 14, 56, "center", 36, INK)
   end
   text(G.animalNames[g.animal + 1], 158, y + 14, 94, "center", 36, CREAM)
   for k = 1, 4 do
     local x = 314 + (k - 1) * 60
-    button("pTier", k, x, y, 56, 64); box(x, y, 56, 64, k == t and GOLD or DIM, 10)
+    button("pTier", k, x + 16, y, 56, 64); box(x, y, 56, 64, k == t and GOLD or DIM, 10)
     text(R.TIER_NAMES[k], x - 10, y + 20, 76, "center", 24, INK)
   end
+  lg.pop()
 end
 
-function V.blocked(g) return V.bag or V.panel or V.team or V.restart or V.portal or V.map or V.offline ~= nil or g.pending > 0 end
+function V.blocked(g) return V.settings or V.profile or V.bag or V.panel or V.team or V.restart or V.portal or V.map or V.offline ~= nil or g.pending > 0 end
 function V.draw(g)
   count = 0
   world(g)
@@ -1121,10 +1170,10 @@ function V.draw(g)
   end
   if V.flash > 0 then lg.setColor(1, 1, .9, V.flash * .8); lg.rectangle("fill", 0, 0, W, H) end
   if V.offline then offline() elseif g.pending > 0 then fortune(g) elseif V.bag then bag(g)
+  elseif V.restart then restartMenu() elseif V.settings then settingsMenu() elseif V.profile then profile(g)
   elseif V.portal then portalMenu(g) elseif V.map then bigMap(g)
   elseif V.panel then veil(); button("pillars", nil, 0, 0, W, PANEL_TOP); pillars(g)
-  elseif V.team then teamPanel(g)
-  elseif V.restart then restartMenu() end
+  elseif V.team then teamPanel(g) end
   if V.noticeTime > 0 then outlined(V.notice, 0, 300, W, "center", 48, GOLD, min(1, V.noticeTime * 2)) end
 end
 
@@ -1138,7 +1187,7 @@ function V.load()
     for k = 1, 4 do Art.get(PROPS[i][k]) end
     for k = 1, 6 do Art.get(DETAILS[i][k]) end
   end
-  for k = 1, #MENU do Art.get(MENU[k][2]) end
+  for k = 1, #MENU do if MENU[k][2] then Art.get(MENU[k][2]) end end
   Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
 end
 

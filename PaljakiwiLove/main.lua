@@ -103,6 +103,7 @@ local function shots()
   visit("metal", 26, 4, 11050, -350, .45)
   visit("water", 34, 5, M.BOSS, 170, .2)
   V.infoOpen = true; shoot("info"); V.infoOpen = false
+  V.settings = true; shoot("settings"); V.settings = false; V.profile = true; shoot("profile"); V.profile = false
   V.bag = true; shoot("bag"); V.bag = false
   V.map = true; shoot("map"); V.map = false
   game.x, game.y = M.safe[5][1].padX, M.safe[5][1].padY; run(.1); V.noticeTime = 0; shoot("portal"); V.portal = false
@@ -195,6 +196,9 @@ local function act(id, arg)
   elseif id == "pillars" then V.panel = not V.panel
   elseif id == "reroll" then ok = R.reroll(game, arg); save()
   elseif id == "flip" then ok = R.flip(game, arg); save()
+  elseif id == "settings" then V.settings = not V.settings
+  elseif id == "profile" then V.profile = not V.profile
+  elseif id == "mail" or id == "vip" or id == "shop" then V.say("준비 중")
   elseif id == "info" then V.infoOpen = not V.infoOpen
   elseif id == "book" then V.team, V.slot = true, R.teamOpen(game) >= 2 and 2 or 1
   elseif id == "bag" then V.bag = not V.bag
@@ -216,6 +220,7 @@ local function act(id, arg)
     if old then love.filesystem.write("field-before-restart.txt", old) end
     love.filesystem.remove(SAVE_FILE); love.filesystem.remove(SAVE_FILE .. ".bak")
     game = nil
+    V.settings, V.profile, V.infoOpen = false, false, false
     V.restart, V.team, V.panel, V.bag, V.map, V.portal, V.offline, V.stick = false, false, false, false, false, false, nil, nil
   elseif id == "close" then V.offline = nil
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
