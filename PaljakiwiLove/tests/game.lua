@@ -11,6 +11,10 @@ end
 local function clear(g) for i = #g.events, 1, -1 do g.events[i] = nil end end
 
 return function(check)
+  for _, file in ipairs({ "main.lua", "conf.lua", "src/view/view.lua", "src/view/art.lua", "src/view/sfx.lua" }) do   -- 화면 파일 문법(지역 변수 200개 제한 포함)
+    local ok, why = love.filesystem.load(file)
+    check(file .. " 문법 " .. (why or ""), ok ~= nil, true)
+  end
   check("목극토", R.beats(0, 2), true); check("토극수", R.beats(2, 4), true)
   check("수극화", R.beats(4, 1), true); check("화극금", R.beats(1, 3), true); check("금극목", R.beats(3, 0), true)
   check("동물 2레벨 새끼", R.tier(2), 1); check("동물 3레벨 성체", R.tier(3), 2); check("동물 5레벨 왕", R.tier(5), 3); check("동물 8레벨 영수", R.tier(8), 4)

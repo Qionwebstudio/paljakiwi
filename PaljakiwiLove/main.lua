@@ -177,6 +177,11 @@ end
 
 function love.load(args)
   local mode
+  for _, v in ipairs(args) do
+    if v == "--test" or v == "--shot" then       -- 확인용 실행: 오류 화면에서 기다리지 않고 내용을 찍고 끝낸다
+      love.errorhandler = function(m) print(debug.traceback("오류: " .. tostring(m), 2)); return function() return 1 end end
+    end
+  end
   for _, a in ipairs(args) do
     if a == "--test" then love.event.quit(require("tests.run")() > 0 and 1 or 0); return end
     if a == "--shot" then mode = "shot" end

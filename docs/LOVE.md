@@ -42,3 +42,6 @@
 4. `app/build.gradle`(또는 `gradle.properties`)에서 앱 ID(`app.paljakiwi` 등)·버전·이름, `app/src/main/res/`에서 아이콘을 바꾼다. 세로 고정은 `AndroidManifest.xml`의 `screenOrientation`.
 5. 시험 APK: `gradlew assembleEmbedNoRecordDebug` / Play 올리기(AAB): `gradlew bundleEmbedNoRecordRelease` + 서명 키(키 파일은 git에 올리지 않는다).
 6. Play는 매년 최신 target API를 요구한다. 빌드 전에 love-android 최신 안내를 확인한다.
+
+## 지역 변수 200개 제한
+- LuaJIT은 파일 하나(함수 하나)에 `local`을 200개까지만 둔다. `view.lua`가 거의 찼으므로 새 도우미는 `do ... end`로 묶고 밖에서 쓰는 함수만 `local`로 꺼낸다. `--test`가 화면 파일 문법도 확인하고, `--test`·`--shot`은 오류가 나면 내용을 찍고 바로 끝난다.

@@ -184,11 +184,14 @@ local function hpBar(x, y, w, h, ratio, c, s)
 end
 local function coin(x, y, r) lg.setColor(1, 1, 1); lg.circle("fill", x, y, r + 4); color(GOLD); lg.circle("fill", x, y, r); color(INK, .5); lg.setLineWidth(2); lg.circle("line", x, y, r * .55) end
 -- 다이아: 명식을 다시 뽑고 뒤집는 데 쓴다(규칙 이름은 luck)
+local diamond                                    -- 묶음(지역 변수 200개 제한)
+do
 local GEM = { "...kkkkkkk...", "..kwwcwccbk..", ".kwwcwwccbbk.", "kwwccwwcccbbk", "kkkkkkkkkkkkk", "kcccbccbbbddk", ".kccbccbbddk.", "..kccccbbdk..", "...kccbbdk...", "....kcbdk....", ".....kdk.....", "......k......" }
 local gem
-local function diamond(x, y)
+function diamond(x, y)
   gem = gem or Art.glyph(GEM, { k = INK, w = { .94, 1, 1 }, c = { .55, .88, .98 }, b = { .3, .66, .94 }, d = { .18, .44, .78 } })
   Art.icon(gem, x, y, 42)
+end
 end
 -- 호리병: 찬 만큼 금빛
 local function gourd(x, y, s, fill)
@@ -993,8 +996,47 @@ end
 local function spot(x, y, r, c)                   -- 지도 표시: 먹 테두리 + 색 + 왼쪽 위 빛
   color(INK); lg.circle("fill", x, y, r + 3); color(c); lg.circle("fill", x, y, r); lg.setColor(1, 1, 1, .45); lg.circle("fill", x - r * .3, y - r * .35, r * .35)
 end
+-- 지도의 상대: 살아 있는 동물은 빨간 점, 혼자 다니는 센 요괴는 보랏빛 점(우두머리 금빛·신수 큰 빨강은 islandMap에서).
+-- 가까이 본 지도(near)는 한 마리씩 지금 자리에, 섬 전체 지도는 무리마다 점 하나. 상자 밖은 그리지 않는다
+local GHOST = { .8, .5, 1 }
+local function dot(x, y, r, c)
+  x, y = floor(x + .5), floor(y + .5)
+  color(INK); rawRect("fill", x - r - 2, y - r - 2, 2 * r + 4, 2 * r + 4); color(c); rawRect("fill", x - r, y - r, 2 * r, 2 * r)
+end
+local mobs                                    -- 묶음(지역 변수 200개 제한)
+do
+local lones, lonesOf = {}, nil
+function mobs(g, i, near, fx, fy, cx, cy, k, bx, by, bw, bh)
+  if lonesOf ~= g.enemies then                    -- 상대를 새로 놓았을 때만 요괴를 다시 고른다
+    lonesOf, lones = g.enemies, {}
+    for n = 1, #g.enemies do if g.enemies[n].kind == "lone" then lones[#lones + 1] = g.enemies[n] end end
+  end
+  for n = 1, #g.packs do
+    local p = g.packs[n]
+    if p.dir == i and p.dead <= 0 then
+      local x, y = cx + (p.hx - fx) * k, cy + (p.hy - fy) * k
+      if x > bx - 30 and y > by - 30 and x < bx + bw + 30 and y < by + bh + 30 then
+        for m = 1, #p.members do
+          local e = p.members[m]
+          if e.dead <= 0 then
+            if not near then dot(x, y, 3, RED); break end
+            dot(cx + (e.x - fx) * k, cy + (e.y - fy) * k, 2, RED)
+          end
+        end
+      end
+    end
+  end
+  for n = 1, #lones do
+    local e = lones[n]
+    if e.dir == i and e.dead <= 0 then
+      local x, y = cx + (e.x - fx) * k, cy + (e.y - fy) * k
+      if x > bx - 10 and y > by - 10 and x < bx + bw + 10 and y < by + bh + 10 then dot(x, y, 4, GHOST) end
+    end
+  end
+end
+end
 -- 섬 i를 중심으로 한 지도. (fx, fy)(섬 좌표)를 화면 (cx, cy)에 두고 k배로 줄인다. 상자 밖은 자르고, 바다 건너 이웃 섬도 제자리에 보인다
-local function islandMap(g, i, fx, fy, cx, cy, k, bx, by, bw, bh)
+local function islandMap(g, i, fx, fy, cx, cy, k, bx, by, bw, bh, near)
   local sx, sy, sw, sh = lg.getScissor()
   local ax, ay = lg.transformPoint(bx, by); local ex, ey = lg.transformPoint(bx + bw, by + bh)
   lg.intersectScissor(ax, ay, max(0, ex - ax), max(0, ey - ay))
@@ -1014,6 +1056,7 @@ local function islandMap(g, i, fx, fy, cx, cy, k, bx, by, bw, bh)
   end
   mapLand(i, k, true)
   lg.pop()
+  mobs(g, i, near, fx, fy, cx, cy, k, bx, by, bw, bh)
   local function at(x, y) return cx + (x - fx) * k, cy + (y - fy) * k end
   for n = 1, 2 do                                 -- 건너가기 포탈: 바닷길 점선과 가는 섬 빛깔
     local s = M.gates[i][n]
@@ -1050,17 +1093,19 @@ local function minimap(g)
   local x, y = W - MAP - 8, 104
   button("map", nil, x, y, MAP, MAP)
   lg.setColor(0, 0, 0, .35); lg.rectangle("fill", x + 4, y + 6, MAP, MAP)
-  islandMap(g, g.island, g.x, g.y, x + MAP / 2, y + MAP / 2, MAP / 5000, x, y, MAP, MAP)
+  islandMap(g, g.island, g.x, g.y, x + MAP / 2, y + MAP / 2, MAP / 5000, x, y, MAP, MAP, true)
   frame(x, y, MAP, MAP)
 end
 
 -- 왼쪽 위: 내 동물 얼굴 + 레벨 띠 + 경험치 막대(%). 오른쪽 위: 돈·다이아·호리병을 칸마다 따로
+local header                                    -- 묶음(지역 변수 200개 제한)
+do
 local function percent(v) return ("%d.%02d%%"):format(floor(v / 100), v % 100) end
 local function pouchText(v) return V.number(floor(v / 1e6)) .. "/" .. V.number(v % 1e6) end
 local function pill(x, y, w)
   lg.setColor(.05, .05, .1, .72); prect(x, y, w, 36, 8); color(EDGE, .8); pframe(x, y, w, 36, 8, 2)
 end
-local function header(g)
+function header(g)
   local t = R.heroTier(g)
   -- 레벨 띠와 경험치
   color(INK, .85); prect(60, 12, 262, 88, 10); color(EDGE); pframe(60, 12, 262, 88, 10, 2)
@@ -1093,6 +1138,7 @@ local function header(g)
     box(242, 278, 120, 44, INK, 9); box(245, 281, 114, 38, ELEMENT[b.element + 1], 8)
     text(memo("bossGain", b, function(o) return G.elementHanja[o.element + 1] .. " " .. o.gain end), 242, 282, 120, "center", 36, INK)
   end
+end
 end
 
 -- 오행이 올려 주는 능력(십이지 창 능력치 판에 쓴다. 왼쪽 정보판은 없앴다, 2026-12-28)
@@ -1249,6 +1295,8 @@ local function teamBar(g, picked)       -- picked: 십이지 창에서 고른 �
   if bx > 24 then outlined(memo("synAll", s.all, times), bx, y - 56, 110, "left", 24, s.all >= 1 and GOLD or RED) end
 end
 -- ── 십이지 창: 위 능력치(오행) · 가운데 동물 12칸 · 명식판 돌리기 · 아래는 들판과 같은 자리의 동물 칸 ──
+local teamPanel                                    -- 파일 하나의 지역 변수는 200개까지라 묶어 둔다
+do
 local EDGES = { k = INK, w = { .95, .96, 1 }, s = { .68, .72, .82 }, b = { .6, .38, .22 }, y = GOLD, r = RED, p = { 1, .68, .62 }, g = ELEMENT[1], h = { .72, .93, .72 } }
 local STAT = {                                   -- {그림, 이름, 값, 표기}
   { { "..........kkk", ".........kwwk", "........kwwsk", ".......kwwsk.", "......kwwsk..", ".....kwwsk...", ".kk.kwwsk....", ".kykwwsk.....", "..kyysk......", "..kyyk.......", ".kbkkyk......", "kbk..kk......", "kk..........." }, "공격", ABILITY[2] },
@@ -1318,7 +1366,7 @@ local function card(g, a, x, y)
     outlined(memo(CARD_KEYS[i][2], n * 1000 + need, function(v) return floor(v / 1000) .. "/" .. v % 1000 end), x, y + 148, CELL_W, "center", 24, CREAM)
   end
 end
-local function teamPanel(g)
+function teamPanel(g)
   veil()
   local x, y, w, h = 8, 60, 704, 944
   button("panel", nil, x, y, w, h)
@@ -1377,6 +1425,7 @@ local function teamPanel(g)
     dy = button("unslot", nil, 250, 1222, 220, 58) and 2 or 0
     box(250, 1226 + dy, 220, 48, CARD); text("빼기", 250, 1230 + dy, 220, "center", 36, CREAM)
   end
+end
 end
 
 -- ── 메뉴: 배경 없이 그림만, 아래에 검은 테두리 흰 글자. 왼쪽 위(설정·우편·프로필·VIP)와 오른쪽 세로(상점·명식·십이지) ──
@@ -1490,6 +1539,8 @@ local function bigMap(g)
   outlined(M.REGIONS[i].name, 0, 130, W, "center", 48, GOLD)
   islandMap(g, i, M.center[i].x, M.center[i].y, 360, 600, 318 / M.extent[i], 20, 220, 680, 760)
   frame(20, 220, 680, 760)
+  dot(120, 1004, 3, RED); text("동물", 136, 992, 70, "left", 24); dot(250, 1004, 4, GHOST); text("요괴", 266, 992, 70, "left", 24)
+  spot(382, 1004, 6, GOLD); text("우두머리", 400, 992, 110, "left", 24); spot(546, 1004, 9, RED); text("신수", 566, 992, 70, "left", 24)
   pushButton("world", nil, 60, 1030, 280, 84, LINE, "월드맵"); pushButton("map", nil, 380, 1030, 280, 84, GOLD, "닫기")
 end
 -- 월드맵: 오각형을 이룬 다섯 섬. 섬을 누르면 그 섬 지도
