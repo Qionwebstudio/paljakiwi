@@ -986,6 +986,23 @@ function V.drawBirth(keep)
   box(190, 1144 + (held and 4 or 0), 340, 88, GOLD, 16); text("시작", 190, 1158 + (held and 4 or 0), 340, "center", 48, INK)
 end
 
+-- 연습 모드 단추: ◀ 동물 ▶ · 새끼·성체·왕·영수
+local function practicePanel(g)
+  local y, t = 104, R.tier(g.level)
+  box(96, y - 6, 460, 76, INK, 12, .85)
+  for k = -1, 1, 2 do
+    local x = k < 0 and 102 or 252
+    button("pAnimal", k, x, y, 56, 64); box(x, y, 56, 64, CREAM, 10)
+    text(k < 0 and "◀" or "▶", x, y + 14, 56, "center", 36, INK)
+  end
+  text(G.animalNames[g.animal + 1], 158, y + 14, 94, "center", 36, CREAM)
+  for k = 1, 4 do
+    local x = 314 + (k - 1) * 60
+    button("pTier", k, x, y, 56, 64); box(x, y, 56, 64, k == t and GOLD or DIM, 10)
+    text(R.TIER_NAMES[k], x - 10, y + 20, 76, "center", 24, INK)
+  end
+end
+
 function V.blocked(g) return V.bag or V.panel or V.team or V.restart or V.portal or V.map or V.offline ~= nil or g.pending > 0 end
 function V.draw(g)
   count = 0
@@ -998,6 +1015,7 @@ function V.draw(g)
   guideTo(g, s.x, s.y, "home")
   if g.spill > 0 and g.spillAt == g.island then guideTo(g, g.spillX, g.spillY, "spill") end
   header(g); info(g); charmButton(g); pillarButton(g); restartButton(); teamBar(g)
+  if V.practice and not V.team then practicePanel(g) end
   local st = V.stick
   if st then
     lg.setLineWidth(5); color(CREAM, .35); lg.circle("line", st.x, st.y, 92); color(CREAM, .5); lg.circle("fill", st.x + st.mx * 92, st.y + st.my * 92, 38)

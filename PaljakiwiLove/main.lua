@@ -121,6 +121,7 @@ local function shots()
     game.island = 5; game.x, game.y = M.world(5, 3000, M.road(5, 3000) + 700); game.hp, game.scan = game.stats.hp, 0
     run(.6); V.flash, V.noticeTime = 0, 0; shoot("pig-" .. lv)
   end
+  V.practice = true; shoot("practice"); V.practice = false
   -- 걷기 프레임 확인: 돼지·쥐 새끼·성체·왕의 서기·앞·뒤를 4배로
   local Art = require("src.view.art")
   love.graphics.setCanvas({ canvas, stencil = true }); love.graphics.clear(.31, .47, .35, 1)
@@ -141,11 +142,28 @@ local function shots()
   canvas:newImageData():encode("png", "shot-walk.png")
 end
 
+local G = require("src.saju.ganji")
+-- ── 연습 모드(--practice): 저장하지 않고, 동물·단계를 바로 바꿔 그림·움직임을 본다 ──
+local function practiceSet(animal, tier)
+  game.alv[animal + 1] = math.max(1, game.alv[animal + 1])
+  R.place(game, 1, animal)
+  game.level, game.exp = R.EVOLVE[tier], 0
+  R.refresh(game); game.hp = game.stats.hp
+  V.say(G.animalNames[animal + 1] .. " " .. R.TIER_NAMES[tier])
+end
+local function practice()
+  readOnly, V.practice = true, true
+  game = R.new(11, draw)
+  for i = 1, 5 do game.absorb[i] = 400 end         -- 넉넉한 힘: 어디든 다니며 볼 수 있게
+  practiceSet(11, 1)
+end
+
 function love.load(args)
   local mode
   for _, a in ipairs(args) do
     if a == "--test" then love.event.quit(require("tests.run")() > 0 and 1 or 0); return end
     if a == "--shot" then mode = "shot" end
+    if a == "--practice" then mode = "practice" end
   end
   love.graphics.setDefaultFilter("nearest", "nearest")
   R, M, Save = require("src.game.rules"), require("src.game.map"), require("src.game.save")
@@ -154,6 +172,7 @@ function love.load(args)
   fit()
   if mode == "shot" then readOnly = true; shots(); love.event.quit(); return end
   Sfx.load()
+  if mode == "practice" then practice(); return end
   loadSave()
 end
 
@@ -194,6 +213,8 @@ local function act(id, arg)
     V.restart, V.team, V.panel, V.bag, V.map, V.portal, V.offline, V.stick = false, false, false, false, false, false, nil, nil
   elseif id == "close" then V.offline = nil
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
+  elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, R.tier(game.level))
+  elseif id == "pTier" then practiceSet(game.animal, arg)
   else return end
   if ok then Sfx.play("tap") end
 end
@@ -215,6 +236,7 @@ function love.update(dt)
       carry = carry + dt
       while carry >= STEP do carry = carry - STEP; R.step(game, STEP, mx, my) end
     end
+    if V.practice then game.hp = game.stats.hp end  -- 연습: 쓰러지지 않는다
     V.consume(game, Sfx.play)
     saveTimer = saveTimer + dt
     if saveTimer >= 10 then saveTimer = 0; save() end
@@ -257,7 +279,13 @@ function love.mousemoved(x, y)
 end
 local function release() V.held, V.heldArg, V.stick = nil, nil, nil end
 function love.mousereleased() if V then release() end end
-function love.keypressed(key) if key == "escape" then love.event.quit() end end
+function love.keypressed(key)
+  if key == "escape" then love.event.quit() end
+  if V and V.practice and game then                -- 연습: Q·E 동물, 1~4 단계
+    if key == "q" then act("pAnimal", -1) elseif key == "e" then act("pAnimal", 1)
+    elseif key == "1" or key == "2" or key == "3" or key == "4" then act("pTier", tonumber(key)) end
+  end
+end
 function love.resize() fit() end
 
 -- 앱을 내리면 바로 저장하고, 모바일에서 돌아오면 비운 시간만큼 보상한다
