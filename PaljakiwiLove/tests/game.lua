@@ -98,7 +98,7 @@ return function(check)
   check("마을 가까이에는 상대 없음", calm, true)
   -- 오행 흡수: 표시된 만큼, 맡은 능력만 오른다
   local w = R.new(0, rng(11))
-  local names, right = { "hp", "atk", "regenSpeed", "critDamage", "spell" }, true
+  local names, right = { "hp", "atk", "regenSpeed", "bossDamage", "spell" }, true
   for i = 1, 5 do
     local before = {}
     for k, name in ipairs(names) do before[k] = w.stats[name] end
@@ -211,7 +211,7 @@ return function(check)
       log[#log + 1] = ("%d분 Lv%d 돌림%d 동료%d"):format(tick / 1800, s.level, s.spins, pals)
     end
   end
-  print("모의 흡수 목화토금수: " .. table.concat(s.absorb, " ") .. (" / 공격 %.0f 체력 %.0f 받는 피해 %.0f%% 치명 %.1f배 속도 %.2f배"):format(s.stats.atk, s.stats.hp, s.stats.guard * 100, s.stats.critDamage, s.stats.haste))
+  print("모의 흡수 목화토금수: " .. table.concat(s.absorb, " ") .. (" / 공격 %.0f 체력 %.0f 받는 피해 %.0f%% 보스 %.1f배 속도 %.2f배"):format(s.stats.atk, s.stats.hp, s.stats.guard * 100, s.stats.bossDamage, s.stats.haste))
   print("모의 사냥: " .. table.concat(log, " / ") .. (" / 쓰러짐 %d번, %d번째 운"):format(falls, s.era))
   check("1시간 안에 신수", bosses > 0, true)
   check("체력 정상", s.hp == s.hp and s.hp <= s.stats.hp, true)

@@ -95,7 +95,7 @@ function R.refresh(g)
   local L, f, s = hb.letters, g.fortunes, g.stats
   local A = g.absorb
   local grow = 1.088 ^ (g.level - 1) * R.TIER_MULT[R.tier(g.level)] * hb.all * R.animalMult(g.alv[g.animal + 1])
-  -- 흡수한 오행(사용자 결정 2026-12-28): 목 최대 체력, 화 공격력, 토 체력회복 속도, 금 치명타피해, 수 주문력. 명식 글자도 같은 능력을 돕는다
+  -- 흡수한 오행(사용자 결정 2026-12-28): 목 최대 체력, 화 공격력, 토 체력회복 속도, 금 보스 추가 피해, 수 주문력. 명식 글자도 같은 능력을 돕는다
   -- 공격력 = 물기(나·동료), 주문력 = 부적
   s.atk = 7 * grow * (1 + .003 * A[2]) * (1 + .06 * L[2]) * (1 + .2 * f[1])
   s.spell = 7 * grow * (1 + .003 * A[5]) * (1 + .06 * L[5])
@@ -106,7 +106,8 @@ function R.refresh(g)
   s.regenSpeed = (1 + 1.5 * A[3] / (A[3] + 600)) * (1 + .1 * L[3])   -- 회복 배율(토)
   s.guard = 1                                                   -- 받는 피해 배율(방어는 없앴다)
   s.crit = .15
-  s.critDamage = 2 + .003 * A[4] + .12 * L[4]
+  s.critDamage = 2                                              -- 치명타 피해(고정)
+  s.bossDamage = (1 + .003 * A[4]) * (1 + .06 * L[4])          -- 금: 신수·우두머리에게 주는 피해 배율(대인은 상대가 생기면 같이 쓴다)
   s.haste = 1                                                   -- 공격속도(수에서 뺐다. 지금은 고정)
   s.gold, s.exp = 1 + .25 * f[3], 1 + .25 * f[4]
   g.bonus = hb
@@ -312,7 +313,7 @@ end
 local function strike(g, e, mult, element, spell)   -- spell: 부적이면 주문력, 아니면 공격력
   if e.dead > 0 then return end
   local crit = g.draw(1000) < g.stats.crit * 1000
-  local damage = (spell and g.stats.spell or g.stats.atk) * mult * R.elementRate(element, e.element) * (crit and g.stats.critDamage or 1)
+  local damage = (spell and g.stats.spell or g.stats.atk) * mult * R.elementRate(element, e.element) * (crit and g.stats.critDamage or 1) * (e.kind == "wild" and 1 or g.stats.bossDamage)
   e.hp, e.angry = e.hp - damage, 4
   emit(g, "hit", e.x, e.y - e.size * .8, damage, crit)
   if e.hp <= 0 then eat(g, e) end
