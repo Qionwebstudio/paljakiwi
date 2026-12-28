@@ -16,4 +16,10 @@ function love.conf(t)
   t.modules.joystick = false
   t.modules.physics = false
   t.modules.video = false
+
+  -- 확인용 실행은 창을 보이지 않는다: 시험은 창 없이, 스크린샷은 화면 밖에서
+  for _, a in ipairs(arg or {}) do
+    if a == "--test" then t.modules.window, t.modules.graphics, t.modules.audio = false, false, false end
+    if a == "--shot" then t.window.x, t.window.y, t.window.borderless = -5000, -5000, true end
+  end
 end

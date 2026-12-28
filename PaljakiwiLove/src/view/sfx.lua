@@ -28,6 +28,7 @@ function Sfx.load()
   sources.tap = make(.06, function(t, p) return sine(700, t) * (1 - p) ^ 2 end, .2)
   sources.level = make(.5, notes({ 392, 494, 587 }, .1), .28)
   sources.evolve = make(1.1, notes({ 294, 370, 440, 587, 740 }, .14), .35)
+  sources.bank = make(.45, notes({ 784, 988, 1175 }, .07), .2)
   sources.down = make(.6, notes({ 294, 247, 196 }, .16), .3)
 end
 

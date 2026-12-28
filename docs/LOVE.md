@@ -10,13 +10,13 @@
 |---|---|---|
 | 게임 실행 | `게임 실행` | `powershell -ExecutionPolicy Bypass -File tools/love/run.ps1` |
 | 규칙 시험 | `시험` | `… run.ps1 --test` (실패 있으면 종료 코드 1) |
-| 스크린샷 | — | `… run.ps1 --shot` → `%APPDATA%\LOVE\paljakiwi\shot-<장면>.png` 8장(저장 파일은 안 건드림) |
+| 스크린샷 | — | `… run.ps1 --shot` → `%APPDATA%\LOVE\paljakiwi\shot-<장면>.png` 9장(저장 파일은 안 건드림) |
 | .love 묶기 | `.love 묶기` | `… tools/love/pack.ps1` → `build/paljakiwi.love` |
 
 - 탐색기에서 `PaljakiwiLove` 폴더를 `love.exe` 위로 끌어다 놓아도 실행된다.
 - 저장 파일 위치: `%APPDATA%\LOVE\paljakiwi\` (`conf.lua`의 `t.identity`).
 - 화면은 게임 좌표 720×1280(세로, 임시)으로 그리고 창 크기에 맞춰 늘린다(`main.lua`의 `fit`).
-- 처음부터 다시: 저장 폴더의 `save.txt`와 `save.txt.bak`을 지운다.
+- 처음부터 다시: 저장 폴더의 `field.txt`와 `field.txt.bak`을 지운다.
 
 ## 그림: GPT → Pixel Snapper → 게임
 1. **GPT(Codex)로 생성**: 요청에 "pixel art sprite, 64x64 grid, transparent background, limited palette, no anti-aliasing, side view facing left"처럼 격자 크기·투명 배경·방향을 적는다. 원본은 `ArtConcepts/<날짜>_<작업명>/`에 둔다.
