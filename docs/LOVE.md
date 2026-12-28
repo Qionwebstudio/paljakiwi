@@ -10,7 +10,7 @@
 |---|---|---|
 | 게임 실행 | `게임 실행` | `powershell -ExecutionPolicy Bypass -File tools/love/run.ps1` |
 | 규칙 시험 | `시험` | `… run.ps1 --test` (실패 있으면 종료 코드 1) |
-| 스크린샷 | — | `… run.ps1 --shot` → `%APPDATA%\LOVE\paljakiwi\shot-<장면>.png` 9장(저장 파일은 안 건드림) |
+| 스크린샷 | — | `… run.ps1 --shot` → `%APPDATA%\LOVE\paljakiwi\shot-<장면>.png` 13장(저장 파일은 안 건드림) |
 | .love 묶기 | `.love 묶기` | `… tools/love/pack.ps1` → `build/paljakiwi.love` |
 
 - 탐색기에서 `PaljakiwiLove` 폴더를 `love.exe` 위로 끌어다 놓아도 실행된다.

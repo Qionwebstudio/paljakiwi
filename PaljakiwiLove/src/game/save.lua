@@ -1,10 +1,11 @@
 -- 저장 글 만들기·읽기. 순수 Lua. 한 줄에 "이름=값"이라 항목이 늘어도 이전 저장을 이어 쓸 수 있다(없는 항목은 기본값).
+local G = require("src.saju.ganji")
 local Save = {}
-Save.VERSION = 1
+Save.VERSION = 2
 
-local numbers = { "animal", "level", "exp", "gold", "pouch", "luck", "era", "pending", "x", "y", "spill", "spillX", "spillY" }
-local defaults = { level = 1, era = 1 }
-local lists = { pillars = { 4, 0 }, hand = { 4, -1 }, charms = { 5, 0 }, equip = { 5, 0 }, beaten = { 4, 0 }, eaten = { 12, 0 }, fortunes = { 6, 0 } }
+local numbers = { "animal", "level", "exp", "gold", "pouch", "luck", "era", "pending", "x", "y", "spill", "spillX", "spillY", "restX", "restY", "home", "island", "restAt", "spillAt", "born" }
+local defaults = { level = 1, era = 1, restY = 90 }
+local lists = { pillars = { 4, 0 }, hand = { 4, -1 }, absorb = { 5, 0 }, charms = { 5, 0 }, equip = { 5, 0 }, beaten = { 5, 0 }, natal = { 4, -1 }, eaten = { 12, 0 }, fortunes = { 6, 0 } }
 
 function Save.encode(g, now)
   local out = { "version=" .. Save.VERSION, "time=" .. ("%d"):format(now) }
@@ -26,6 +27,16 @@ function Save.decode(text)
     for v in (raw[k] or ""):gmatch("[^,]+") do list[#list + 1] = tonumber(v) end
     for i = 1, rule[1] do list[i] = list[i] or rule[2] end
     g[k] = list
+  end
+  if tonumber(raw.version) < 2 then       -- 1판(작은 들판) → 2판(오행 섬): 마을에서 시작하고 든 정기는 담아 준다
+    local b = g.beaten
+    for i = 1, 12 do local e = G.branchElements[i] + 1; g.absorb[e] = g.absorb[e] + g.eaten[i] * 2 end   -- 그동안 먹은 만큼 오행을 채워 준다
+    g.beaten = { b[1], b[2], 0, b[3], b[4] }            -- 동·남·서·북 → 목·화·토·금·수
+    g.gold, g.pouch, g.spill = g.gold + g.pouch + g.spill, 0, 0
+    g.x, g.y, g.restX, g.restY = 0, 90, 0, 90
+  end
+  for _, k in ipairs({ "home", "island", "restAt", "spillAt" }) do
+    if g[k] < 1 or g[k] > 5 then g[k] = k == "home" and G.branchElement(g.animal) + 1 or g.home end
   end
   return g, tonumber(raw.time) or 0
 end

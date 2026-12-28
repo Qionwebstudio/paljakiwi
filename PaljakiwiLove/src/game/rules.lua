@@ -1,20 +1,18 @@
--- 들판 사냥 규칙(시제품 2). 순수 Lua(love.* 미참조). 화면은 step()이 남긴 events를 읽어 연출만 한다.
--- 고리: 들판으로 나가 사냥 → 먹고 자람 + 호리병에 정기 → 마당으로 돌아와 담기 → 네 기둥 세우기 → 더 멀리.
--- 전통에서 온 것: 오방(동 목·남 화·서 금·북 수·가운데 토), 방위별 지지(방합), 사신수·황룡, 상극·삼합·충·자형.
--- 게임이 정한 것: 수치, 호리병, 기둥 효과, 부적, 공명 보너스, 대운 카드.
+-- 들판 사냥 규칙(시제품 3). 순수 Lua(love.* 미참조). 화면은 step()이 남긴 events를 읽어 연출만 한다.
+-- 고리: 마을에서 길을 따라 사냥터로 → 사냥 → 먹고 자람 + 호리병에 정기 → 가득 차면 저절로 담김 → 네 기둥 → 더 멀리.
+-- 섬 다섯은 마을·쉼터의 포탈로 오간다. 시작 마을은 내 사주의 일간(나를 뜻하는 글자) 오행 섬이다.
+-- 전통에서 온 것: 오행과 지지, 신수, 상극·삼합·충·자형. 게임이 정한 것: 수치, 호리병, 기둥 효과, 부적, 공명, 대운 카드.
 local G = require("src.saju.ganji")
+local M = require("src.game.map")
 local R = {}
 
-R.HOME = 280                -- 마당 반지름(가운데가 0,0)
-R.WORLD = 2420              -- 들판 반지름
-R.RINGS = 6                 -- 멀수록 센 고리 1..6
+R.RINGS = M.RINGS           -- 멀수록 센 고리 1..6
+R.NEAR = 1150               -- 이 안의 상대만 움직인다(넓은 맵에서도 가볍게)
 R.EVOLVE = { 1, 10, 22, 36 }
 R.TIER_MULT = { 1, 1.25, 1.6, 2.1 }
 R.TIER_DIRS = { "cubs", "adults", "kings", "spirits" }
 R.TIER_NAMES = { "새끼", "성체", "왕", "영수" }
--- 방위 1 동, 2 남, 3 서, 4 북 (화면은 아래가 남쪽). 동물은 G.seasons(방합)와 같은 순서
-R.DIR_ELEMENT = { 0, 1, 3, 4 }
-R.PILLARS = { { effect = "체력" }, { effect = "호리병" }, { effect = "공격" }, { effect = "걸음", max = 20 } }
+R.PILLARS = { { effect = "체력" }, { effect = "정기" }, { effect = "공격" }, { effect = "걸음", max = 20 } }
 R.SLOTS = { 0, 4, 12, 24 }  -- 기둥 레벨 합이 이만큼이면 부적 칸이 하나씩 열린다
 R.CAST_TIME, R.CAST_RADIUS = 1, 130
 R.FORTUNES = {
@@ -22,7 +20,7 @@ R.FORTUNES = {
   { name = "큰산 대운", text = "체력 +20%", element = 2 },
   { name = "금맥 대운", text = "정기 +25%", element = 3 },
   { name = "새싹 대운", text = "성장 +25%", element = 0 },
-  { name = "샘물 대운", text = "호리병 +30%", element = 4 },
+  { name = "샘물 대운", text = "회복 +30%", element = 4 },
   { name = "바람 대운", text = "걸음 +6%", element = 0 },
 }
 
@@ -79,28 +77,41 @@ end
 function R.refresh(g)
   local hb = R.handBonus(g.hand)
   local L, f, p, s = hb.letters, g.fortunes, g.pillars, g.stats
-  local grow = 1.1 ^ (g.level - 1) * R.TIER_MULT[R.tier(g.level)] * hb.all
-  s.atk = 7 * grow * (1 + .12 * p[3]) * (1 + .06 * L[2]) * (1 + .2 * f[1])
-  s.hp = 90 * grow * (1 + .12 * p[1]) * (1 + .06 * L[3]) * (1 + .2 * f[2])
-  s.pouch = round(50 * 1.45 ^ p[2] * (1 + .3 * f[5]) * 4 ^ (g.era - 1))
-  s.speed = 255 * (1 + .02 * p[4]) * (1 + .06 * min(f[6], 5))
-  s.regen = .03 * (1 + .15 * L[1])
-  s.crit = .08 + .03 * L[4]
-  s.haste = 1 + .05 * L[5]
-  s.gold, s.exp = 1 + .25 * f[3], 1 + .25 * f[4]
+  local A = g.absorb
+  local grow = 1.088 ^ (g.level - 1) * R.TIER_MULT[R.tier(g.level)] * hb.all
+  -- 흡수한 오행(사용자 결정 2026-12-28): 목 체력회복, 화 공격력, 토 방어력, 금 치명타피해, 수 공격속도. 명식 글자도 같은 능력을 돕는다
+  s.atk = 7 * grow * (1 + .003 * A[2]) * (1 + .12 * p[3]) * (1 + .06 * L[2]) * (1 + .2 * f[1])
+  s.hp = 90 * grow * (1 + .12 * p[1]) * (1 + .2 * f[2])
+  s.pouch = round(40 * 1.1 ^ (g.level - 1) * 4 ^ (g.era - 1))   -- 호리병 크기: 가득 차면 저절로 담긴다
+  s.speed = 280 * (1 + .02 * p[4]) * (1 + .06 * min(f[6], 5))
+  s.regen = min(.075, (.012 + .05 * A[1] / (A[1] + 400)) * (1 + .1 * L[1]) * (1 + .3 * f[5]))   -- 초당 최대 체력 비율. 3초 동안 안 맞으면 4배
+  s.defense = (10 + A[3]) * (1 + .1 * L[3])
+  s.guard = 200 / (200 + s.defense)                             -- 받는 피해 배율
+  s.crit = .15
+  s.critDamage = 2 + .003 * A[4] + .12 * L[4]
+  s.haste = (1 + 1.5 * A[5] / (A[5] + 600)) * (1 + .04 * L[5])
+  s.gold, s.exp = (1 + .12 * p[2]) * (1 + .25 * f[3]), 1 + .25 * f[4]
   g.bonus = hb
   g.hp = min(g.hp or s.hp, s.hp)
 end
 
-function R.new(animal, draw)
+-- 내 사주로 시작할 때의 재료. pillars: 연·월·일·시주(모르면 -1). 동물은 띠, 시작 섬은 일간 오행
+function R.birth(pillars)
+  return { animal = G.branch(pillars[1]), home = G.stemElement(pillars[3]) + 1, natal = { pillars[1], pillars[2], pillars[3], pillars[4] } }
+end
+-- start: R.birth() 결과, 또는 동물 번호만(그 동물 지지의 오행 섬에서 시작)
+function R.new(start, draw)
+  if type(start) == "number" then start = { animal = start, home = G.branchElement(start) + 1 } end
+  local home = start.home
   local g = {
-    animal = animal, level = 1, exp = 0, gold = 0, pouch = 0, luck = 0, era = 1, pending = 0,
-    x = 0, y = 90, spill = 0, spillX = 0, spillY = 0,
+    animal = start.animal, home = home, island = home, restAt = home, spillAt = home,
+    born = start.natal and 1 or 0, natal = start.natal or { -1, -1, -1, -1 }, level = 1, exp = 0, gold = 0, pouch = 0, luck = 0, era = 1, pending = 0,
+    x = 0, y = 90, spill = 0, spillX = 0, spillY = 0, restX = 0, restY = 90,
     pillars = { 0, 0, 0, 0 }, hand = { -1, -1, -1, -1 },
-    charms = { 0, 0, 0, 0, 0 }, equip = { 0, 0, 0, 0, 0 }, beaten = { 0, 0, 0, 0 },
+    absorb = { 0, 0, 0, 0, 0 }, charms = { 0, 0, 0, 0, 0 }, equip = { 0, 0, 0, 0, 0 }, beaten = { 0, 0, 0, 0, 0 },
     eaten = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, fortunes = { 0, 0, 0, 0, 0, 0 },
   }
-  local e = G.branchElement(animal) + 1
+  local e = home
   g.charms[e], g.equip[e] = 1, 1          -- 내 오행 부적 하나로 시작
   return R.start(g, draw)
 end
@@ -119,8 +130,7 @@ end
 
 local function emit(g, kind, x, y, a, b) g.events[#g.events + 1] = { kind = kind, x = x, y = y, a = a, b = b } end
 
-local harden
--- ── 들판 채우기 ──
+-- ── 맵 채우기 ──
 local KIND = {
   wild  = { hp = 1, atk = 1, gold = 1, exp = 1, size = 92 },
   elite = { hp = 5, atk = 1.5, gold = 6, exp = 6, size = 150 },
@@ -130,40 +140,66 @@ function R.enemyStats(ring, kind, era)
   local d, k, e = ring - 1, KIND[kind], era - 1
   return 18 * 2.6 ^ d * k.hp * 14 ^ e, 3.4 * 2.35 ^ d * k.atk * 9 ^ e, 4 * 1.8 ^ d * k.gold * 4 ^ e, 4 * 1.9 ^ d * k.exp * 5 ^ e
 end
-local function place(g, kind, ring, dir, x, y, animal)
+-- 흡수량: 보통은 고리 번호(1~6), 우두머리 5배, 신수 25배
+function R.absorbAmount(ring, kind) return ring * (kind == "boss" and 25 or kind == "elite" and 5 or 1) end
+function R.sight(e) return e.kind == "boss" and 420 or 110 + e.ring * 25 end   -- 가까운 고리일수록 순하다
+local function place(g, kind, ring, dir, d, l, animal)
+  local x, y = M.world(dir, d, l)
   local e = { kind = kind, ring = ring, dir = dir, hx = x, hy = y, animal = animal, size = KIND[kind].size + (kind == "wild" and ring * 5 or 0) }
-  e.element = kind == "boss" and (dir == 5 and 2 or R.DIR_ELEMENT[dir]) or G.branchElement(animal)
+  e.element = dir - 1                      -- 맵의 오행 = 그 맵 동물 지지의 오행
   e.tier = min(4, floor((ring - 1) / 2) + (kind == "elite" and 2 or 1) + (g.era - 1))
-  e.x, e.y, e.face, e.swing, e.slow, e.dead, e.born, e.cast, e.wait = x, y, -1, .5, 0, 0, 1, 0, 3
+  e.x, e.y, e.face, e.swing, e.slow, e.dead, e.born, e.cast, e.wait, e.angry = x, y, -1, .5, 0, 0, 1, 0, 3, 0
   e.maxHp, e.atk, e.gold, e.exp = R.enemyStats(ring, kind, g.era)
   e.hp = e.maxHp
+  e.gain = R.absorbAmount(ring, kind)       -- 먹으면 얻는 오행(e.element)의 양
   g.enemies[#g.enemies + 1] = e
   return e
 end
+-- 신수를 하나 먹을 때마다 남은 신수가 강해진다(한꺼번에 다 잡히지 않게)
+local function harden(g)
+  local n = 0
+  for i = 1, 5 do n = n + g.beaten[i] end
+  local hp, atk = R.enemyStats(R.RINGS, "boss", g.era)
+  for i = 1, 5 do
+    local b = g.bosses[i]
+    b.maxHp, b.atk = hp * 1.35 ^ n, atk * 1.15 ^ n
+    b.hp = b.maxHp
+  end
+end
 function R.populate(g)
-  g.enemies = {}
-  local all = true
-  for dir = 1, 4 do
-    local middle = (dir - 1) * pi / 2
+  g.enemies, g.bosses, g.near, g.scan = {}, {}, {}, 0
+  -- 무리 하나: 네댓 마리. 길 바로 옆에는 두지 않아 길 위는 비교적 안전하다
+  local function pack(dir, ring, d, l)
+    local x, y = M.world(dir, d, l)
+    if M.safeAt(dir, x, y, 420) or math.abs(l) > M.half(dir, d, l < 0 and -1 or 1) - 170 then return end
+    local animals = M.REGIONS[dir].animals
+    for _ = 1, 4 + g.draw(2) do
+      place(g, "wild", ring, dir, d + g.draw(240) - 120, l + g.draw(240) - 120, animals[g.draw(#animals) + 1])
+    end
+  end
+  for dir = 1, 5 do
     for ring = 1, R.RINGS do
-      local r = 210 + ring * 300
-      for _ = 1, 5 + ring do
-        local a = middle + (g.draw(1000) / 1000 - .5) * 1.45
-        local d = r + g.draw(260) - 130
-        place(g, "wild", ring, dir, cos(a) * d, sin(a) * d, G.seasons[dir][g.draw(3) + 1])
+      local from = M.START + (ring - 1) * M.RING
+      for k = 1, 5 do                                       -- 길가 무리: 왼쪽·오른쪽 번갈아
+        local d, way = from + (k - .5) / 5 * M.RING, (k + ring) % 2 == 0 and 1 or -1
+        pack(dir, ring, d, M.road(dir, d) + way * (330 + ring * 25 + g.draw(130)))
       end
-      if ring == 2 or ring == 4 or ring == 6 then
-        local a = middle + (ring == 4 and -.5 or .5)
-        place(g, "elite", ring, dir, cos(a) * r, sin(a) * r, G.seasons[dir][ring / 2])
+      for k = 1, 4 do                                       -- 길에서 먼 무리
+        local way = k % 2 == 0 and 1 or -1
+        pack(dir, ring, from + (k - .5) / 4 * M.RING, way * (900 + g.draw(650)))
+      end
+      if ring % 2 == 0 then
+        local d, l = M.side(dir, ring)
+        local animals = M.REGIONS[dir].animals
+        place(g, "elite", ring, dir, d, l, animals[ring / 2 % #animals + 1])
       end
     end
-    local boss = place(g, "boss", R.RINGS, dir, cos(middle) * 2230, sin(middle) * 2230, 4)
-    if g.beaten[dir] == 1 then boss.dead = math.huge else all = false end
+    local d = M.BOSS
+    local boss = place(g, "boss", R.RINGS, dir, d, M.road(dir, d), 4)
+    if g.beaten[dir] == 1 then boss.dead = math.huge end
+    g.bosses[dir] = boss
   end
-  -- 황룡: 사신수를 모두 이기면 마당 위쪽에 나타난다
-  g.dragon = place(g, "boss", R.RINGS, 5, 0, -640, 4)
   harden(g)
-  g.dragon.dead = all and 0 or math.huge
 end
 
 -- ── 자라기 ──
@@ -199,43 +235,30 @@ function R.toggleCharm(g, element)
   return true
 end
 
--- 사신수를 하나 먹을 때마다 남은 신수가 강해진다(한꺼번에 다 잡히지 않게)
-function harden(g)
-  local n = g.beaten[1] + g.beaten[2] + g.beaten[3] + g.beaten[4]
-  for i = 1, #g.enemies do
-    local e = g.enemies[i]
-    if e.kind == "boss" then
-      local hp, atk = R.enemyStats(R.RINGS, "boss", g.era)
-      local own = e.dir == 5 and 1.25 or 1
-      e.maxHp, e.atk = hp * own * 1.35 ^ n, atk * own * 1.15 ^ n
-      e.hp = e.maxHp
-    end
-  end
-end
-
 local function eat(g, e)
   local gold = e.gold * g.stats.gold
-  local room = max(0, g.stats.pouch - g.pouch)
-  if gold > room then emit(g, "full", g.x, g.y) end
-  g.pouch = g.pouch + min(gold, room)
-  emit(g, "eat", e.x, e.y, e, min(gold, room))
+  g.pouch = g.pouch + gold
+  local a = e.element + 1
+  g.absorb[a] = g.absorb[a] + e.gain
+  R.refresh(g)
+  emit(g, "eat", e.x, e.y, e, gold)
+  if g.pouch >= g.stats.pouch then R.bank(g, 1.1) end        -- 가득 차면 그 자리에서 내 것이 된다(덤 10%)
   local grow = e.exp * g.stats.exp
   if e.kind == "boss" then
     e.dead = math.huge
     g.luck = g.luck + 3
     R.gainCharm(g, e.element, 3)
-    if e.dir == 5 then           -- 황룡을 먹으면 운이 바뀐다: 더 센 들판 + 대운 카드
-      g.era, g.beaten = g.era + 1, { 0, 0, 0, 0 }
+    g.beaten[e.dir] = 1
+    emit(g, "boss", g.x, g.y, e.dir)
+    local n = 0
+    for i = 1, 5 do n = n + g.beaten[i] end
+    if n == 5 then             -- 다섯 신수를 모두 먹으면 운이 바뀐다: 더 센 들판 + 대운 카드
+      g.era, g.beaten = g.era + 1, { 0, 0, 0, 0, 0 }
       g.pending = g.pending + 1
       if g.pending == 1 then R.offerFortune(g) end
       g.reset = true
       emit(g, "era", g.x, g.y, g.era)
-    else
-      g.beaten[e.dir] = 1
-      harden(g)
-      emit(g, "boss", g.x, g.y, e.dir)
-      if g.beaten[1] + g.beaten[2] + g.beaten[3] + g.beaten[4] == 4 then g.dragon.dead = 0; emit(g, "dragon", g.x, g.y) end
-    end
+    else harden(g) end
   else
     g.eaten[e.animal + 1] = g.eaten[e.animal + 1] + 1
     if e.animal == g.animal then grow = grow * 2 end      -- 같은 종은 2배(컨셉 후보: 흡수 성장)
@@ -248,7 +271,7 @@ end
 local function strike(g, e, mult, element)
   if e.dead > 0 then return end
   local crit = g.draw(1000) < g.stats.crit * 1000
-  local damage = g.stats.atk * mult * R.elementRate(element, e.element) * (crit and 2 or 1)
+  local damage = g.stats.atk * mult * R.elementRate(element, e.element) * (crit and g.stats.critDamage or 1)
   e.hp, e.angry = e.hp - damage, 4
   emit(g, "hit", e.x, e.y - e.size * .8, damage, crit)
   if e.hp <= 0 then eat(g, e) end
@@ -256,12 +279,13 @@ end
 
 local function hurt(g, damage)
   if g.down > 0 then return end
+  damage = damage * g.stats.guard
   g.hp, g.calm = g.hp - damage, 0
   emit(g, "hurt", g.x, g.y, damage)
   if g.hp <= 0 then
     g.hp, g.down = 0, 1.6
     -- 호리병이 깨진다: 들고 있던 정기를 그 자리에 쏟는다(전에 쏟은 것과 합친다)
-    if g.pouch > 0 then g.spill, g.spillX, g.spillY, g.pouch = g.spill + g.pouch, g.x, g.y, 0 end
+    if g.pouch > 0 then g.spill, g.spillX, g.spillY, g.pouch, g.spillAt = g.spill + g.pouch, g.x, g.y, 0, g.island end
     emit(g, "down", g.x, g.y)
   end
 end
@@ -270,8 +294,8 @@ end
 R.CHARM_COOL = { 1.5, 1.1, 2, .35, 1.7 }
 local function nearest(g, range)
   local best, bd
-  for i = 1, #g.enemies do
-    local e = g.enemies[i]
+  for i = 1, #g.near do
+    local e = g.near[i]
     if e.dead <= 0 then
       local d = (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2
       if d < range * range and (not bd or d < bd) then best, bd = e, d end
@@ -280,8 +304,8 @@ local function nearest(g, range)
   return best
 end
 local function around(g, x, y, r, mult, element, inner)
-  for i = 1, #g.enemies do
-    local e = g.enemies[i]
+  for i = 1, #g.near do
+    local e = g.near[i]
     if e.dead <= 0 then
       local d = sqrt((e.x - x) ^ 2 + (e.y - y) ^ 2)
       if d < r + e.size * .25 and d > (inner or -1) then strike(g, e, mult, element) end
@@ -319,8 +343,8 @@ local function charms(g, dt)
     local s = g.shots[k]
     s.x, s.y, s.life = s.x + s.vx * dt, s.y + s.vy * dt, s.life - dt
     local gone = s.life <= 0
-    for i = 1, #g.enemies do
-      local e = g.enemies[i]
+    for i = 1, #g.near do
+      local e = g.near[i]
       if gone then break end
       local reach = e.size * .4 + (s.element == 4 and 45 or 12)
       if e.dead <= 0 and not s.seen[e] and (e.x - s.x) ^ 2 + (e.y - e.size * .35 - s.y) ^ 2 < reach * reach then
@@ -334,70 +358,106 @@ local function charms(g, dt)
 end
 
 -- ── 상대 움직임 ──
-local function enemies(g, dt, home)
+-- 가까운 상대만 추린다(0.25초마다). 멀어진 상대는 제자리로 돌려놓는다
+local function scan(g, dt)
+  g.scan = g.scan - dt
+  if g.scan > 0 then return end
+  g.scan = .25
+  local near = g.near
+  for i = #near, 1, -1 do near[i] = nil end
   for i = 1, #g.enemies do
     local e = g.enemies[i]
     if e.dead > 0 then
-      e.dead = e.dead - dt
-      if e.dead <= 0 then e.dead, e.hp, e.x, e.y, e.born, e.angry = 0, e.maxHp, e.hx, e.hy, 0, 0 end
-    else
+      e.dead = e.dead - .25
+      if e.dead <= 0 then e.dead, e.hp, e.x, e.y, e.born, e.angry, e.moved = 0, e.maxHp, e.hx, e.hy, 0, 0, false end
+    elseif e.dir == g.island and (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 < R.NEAR ^ 2 then near[#near + 1] = e
+    elseif e.moved or e.hp < e.maxHp then e.x, e.y, e.hp, e.moved, e.angry, e.cast = e.hx, e.hy, e.maxHp, false, 0, 0 end
+  end
+end
+local function enemies(g, dt, home)
+  for i = 1, #g.near do
+    local e = g.near[i]
+    if e.dead <= 0 then
       e.born = min(1, e.born + dt * 2)
       local dx, dy = g.x - e.x, g.y - e.y
       local d2 = dx * dx + dy * dy
-      if d2 < 1.2e6 or e.moved then
-        e.angry, e.slow = max(0, (e.angry or 0) - dt), max(0, e.slow - dt)
-        local far = (e.x - e.hx) ^ 2 + (e.y - e.hy) ^ 2
-        local sight = e.kind == "boss" and 420 or 110 + e.ring * 25   -- 가까운 고리일수록 순하다
-        local chase = not home and g.down <= 0 and (d2 < sight * sight or e.angry > 0) and far < 620 ^ 2
-        local d = max(1, sqrt(d2))
-        local reach = e.size * .42 + 34
-        local tx, ty = 0, 0
-        if e.cast > 0 then                                -- 신수의 내려치기: 붉은 원을 피한다
-          e.cast = e.cast - dt
-          if e.cast <= 0 then
-            emit(g, "slam", e.cx, e.cy, R.CAST_RADIUS)
-            if (g.x - e.cx) ^ 2 + (g.y - e.cy) ^ 2 < R.CAST_RADIUS ^ 2 then hurt(g, e.atk * 2) end
-          end
-        elseif chase then
-          e.moved = true
-          if d > reach then tx, ty = dx / d, dy / d end
-          e.swing = e.swing - dt
-          if d <= reach + 12 and e.swing <= 0 then
-            e.swing = 1
-            emit(g, "swing", e.x, e.y, e)
-            hurt(g, e.atk * R.elementRate(e.element, G.branchElement(g.animal)))
-          end
-          if e.kind == "boss" then
-            e.wait = e.wait - dt
-            if e.wait <= 0 then e.wait, e.cast, e.cx, e.cy = 3.2, R.CAST_TIME, g.x, g.y end
-          end
-        elseif far > 100 then
-          local b = sqrt(far)
-          tx, ty = (e.hx - e.x) / b, (e.hy - e.y) / b
-          e.hp = min(e.maxHp, e.hp + e.maxHp * .15 * dt)
-        else e.moved = false; e.hp = min(e.maxHp, e.hp + e.maxHp * .15 * dt) end
-        if tx ~= 0 or ty ~= 0 then
-          local v = (125 + e.ring * 9) * (e.slow > 0 and .5 or 1) * dt
-          e.x, e.y = e.x + tx * v, e.y + ty * v
-          if math.abs(tx) > .1 then e.face = tx > 0 and 1 or -1 end
-          local r = sqrt(e.x * e.x + e.y * e.y)             -- 마당에는 못 들어온다
-          if r < R.HOME + 30 then e.x, e.y = e.x / r * (R.HOME + 30), e.y / r * (R.HOME + 30) end
+      e.angry, e.slow = max(0, e.angry - dt), max(0, e.slow - dt)
+      local far = (e.x - e.hx) ^ 2 + (e.y - e.hy) ^ 2
+      local sight = R.sight(e)
+      local chase = not home and g.down <= 0 and (d2 < sight * sight or e.angry > 0) and far < 620 ^ 2
+      local d = max(1, sqrt(d2))
+      local reach = e.size * .42 + 34
+      local tx, ty = 0, 0
+      if e.cast > 0 then                                  -- 신수의 내려치기: 붉은 원을 피한다
+        e.cast = e.cast - dt
+        if e.cast <= 0 then
+          emit(g, "slam", e.cx, e.cy, R.CAST_RADIUS)
+          if (g.x - e.cx) ^ 2 + (g.y - e.cy) ^ 2 < R.CAST_RADIUS ^ 2 then hurt(g, e.atk * 2) end
+        end
+      elseif chase then
+        e.moved = true
+        if d > reach then tx, ty = dx / d, dy / d end
+        e.swing = e.swing - dt
+        if d <= reach + 12 and e.swing <= 0 then
+          e.swing = 1
+          emit(g, "swing", e.x, e.y, e)
+          hurt(g, e.atk * R.elementRate(e.element, G.branchElement(g.animal)))
+        end
+        if e.kind == "boss" then
+          e.wait = e.wait - dt
+          if e.wait <= 0 then e.wait, e.cast, e.cx, e.cy = 3.2, R.CAST_TIME, g.x, g.y end
+        end
+      else
+        if far > 100 then local b = sqrt(far); tx, ty = (e.hx - e.x) / b, (e.hy - e.y) / b else e.moved = false end
+        e.hp = min(e.maxHp, e.hp + e.maxHp * .15 * dt)
+      end
+      if tx ~= 0 or ty ~= 0 then
+        local v = (125 + e.ring * 9) * (e.slow > 0 and .5 or 1) * dt
+        e.x, e.y = e.x + tx * v, e.y + ty * v
+        if math.abs(tx) > .1 then e.face = tx > 0 and 1 or -1 end
+        local s = M.safeAt(e.dir, e.x, e.y, 30)                  -- 마을과 쉼터에는 못 들어온다
+        if s then
+          local ox, oy = e.x - s.x, e.y - s.y
+          local r = max(1, sqrt(ox * ox + oy * oy))
+          e.x, e.y = s.x + ox / r * (s.r + 30), s.y + oy / r * (s.r + 30)
         end
       end
     end
   end
 end
 
-function R.atHome(g) return g.x * g.x + g.y * g.y < R.HOME * R.HOME end
+-- 호리병의 정기를 내 것으로 담는다. bonus: 가득 채웠을 때의 덤
+function R.bank(g, bonus)
+  if g.pouch <= 0 then return end
+  local gold = g.pouch * (bonus or 1)
+  g.gold, g.pouch = g.gold + gold, 0
+  emit(g, "bank", g.x, g.y, gold)
+end
+
+-- 포탈로 다른 섬 마을에 간다. 마을이나 쉼터의 포탈 위에서만 된다
+function R.travel(g, island)
+  if g.down > 0 or not M.REGIONS[island] or not M.onPad(g.island, g.x, g.y) then return false end
+  R.bank(g)
+  g.island, g.x, g.y, g.shots, g.scan, g.pad = island, 0, 90, {}, 0, false
+  for i = #g.near, 1, -1 do g.near[i] = nil end
+  emit(g, "arrive", 0, 90, island)
+  return true
+end
 
 -- dt초 진행. mx, my: 끄는 방향(길이 0..1)
 function R.step(g, dt, mx, my)
   if g.pending > 0 then return end
-  if g.reset then g.reset = nil; g.x, g.y, g.shots = 0, 90, {}; R.refresh(g); g.hp = g.stats.hp; R.populate(g) end
+  if g.reset then
+    g.reset = nil
+    g.island, g.restAt = g.home, g.home
+    g.x, g.y, g.restX, g.restY, g.spill, g.shots = 0, 90, 0, 90, 0, {}
+    R.refresh(g); g.hp = g.stats.hp; R.populate(g)
+  end
   local s = g.stats
+  scan(g, dt)
   if g.down > 0 then
     g.down = g.down - dt
-    if g.down <= 0 then g.down, g.x, g.y, g.hp = 0, 0, 90, s.hp end
+    if g.down <= 0 then g.island = g.restAt; g.down, g.x, g.y, g.hp, g.scan = 0, g.restX, g.restY, s.hp, 0 end
     enemies(g, dt, true)
     return
   end
@@ -405,28 +465,33 @@ function R.step(g, dt, mx, my)
   if len > 1 then mx, my = mx / len, my / len end
   g.moving = len > .1
   if g.moving then
-    g.x, g.y = g.x + mx * s.speed * dt, g.y + my * s.speed * dt
+    g.road = M.onRoad(g.island, g.x, g.y)
+    local v = s.speed * (g.road and 1.25 or 1) * dt       -- 길 위에서는 빠르다
+    g.x, g.y = M.clamp(g.island, g.x + mx * v, g.y + my * v)
     if math.abs(mx) > .1 then g.face = mx > 0 and 1 or -1 end
-    local r = sqrt(g.x * g.x + g.y * g.y)
-    if r > R.WORLD then g.x, g.y = g.x / r * R.WORLD, g.y / r * R.WORLD end
   end
-  local home = R.atHome(g)
+  local home = M.safeAt(g.island, g.x, g.y)
   g.calm = g.calm + dt
-  if home then g.hp = min(s.hp, g.hp + s.hp * .3 * dt)
-  elseif g.calm > 3 then g.hp = min(s.hp, g.hp + s.hp * s.regen * dt) end
-  -- 마당에 들어오면 호리병의 정기가 내 것이 된다
-  if home and g.pouch > 0 then
-    local flow = min(g.pouch, max(s.pouch, g.pouch) * 1.5 * dt)
-    g.pouch, g.gold = g.pouch - flow, g.gold + flow
-    if g.pouch < .01 then g.pouch = 0; emit(g, "bank", g.x, g.y) end
+  g.hp = min(s.hp, g.hp + s.hp * (home and .3 or g.calm > 3 and s.regen * 4 or s.regen) * dt)
+  if home then
+    if g.restAt ~= g.island or g.restX ~= home.x or g.restY ~= home.y + 90 then   -- 들른 쉼터에서 다시 깨어난다
+      g.restAt, g.restX, g.restY = g.island, home.x, home.y + 90
+      emit(g, "rest", g.x, g.y, home.village)
+    end
+    R.bank(g)
   end
-  if g.spill > 0 and (g.x - g.spillX) ^ 2 + (g.y - g.spillY) ^ 2 < 70 ^ 2 then
-    g.pouch, g.spill = g.pouch + g.spill, 0
-    emit(g, "found", g.x, g.y)
+  -- 포탈에 올라서면 한 번만 알린다(내려왔다가 다시 올라서야 또 열린다)
+  local pad = M.onPad(g.island, g.x, g.y)
+  if pad and not g.pad then emit(g, "portal", g.x, g.y) end
+  g.pad = pad
+  if g.spill > 0 and g.spillAt == g.island and (g.x - g.spillX) ^ 2 + (g.y - g.spillY) ^ 2 < 70 ^ 2 then
+    g.gold = g.gold + g.spill
+    emit(g, "found", g.x, g.y, g.spill)
+    g.spill = 0
   end
   -- 물기: 닿는 거리의 가장 가까운 상대를 저절로 문다
   g.bite = g.bite - dt * s.haste
-  if g.bite <= 0 and not home then      -- 마당 안에서는 싸우지 않는다
+  if g.bite <= 0 and not home then
     local e = nearest(g, 200)
     if e and (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 < (82 + e.size * .42) ^ 2 then
       g.bite = .55
@@ -440,6 +505,13 @@ function R.step(g, dt, mx, my)
   enemies(g, dt, home)
 end
 
+-- 옛 저장에 사주를 붙인다: 자란 것은 그대로 두고 시작 섬과 새길 간지만 정한다
+function R.setBirth(g, start)
+  g.home, g.natal, g.born = start.home, start.natal, 1
+  g.island, g.x, g.y, g.restAt, g.restX, g.restY = g.home, 0, 90, g.home, 0, 90
+  g.scan, g.shots, g.pad = 0, {}, false
+end
+
 -- ── 네 기둥 ──
 function R.canRaise(g, i)
   local m = R.PILLARS[i].max
@@ -449,7 +521,7 @@ function R.raise(g, i)
   if not R.canRaise(g, i) then return false end
   g.gold = g.gold - R.pillarCost(g.pillars[i])
   g.pillars[i] = g.pillars[i] + 1
-  if g.hand[i] < 0 then g.hand[i] = g.draw(60) end        -- 처음 세울 때 간지가 새겨진다
+  if g.hand[i] < 0 then g.hand[i] = g.natal[i] >= 0 and g.natal[i] or g.draw(60) end   -- 처음 세우면 내 사주의 간지가 새겨진다
   if g.pillars[i] % 3 == 0 then g.luck = g.luck + 1 end   -- 3레벨마다 복 1개
   R.refresh(g)
   emit(g, "raise", 0, 0, i)
@@ -486,10 +558,10 @@ function R.chooseFortune(g, i)
   return true
 end
 
--- 자리 비운 동안 기둥이 정기를 모은다: 2시간에 호리병 하나, 최대 8시간. 기둥이 없으면 0
+-- 자리 비운 동안 기둥이 정기를 모은다: 1시간에 호리병 하나, 최대 8시간. 기둥이 없으면 0
 function R.offline(g, seconds)
   if seconds < 60 or R.pillarSum(g) == 0 then return 0 end
-  local gold = floor(g.stats.pouch * min(seconds, 8 * 3600) / 7200)
+  local gold = floor(g.stats.pouch * g.stats.gold * min(seconds, 8 * 3600) / 3600)
   g.gold = g.gold + gold
   return gold
 end

@@ -4,8 +4,8 @@ local SAVE_FILE = "field.txt"
 local STEP = 1 / 60
 local STICK = 92                      -- 끌기 최대 길이
 
-local R, Save, V, Sfx
-local game                            -- nil이면 동물 고르기 화면
+local R, M, Save, V, Sfx
+local game                            -- nil이거나 born이 0이면 내 사주 고르기 화면
 local scale, offsetX, offsetY = 1, 0, 0
 local saveTimer, heldTime, carry = 0, 0, 0
 local readOnly = false                -- 확인용 실행은 저장하지 않는다
@@ -19,6 +19,9 @@ local function fit()
   offsetX = math.floor((w - VIEW_W * scale) / 2 + .5)
   offsetY = math.floor((h - VIEW_H * scale) / 2 + .5)
 end
+
+local function choosing() return not game or game.born == 0 end
+local function paint() if choosing() then V.drawBirth(game and game.animal) else V.draw(game) end end
 
 local function save()
   if not game or readOnly then return end
@@ -40,7 +43,7 @@ local function loadSave()
     if text then g, time = Save.decode(text) end
     if g then
       game = R.start(g, draw)
-      reward(os.time() - time)
+      if game.born == 1 then reward(os.time() - time) end
       return
     end
   end
@@ -53,7 +56,7 @@ local function shots()
   local function shoot(name)
     love.graphics.setCanvas({ canvas, stencil = true })
     love.graphics.clear()
-    if game then V.draw(game) else V.drawPick() end
+    paint()
     love.graphics.setCanvas()
     canvas:newImageData():encode("png", "shot-" .. name .. ".png")
     print(love.filesystem.getSaveDirectory() .. "/shot-" .. name .. ".png")
@@ -62,26 +65,28 @@ local function shots()
     for _ = 1, seconds * 60 do R.step(game, STEP, mx or 0, my or 0); V.consume(game, quiet); V.update(game, STEP) end
   end
   love.math.setRandomSeed(8)
-  shoot("pick")
-  game = R.new(2, draw)
-  run(.2); shoot("home")
+  V.birth.year, V.birth.month, V.birth.day, V.birth.hour, V.birth.pillars = 1994, 6, 15, 4, nil
+  shoot("birth")
+  game = R.new(R.birth(V.birthPillars()), draw)
+  run(.2); V.noticeTime = 0; shoot("village")
   V.hint = false
-  -- 확인용으로 힘을 올려 방위마다 한 장
-  local function visit(name, level, x, y)
-    game.level = level; R.refresh(game)
-    game.x, game.y, game.hp = x, y, game.stats.hp
-    run(1.4); game.hp = game.stats.hp * .8; V.flash = 0; shoot(name)
+  -- 확인용으로 힘을 올려 섬마다 한 장
+  local function visit(name, level, i, d, side, hp)
+    game.level, game.island = level, i; R.refresh(game)
+    game.x, game.y = M.world(i, d, M.road(i, d) + side); game.hp, game.scan = game.stats.hp, 0
+    run(1.2); game.hp = game.stats.hp * hp; V.flash, V.noticeTime = 0, 0; shoot(name)
   end
-  visit("east", 4, 560, 60)
-  game.charms = { 3, 1, 1, 9, 1 }; game.equip = { 1, 1, 0, 1, 1 }; game.pillars = { 7, 7, 7, 4 }; game.hand = { 48, 12, 26, 9 }; game.luck = 4
-  game.gold, game.pouch = 5000, 90
-  game.spill, game.spillX, game.spillY = 40, 200, 1500
-  visit("south", 14, 60, 1150)
-  visit("north", 26, 0, -1950)
-  visit("west", 24, -1250, 100)
-  game.spill = 0; game.x, game.y, game.pouch = 40, 110, 0; run(.3); V.noticeTime = 0; shoot("pillars")
-  V.bag = true; shoot("charms"); V.bag = false
-  game.pending = 1; R.offerFortune(game); shoot("fortune")
+  visit("road", 1, 1, 900, 0, 1)
+  visit("wood", 5, 1, 1850, 260, .9)
+  game.absorb = { 84, 132, 61, 45, 97 }; game.charms = { 3, 1, 1, 9, 1 }; game.equip = { 1, 1, 0, 1, 1 }; game.pillars = { 7, 7, 7, 4 }; game.hand = { 48, 12, 26, 9 }; game.luck = 4
+  game.gold, game.pouch = 5000, 20; R.refresh(game)
+  visit("fire", 16, 2, 3300, 300, .6)
+  visit("earth", 20, 3, 4100, 0, .8)
+  visit("metal", 26, 4, 5600, -350, .45)
+  visit("water", 34, 5, M.BOSS, 170, .2)
+  V.map = true; shoot("map"); V.map = false
+  game.x, game.y = M.safe[5][1].padX, M.safe[5][1].padY; run(.1); V.noticeTime = 0; shoot("portal"); V.portal = false
+  V.panel = true; shoot("pillars"); V.panel = false
 end
 
 function love.load(args)
@@ -91,7 +96,7 @@ function love.load(args)
     if a == "--shot" then mode = "shot" end
   end
   love.graphics.setDefaultFilter("nearest", "nearest")
-  R, Save = require("src.game.rules"), require("src.game.save")
+  R, M, Save = require("src.game.rules"), require("src.game.map"), require("src.game.save")
   V, Sfx = require("src.view.view"), require("src.view.sfx")
   V.load(); V.sound = true
   fit()
@@ -102,7 +107,17 @@ end
 
 local function act(id, arg)
   local ok = true
-  if id == "pick" then game = R.new(arg, draw); save()
+  if id == "start" then
+    local start = R.birth(V.birthPillars())
+    if game then R.setBirth(game, start) else game = R.new(start, draw) end
+    V.say(M.REGIONS[game.home].name .. " 마을"); save()
+  elseif id == "turnUp" or id == "turnDown" then V.turn(arg, id == "turnUp" and 1 or -1)
+  elseif id == "travel" then
+    V.portal = false
+    ok = R.travel(game, arg); save()
+  elseif id == "portal" then V.portal = false
+  elseif id == "map" then V.map = not V.map
+  elseif id == "pillars" then V.panel = not V.panel
   elseif id == "raise" then ok = R.raise(game, arg)
   elseif id == "reroll" then ok = R.reroll(game, arg); save()
   elseif id == "flip" then ok = R.flip(game, arg); save()
@@ -126,7 +141,7 @@ end
 function love.update(dt)
   if not V then return end
   dt = math.min(dt, .1)
-  if game then
+  if not choosing() then
     if not V.blocked(game) then
       local mx, my = moveInput()
       carry = carry + dt
@@ -137,10 +152,10 @@ function love.update(dt)
     if saveTimer >= 10 then saveTimer = 0; save() end
   end
   V.update(game, dt)
-  -- 기둥 세우기는 누르고 있으면 이어서 한다
-  if V.held == "raise" then
+  -- 기둥 세우기와 생년월일은 누르고 있으면 이어진다
+  if V.held == "raise" or V.held == "turnUp" or V.held == "turnDown" then
     heldTime = heldTime + dt
-    if heldTime > .4 then heldTime = heldTime - .09; act("raise", V.heldArg) end
+    if heldTime > .4 then heldTime = heldTime - .06; act(V.held, V.heldArg) end
   end
 end
 
@@ -151,7 +166,7 @@ function love.draw()
   love.graphics.push()
   love.graphics.translate(offsetX, offsetY)
   love.graphics.scale(scale)
-  if game then V.draw(game) else V.drawPick() end
+  paint()
   love.graphics.pop()
   love.graphics.setScissor()
 end
@@ -162,7 +177,7 @@ function love.mousepressed(x, y, b)
   local vx, vy = (x - offsetX) / scale, (y - offsetY) / scale
   local id, arg = V.hit(vx, vy)
   if id then V.held, V.heldArg, heldTime = id, arg, 0; act(id, arg)
-  elseif game then V.stick = { x = vx, y = vy, mx = 0, my = 0 } end
+  elseif not choosing() then V.stick = { x = vx, y = vy, mx = 0, my = 0 } end
 end
 function love.mousemoved(x, y)
   local s = V and V.stick
@@ -184,6 +199,6 @@ function love.focus(on)
   if not on then release(); leftAt = os.time(); save() end
 end
 function love.visible(on)
-  if on and leftAt and game and not V.offline and love.system.getOS() == "Android" then reward(os.time() - leftAt) end
+  if on and leftAt and not choosing() and not V.offline and love.system.getOS() == "Android" then reward(os.time() - leftAt) end
 end
 function love.quit() if V then save() end end
