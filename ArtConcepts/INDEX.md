@@ -13,3 +13,4 @@
 - `2026-12-28_천명록-적요괴/` · 천명록(Codex 원화) · 팔자디펜스 적 요괴 4종 원본(멧돼지 요괴·도깨비·석상 수문장·도깨비불) · 최종본 `PaljakiwiLove/assets/art/monsters/<boar·imp·warden·wisp>.png`(여백 6px)
 - `2026-12-28_시제품6-무리시계-요괴/` · Claude · 무리마다 시계 하나, 혼자 다니는 센 요괴, 원 없는 소환 동물 스크린샷 3장 · 게임 그림 아님
 - `2026-12-28_돼지-격자고정/` · Codex(GPT)·Pixel Snapper·Claude · 돼지 4단계 픽셀아트 원본·스내퍼·격자맞춤(pixel_grid.py)·비교·게임 스크린샷 · 최종본 `PaljakiwiLove/assets/art/{cubs,adults,kings,spirits}/pig.png`(격자맞춤)
+- `2026-12-28_쥐-격자고정/` · GPT(Codex) imagegen · 첨부 쥐 4단계 픽셀아트 GPT 원본 4장 · 최종본 아직 없음(Pixel Snapper 변환 전)
