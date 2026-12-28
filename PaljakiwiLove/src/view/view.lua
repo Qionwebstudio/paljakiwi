@@ -96,7 +96,70 @@ function V.hit(x, y)
 end
 
 local function color(c, a) lg.setColor(c[1], c[2], c[3], a or 1) end
-local function box(x, y, w, h, c, r, a) color(c, a); lg.rectangle("fill", x, y, w, h, r or 10) end
+
+-- ── 픽셀 UI 도형(2026-12-28): 모든 UI를 2px 칸에 맞추고 모서리는 계단으로 ──
+-- 우리 게임 형식: 먹색 판 + 금빛 갈색 테두리, 누르는 단추(금·한지색)는 아래 4px 두께
+local rawRect = love.graphics.rectangle
+local function snap(v) return floor(v / 2 + .5) * 2 end
+local function steps(w, h, r) return (r and r > 0) and min(3, floor(r / 4) + 1, floor(min(w, h) / 8)) or 0 end
+local function prect(x, y, w, h, r)
+  x, y, w, h = snap(x), snap(y), snap(w), snap(h)
+  local k = steps(w, h, r)
+  if k <= 0 then rawRect("fill", x, y, w, h); return end
+  rawRect("fill", x, y + 2 * k, w, h - 4 * k)
+  for j = 0, k - 1 do
+    local inset = 2 * (k - j)
+    rawRect("fill", x + inset, y + 2 * j, w - 2 * inset, 2)
+    rawRect("fill", x + inset, y + h - 2 * j - 2, w - 2 * inset, 2)
+  end
+end
+local function pframe(x, y, w, h, r, t)
+  x, y, w, h, t = snap(x), snap(y), snap(w), snap(h), max(2, snap(t or 2))
+  local k = steps(w, h, r)
+  local c = 2 * k
+  rawRect("fill", x + c, y, w - 2 * c, t); rawRect("fill", x + c, y + h - t, w - 2 * c, t)
+  rawRect("fill", x, y + c, t, h - 2 * c); rawRect("fill", x + w - t, y + c, t, h - 2 * c)
+  for j = 1, k - 1 do                            -- 모서리 계단
+    local a, b = 2 * (k - j), 2 * j
+    rawRect("fill", x + a, y + b, t, t); rawRect("fill", x + w - a - t, y + b, t, t)
+    rawRect("fill", x + a, y + h - b - t, t, t); rawRect("fill", x + w - a - t, y + h - b - t, t, t)
+  end
+end
+local function pcircle(x, y, r)
+  x, y, r = snap(x), snap(y), max(2, snap(r))
+  for dy = -r, r - 2, 2 do
+    local m = dy + 1
+    local half = snap(math.sqrt(max(0, r * r - m * m)))
+    if half > 0 then rawRect("fill", x - half, y + dy, 2 * half, 2) end
+  end
+end
+local function pring(x, y, r, t)
+  x, y, r = snap(x), snap(y), max(2, snap(r))
+  local ri = max(0, r - max(2, snap(t or 2)))
+  for dy = -r, r - 2, 2 do
+    local m = dy + 1
+    local ho = snap(math.sqrt(max(0, r * r - m * m)))
+    local hi = abs(m) < ri and snap(math.sqrt(ri * ri - m * m)) or 0
+    if hi > 0 then rawRect("fill", x - ho, y + dy, ho - hi, 2); rawRect("fill", x + hi, y + dy, ho - hi, 2)
+    elseif ho > 0 then rawRect("fill", x - ho, y + dy, 2 * ho, 2) end
+  end
+end
+local EDGE = { .62, .48, .29 }                   -- 판 테두리: 금빛 갈색
+local SHADE = {}                                 -- 누르는 단추의 두께 색
+local function box(x, y, w, h, c, r, a)
+  r = r or 10
+  local sh = SHADE[c]
+  if sh and (a or 1) >= 1 and h >= 36 then color(sh); prect(x, y + 4, w, h, r) end
+  color(c, a); prect(x, y, w, h, r)
+  if c == CARD and (a or 1) >= .9 then color(EDGE, .8); pframe(x, y, w, h, r, 2) end
+end
+SHADE[GOLD], SHADE[CREAM] = { .62, .42, .16 }, { .66, .58, .46 }
+-- 먹색 판: 테두리 + 위쪽 밝은 줄
+local function panel(x, y, w, h, a)
+  color(INK, a or .82); prect(x, y, w, h, 12)
+  color(EDGE); pframe(x, y, w, h, 12, 2)
+  color(CREAM, .12); prect(x + 6, y + 4, w - 12, 2, 0)
+end
 local function text(s, x, y, w, align, f, c, a)
   lg.setFont(font[f or 24]); color(c or CREAM, a); lg.printf(s, x, y, w, align or "left")
 end
@@ -559,7 +622,7 @@ local function world(g)
     if s.art then lg.setColor(1, 1, 1); Art.center(s.art, x, y - s.size * .4 * (1 - p), s.size * (1 - .85 * p), true)
     else color(s.c); lg.circle("fill", x, y, s.r * (1 - p * .4)) end
   end
-  lg.pop(); lg.setLineStyle("smooth")
+  lg.pop()
   lg.setCanvas(target and { target, stencil = true } or nil)
   if sx then lg.setScissor(sx, sy, sw, sh) end
   lg.setColor(1, 1, 1); lg.draw(canvas, 0, 0, 0, P, P)
@@ -575,6 +638,16 @@ local function world(g)
     outlined(f.s, f.x - 150, f.y - 60 * f.t, 300, "center", f.f, f.c, min(1, (.8 - f.t) * 4))
   end
   lg.pop()
+end
+
+-- ── 이 아래는 UI: lg.rectangle·lg.circle을 픽셀 도형으로 바꾼 lg를 쓴다 ──
+local gfx = love.graphics
+local lg = setmetatable({}, { __index = gfx })
+function lg.rectangle(mode, x, y, w, h, r)
+  if mode == "fill" then prect(x, y, w, h, r) else pframe(x, y, w, h, r, gfx.getLineWidth()) end
+end
+function lg.circle(mode, x, y, r)
+  if mode == "fill" then pcircle(x, y, r) else pring(x, y, r, gfx.getLineWidth()) end
 end
 
 -- ── 화면 가장자리 길잡이: 가까운 쉼터·쏟은 정기 ──
@@ -635,12 +708,13 @@ local function islandMap(g, i, cx, cy, k)
 end
 local function minimap(g)
   button("map", nil, 566, 104, 146, 146)
-  color(INK, .7); lg.rectangle("fill", 566, 104, 146, 146, 16)
+  panel(566, 104, 146, 146, .7)
   islandMap(g, g.island, 639, 177, .0066)
 end
 
 local function header(g)
-  lg.setColor(.05, .05, .1, .76); lg.rectangle("fill", 0, 0, W, 92)
+  lg.setColor(.05, .05, .1, .82); lg.rectangle("fill", 0, 0, W, 92)
+  color(EDGE); lg.rectangle("fill", 0, 92, W, 2); color(INK); lg.rectangle("fill", 0, 94, W, 2)
   text(memo("lv", g.level, level), 22, 12, 160, "left", 36)
   text(R.TIER_NAMES[R.tier(g.level)], 150, 21, 90, "left", 24, DIM)
   bar(22, 62, 216, 16, g.exp / R.expNeed(g.level), ELEMENT[5])
@@ -676,7 +750,7 @@ local ABILITY = {
 V.glow = { 0, 0, 0, 0, 0 }
 local function info(g)
   local x, y = 548, 322
-  color(INK, .78); lg.rectangle("fill", x, y, 164, 402, 14)
+  panel(x, y, 164, 402, .8)
   for i = 1, 5 do
     local ry, a = y + 8 + (i - 1) * 78, ABILITY[i]
     if V.glow[i] > 0 then color(ELEMENT[i], .45 * V.glow[i]); lg.rectangle("fill", x + 4, ry - 2, 156, 76, 10) end
@@ -830,7 +904,7 @@ local function news(g)          -- 돌리거나 강화할 수 있으면 1번째 
 end
 local function teamBar(g)
   local y = 1108
-  lg.setColor(.05, .05, .1, .72); lg.rectangle("fill", 8, y - 14, W - 16, SLOT_SIZE + 28, 18)
+  panel(8, y - 14, W - 16, SLOT_SIZE + 28, .75)
   for k = 1, R.TEAM do slot(g, k, slotX(k), y, SLOT_SIZE, false) end
   if V.slotGlow > 0 then local x = slotX(R.teamOpen(g)); color(GOLD, V.slotGlow); lg.setLineWidth(6); lg.rectangle("line", x - 6, y - 6, SLOT_SIZE + 12, SLOT_SIZE + 12, 15) end
   if news(g) then local x = slotX(1) + SLOT_SIZE - 6; color(INK); lg.circle("fill", x, y + 4, 14); color(GOLD); lg.circle("fill", x, y + 4, 10 + sin(V.time * 6) * 2) end
@@ -1010,7 +1084,7 @@ end
 -- 연습 모드 단추: ◀ 동물 ▶ · 새끼·성체·왕·영수
 local function practicePanel(g)
   local y, t = 104, R.tier(g.level)
-  box(96, y - 6, 460, 76, INK, 12, .85)
+  panel(96, y - 6, 460, 76, .85)
   for k = -1, 1, 2 do
     local x = k < 0 and 102 or 252
     button("pAnimal", k, x, y, 56, 64); box(x, y, 56, 64, CREAM, 10)
@@ -1028,6 +1102,7 @@ function V.blocked(g) return V.bag or V.panel or V.team or V.restart or V.portal
 function V.draw(g)
   count = 0
   world(g)
+  lg.setLineStyle("rough")                       -- UI 선도 픽셀처럼(번짐 없이)
   if g.hp < g.stats.hp * .3 and g.down <= 0 then        -- 위험: 가장자리 붉은빛
     for i = 0, 5 do color(RED, .07); lg.setLineWidth(26 - i * 4); lg.rectangle("line", 0, 0, W, H) end
   end
