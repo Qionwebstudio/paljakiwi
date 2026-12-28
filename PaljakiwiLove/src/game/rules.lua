@@ -182,6 +182,11 @@ function R.enemyStats(ring, kind, era)
 end
 -- 흡수량: 보통은 고리 번호(1~6), 우두머리 5배, 신수 25배
 function R.absorbAmount(ring, kind) return ring * (kind == "boss" and 25 or kind == "elite" and 5 or 1) end
+-- 잡은 뒤 다시 나오기까지(사용자 결정 2026-12-28): 보통 2분(먼 고리일수록 길게), 우두머리 20분, 신수 30분
+function R.respawn(e)
+  if e.kind == "boss" then return 30 * 60 elseif e.kind == "elite" then return 20 * 60 end
+  return 120 + (e.ring - 1) * 20
+end
 function R.sight(e) return e.kind == "boss" and 420 or 110 + e.ring * 25 end   -- 가까운 고리일수록 순하다
 local function place(g, kind, ring, dir, d, l, animal)
   local x, y = M.world(dir, d, l)
@@ -207,7 +212,7 @@ local function harden(g)
   end
 end
 function R.populate(g)
-  g.enemies, g.bosses, g.near, g.scan = {}, {}, {}, 0
+  g.enemies, g.bosses, g.near, g.scan, g.timed = {}, {}, {}, 0, {}
   -- 무리 하나: 네댓 마리. 길 바로 옆에는 두지 않아 길 위는 비교적 안전하다
   local function pack(dir, ring, d, l)
     local x, y = M.world(dir, d, l)
@@ -231,15 +236,30 @@ function R.populate(g)
       if ring % 2 == 0 then
         local d, l = M.side(dir, ring)
         local animals = M.REGIONS[dir].animals
-        place(g, "elite", ring, dir, d, l, animals[ring / 2 % #animals + 1])
+        local e = place(g, "elite", ring, dir, d, l, animals[ring / 2 % #animals + 1])
+        g.timed[#g.timed + 1] = e
       end
     end
     local d = M.BOSS
     local boss = place(g, "boss", R.RINGS, dir, d, M.road(dir, d), 4)
-    if g.beaten[dir] == 1 then boss.dead = math.huge end
+    g.timed[#g.timed + 1] = boss
     g.bosses[dir] = boss
   end
   harden(g)
+  -- 저장해 둔 우두머리·신수 다시 나오기까지 남은 시간(우두머리 15 + 신수 5)
+  if g.wait then
+    for i = 1, #g.timed do if (g.wait[i] or 0) > 0 then g.timed[i].dead = g.wait[i] end end
+    g.wait = nil
+  end
+end
+-- 저장 전에 우두머리·신수의 남은 시간을 g.wait에 옮긴다
+function R.snapshot(g)
+  g.wait = g.wait or {}
+  for i = 1, #g.timed do g.wait[i] = max(0, g.timed[i].dead) end
+end
+-- 자리 비운 시간만큼 우두머리·신수 시간을 줄인다(다 되면 다음 훑기에 되살아난다)
+function R.elapse(g, seconds)
+  for i = 1, #g.timed do local e = g.timed[i]; if e.dead > 0 then e.dead = max(.01, e.dead - seconds) end end
 end
 
 -- ── 자라기 ──
@@ -287,7 +307,7 @@ local function eat(g, e)
   if g.pouch >= g.stats.pouch then R.bank(g, 1.1) end        -- 가득 차면 그 자리에서 내 것이 된다(덤 10%)
   local grow = e.exp * g.stats.exp
   if e.kind == "boss" then
-    e.dead = math.huge
+    e.dead = R.respawn(e)
     g.luck = g.luck + 3
     R.gainCharm(g, e.element, 3)
     g.beaten[e.dir] = 1
@@ -304,7 +324,7 @@ local function eat(g, e)
   else
     g.eaten[e.animal + 1] = g.eaten[e.animal + 1] + 1
     if e.animal == g.animal then grow = grow * 2 end      -- 같은 종은 2배(컨셉 후보: 흡수 성장)
-    e.dead = e.kind == "elite" and 60 or 14 + e.ring * 2
+    e.dead = R.respawn(e)
     if e.kind == "elite" then R.gainCharm(g, e.element, 1) end
   end
   R.gainExp(g, grow)

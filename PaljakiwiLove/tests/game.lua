@@ -143,6 +143,13 @@ return function(check)
   check("1분 안 되면 자리비움 0", R.offline(R.new(0, rng(1)), 59), 0)
   check("자리비움 상한", R.offline(g, 1e9), R.offline(g, 8 * 3600))
 
+  -- 잡은 뒤 다시 나오기: 보통 2분(멀수록 길게), 우두머리 20분, 신수 30분. 우두머리·신수 시간은 저장된다
+  check("다시 나오기", R.respawn({ kind = "wild", ring = 1 }) .. "," .. R.respawn({ kind = "wild", ring = 6 }) .. "," .. R.respawn({ kind = "elite" }) .. "," .. R.respawn({ kind = "boss" }), "120,220,1200,1800")
+  local wt = R.new(0, rng(6))
+  wt.timed[3].dead, wt.bosses[2].dead = 500, 1700; R.snapshot(wt)
+  local wb = R.start(Save.decode(Save.encode(wt, 1)), rng(6))
+  check("저장 우두머리 시간", wb.timed[3].dead, 500); check("저장 신수 시간", wb.bosses[2].dead, 1700)
+  R.elapse(wb, 600); check("자리 비운 만큼 줄어듦", wb.bosses[2].dead, 1100)
   -- 다섯 신수를 모두 먹으면 다음 운
 
   local n = R.new(0, rng(3))

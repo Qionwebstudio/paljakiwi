@@ -529,7 +529,7 @@ local function islandMap(g, i, cx, cy, k)
   end
   local b = g.bosses[i]
   local bx, by = at(b.hx, b.hy)
-  color(INK); lg.circle("fill", bx, by, max(6, 260 * k)); color(g.beaten[i] == 1 and DIM or RED); lg.circle("fill", bx, by, max(4, 200 * k))
+  color(INK); lg.circle("fill", bx, by, max(6, 260 * k)); color(b.dead > 0 and DIM or RED); lg.circle("fill", bx, by, max(4, 200 * k))
   if g.spill > 0 and g.spillAt == i then local x, y = at(g.spillX, g.spillY); color(GOLD); lg.circle("fill", x, y, max(4, 160 * k)) end
   if g.island == i then
     local x, y = at(g.x, g.y)

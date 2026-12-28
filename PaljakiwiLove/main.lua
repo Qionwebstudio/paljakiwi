@@ -28,6 +28,7 @@ local function save()
   -- 쓰다가 꺼져도 되살릴 수 있게 직전 저장을 남긴다
   local old = love.filesystem.read(SAVE_FILE)
   if old and Save.decode(old) then love.filesystem.write(SAVE_FILE .. ".bak", old) end
+  R.snapshot(game)
   love.filesystem.write(SAVE_FILE, Save.encode(game, os.time()))
 end
 
@@ -43,6 +44,7 @@ local function loadSave()
     if text then g, time = Save.decode(text) end
     if g then
       game = R.start(g, draw)
+      R.elapse(game, math.max(0, os.time() - time))
       if game.born == 1 then reward(os.time() - time) end
       return
     end
