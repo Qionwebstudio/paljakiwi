@@ -74,7 +74,7 @@ local function shots()
   V.hint = false
   -- 확인용으로 힘을 올려 섬마다 한 장
   local function visit(name, level, i, t, side, hp)     -- t: 큰길의 어디쯤(0..1)
-    game.level, game.island = level, i; R.refresh(game)
+    game.level, game.island = level, i; game.alv[game.animal + 1] = level >= 22 and 5 or level >= 10 and 3 or 1; R.refresh(game)
     game.x, game.y = M.along(i, t); game.y = game.y + side; game.hp, game.scan = game.stats.hp, 0
     run(1.2); game.hp = game.stats.hp * hp; V.flash, V.noticeTime = 0, 0; shoot(name)
   end
@@ -111,7 +111,7 @@ local function shots()
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
   game.gold = 9000
   for _ = 1, 12 do R.spin(game) end
-  game.alv = { 3, 1, 0, 2, 1, 0, 1, 4, 0, 1, 0, 2 }; game.alv[game.animal + 1] = 2
+  game.alv = { 3, 1, 0, 2, 1, 0, 1, 4, 0, 1, 0, 2 }; game.alv[game.animal + 1] = 5
   local k = 2
   for _, a in ipairs({ 0, 1, 8, 4, 6 }) do game.alv[a + 1] = math.max(1, game.alv[a + 1]); R.place(game, k, a); k = k + 1 end   -- 子丑 육합, 申子辰 삼합, 子午 충
   game.x, game.y = M.along(4, .62); game.y = game.y - 350; game.island = 4; game.hp, game.scan = game.stats.hp, 0
@@ -120,12 +120,12 @@ local function shots()
   -- 돼지 픽셀아트 확인: 내 동물을 돼지로 바꿔 새끼·영수 한 장씩(물 섬, 돼지 무리 곁)
   game.animal, game.team[1] = 11, 11; R.pals(game)
   for _, lv in ipairs({ 5, 36 }) do
-    game.level = lv; R.refresh(game)
+    game.level = lv; game.alv[12] = lv > 30 and 8 or 1; R.refresh(game)
     game.island = 5; game.x, game.y = M.along(5, .15); game.y = game.y + 500; game.hp, game.scan = game.stats.hp, 0
     run(.6); V.flash, V.noticeTime = 0, 0; shoot("pig-" .. lv)
   end
   -- 지형 확인: 섬마다 가장 큰 언덕과 못 곁에서 한 장씩, 부스터로 달리는 모습
-  game.near, game.enemies, game.packs, game.waiting = {}, {}, {}, {}; game.level = 24; R.refresh(game)
+  game.near, game.enemies, game.packs, game.waiting = {}, {}, {}, {}; game.level = 24; game.alv[12] = 5; R.refresh(game)
   for i = 1, 5 do
     game.island = i
     for name, list in pairs({ hill = M.hills[i], lake = M.lakes[i] }) do
@@ -139,7 +139,7 @@ local function shots()
   game.island = 1; game.x, game.y = M.along(1, .06); V.stick = { x = 360, y = 960, mx = .8, my = .6 }; run(1.2, .8, .6); shoot("boost"); V.stick = nil
   V.practice = true; shoot("practice"); V.practice = false
   -- 4방향 확인: 아래로 걷기(앞모습이 있으면 앞모습)
-  game.level = 5; R.refresh(game); run(.4, 0, 1); shoot("look-down"); run(.4, 1, 0); shoot("look-side")
+  game.level = 5; game.alv[12] = 1; R.refresh(game); run(.4, 0, 1); shoot("look-down"); run(.4, 1, 0); shoot("look-side")
   -- 걷기 프레임 확인: 돼지·쥐 새끼·성체·왕의 서기·앞·뒤를 4배로
   local Art = require("src.view.art")
   love.graphics.setCanvas({ canvas, stencil = true }); love.graphics.clear(.31, .47, .35, 1)
@@ -163,9 +163,9 @@ end
 local G = require("src.saju.ganji")
 -- ── 연습 모드(--practice): 저장하지 않고, 동물·단계를 바로 바꿔 그림·움직임을 본다 ──
 local function practiceSet(animal, tier)
-  game.alv[animal + 1] = math.max(1, game.alv[animal + 1])
+  game.alv[animal + 1] = R.EVOLVE[tier]
   R.place(game, 1, animal)
-  game.level, game.exp = R.EVOLVE[tier], 0
+  game.level, game.exp = ({ 1, 10, 22, 36 })[tier], 0
   R.refresh(game); game.hp = game.stats.hp
   V.say(G.animalNames[animal + 1] .. " " .. R.TIER_NAMES[tier])
 end
@@ -240,7 +240,7 @@ local function act(id, arg)
     V.restart, V.team, V.panel, V.bag, V.map, V.portal, V.offline, V.stick = false, false, false, false, false, false, nil, nil
   elseif id == "close" then V.offline = nil
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
-  elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, R.tier(game.level))
+  elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, R.heroTier(game))
   elseif id == "pTier" then practiceSet(game.animal, arg)
   else return end
   if ok then Sfx.play("tap") end

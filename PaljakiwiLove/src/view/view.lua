@@ -229,9 +229,9 @@ function V.say(s) V.notice, V.noticeTime = s, 2 end
 local rnd = love.math.random
 
 function V.heroSize(g)
-  local t = R.tier(g.level)
-  local from, to = R.EVOLVE[t], R.EVOLVE[t + 1] or 70
-  return 108 + (t - 1) * 20 + 20 * min(1, (g.level - from) / (to - from))
+  local t = R.heroTier(g)
+  local from, to = R.EVOLVE[t], R.EVOLVE[t + 1] or 15
+  return 108 + (t - 1) * 20 + 20 * min(1, (g.alv[g.animal + 1] - from) / (to - from))
 end
 local function enemyArt(e)
   if e.kind == "boss" then return Art.get("divine/" .. DIVINE[e.dir]) end
@@ -268,7 +268,7 @@ function V.consume(g, play)
     elseif k == "boom" then ring(e.x, e.y, e.a, ELEMENT[2])
     elseif k == "slam" then ring(e.x, e.y, e.a, RED, .4); V.shake = 10; play("chomp")
     elseif k == "level" then float("LV " .. e.a, e.x, e.y - V.heroSize(g) - 80, ELEMENT[1], 36); play("level")
-    elseif k == "evolve" then V.flash = 1; V.shake = 12; V.say(R.TIER_NAMES[R.tier(g.level)] .. " 진화"); play("evolve")
+    elseif k == "evolve" then V.flash = 1; V.shake = 12; V.say(R.TIER_NAMES[R.heroTier(g)] .. " 진화"); play("evolve")
     elseif k == "charm" then V.say(CHARMS[e.a + 1] .. " 부적 " .. e.b); play("level")
     elseif k == "boss" then V.say(M.REGIONS[e.a].name .. " 신수 포식"); V.shake = 14; play("evolve")
     elseif k == "portal" then V.portal, V.stick = true, nil; play("tap")
@@ -653,7 +653,7 @@ end
 local function drawHero(g)
   local size = V.heroSize(g)
   local x, y, tilt = g.x, g.y, 0
-  local art, turned = lookArt(R.tier(g.level), g.animal + 1, lookOf(V.heroLook, g.x, g.y))
+  local art, turned = lookArt(R.heroTier(g), g.animal + 1, lookOf(V.heroLook, g.x, g.y))
   if g.moving and g.down <= 0 then
     if art.walk then                             -- 다리가 있는 픽셀 동물: 걷기 프레임 + 1칸 들썩임
       if floor(V.time * 10) % 2 == 1 then y = y - Art.PIXEL end
@@ -731,7 +731,7 @@ function V.run(g, dt)
   ghostTime, dustTime = ghostTime + dt, dustTime + dt
   if boost > .5 and ghostTime > .05 then
     ghostTime = 0
-    local art, turned = lookArt(R.tier(g.level), g.animal + 1, V.heroLook.look or "side")
+    local art, turned = lookArt(R.heroTier(g), g.animal + 1, V.heroLook.look or "side")
     ghosts[#ghosts + 1] = { art = art, flip = g.face > 0 and not turned, x = g.x, y = g.y, z = heroZ, t = 0 }
   end
   if (g.road or boost > .3) and dustTime > (boost > .5 and .035 or .09) then
@@ -1061,12 +1061,11 @@ local function pill(x, y, w)
   lg.setColor(.05, .05, .1, .72); prect(x, y, w, 36, 8); color(EDGE, .8); pframe(x, y, w, 36, 8, 2)
 end
 local function header(g)
-  local t = R.tier(g.level)
+  local t = R.heroTier(g)
   -- 레벨 띠와 경험치
   color(INK, .85); prect(60, 12, 262, 88, 10); color(EDGE); pframe(60, 12, 262, 88, 10, 2)
   color({ .5, .17, .16 }); prect(64, 16, 254, 42, 8); color({ .68, .25, .2 }); prect(64, 16, 254, 8, 0)
   outlined(memo("lv", g.level, level), 122, 17, 130, "left", 36, WHITE)
-  outlined(R.TIER_NAMES[t], 230, 24, 80, "right", 24, GOLD)
   local ratio = min(1, g.exp / R.expNeed(g.level))
   color(INK); prect(120, 64, 194, 28, 6); color(LINE); prect(122, 66, 190, 24, 4)
   if ratio > 0 then color(ELEMENT[1]); prect(122, 66, max(4, 190 * ratio), 24, 0) end
@@ -1249,7 +1248,7 @@ local function slot(g, k, x, y, size, picked)
     color(CREAM, .55); lg.rectangle("fill", x + size / 2 - 4, y + size / 2 - 18, 8, 36); lg.rectangle("fill", x + size / 2 - 18, y + size / 2 - 4, 36, 8)
   else
     color(ELEMENT[G.branchElement(a) + 1]); lg.setLineWidth(4); lg.rectangle("line", x + 2, y + 2, size - 4, size - 4, 10)
-    lg.setColor(1, 1, 1); Art.center(Art.get(ART[k == 1 and R.tier(g.level) or 1][a + 1]), x + size / 2, y + size / 2 - 6, size * .78)
+    lg.setColor(1, 1, 1); Art.center(Art.get(ART[k == 1 and R.heroTier(g) or 1][a + 1]), x + size / 2, y + size / 2 - 6, size * .78)
     outlined(memo(SLOT_KEYS[k], g.alv[a + 1], level), x, y + size - 28, size, "center", 24, CREAM)
   end
   if picked then color(GOLD, .7 + .3 * sin(V.time * 6)); lg.setLineWidth(5); lg.rectangle("line", x - 5, y - 5, size + 10, size + 10, 15) end
@@ -1324,7 +1323,7 @@ local function card(g, a, x, y)
   color(own and el or LINE); prect(x, y, CELL_W, CELL_W, 10)
   color(PANEL, own and .62 or .8); prect(x + 4, y + 4, CELL_W - 8, CELL_W - 8, 8)
   if own then lg.setColor(1, 1, 1) else lg.setColor(.05, .05, .1, .85) end          -- 아직 없는 동물은 그림자
-  Art.center(Art.get(ART[a == g.animal and R.tier(g.level) or 1][i]), x + CELL_W / 2, y + CELL_W / 2 + 2, 82)
+  Art.center(Art.get(ART[a == g.animal and R.heroTier(g) or 1][i]), x + CELL_W / 2, y + CELL_W / 2 + 2, 82)
   if V.cardGlow > 0 and V.cardAnimal == a then color(GOLD, .5 * V.cardGlow); prect(x, y, CELL_W, CELL_W, 10) end
   outlined(G.branches[i], x + 8, y + 6, 40, "left", 24, own and el or DIM)
   if own then outlined(memo(CARD_KEYS[i][1], lv, level), x, y + CELL_W - 30, CELL_W - 8, "right", 24, CREAM) end
@@ -1452,9 +1451,9 @@ local function profile(g)
   veil()
   box(60, 230, 600, 780, CARD, 18)
   outlined("프로필", 60, 256, 600, "center", 48, GOLD)
-  lg.setColor(1, 1, 1); Art.center(Art.get(ART[R.tier(g.level)][g.animal + 1]), 200, 430, 200)
+  lg.setColor(1, 1, 1); Art.center(Art.get(ART[R.heroTier(g)][g.animal + 1]), 200, 430, 200)
   text(G.animalNames[g.animal + 1], 340, 370, 290, "left", 48, CREAM)
-  text(memo("lv", g.level, level), 340, 436, 140, "left", 36); text(R.TIER_NAMES[R.tier(g.level)], 480, 446, 130, "left", 24, DIM)
+  text(R.TIER_NAMES[R.heroTier(g)], 340, 436, 90, "left", 36, GOLD); text(memo(SLOT_KEYS[1], g.alv[g.animal + 1], level), 440, 436, 170, "left", 36)
   for i = 1, 4 do
     local x, c = 100 + (i - 1) * 134, g.hand[i]
     text(PILLARS[i], x, 560, 118, "center", 24, CREAM)
@@ -1626,7 +1625,7 @@ end
 
 -- 연습 모드 단추: ◀ 동물 ▶ · 새끼·성체·왕·영수
 local function practicePanel(g)
-  local y, t = 346, R.tier(g.level)          -- 왼쪽 위 메뉴·신수 체력 막대 아래
+  local y, t = 346, R.heroTier(g)          -- 왼쪽 위 메뉴·신수 체력 막대 아래
   lg.push(); lg.translate(16, 0)
   panel(96, y - 6, 460, 76, .85)
   for k = -1, 1, 2 do

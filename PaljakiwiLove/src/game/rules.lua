@@ -9,7 +9,7 @@ local R = {}
 R.RINGS = M.RINGS           -- 멀수록 센 고리 1..6
 R.ROAD, R.BOOST = 1.5, .4     -- 길 위 걸음 배수, 조이스틱을 끝까지 밀었을 때(부스터) 더해지는 빠르기
 R.NEAR = 1150               -- 이 안의 상대만 움직인다(넓은 맵에서도 가볍게)
-R.EVOLVE = { 1, 10, 22, 36 }
+R.EVOLVE = { 1, 3, 5, 8 }      -- 새끼·성체·왕·영수가 되는 동물 레벨(내 사냥 레벨이 아니다, 2026-12-28 사용자 결정)
 R.TIER_MULT = { 1, 1.25, 1.6, 2.1 }
 R.TIER_DIRS = { "cubs", "adults", "kings", "spirits" }
 R.TIER_NAMES = { "새끼", "성체", "왕", "영수" }
@@ -92,10 +92,11 @@ function R.spinCost(g) return round(30 * 1.1 ^ g.spins) end
 function R.shardNeed(lv) return 2 + 2 * lv end            -- 0 → 1레벨이 '얻기'
 function R.animalMult(lv) return 1 + .1 * (lv - 1) end      -- 1번째 칸 동물: 공격·체력
 function R.palMult(lv) return .3 * (1 + .15 * (lv - 1)) end -- 동료 한 번 물기 = 내 공격력 × 이 값
-function R.tier(level)
+function R.tier(level)       -- level: 동물 레벨
   for t = 4, 1, -1 do if level >= R.EVOLVE[t] then return t end end
   return 1
 end
+function R.heroTier(g) return R.tier(g.alv[g.animal + 1]) end   -- 내 동물의 단계
 function R.expNeed(level) return round(14 * 1.2 ^ (level - 1)) end
 local function oldPillarCost(level) return round(25 * 1.6 ^ level) end   -- 옛 저장 돌려주기용
 
@@ -136,7 +137,7 @@ function R.refresh(g)
   local hb = R.handBonus(g.hand)
   local L, f, s = hb.letters, g.fortunes, g.stats
   local A = g.absorb
-  local grow = 1.088 ^ (g.level - 1) * R.TIER_MULT[R.tier(g.level)] * hb.all * R.animalMult(g.alv[g.animal + 1])
+  local grow = 1.088 ^ (g.level - 1) * R.TIER_MULT[R.heroTier(g)] * hb.all * R.animalMult(g.alv[g.animal + 1])
   -- 흡수한 오행(사용자 결정 2026-12-28): 목 최대 체력, 화 공격력, 토 체력회복 속도, 금 보스 추가 피해, 수 주문력. 명식 글자도 같은 능력을 돕는다
   -- 공격력 = 물기(나·동료), 주문력 = 부적
   s.atk = 7 * grow * (1 + .003 * A[2]) * (1 + .06 * L[2]) * (1 + .2 * f[1])
@@ -343,7 +344,7 @@ function R.gainExp(g, amount)
     R.refresh(g)
     g.hp = min(g.stats.hp, g.hp + g.stats.hp * .3)
     for lv = from + 1, g.level do if lv % 5 == 0 then g.luck = g.luck + 1 end end   -- 5레벨마다 복 1개
-    emit(g, R.tier(g.level) > R.tier(from) and "evolve" or "level", g.x, g.y, g.level)
+    emit(g, "level", g.x, g.y, g.level)
     if R.teamOpen(g) > open then emit(g, "open", g.x, g.y, R.teamOpen(g)) end
   end
 end
@@ -770,6 +771,7 @@ function R.upgrade(g, a)
   g.shards[i], g.alv[i] = g.shards[i] - R.shardNeed(g.alv[i]), g.alv[i] + 1
   R.refresh(g)
   emit(g, "upgrade", g.x, g.y, a, g.alv[i])
+  if a == g.animal and R.heroTier(g) > R.tier(g.alv[i] - 1) then emit(g, "evolve", g.x, g.y) end
   return true
 end
 -- slot 칸에 동물 a를 넣는다(a = -1이면 뺀다). 1번째 칸을 바꾸면 내 동물이 바뀐다
