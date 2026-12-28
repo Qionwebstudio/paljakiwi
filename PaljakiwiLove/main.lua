@@ -80,6 +80,12 @@ local function shots()
   end
   visit("road", 1, 1, 1300, 0, 1)
   visit("wood", 5, 1, 2950, 260, .9)
+  -- 다시 나오기 표시: 가까운 상대 몇을 잡힌 것으로 두고 한 장
+  local n = 0
+  for _, e in ipairs(game.near) do
+    if n < 5 and math.abs(e.hx - game.x) < 380 and math.abs(e.hy - game.y) < 600 then n = n + 1; e.dead = R.respawn(e) * (1 - .18 * n) end
+  end
+  game.scan = 0; run(.05); V.noticeTime = 0; shoot("respawn")
   game.absorb = { 84, 132, 61, 45, 97 }; game.charms = { 3, 1, 1, 9, 1 }; game.equip = { 1, 1, 0, 1, 1 }; game.hand = { 48, 12, 26, 9 }; game.luck = 4
   game.gold, game.pouch = 5000, 20; R.refresh(game)
   visit("fire", 16, 2, 6100, 300, .6)
@@ -88,7 +94,7 @@ local function shots()
   visit("water", 34, 5, M.BOSS, 170, .2)
   V.map = true; shoot("map"); V.map = false
   game.x, game.y = M.safe[5][1].padX, M.safe[5][1].padY; run(.1); V.noticeTime = 0; shoot("portal"); V.portal = false
-  V.panel = true; shoot("pillars"); V.panel = false
+  V.panel = true; shoot("pillars"); V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
   game.gold = 9000
   for _ = 1, 12 do R.spin(game) end
@@ -142,6 +148,15 @@ local function act(id, arg)
   elseif id == "upgrade" then ok = R.upgrade(game, arg); save()
   elseif id == "spin" then ok = R.spin(game); save()
   elseif id == "team" then V.team = false
+  elseif id == "restart" then V.restart = true
+  elseif id == "restartNo" then V.restart = false
+  elseif id == "restartYes" then             -- 처음부터: 지금 저장은 따로 남기고(되살리기용) 사주 고르기 화면으로
+    save()
+    local old = love.filesystem.read(SAVE_FILE)
+    if old then love.filesystem.write("field-before-restart.txt", old) end
+    love.filesystem.remove(SAVE_FILE); love.filesystem.remove(SAVE_FILE .. ".bak")
+    game = nil
+    V.restart, V.team, V.panel, V.bag, V.map, V.portal, V.offline, V.stick = false, false, false, false, false, false, nil, nil
   elseif id == "close" then V.offline = nil
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
   else return end

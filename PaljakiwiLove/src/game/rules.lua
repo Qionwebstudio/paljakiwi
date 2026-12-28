@@ -254,7 +254,7 @@ local function harden(g)
   end
 end
 function R.populate(g)
-  g.enemies, g.bosses, g.near, g.scan, g.timed = {}, {}, {}, 0, {}
+  g.enemies, g.bosses, g.near, g.scan, g.timed, g.waiting = {}, {}, {}, 0, {}, {}
   -- 무리 하나: 네댓 마리. 길 바로 옆에는 두지 않아 길 위는 비교적 안전하다
   local function pack(dir, ring, d, l)
     local x, y = M.world(dir, d, l)
@@ -513,13 +513,15 @@ local function scan(g, dt)
   g.scan = g.scan - dt
   if g.scan > 0 then return end
   g.scan = .25
-  local near = g.near
+  local near, waiting = g.near, g.waiting
   for i = #near, 1, -1 do near[i] = nil end
+  for i = #waiting, 1, -1 do waiting[i] = nil end
   for i = 1, #g.enemies do
     local e = g.enemies[i]
     if e.dead > 0 then
       e.dead = e.dead - .25
-      if e.dead <= 0 then e.dead, e.hp, e.x, e.y, e.born, e.angry, e.moved = 0, e.maxHp, e.hx, e.hy, 0, 0, false end
+      if e.dead <= 0 then e.dead, e.hp, e.x, e.y, e.born, e.angry, e.moved = 0, e.maxHp, e.hx, e.hy, 0, 0, false
+      elseif e.dir == g.island and (e.hx - g.x) ^ 2 + (e.hy - g.y) ^ 2 < R.NEAR ^ 2 then waiting[#waiting + 1] = e end   -- 다시 나올 자리 표시용
     elseif e.dir == g.island and (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 < R.NEAR ^ 2 then near[#near + 1] = e
     elseif e.moved or e.hp < e.maxHp then e.x, e.y, e.hp, e.moved, e.angry, e.cast = e.hx, e.hy, e.maxHp, false, 0, 0 end
   end
@@ -590,6 +592,7 @@ function R.travel(g, island)
   R.bank(g)
   g.island, g.x, g.y, g.shots, g.scan, g.pad = island, 0, 90, {}, 0, false
   for i = #g.near, 1, -1 do g.near[i] = nil end
+  for i = #g.waiting, 1, -1 do g.waiting[i] = nil end
   emit(g, "arrive", 0, 90, island)
   return true
 end

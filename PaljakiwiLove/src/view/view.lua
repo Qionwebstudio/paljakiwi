@@ -404,6 +404,23 @@ local function drawHero(g)
   hpBar(g.x - 70, g.y - size - 36, 140, 30, ratio, V.heroColor(ratio), hpText(g))
 end
 
+-- 다시 나오기까지: 다시 나올 자리 땅에 둥근 시계(찬 만큼 다 됨)와 남은 시간(분:초)
+local function clock(s) return ("%d:%02d"):format(floor(s / 60), s % 60) end
+local function waitMark(g, e)
+  if abs(e.hx - g.x) > 520 or e.hy - g.y < -720 or e.hy - g.y > 960 then return end
+  local r, c = e.size * .55, ELEMENT[e.element + 1]
+  local p = max(0, min(1, 1 - e.dead / R.respawn(e)))
+  lg.push(); lg.translate(e.hx, e.hy); lg.scale(1, .36)
+  lg.setColor(0, 0, 0, .42); lg.circle("fill", 0, 0, r)
+  if p > 0 then color(c, .85); lg.arc("fill", 0, 0, r - 8, -pi / 2, -pi / 2 + p * 2 * pi) end
+  color(INK, .9); lg.setLineWidth(12); lg.circle("line", 0, 0, r)
+  color(e.kind == "wild" and c or GOLD); lg.setLineWidth(7); lg.circle("line", 0, 0, r)
+  lg.pop()
+  local s = math.ceil(e.dead)
+  if e.waitSeen ~= s then e.waitSeen, e.waitText = s, clock(s) end
+  outlined(e.waitText, e.hx - 60, e.hy - 14, 120, "center", 24, CREAM, .9)
+end
+
 -- 소환 동물: 새끼 그림으로 작게, 뒤에 그 동물 오행 색 빛. (p.x, p.y) = 몸 가운데
 local function drawPal(g, p)
   local size = 58
@@ -428,6 +445,7 @@ local function world(g)
     color(GOLD, .25 + .15 * sin(V.time * 5)); lg.circle("fill", g.spillX, g.spillY, 62)
     for i = 0, 6 do coin(g.spillX + cos(i * 2.4) * (12 + i * 5), g.spillY + sin(i * 2.4) * (8 + i * 3), 11) end
   end
+  for i = 1, #g.waiting do waitMark(g, g.waiting[i]) end
   for i = #order, 1, -1 do order[i] = nil end
   for i = 1, #g.near do
     local e = g.near[i]
@@ -821,6 +839,25 @@ local function teamPanel(g)
   button("team", nil, 250, 1182, 220, 88); box(250, 1186, 220, 80, GOLD); text("닫기", 250, 1202, 220, "center", 36, INK)
 end
 
+-- 다시 시작 단추(왼쪽 아래)와 묻는 창
+local function restartButton()
+  local x, y = 70, 980
+  button("restart", nil, x - 50, y - 50, 100, 100)
+  color(INK, .8); lg.circle("fill", x, y, 44); color(LINE); lg.setLineWidth(4); lg.circle("line", x, y, 44)
+  color(CREAM); lg.setLineWidth(6); lg.arc("line", "open", x, y, 20, -pi * .35, pi * 1.35)
+  lg.polygon("fill", x + 4, y - 32, x + 24, y - 20, x + 4, y - 8)
+end
+local function restartMenu()
+  veil()
+  box(80, 440, 560, 360, CARD, 18)
+  outlined("처음부터", 80, 480, 560, "center", 48, GOLD)
+  text("지금까지 키운 것이 모두 사라짐", 80, 566, 560, "center", 24, DIM)
+  local no = button("restartNo", nil, 110, 650, 240, 110) and 4 or 0
+  box(110, 654 + no, 240, 96, LINE, 14); text("취소", 110, 678 + no, 240, "center", 36, CREAM)
+  local yes = button("restartYes", nil, 370, 650, 240, 110) and 4 or 0
+  box(370, 654 + yes, 240, 96, RED, 14); text("다시 시작", 370, 678 + yes, 240, "center", 36, CREAM)
+end
+
 -- 포탈: 갈 섬 고르기
 local function portalMenu(g)
   veil()
@@ -908,7 +945,7 @@ function V.drawBirth(keep)
   box(190, 1144 + (held and 4 or 0), 340, 88, GOLD, 16); text("시작", 190, 1158 + (held and 4 or 0), 340, "center", 48, INK)
 end
 
-function V.blocked(g) return V.bag or V.panel or V.team or V.portal or V.map or V.offline ~= nil or g.pending > 0 end
+function V.blocked(g) return V.bag or V.panel or V.team or V.restart or V.portal or V.map or V.offline ~= nil or g.pending > 0 end
 function V.draw(g)
   count = 0
   world(g)
@@ -919,7 +956,7 @@ function V.draw(g)
   local s = nearestSafe(g)
   guideTo(g, s.x, s.y, "home")
   if g.spill > 0 and g.spillAt == g.island then guideTo(g, g.spillX, g.spillY, "spill") end
-  header(g); info(g); charmButton(g); pillarButton(g); teamBar(g)
+  header(g); info(g); charmButton(g); pillarButton(g); restartButton(); teamBar(g)
   local st = V.stick
   if st then
     lg.setLineWidth(5); color(CREAM, .35); lg.circle("line", st.x, st.y, 92); color(CREAM, .5); lg.circle("fill", st.x + st.mx * 92, st.y + st.my * 92, 38)
@@ -931,7 +968,8 @@ function V.draw(g)
   if V.offline then offline() elseif g.pending > 0 then fortune(g) elseif V.bag then bag(g)
   elseif V.portal then portalMenu(g) elseif V.map then bigMap(g)
   elseif V.panel then veil(); button("pillars", nil, 0, 0, W, PANEL_TOP); pillars(g)
-  elseif V.team then teamPanel(g) end
+  elseif V.team then teamPanel(g)
+  elseif V.restart then restartMenu() end
   if V.noticeTime > 0 then outlined(V.notice, 0, 300, W, "center", 48, GOLD, min(1, V.noticeTime * 2)) end
 end
 

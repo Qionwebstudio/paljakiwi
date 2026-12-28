@@ -53,6 +53,8 @@ return function(check)
   local bit = false
   for _ = 1, 300 do R.step(t, 1 / 60, 0, 0); for _, ev in ipairs(t.events) do if ev.kind == "palBite" then bit = true end end; clear(t) end
   check("동료 물기", bit, true)
+  t.scan = 0; R.step(t, 1 / 60, 0, 0)
+  check("다시 나올 자리 표시", #t.waiting > 0 and t.waiting[1].dead > 0, true)
   -- 소환 동물 관계: 子丑 육합 + 子午 충 + 申子辰 삼합 = ×1.30 / 辰辰 자형 ×0.85 / 寅巳 형 ×0.9
   check("육합 子丑·寅亥", G.sixPair(0, 1) and G.sixPair(2, 11) and not G.sixPair(0, 0), true); check("형 子卯·寅申", G.punish(0, 3) and G.punish(2, 8) and not G.punish(2, 3), true)
   local syn = R.new(0, rng(1))
