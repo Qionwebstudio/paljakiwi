@@ -46,6 +46,8 @@ return function()
   check("1996-12-07 오시 子월", G.branch(S.pillars(1996, 12, 7, 6)[2]), 0)
   check("쥐띠 친구", table.concat(S.friends(0), ","), "8,4,1")
 
+  require("tests.game")(check)
+
   print(("시험 %d개 통과, %d개 실패"):format(pass, fail))
   return fail
 end

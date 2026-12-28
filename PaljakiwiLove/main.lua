@@ -1,14 +1,13 @@
--- 팔자키우기 시작점. 지금은 세팅 확인용 첫 화면: 명식 네 기둥을 뽑아 보여 주고, 화면을 누르면 다시 뽑는다.
--- 게임 규칙은 src/(순수 Lua)에 두고, 이 파일은 그 함수를 불러 그리기만 한다.
-local G = require("src.saju.ganji")
+-- 팔자키우기 시작점: 창 맞춤·입력·저장·시간 진행. 규칙은 src/game(순수 Lua), 그리기는 src/view.
+local VIEW_W, VIEW_H = 720, 1280      -- 게임 좌표(세로). 창 크기에 맞춰 비율대로 늘린다
+local SAVE_FILE = "save.txt"
+local STEP = 1 / 60
 
--- 게임 좌표(세로 720×1280). 창 크기와 상관없이 이 크기로 그리고 비율을 맞춰 늘린다.
-local VIEW_W, VIEW_H = 720, 1280
+local R, Save, V, Sfx
+local game                            -- nil이면 동물 고르기 화면
 local scale, offsetX, offsetY = 1, 0, 0
-
-local fonts, images = {}, {}
-local hand = {}
-local shotFrames = nil
+local saveTimer, heldTime, carry = 0, 0, 0
+local readOnly = false                -- 확인용 실행은 저장하지 않는다
 
 -- 난수 주입 규칙(AGENTS.md): 규칙 함수에는 draw(n) → 0..n-1 을 넘긴다
 local function draw(n) return love.math.random(0, n - 1) end
@@ -20,81 +19,158 @@ local function fit()
   offsetY = math.floor((h - VIEW_H * scale) / 2 + .5)
 end
 
--- 화면 좌표 → 게임 좌표 (터치·마우스 공용)
-local function toView(x, y) return (x - offsetX) / scale, (y - offsetY) / scale end
-
-function love.load(args)
-  for _, a in ipairs(args) do
-    if a == "--test" then love.event.quit(require("tests.run")() > 0 and 1 or 0); return end
-    if a == "--shot" then shotFrames = 3 end   -- 확인용: 몇 프레임 뒤 저장 폴더에 shot.png를 남기고 끈다
-  end
-  -- 픽셀아트가 흐려지지 않게 가장 가까운 픽셀로 늘린다
-  love.graphics.setDefaultFilter("nearest", "nearest")
-  fonts.big = love.graphics.newFont("assets/fonts/Galmuri11.ttf", 48)
-  fonts.small = love.graphics.newFont("assets/fonts/Galmuri11.ttf", 24)
-  for i, id in ipairs(G.animalIds) do images[i] = love.graphics.newImage("assets/art/cubs/" .. id .. ".png") end
-  hand = G.deal(draw)
-  fit()
+local function save()
+  if not game or readOnly then return end
+  local text = Save.encode(game, os.time())
+  -- 쓰다가 꺼져도 되살릴 수 있게 직전 저장을 남긴다
+  local old = love.filesystem.read(SAVE_FILE)
+  if old and Save.decode(old) then love.filesystem.write(SAVE_FILE .. ".bak", old) end
+  love.filesystem.write(SAVE_FILE, text)
 end
 
-function love.resize() fit() end
+local function reward(seconds)
+  local gold, exp, counted = R.offline(game, seconds)
+  if counted then
+    V.offline = { gold = "+" .. V.number(gold), exp = "+" .. V.number(exp) }
+    save()
+  end
+end
 
-function love.update(dt)
-  if shotFrames then
-    shotFrames = shotFrames - 1
-    if shotFrames == 0 then
-      love.graphics.captureScreenshot(function(data)
-        data:encode("png", "shot.png")
-        print(love.filesystem.getSaveDirectory() .. "/shot.png")
-        love.event.quit()
-      end)
+local function loadSave()
+  for _, name in ipairs({ SAVE_FILE, SAVE_FILE .. ".bak" }) do
+    local text = love.filesystem.read(name)
+    local g, time = nil, 0
+    if text then g, time = Save.decode(text) end
+    if g then
+      game = R.start(g, draw)
+      reward(os.time() - time)
+      return
     end
   end
 end
 
-local elementColors = { { .35, .75, .4 }, { .9, .35, .3 }, { .85, .7, .35 }, { .85, .85, .9 }, { .3, .5, .9 } }
-local pillarNames = { "연", "월", "일", "시" }
+-- 확인용: 장면별 그림을 720×1280으로 저장 폴더에 남긴다(저장 파일은 건드리지 않는다)
+local function shots()
+  local canvas = love.graphics.newCanvas(VIEW_W, VIEW_H)
+  local function shoot(name)
+    love.graphics.setCanvas({ canvas, stencil = true })
+    love.graphics.clear()
+    if game then V.draw(game) else V.drawPick() end
+    love.graphics.setCanvas()
+    canvas:newImageData():encode("png", "shot-" .. name .. ".png")
+    print(love.filesystem.getSaveDirectory() .. "/shot-" .. name .. ".png")
+  end
+  local function run(seconds)
+    for _ = 1, seconds * 60 do
+      R.step(game, STEP); V.consume(game, function() end); V.update(game, STEP)
+      for i = 1, 5 do R.upgrade(game, i) end
+      if game.pending > 0 then R.chooseFortune(game, 1) end
+    end
+  end
+  local function untilPhase(phase, time)
+    for _ = 1, 3000 do
+      if game.phase == phase and game.timer >= time then return end
+      R.step(game, STEP); V.consume(game, function() end); V.update(game, STEP)
+    end
+  end
+  love.math.setRandomSeed(8)
+  shoot("pick")
+  game = R.new(2, draw)
+  untilPhase("fight", .3); shoot("start")
+  run(200); untilPhase("eat", .2); shoot("eat")
+  V.tab = 2; untilPhase("fight", .3); shoot("board")
+  V.tab = 3; shoot("dex")
+  V.tab = 1; game.stage, game.wave, game.farming = 25, R.WAVES, false
+  R.gainExp(game, 1e5); R.spawn(game); untilPhase("fight", .5); V.flash = 0; shoot("boss")
+  game.pending = 1; R.offerFortune(game); shoot("fortune")
+  game.pending = 0; reward(3600); shoot("offline")
+end
+
+function love.load(args)
+  local mode
+  for _, a in ipairs(args) do
+    if a == "--test" then love.event.quit(require("tests.run")() > 0 and 1 or 0); return end
+    if a == "--shot" then mode = "shot" end
+  end
+  love.graphics.setDefaultFilter("nearest", "nearest")
+  R, Save = require("src.game.rules"), require("src.game.save")
+  V, Sfx = require("src.view.view"), require("src.view.sfx")
+  V.load(); V.sound = true
+  fit()
+  if mode == "shot" then readOnly = true; shots(); love.event.quit(); return end
+  Sfx.load()
+  loadSave()
+end
+
+local function act(id, arg)
+  local ok = true
+  if id == "pick" then game = R.new(arg, draw); save()
+  elseif id == "tab" then V.tab = arg
+  elseif id == "up" then ok = R.upgrade(game, arg)
+  elseif id == "chomp" then R.chompNow(game); return
+  elseif id == "auto" then game.auto = not game.auto
+  elseif id == "boss" then ok = R.challenge(game)
+  elseif id == "reroll" then ok = R.reroll(game, arg); save()
+  elseif id == "flip" then ok = R.flip(game, arg); save()
+  elseif id == "fortune" then ok = R.chooseFortune(game, arg); save()
+  elseif id == "close" then V.offline = nil
+  elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
+  else return end
+  if ok then Sfx.play("tap") end
+end
+
+function love.update(dt)
+  if not V then return end
+  dt = math.min(dt, .25)
+  if game then
+    if not V.offline then
+      carry = carry + dt
+      while carry >= STEP do carry = carry - STEP; R.step(game, STEP) end
+    end
+    V.consume(game, Sfx.play)
+    saveTimer = saveTimer + dt
+    if saveTimer >= 10 then saveTimer = 0; save() end
+  end
+  V.update(game, dt)
+  -- 강화는 누르고 있으면 이어서 산다
+  if V.held == "up" then
+    heldTime = heldTime + dt
+    if heldTime > .4 then heldTime = heldTime - .07; act("up", V.heldArg) end
+  end
+end
 
 function love.draw()
-  love.graphics.clear(.08, .07, .1)
+  if not V then return end
+  love.graphics.clear(.04, .04, .08)
+  love.graphics.setScissor(offsetX, offsetY, math.ceil(VIEW_W * scale), math.ceil(VIEW_H * scale))
   love.graphics.push()
   love.graphics.translate(offsetX, offsetY)
   love.graphics.scale(scale)
-  love.graphics.setColor(.14, .12, .17)
-  love.graphics.rectangle("fill", 0, 0, VIEW_W, VIEW_H)
-
-  for i, card in ipairs(hand) do
-    local x = 40 + (i - 1) * 165
-    local e = G.stemElement(card) + 1
-    love.graphics.setColor(elementColors[e])
-    love.graphics.rectangle("line", x, 140, 145, 300, 12)
-    love.graphics.setColor(1, 1, 1)
-    love.graphics.setFont(fonts.small)
-    love.graphics.printf(pillarNames[i], x, 100, 145, "center")
-    love.graphics.setFont(fonts.big)
-    love.graphics.printf(G.stems[G.stem(card) + 1], x, 170, 145, "center")
-    love.graphics.printf(G.branches[G.branch(card) + 1], x, 250, 145, "center")
-    love.graphics.setFont(fonts.small)
-    love.graphics.printf(G.resonates(card) and "공명" or "", x, 380, 145, "center")
-  end
-
-  -- 연주 띠 동물 새끼 그림 (긴 변 360px로 맞춤)
-  local img = images[G.branch(hand[1]) + 1]
-  local s = 360 / math.max(img:getWidth(), img:getHeight())
-  love.graphics.setColor(1, 1, 1)
-  love.graphics.draw(img, VIEW_W / 2, 900, 0, s, s, img:getWidth() / 2, img:getHeight() / 2)
-
-  love.graphics.setFont(fonts.small)
-  love.graphics.printf("탭: 리롤", 0, VIEW_H - 80, VIEW_W, "center")
+  if game then V.draw(game) else V.drawPick() end
   love.graphics.pop()
+  love.graphics.setScissor()
 end
 
-local function tap(x, y)
-  local vx, vy = toView(x, y)
-  if vx >= 0 and vy >= 0 and vx <= VIEW_W and vy <= VIEW_H then hand = G.deal(draw) end
+-- 모바일 터치도 마우스로 들어오므로 마우스만 쓴다
+function love.mousepressed(x, y, b)
+  if b ~= 1 or not V then return end
+  local id, arg = V.hit((x - offsetX) / scale, (y - offsetY) / scale)
+  if id then V.held, V.heldArg, heldTime = id, arg, 0; act(id, arg) end
 end
+function love.mousereleased() if V then V.held, V.heldArg = nil, nil end end
+function love.keypressed(key)
+  if key == "space" and game and not V.offline and game.pending == 0 then R.chompNow(game)
+  elseif key == "escape" then love.event.quit() end
+end
+function love.resize() fit() end
 
--- 마우스와 터치를 하나로(모바일에서는 터치가 마우스로도 들어오므로 마우스만 쓴다)
-function love.mousepressed(x, y, button) if button == 1 then tap(x, y) end end
-
-function love.keypressed(key) if key == "escape" then love.event.quit() end end
+-- 앱을 내리면 바로 저장하고, 돌아오면 비운 시간만큼 보상한다
+local leftAt
+function love.focus(on)
+  if not V then return end
+  if not on then V.held = nil; leftAt = os.time(); save() end
+end
+function love.visible(on)
+  if on and leftAt and game and not V.offline and love.system.getOS() == "Android" then reward(os.time() - leftAt) end
+end
+function love.quit() if V then save() end end

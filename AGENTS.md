@@ -45,9 +45,11 @@
 ├─ tools/love/             run.ps1(실행 · --test 시험 · --shot 스크린샷) · pack.ps1(build/paljakiwi.love 묶기)
 ├─ build/                  .love·APK 결과물 (git 제외)
 └─ PaljakiwiLove/          LÖVE 11.5 게임 (LuaJIT = Lua 5.1). 이 폴더가 .love 파일이 된다
-   ├─ conf.lua · main.lua   창 설정 · 시작점(화면 그리기·입력만)
+   ├─ conf.lua · main.lua   창 설정 · 시작점(입력·저장·시간 진행)
+   ├─ src/game/             rules.lua(전투·성장·명식 보너스·대운) · save.lua(저장 글) — 순수 Lua
+   ├─ src/view/             view.lua(화면) · art.lua(그림 불러오기·발끝 맞춤) · sfx.lua(코드로 만든 효과음)
    ├─ src/saju/             ganji.lua(천간·지지 표·공명·음양 전환) · saju.lua(생년월일시 → 사주 네 기둥·풀이) — 순수 Lua
-   ├─ tests/run.lua         규칙 시험 (.love에는 안 들어감)
+   ├─ tests/                run.lua(시험 시작·사주) · game.lua(전투·저장 시험, 1시간 자동 진행 모의). .love에는 안 들어감
    └─ assets/               art/ 그림 (cubs/ adults/ kings/ spirits/ 십이지 4단계, divine/ 신수, animals/ 명식판 동물 칸, ui/ 명식판 부품) · fonts/ Galmuri11(OFL)
 ```
 
