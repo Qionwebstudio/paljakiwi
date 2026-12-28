@@ -1095,7 +1095,7 @@ local function header(g)
   end
 end
 
--- ── 왼쪽 정보판: 흡수한 오행. 누르면 펴져 올려 주는 능력까지 보인다 ──
+-- 오행이 올려 주는 능력(십이지 창 능력치 판에 쓴다. 왼쪽 정보판은 없앴다, 2026-12-28)
 local ABILITY = {
   { "체력", function(s) return s.hp end, function(v) return V.number(v) end },
   { "공격", function(s) return s.atk end, function(v) return V.number(v) end },
@@ -1104,34 +1104,6 @@ local ABILITY = {
   { "주문", function(s) return s.spell end, function(v) return V.number(v) end },
 }
 V.glow = { 0, 0, 0, 0, 0 }
-local function info(g)
-  local x, y = 8, 330
-  local w, h = V.infoOpen and 164 or 96, V.infoOpen and 422 or 262
-  button("info", nil, x, y, w, h)
-  panel(x, y, w, h, .8)
-  local ax, ay, d = x + w / 2, y + h - 14, V.infoOpen and -8 or 8            -- 펴기 ▼ · 접기 ▲
-  color(GOLD); lg.polygon("fill", ax - 12, ay - d / 2, ax + 12, ay - d / 2, ax, ay + d / 2)
-  if not V.infoOpen then
-    for i = 1, 5 do
-      local ry = y + 8 + (i - 1) * 46
-      if V.glow[i] > 0 then color(ELEMENT[i], .45 * V.glow[i]); lg.rectangle("fill", x + 4, ry - 2, w - 8, 44, 8) end
-      box(x + 8, ry + 2, 36, 36, ELEMENT[i], 8)
-      text(G.elementHanja[i], x + 8, ry + 9, 36, "center", 24, INK)
-      text(num("abs" .. i, g.absorb[i]), x + 42, ry + 9, 48, "right", 24, ELEMENT[i])
-    end
-    return
-  end
-  for i = 1, 5 do
-    local ry, a = y + 8 + (i - 1) * 78, ABILITY[i]
-    if V.glow[i] > 0 then color(ELEMENT[i], .45 * V.glow[i]); lg.rectangle("fill", x + 4, ry - 2, 156, 76, 10) end
-    box(x + 8, ry + 4, 44, 44, ELEMENT[i], 8)
-    text(G.elementHanja[i], x + 8, ry + 8, 44, "center", 36, INK)
-    text(num("abs" .. i, g.absorb[i]), x + 58, ry + 6, 100, "right", 36, ELEMENT[i])
-    text(a[1], x + 8, ry + 48, 110, "left", 24, DIM)
-    text(memo("abl" .. i, a[2](g.stats), a[3]), x + 52, ry + 48, 106, "right", 24, CREAM)
-  end
-end
-
 -- 돌리는 화살표(다시 뽑기·돌리기): 하얀 테두리 → 먹색
 local function turnMark(x, y, s)
   for pass = 1, 2 do
@@ -1654,7 +1626,7 @@ function V.draw(g)
   local s = nearestSafe(g)
   guideTo(g, s.x, s.y, "home")
   if g.spill > 0 and g.spillAt == g.island then guideTo(g, g.spillX, g.spillY, "spill") end
-  header(g); info(g); menu(g); teamBar(g)
+  header(g); menu(g); teamBar(g)
   if V.practice and not V.team then practicePanel(g) end
   local st = V.stick
   if st then
