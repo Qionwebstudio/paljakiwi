@@ -132,6 +132,14 @@ function Art.stand(a, x, y, size, flip, sx, sy, angle)
   love.graphics.draw(a.img, x, y, angle or 0, s * tweak(a, sx) * (flip and -1 or 1), s * tweak(a, sy), a.cx, a.foot)
 end
 
+-- 그림 파일이 있는지(한 번만 확인)
+local known = {}
+function Art.exists(path)
+  local k = known[path]
+  if k == nil then k = love.filesystem.getInfo("assets/art/" .. path .. ".png") ~= nil; known[path] = k end
+  return k
+end
+
 -- 걷는 중의 그림: 앞 → 서기 → 뒤 → 서기 (t = 걸음 시간)
 function Art.step(a, t)
   if not a.walk then return a end

@@ -29,6 +29,26 @@ local CHARMS = { "덩굴", "불씨", "지진", "칼날", "물결" }
 -- 동물 그림 경로: 매 프레임 글자를 잇지 않게 미리 만든다. ART[단계][동물 번호 + 1]
 local ART = {}
 for t = 1, 4 do ART[t] = {}; for a = 1, 12 do ART[t][a] = R.TIER_DIRS[t] .. "/" .. G.animalIds[a] end end
+-- 4방향: 옆(왼쪽 그림, 오른쪽은 뒤집기) · 앞(<id>-front, 아래로 갈 때) · 뒤(<id>-back, 위로 갈 때). 없으면 옆모습
+local LOOK = { front = {}, back = {} }
+for look, list in pairs(LOOK) do for t = 1, 4 do list[t] = {}; for a = 1, 12 do list[t][a] = ART[t][a] .. "-" .. look end end end
+-- 움직인 방향으로 보는 쪽을 정한다(멈추면 마지막 방향 유지). o에 지난 자리를 기억한다
+V.heroLook = {}
+local function lookOf(o, x, y)
+  local dx, dy = x - (o.lookX or x), y - (o.lookY or y)
+  o.lookX, o.lookY = x, y
+  if dx * dx + dy * dy > .04 then
+    if abs(dy) > abs(dx) * 1.2 then o.look = dy > 0 and "front" or "back" else o.look = "side" end
+  end
+  return o.look or "side"
+end
+local function lookArt(t, a, look)
+  if look ~= "side" then
+    local p = LOOK[look][t][a]
+    if Art.exists(p) then return Art.get(p), true end
+  end
+  return Art.get(ART[t][a]), false
+end
 local SLOT_KEYS, CARD_KEYS = {}, {}
 for k = 1, 8 do SLOT_KEYS[k] = "slot" .. k end
 -- 소환 동물 관계(전통 이름)와 색: 좋은 관계는 금빛, 나쁜 관계는 붉은빛·보랏빛
@@ -362,7 +382,8 @@ local function drawEnemy(g, e)
   if e.kind == "elite" then color(GOLD, .7); lg.setLineWidth(4); lg.ellipse("line", e.x, e.y, e.size * .5, e.size * .17)
   elseif e.kind == "lone" then color(RED, .75); lg.setLineWidth(4); lg.ellipse("line", e.x, e.y, e.size * .5, e.size * .17) end   -- 센 요괴
   local l = e.lunge and max(0, e.lunge) or 0
-  local art = enemyArt(e)
+  local art, turned = enemyArt(e), false
+  if e.kind ~= "boss" and not e.monster then art, turned = lookArt(e.tier, e.animal + 1, lookOf(e, e.x, e.y)) end
   local bob = e.moved and abs(sin(V.time * 9 + e.hx)) * 7 or 0
   if e.moved and art.walk then                   -- 다리가 있는 픽셀 동물: 걷기 프레임 + 1칸 들썩임
     local t = V.time * (e.slow > 0 and .5 or 1) + e.hx % 7
@@ -370,7 +391,7 @@ local function drawEnemy(g, e)
     art = Art.step(art, t)
   end
   if e.slow > 0 then lg.setColor(.6, .8, 1) else lg.setColor(1, 1, 1) end
-  Art.stand(art, e.x + l * e.face * 24, e.y - bob, Art.fixed(art, e.size) * s, e.face > 0, 1, 1 + .02 * sin(V.time * 4 + e.hx))
+  Art.stand(art, e.x + l * e.face * 24, e.y - bob, Art.fixed(art, e.size) * s, e.face > 0 and not turned, 1, 1 + .02 * sin(V.time * 4 + e.hx))
 end
 -- 체력 막대·글자는 픽셀 화면 위에 원래 해상도로 얹는다
 local function enemyTop(g, e)
@@ -391,7 +412,7 @@ end
 local function drawHero(g)
   local size = V.heroSize(g)
   local x, y, tilt = g.x, g.y, 0
-  local art = Art.get(ART[R.tier(g.level)][g.animal + 1])
+  local art, turned = lookArt(R.tier(g.level), g.animal + 1, lookOf(V.heroLook, g.x, g.y))
   if g.moving and g.down <= 0 then
     if art.walk then                             -- 다리가 있는 픽셀 동물: 걷기 프레임 + 1칸 들썩임
       if floor(V.time * 10) % 2 == 1 then y = y - Art.PIXEL end
@@ -406,7 +427,7 @@ local function drawHero(g)
   local puff = 1 + .16 * (V.gulp or 0)
   local red = (V.heroFlash or 0) * .6
   lg.setColor(1, 1 - red, 1 - red)
-  Art.stand(art, x, y, Art.fixed(art, size), g.face > 0, puff, puff, tilt)
+  Art.stand(art, x, y, Art.fixed(art, size), g.face > 0 and not turned, puff, puff, tilt)
   if g.equip[4] == 1 and g.down <= 0 and not M.safeAt(g.island, g.x, g.y) then        -- 금 칼날
     local n = 1 + R.charmGrade(g.charms[4])
     for i = 1, n do

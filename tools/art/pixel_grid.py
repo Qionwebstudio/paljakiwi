@@ -3,6 +3,7 @@
 #   python -I tools/art/pixel_grid.py 원본.png 결과.png [--block 21.2] [--colors 32]
 #   python -I tools/art/pixel_grid.py 스내퍼.png 결과.png --clean
 #   python -I tools/art/pixel_grid.py 원본.png 결과.png --size 40   (격자가 고르지 않은 그림: 몸 긴 변을 40칸으로 바로 줄인다)
+#   python -I tools/art/pixel_grid.py 원본.png 결과.png --area 1685 (몸 면적(불투명 칸 수)을 1685칸에 맞춰 줄인다. 같은 단계 크기 규칙)
 # 결과: 반투명 없음(알파 128 기준), 색 수 제한, 투명 여백 잘라 사방 6px.
 import sys
 import numpy as np
@@ -88,6 +89,15 @@ def main():
     a[:4, :, 3] = a[-4:, :, 3] = a[:, :4, 3] = a[:, -4:, 3] = 0   # 캔버스 끝에 붙은 희미한 선은 버린다
     if "--clean" in args:
         im = finish(a, 0)
+    elif "--area" in args:
+        target = int(args[args.index("--area") + 1])
+        size, im = 60, None
+        for _ in range(6):                        # 면적은 긴 변의 제곱에 비례: 몇 번 고쳐 맞춘다
+            im = finish(shrink(a, size), colors)
+            got = sum(1 for p in im.getdata() if p[3])
+            if abs(got - target) <= target * .01: break
+            size = max(4, round(size * (target / got) ** .5))
+        print(f"긴 변 {size}칸, 면적 {got}칸(목표 {target})")
     elif "--size" in args:
         im = finish(shrink(a, int(args[args.index("--size") + 1])), colors)
     else:

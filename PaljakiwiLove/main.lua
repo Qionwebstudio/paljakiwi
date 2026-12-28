@@ -122,6 +122,8 @@ local function shots()
     run(.6); V.flash, V.noticeTime = 0, 0; shoot("pig-" .. lv)
   end
   V.practice = true; shoot("practice"); V.practice = false
+  -- 4방향 확인: 아래로 걷기(앞모습이 있으면 앞모습)
+  game.level = 5; R.refresh(game); run(.4, 0, 1); shoot("look-down"); run(.4, 1, 0); shoot("look-side")
   -- 걷기 프레임 확인: 돼지·쥐 새끼·성체·왕의 서기·앞·뒤를 4배로
   local Art = require("src.view.art")
   love.graphics.setCanvas({ canvas, stencil = true }); love.graphics.clear(.31, .47, .35, 1)
