@@ -46,14 +46,25 @@ return function(check)
   local atk = t.stats.atk
   t.shards[7] = 100; R.upgrade(t, 6)
   check("내 동물 강화 → 공격", t.stats.atk > atk, true)
-  check("1번째 칸 바꾸면 내 동물", R.place(t, 1, pick) and t.animal, pick); check("자리 바꿈", t.team[2], 6)
+  check("1번째 칸 바꾸면 내 동물", R.place(t, 1, pick) and t.animal, pick); check("같은 동물 두 칸", t.team[2], pick)
   -- 동료가 상대를 문다
   local e2 = t.enemies[1]
-  t.island, t.x, t.y, t.scan = e2.dir, e2.x - 200, e2.y, 0
-  t.pals[1].x, t.pals[1].y = e2.x - 40, e2.y
+  t.island, t.x, t.y, t.scan = e2.dir, e2.x - 90, e2.y, 0
   local bit = false
-  for _ = 1, 120 do R.step(t, 1 / 60, 0, 0); for _, ev in ipairs(t.events) do if ev.kind == "palBite" then bit = true end end; clear(t) end
+  for _ = 1, 300 do R.step(t, 1 / 60, 0, 0); for _, ev in ipairs(t.events) do if ev.kind == "palBite" then bit = true end end; clear(t) end
   check("동료 물기", bit, true)
+  -- 소환 동물 관계: 子丑 육합 + 子午 충 + 申子辰 삼합 = ×1.30 / 辰辰 자형 ×0.85 / 寅巳 형 ×0.9
+  check("육합 子丑·寅亥", G.sixPair(0, 1) and G.sixPair(2, 11) and not G.sixPair(0, 0), true); check("형 子卯·寅申", G.punish(0, 3) and G.punish(2, 8) and not G.punish(2, 3), true)
+  local syn = R.new(0, rng(1))
+  syn.level, syn.alv = 30, { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }
+  for k, a in ipairs({ 0, 1, 8, 4, 6 }) do R.place(syn, k + 1, a) end
+  local sb = syn.synergy
+  check("관계 개수", sb.count.pair .. "," .. sb.count.clash .. "," .. sb.count.trio, "1,1,1"); check("관계 배율", math.floor(sb.all * 100 + .5), 130)
+  check("관계 선", #sb.pairs, 2)
+  for k = 2, 6 do R.place(syn, k, -1) end
+  R.place(syn, 2, 4); R.place(syn, 3, 4); check("자형", math.floor(syn.synergy.all * 100 + .5), 85)
+  R.place(syn, 2, 2); R.place(syn, 3, 5); check("형", math.floor(syn.synergy.all * 100 + .5), 90)
+  check("소환 다섯", R.TEAM - 1, 5)
   local tb = Save.decode(Save.encode(t, 1))
   check("저장 칸", table.concat(tb.team, ","), table.concat(t.team, ",")); check("저장 조각", table.concat(tb.shards, ","), table.concat(t.shards, ","))
   check("저장 동물 레벨", table.concat(tb.alv, ","), table.concat(t.alv, ",")); check("저장 돌린 수", tb.spins, 30)
@@ -63,13 +74,13 @@ return function(check)
   -- 지도
   local ok, land = true, true
   for i = 1, 5 do
-    for d = 500, 8500, 500 do
+    for d = 500, 17500, 500 do
       local l = M.road(i, d)
       local x, y = M.world(i, d, l)
       local dd = M.locate(i, x, y)
       if math.abs(dd - d) > .01 or not M.onRoad(i, x, y) or math.abs(l) > M.half(i, d, l < 0 and -1 or 1) - 100 then ok = false end
     end
-    local x, y = M.clamp(i, M.world(i, 20000, 5000))
+    local x, y = M.clamp(i, M.world(i, 40000, 9000))
     local d, l = M.locate(i, x, y)
     if d > M.LENGTH or l > M.half(i, d, 1) then land = false end
     for _, s in ipairs(M.safe[i]) do if not M.onPad(i, s.padX, s.padY) or M.onPad(i, s.x, s.y + 90) then land = false end end
@@ -205,7 +216,7 @@ return function(check)
           if s.team[k] < 0 then
             for a = 0, 11 do
               local used = false
-              for j = 1, 8 do if s.team[j] == a then used = true end end
+              for j = 1, R.TEAM do if s.team[j] == a then used = true end end
               if s.alv[a + 1] > 0 and s.team[k] < 0 and not used then R.place(s, k, a) end
             end
           end
@@ -214,7 +225,7 @@ return function(check)
     end
     if tick == 9000 or tick == 27000 or tick == 54000 or tick == 108000 then
       local pals = 0
-      for k = 2, 8 do if s.team[k] >= 0 then pals = pals + 1 end end
+      for k = 2, R.TEAM do if s.team[k] >= 0 then pals = pals + 1 end end
       log[#log + 1] = ("%d분 Lv%d 돌림%d 동료%d"):format(tick / 1800, s.level, s.spins, pals)
     end
   end

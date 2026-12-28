@@ -31,6 +31,15 @@ local ART = {}
 for t = 1, 4 do ART[t] = {}; for a = 1, 12 do ART[t][a] = R.TIER_DIRS[t] .. "/" .. G.animalIds[a] end end
 local SLOT_KEYS, CARD_KEYS = {}, {}
 for k = 1, 8 do SLOT_KEYS[k] = "slot" .. k end
+-- 소환 동물 관계(전통 이름)와 색: 좋은 관계는 금빛, 나쁜 관계는 붉은빛·보랏빛
+local SYN = { { "trio", "삼합" }, { "season", "방합" }, { "pair", "육합" }, { "clash", "충" }, { "punish", "형" }, { "self", "자형" } }
+local SYN_COLOR = { trio = { .97, .77, .34 }, season = { .97, .77, .34 }, pair = { .97, .77, .34 }, clash = { .9, .33, .3 }, punish = { .72, .45, .9 }, self = { .72, .45, .9 } }
+local SYN_KEYS = {}
+local SYN_FMT = {}
+for i = 1, #SYN do SYN_KEYS[i] = "syn" .. SYN[i][1]; SYN_FMT[i] = function(v) return SYN[i][2] .. " " .. v end end
+local function times(v) return ("×%.2f"):format(v) end
+local SLOT_SIZE, SLOT_GAP = 96, 114
+local function slotX(k) return 24 + (k - 1) * SLOT_GAP end
 for a = 1, 12 do CARD_KEYS[a] = { "clv" .. a, "csh" .. a } end
 
 -- ── 수 표기: 1000부터 1.0k, 이어서 M·B·T… 같은 값이면 글자를 새로 만들지 않는다 ──
@@ -420,6 +429,19 @@ local function world(g)
     color(GOLD, .25 + .15 * sin(V.time * 5)); lg.circle("fill", g.spillX, g.spillY, 62)
     for i = 0, 6 do coin(g.spillX + cos(i * 2.4) * (12 + i * 5), g.spillY + sin(i * 2.4) * (8 + i * 3), 11) end
   end
+  if #g.pals > 0 and g.down <= 0 then
+    lg.setLineWidth(3); color(CREAM, .18)
+    local fx, fy = R.palSpot(g, 6)
+    for k = 2, 6 do local x, y = R.palSpot(g, k); lg.line(fx, fy + 20, x, y + 20); fx, fy = x, y end   -- 오각형(발밑)
+    local s = g.synergy
+    lg.setLineWidth(5)
+    for i = 1, #s.pairs do
+      local p = s.pairs[i]
+      local x1, y1 = R.palSpot(g, p[1]); local x2, y2 = R.palSpot(g, p[2])
+      color(INK, .6); lg.setLineWidth(9); lg.line(x1, y1 - 18, x2, y2 - 18)
+      color(SYN_COLOR[p[3]], .75 + .25 * sin(V.time * 4)); lg.setLineWidth(5); lg.line(x1, y1 - 18, x2, y2 - 18)
+    end
+  end
   for i = #order, 1, -1 do order[i] = nil end
   for i = 1, #g.near do
     local e = g.near[i]
@@ -539,7 +561,7 @@ end
 local function minimap(g)
   button("map", nil, 566, 104, 146, 146)
   color(INK, .7); lg.rectangle("fill", 566, 104, 146, 146, 16)
-  islandMap(g, g.island, 639, 177, .0131)
+  islandMap(g, g.island, 639, 177, .0066)
 end
 
 local function header(g)
@@ -694,7 +716,7 @@ end
 
 -- 명식 단추: 어디서든 연다. 복이 있으면 반짝인다
 local function pillarButton(g)
-  local x, y, can = 600, 1052, g.luck > 0
+  local x, y, can = 600, 930, g.luck > 0
   button("pillars", nil, x - 8, y - 8, 116, 116)
   color(INK, .85); lg.circle("fill", x + 50, y + 50, 52); color(can and GOLD or LINE); lg.setLineWidth(5); lg.circle("line", x + 50, y + 50, 50 + (can and 2 * sin(V.time * 6) or 0))
   for k = 0, 3 do color(g.hand[k + 1] >= 0 and GOLD or DIM); lg.rectangle("fill", x + 22 + k * 15, y + 32, 10, 38, 2) end
@@ -732,11 +754,23 @@ local function news(g)          -- 돌리거나 강화할 수 있으면 1번째 
   return false
 end
 local function teamBar(g)
-  local y = 1184
-  lg.setColor(.05, .05, .1, .72); lg.rectangle("fill", 0, y - 12, W, H - y + 12)
-  for k = 1, 8 do slot(g, k, 12 + (k - 1) * 88, y, 80, false) end
-  if V.slotGlow > 0 then color(GOLD, V.slotGlow); lg.setLineWidth(6); lg.rectangle("line", 6 + (R.teamOpen(g) - 1) * 88, y - 6, 92, 92, 15) end
-  if news(g) then color(INK); lg.circle("fill", 88, y + 4, 14); color(GOLD); lg.circle("fill", 88, y + 4, 10 + sin(V.time * 6) * 2) end
+  local y = 1108
+  lg.setColor(.05, .05, .1, .72); lg.rectangle("fill", 8, y - 14, W - 16, SLOT_SIZE + 28, 18)
+  for k = 1, R.TEAM do slot(g, k, slotX(k), y, SLOT_SIZE, false) end
+  if V.slotGlow > 0 then local x = slotX(R.teamOpen(g)); color(GOLD, V.slotGlow); lg.setLineWidth(6); lg.rectangle("line", x - 6, y - 6, SLOT_SIZE + 12, SLOT_SIZE + 12, 15) end
+  if news(g) then local x = slotX(1) + SLOT_SIZE - 6; color(INK); lg.circle("fill", x, y + 4, 14); color(GOLD); lg.circle("fill", x, y + 4, 10 + sin(V.time * 6) * 2) end
+  -- 소환 동물 관계: 칸 위에 이름·개수, 오른쪽 끝에 배율
+  local s, bx = g.synergy, 24
+  for i = 1, #SYN do
+    local n = s.count[SYN[i][1]] or 0
+    if n > 0 then
+      local c = SYN_COLOR[SYN[i][1]]
+      box(bx, y - 58, 96, 36, INK, 8, .85); color(c); lg.setLineWidth(3); lg.rectangle("line", bx, y - 58, 96, 36, 8)
+      text(memo(SYN_KEYS[i], n, SYN_FMT[i]), bx, y - 54, 96, "center", 24, c)
+      bx = bx + 104
+    end
+  end
+  if bx > 24 then outlined(memo("synAll", s.all, times), bx, y - 56, 110, "left", 24, s.all >= 1 and GOLD or RED) end
 end
 local function card(g, a, x, y)
   local i, el = a + 1, ELEMENT[G.branchElement(a) + 1]
@@ -744,7 +778,7 @@ local function card(g, a, x, y)
   local own = lv > 0
   button("pick", a, x, y, 166, 204)
   box(x, y, 166, 270, CARD, 14)
-  for k = 1, 8 do if g.team[k] == a then color(el); lg.setLineWidth(4); lg.rectangle("line", x + 2, y + 2, 162, 266, 12) end end
+  for k = 1, R.TEAM do if g.team[k] == a then color(el); lg.setLineWidth(4); lg.rectangle("line", x + 2, y + 2, 162, 266, 12) end end
   if V.cardGlow > 0 and V.cardAnimal == a then color(GOLD, .5 * V.cardGlow); lg.rectangle("fill", x, y, 166, 270, 14) end
   box(x + 8, y + 8, 40, 40, el, 8); text(G.branches[i], x + 8, y + 16, 40, "center", 24, INK)
   if own then text(memo(CARD_KEYS[i][1], lv, level), x + 50, y + 16, 106, "right", 24, CREAM) end
@@ -764,10 +798,11 @@ local function teamPanel(g)
   veil()
   outlined("십이지", 0, 30, W, "center", 48, GOLD)
   coin(556, 56, 15); text(num("gold", g.gold), 580, 43, 136, "left", 24, GOLD)
-  for k = 1, 8 do slot(g, k, 12 + (k - 1) * 88, 112, 80, k == V.slot) end
-  for a = 0, 11 do card(g, a, 15 + a % 4 * 174, 214 + floor(a / 4) * 278) end
+  for k = 1, R.TEAM do slot(g, k, slotX(k), 104, SLOT_SIZE, k == V.slot) end
+  outlined(memo("synAll", g.synergy.all, times), 20, 46, 120, "left", 24, g.synergy.all >= 1 and GOLD or RED)
+  for a = 0, 11 do card(g, a, 15 + a % 4 * 174, 222 + floor(a / 4) * 278) end
   -- 명식판 돌리기: 나온 간지 넷과 그 지지의 띠 동물
-  local sy = 1054
+  local sy = 1070
   for i = 1, 4 do
     local x, c = 15 + (i - 1) * 86, g.spun[i]
     box(x, sy, 78, 100, INK, 10)
@@ -786,9 +821,9 @@ local function teamPanel(g)
   coin(482, sy + 50 + h, 16); text(num("spinCost", cost), 506, sy + 32 + h, 190, "left", 36, can and INK or DIM)
   local s = V.slot
   if s and s > 1 and g.team[s] >= 0 then
-    button("unslot", nil, 15, 1166, 220, 88); box(15, 1170, 220, 80, CARD); text("빼기", 15, 1186, 220, "center", 36, CREAM)
+    button("unslot", nil, 15, 1182, 220, 88); box(15, 1186, 220, 80, CARD); text("빼기", 15, 1202, 220, "center", 36, CREAM)
   end
-  button("team", nil, 250, 1166, 220, 88); box(250, 1170, 220, 80, GOLD); text("닫기", 250, 1186, 220, "center", 36, INK)
+  button("team", nil, 250, 1182, 220, 88); box(250, 1186, 220, 80, GOLD); text("닫기", 250, 1202, 220, "center", 36, INK)
 end
 
 -- 포탈: 갈 섬 고르기
@@ -815,7 +850,7 @@ local function bigMap(g)
   veil()
   outlined(M.REGIONS[g.island].name, 0, 150, W, "center", 48, GOLD)
   color(LANDS[g.island][4]); lg.rectangle("fill", 30, 230, 660, 760, 20)
-  islandMap(g, g.island, 360, 610, .062)
+  islandMap(g, g.island, 360, 610, .031)
   button("map", nil, 230, 1040, 260, 90); box(230, 1044, 260, 80, GOLD); text("닫기", 230, 1064, 260, "center", 36, INK)
 end
 

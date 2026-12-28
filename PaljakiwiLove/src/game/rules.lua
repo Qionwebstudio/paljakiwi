@@ -36,15 +36,55 @@ function R.elementRate(a, b)
 end
 
 -- ── 동물 칸(사용자 결정 2026-12-28) ──
--- 화면 밑 8칸. 1번째 칸 = 내가 움직이는 동물, 나머지 칸 = 따라다니며 함께 싸우는 동료.
+-- 화면 밑 칸: 1번째 칸 = 내가 움직이는 동물, 2~6번째 칸 = 소환 동물 5마리(내 둘레 오각형으로 돈다).
 -- 칸은 내 레벨로 하나씩 열린다. 명식판을 돌리면 네 기둥 지지(띠 동물)의 조각을 얻고, 조각으로 동물마다 레벨을 올린다.
-R.TEAM = 8
-R.TEAM_OPEN = { 1, 5, 10, 15, 20, 25, 30, 35 }
-R.PAL_RADIUS = 110          -- 동료가 내 둘레를 따라다니는 거리
+-- 같은 동물을 여러 칸에 넣을 수 있다(자형이 생길 수 있게).
+R.TEAM = 6
+R.TEAM_OPEN = { 1, 5, 10, 15, 20, 25 }
+R.PAL_RADIUS = 160          -- 오각형 반지름
+R.PAL_TURN = 1.1            -- 오각형이 도는 빠르기(초당 라디안)
 function R.teamOpen(g)
   local n = 0
   for k = 1, R.TEAM do if g.level >= R.TEAM_OPEN[k] then n = k end end
   return n
+end
+-- 소환 동물끼리의 지지 관계(전통 이름) → 소환 동물 피해 배율(게임 효과)
+-- 삼합 +30%, 방합 +20%, 육합 +10%(쌍마다), 충 -10%, 형 -10%, 자형 -15%(쌍마다). 배율은 0.5 아래로 안 내려간다
+R.SYNERGY = { trio = .3, season = .2, pair = .1, clash = -.1, punish = -.1, self = -.15 }
+function R.teamBonus(g)
+  local t, has = g.team, {}
+  local s = g.synergy or { pairs = {}, count = {} }
+  for k in pairs(s.count) do s.count[k] = 0 end
+  for i = #s.pairs, 1, -1 do s.pairs[i] = nil end
+  local c, all = s.count, 1
+  local function add(kind, i, j)
+    c[kind] = (c[kind] or 0) + 1
+    all = all + R.SYNERGY[kind]
+    if i then s.pairs[#s.pairs + 1] = { i, j, kind } end
+  end
+  for i = 2, R.TEAM do
+    local a = t[i]
+    if a and a >= 0 then
+      has[a] = true
+      for j = 2, i - 1 do
+        local b = t[j]
+        if b and b >= 0 then
+          if G.sixPair(a, b) then add("pair", i, j)
+          elseif G.clash(a, b) then add("clash", i, j)
+          elseif G.selfPunish(a, b) then add("self", i, j)
+          elseif G.punish(a, b) then add("punish", i, j) end
+        end
+      end
+    end
+  end
+  for n = 1, 4 do
+    local tr, se = G.trios[n], G.seasons[n]
+    if has[tr[1]] and has[tr[2]] and has[tr[3]] then add("trio") end
+    if has[se[1]] and has[se[2]] and has[se[3]] then add("season") end
+  end
+  s.all = max(.5, all)
+  g.synergy = s
+  return s
 end
 function R.spinCost(g) return round(30 * 1.1 ^ g.spins) end
 function R.shardNeed(lv) return 2 + 2 * lv end            -- 0 → 1레벨이 '얻기'
@@ -129,7 +169,7 @@ function R.new(start, draw)
     pillars = { 0, 0, 0, 0 }, hand = { -1, -1, -1, -1 },
     absorb = { 0, 0, 0, 0, 0 }, charms = { 0, 0, 0, 0, 0 }, equip = { 0, 0, 0, 0, 0 }, beaten = { 0, 0, 0, 0, 0 },
     eaten = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, fortunes = { 0, 0, 0, 0, 0, 0 },
-    team = { -1, -1, -1, -1, -1, -1, -1, -1 }, spins = 0,
+    team = { -1, -1, -1, -1, -1, -1 }, spins = 0,
     shards = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
   }
   local e = home
@@ -147,12 +187,13 @@ function R.start(g, draw)
   g.team[1] = g.animal
   if g.alv[g.animal + 1] < 1 then g.alv[g.animal + 1] = 1 end
   local open = R.teamOpen(g)
+  for k = R.TEAM + 1, #g.team do g.team[k] = nil end        -- 옛 저장(8칸) → 6칸
   for k = 2, R.TEAM do
-    local a = g.team[k]
-    local bad = a < 0 or a > 11 or k > open or g.alv[a + 1] < 1
-    for j = 1, k - 1 do if g.team[j] == a then bad = true end end
-    if bad then g.team[k] = -1 end
+    local a = g.team[k] or -1
+    if a < 0 or a > 11 or k > open or g.alv[a + 1] < 1 then a = -1 end
+    g.team[k] = a
   end
+  g.orbit = 0
   -- 옛 저장: 돈으로 올리던 기둥 레벨은 없앴다(2026-12-28) → 쓴 정기를 돌려준다. 빈 기둥에는 내 간지를 새긴다
   for i = 1, 4 do
     for lv = 0, g.pillars[i] - 1 do g.gold = g.gold + oldPillarCost(lv) end
@@ -225,13 +266,14 @@ function R.populate(g)
   for dir = 1, 5 do
     for ring = 1, R.RINGS do
       local from = M.START + (ring - 1) * M.RING
-      for k = 1, 5 do                                       -- 길가 무리: 왼쪽·오른쪽 번갈아
-        local d, way = from + (k - .5) / 5 * M.RING, (k + ring) % 2 == 0 and 1 or -1
+      for k = 1, 10 do                                      -- 길가 무리: 왼쪽·오른쪽 번갈아
+        local d, way = from + (k - .5) / 10 * M.RING, (k + ring) % 2 == 0 and 1 or -1
         pack(dir, ring, d, M.road(dir, d) + way * (330 + ring * 25 + g.draw(130)))
       end
-      for k = 1, 4 do                                       -- 길에서 먼 무리
+      for k = 1, 10 do                                      -- 길에서 먼 무리(섬이 넓어 많이 둔다)
         local way = k % 2 == 0 and 1 or -1
-        pack(dir, ring, from + (k - .5) / 4 * M.RING, way * (900 + g.draw(650)))
+        local d = from + (k - .5) / 10 * M.RING
+        pack(dir, ring, d, M.road(dir, d) + way * (1000 + g.draw(2000)))
       end
       if ring % 2 == 0 then
         local d, l = M.side(dir, ring)
@@ -420,55 +462,49 @@ local function charms(g, dt)
   end
 end
 
--- ── 동료: 2~8번째 칸 동물. 내 뒤를 따르다 가까운 상대를 문다(상대는 나만 노린다) ──
--- 칸에 넣은 동물로 동료 목록을 다시 만든다. 이미 있던 동료는 자리를 이어 받는다
+-- ── 소환 동물: 2~6번째 칸. 내 둘레 오각형 꼭짓점에서 돌며 닿는 상대를 문다(상대는 나만 노린다) ──
+-- 칸에 넣은 동물로 소환 목록을 다시 만든다. 같은 칸의 같은 동물은 자리를 이어 받는다
 function R.pals(g)
   local old, list = g.pals or {}, {}
   for k = 2, R.TEAM do
     local a = g.team[k]
-    if a >= 0 then
+    if a and a >= 0 then
       local p
-      for i = 1, #old do if old[i].animal == a then p = old[i] end end
-      p = p or { pal = true, animal = a, x = g.x, y = g.y, face = g.face or 1, bite = .5, moving = false }
+      for i = 1, #old do if old[i].slot == k and old[i].animal == a then p = old[i] end end
+      p = p or { pal = true, slot = k, animal = a, x = g.x, y = g.y, face = 1, bite = .5 }
       p.element = G.branchElement(a)
       list[#list + 1] = p
     end
   end
   g.pals = list
+  R.teamBonus(g)
+end
+-- 오각형 꼭짓점(칸 2~6 → 꼭짓점 0~4). 위에서 보듯 납작하게
+function R.palSpot(g, slot)
+  local a = g.orbit + (slot - 2) * 2 * pi / 5 - pi / 2
+  return g.x + cos(a) * R.PAL_RADIUS, g.y - 20 + sin(a) * R.PAL_RADIUS * .62
 end
 local function pals(g, dt, home)
-  local s, n = g.stats, #g.pals
-  g.orbit = ((g.orbit or 0) + dt * .5) % (2 * pi)
-  for k = 1, n do
+  local s, mult = g.stats, g.synergy.all
+  g.orbit = (g.orbit + dt * R.PAL_TURN) % (2 * pi)
+  for k = 1, #g.pals do
     local p = g.pals[k]
-    local a = pi + (k - 1) / n * 2 * pi + g.orbit      -- 내 둘레에 고르게, 천천히 돈다
-    local tx, ty = g.x + cos(a) * R.PAL_RADIUS, g.y + sin(a) * R.PAL_RADIUS * .6
+    local tx, ty = R.palSpot(g, p.slot)
+    local dx, dy = tx - p.x, ty - p.y
+    if dx * dx + dy * dy > 300 ^ 2 then p.x, p.y = tx, ty            -- 포탈·깨어남: 바로 제자리로
+    else local f = min(1, dt * 12); p.x, p.y = p.x + dx * f, p.y + dy * f end
+    if math.abs(dx) > .5 then p.face = dx > 0 and 1 or -1 end
     p.bite = p.bite - dt * s.haste
-    local e = not home and g.down <= 0 and nearestTo(g, p.x, p.y, 280)
-    if e and (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 > 440 ^ 2 then e = nil end      -- 나에게서 너무 멀리는 안 간다
-    if e then
-      local dx, dy = e.x - p.x, e.y - p.y
-      local d = max(1, sqrt(dx * dx + dy * dy))
-      local reach = 50 + e.size * .42
-      if d > reach then tx, ty = e.x - dx / d * reach * .8, e.y - dy / d * reach * .8 else tx, ty = p.x, p.y end
-      if d <= reach + 10 and p.bite <= 0 then
-        p.bite, p.face = .8, dx > 0 and 1 or -1
+    if not home and g.down <= 0 and p.bite <= 0 then
+      local e = nearestTo(g, p.x, p.y, 220)
+      if e and (e.x - p.x) ^ 2 + (e.y - p.y) ^ 2 < (60 + e.size * .42) ^ 2 then
+        p.bite = .8
         emit(g, "palBite", e.x, e.y, p)
-        strike(g, e, R.palMult(g.alv[p.animal + 1]), p.element)
+        strike(g, e, R.palMult(g.alv[p.animal + 1]) * mult, p.element)
       end
     end
-    local dx, dy = tx - p.x, ty - p.y
-    local d2 = dx * dx + dy * dy
-    if d2 > 700 ^ 2 then p.x, p.y, p.moving = tx, ty, false             -- 포탈·깨어남: 바로 곁으로
-    elseif d2 > 16 ^ 2 then
-      local d = sqrt(d2)
-      local v = min(d, s.speed * 1.35 * dt)
-      p.x, p.y, p.moving = p.x + dx / d * v, p.y + dy / d * v, true
-      if math.abs(dx) > 4 and not e then p.face = dx > 0 and 1 or -1 end
-    else p.moving = false end
   end
 end
-
 -- ── 상대 움직임 ──
 -- 가까운 상대만 추린다(0.25초마다). 멀어진 상대는 제자리로 돌려놓는다
 local function scan(g, dt)
@@ -670,7 +706,7 @@ function R.upgrade(g, a)
   emit(g, "upgrade", g.x, g.y, a, g.alv[i])
   return true
 end
--- slot 칸에 동물 a를 넣는다(a = -1이면 뺀다). 다른 칸에 있던 동물이면 자리를 바꾼다. 1번째 칸을 바꾸면 내 동물이 바뀐다
+-- slot 칸에 동물 a를 넣는다(a = -1이면 뺀다). 1번째 칸을 바꾸면 내 동물이 바뀐다
 function R.place(g, slot, a)
   if not slot or slot < 1 or slot > R.teamOpen(g) then return false end
   local t = g.team
@@ -679,13 +715,7 @@ function R.place(g, slot, a)
     t[slot] = -1
   else
     if g.alv[a + 1] < 1 or t[slot] == a then return false end
-    local from
-    for k = 1, R.TEAM do if t[k] == a then from = k end end
-    if from then
-      if from == 1 and t[slot] < 0 then return false end      -- 1번째 칸(나)은 비울 수 없다
-      t[from] = t[slot]
-    end
-    t[slot] = a
+    t[slot] = a                                               -- 같은 동물을 여러 칸에 넣어도 된다
   end
   if g.animal ~= t[1] then g.animal = t[1]; emit(g, "swap", g.x, g.y, t[1]) end
   R.pals(g)

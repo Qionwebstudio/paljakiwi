@@ -78,13 +78,13 @@ local function shots()
     game.x, game.y = M.world(i, d, M.road(i, d) + side); game.hp, game.scan = game.stats.hp, 0
     run(1.2); game.hp = game.stats.hp * hp; V.flash, V.noticeTime = 0, 0; shoot(name)
   end
-  visit("road", 1, 1, 900, 0, 1)
-  visit("wood", 5, 1, 1850, 260, .9)
+  visit("road", 1, 1, 1300, 0, 1)
+  visit("wood", 5, 1, 2950, 260, .9)
   game.absorb = { 84, 132, 61, 45, 97 }; game.charms = { 3, 1, 1, 9, 1 }; game.equip = { 1, 1, 0, 1, 1 }; game.hand = { 48, 12, 26, 9 }; game.luck = 4
   game.gold, game.pouch = 5000, 20; R.refresh(game)
-  visit("fire", 16, 2, 3300, 300, .6)
-  visit("earth", 20, 3, 4100, 0, .8)
-  visit("metal", 26, 4, 5600, -350, .45)
+  visit("fire", 16, 2, 6100, 300, .6)
+  visit("earth", 20, 3, 7800, 0, .8)
+  visit("metal", 26, 4, 11050, -350, .45)
   visit("water", 34, 5, M.BOSS, 170, .2)
   V.map = true; shoot("map"); V.map = false
   game.x, game.y = M.safe[5][1].padX, M.safe[5][1].padY; run(.1); V.noticeTime = 0; shoot("portal"); V.portal = false
@@ -94,8 +94,8 @@ local function shots()
   for _ = 1, 12 do R.spin(game) end
   game.alv = { 3, 1, 0, 2, 1, 0, 1, 4, 0, 1, 0, 2 }; game.alv[game.animal + 1] = 2
   local k = 2
-  for a = 0, 11 do if k <= 4 and game.alv[a + 1] > 0 and a ~= game.animal then R.place(game, k, a); k = k + 1 end end
-  game.x, game.y = M.world(4, 5600, M.road(4, 5600) - 350); game.island = 4; game.hp, game.scan = game.stats.hp, 0
+  for _, a in ipairs({ 0, 1, 8, 4, 6 }) do game.alv[a + 1] = math.max(1, game.alv[a + 1]); R.place(game, k, a); k = k + 1 end   -- 子丑 육합, 申子辰 삼합, 子午 충
+  game.x, game.y = M.world(4, 11050, M.road(4, 11050) - 350); game.island = 4; game.hp, game.scan = game.stats.hp, 0
   run(1.5); V.flash, V.noticeTime = 0, 0; shoot("team-field")
   V.team, V.slot = true, 5; shoot("team"); V.team = false
 end

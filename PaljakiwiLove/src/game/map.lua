@@ -4,20 +4,21 @@
 local M = {}
 
 M.HOME = 420                 -- 마을 반지름
-M.LENGTH = 9400              -- 마을에서 섬 끝까지
-M.TAIL = 700                 -- 마을 뒤쪽 땅
-M.HALF = 1900                -- 섬 반폭(가장 넓은 곳)
-M.START, M.RING = 1500, 1250 -- 첫 사냥터까지 거리, 고리 하나의 길이
+-- 크기(2026-12-28 사용자 요청으로 약 2배): 길이 18800, 반폭 3400
+M.LENGTH = 18800             -- 마을에서 섬 끝까지
+M.TAIL = 900                 -- 마을 뒤쪽 땅
+M.HALF = 3400                -- 섬 반폭(가장 넓은 곳)
+M.START, M.RING = 2200, 2700 -- 첫 사냥터까지 거리, 고리 하나의 길이
 M.RINGS = 6
 M.REST_RADIUS = 240
 M.PAD = 62                   -- 포탈 반지름
-M.BOSS = 8750
+M.BOSS = 18000
 M.REGIONS = {
-  { name = "푸른 숲", animals = { 2, 3 }, angle = 0, rest = { 4000, 6500 }, bend = 300 },
-  { name = "불타는 들", animals = { 5, 6 }, angle = -50, rest = { 3900, 6600 }, bend = 220 },
-  { name = "누런 언덕", animals = { 4, 10, 1, 7 }, angle = -90, rest = { 4100, 6400 }, bend = 380 },
-  { name = "은빛 벌", animals = { 8, 9 }, angle = 180, rest = { 4000, 6700 }, bend = 160 },
-  { name = "깊은 못", animals = { 11, 0 }, angle = -135, rest = { 3800, 6400 }, bend = 340 },
+  { name = "푸른 숲", animals = { 2, 3 }, angle = 0, rest = { 7600, 12800 }, bend = 520 },
+  { name = "불타는 들", animals = { 5, 6 }, angle = -50, rest = { 7400, 13200 }, bend = 380 },
+  { name = "누런 언덕", animals = { 4, 10, 1, 7 }, angle = -90, rest = { 7800, 12900 }, bend = 640 },
+  { name = "은빛 벌", animals = { 8, 9 }, angle = 180, rest = { 7600, 13300 }, bend = 280 },
+  { name = "깊은 못", animals = { 11, 0 }, angle = -135, rest = { 7300, 12900 }, bend = 580 },
 }
 local sin, cos, floor, abs, min, max, pi = math.sin, math.cos, math.floor, math.abs, math.min, math.max, math.pi
 for _, r in ipairs(M.REGIONS) do r.a = math.rad(r.angle); r.cos, r.sin = cos(r.a), sin(r.a) end
@@ -35,17 +36,17 @@ function M.half(i, d, side)
   local t = (d + M.TAIL) / (M.LENGTH + M.TAIL)
   if t <= 0 or t >= 1 then return 0 end
   local round = sin(pi * t) ^ .35
-  return round * (M.HALF - 150 + 90 * sin(d / 430 + i * 1.7 + side) + 60 * sin(d / 170 + i * 3 + side * 2))
+  return round * (M.HALF - 260 + 160 * sin(d / 860 + i * 1.7 + side) + 90 * sin(d / 300 + i * 3 + side * 2))
 end
 -- 구불구불한 길의 옆 자리
 function M.road(i, d)
   if d < 700 then return 0 end
-  return min(1, (d - 700) / 900) * (sin(d / 780 + i) * M.REGIONS[i].bend + sin(d / 310 + i * 2) * 60)
+  return min(1, (d - 700) / 1400) * (sin(d / 1500 + i) * M.REGIONS[i].bend + sin(d / 560 + i * 2) * 90)
 end
 -- 샛길: 2·4·6번째 고리에서 우두머리 터로 갈라진다
 function M.side(i, ring)
   local way = (ring / 2 + i) % 2 == 0 and 1 or -1
-  return M.START + (ring - .5) * M.RING, way * (ring == 6 and 850 or 1200)
+  return M.START + (ring - .5) * M.RING, way * (ring == 6 and 1500 or 2200)
 end
 function M.onRoad(i, x, y)
   if x * x + y * y < M.HOME * M.HOME then return true end

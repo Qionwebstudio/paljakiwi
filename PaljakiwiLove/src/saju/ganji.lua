@@ -69,6 +69,14 @@ end
 
 function G.clash(a, b) return (a % 12 - b % 12) % 12 == 6 end
 function G.selfPunish(a, b) return a % 12 == b % 12 and G.selfPunishBranches[a % 12] == true end
+-- 육합(전통): 子丑·寅亥·卯戌·辰酉·巳申·午未 — 두 지지 번호의 합이 12로 나눠 1이 남는다
+function G.sixPair(a, b) return a % 12 ~= b % 12 and (a % 12 + b % 12) % 12 == 1 end
+-- 형(전통, 자형 뺀 것): 삼형 寅巳申·丑戌未(그중 둘), 상형 子卯
+local punishGroup = { [2] = 1, [5] = 1, [8] = 1, [1] = 2, [10] = 2, [7] = 2, [0] = 3, [3] = 3 }
+function G.punish(a, b)
+  a, b = a % 12, b % 12
+  return a ~= b and punishGroup[a] ~= nil and punishGroup[a] == punishGroup[b]
+end
 
 -- 네 기둥 지지에 삼합(0–3)·방합(4–7)이 있으면 그 번호, 없으면 -1
 function G.combo(hand)
