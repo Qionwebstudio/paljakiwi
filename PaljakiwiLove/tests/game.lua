@@ -94,6 +94,21 @@ return function(check)
     if not M.inside(i, x, y) then land = false end
     for _, s in ipairs(M.safe[i]) do if not M.onPad(i, s.padX, s.padY) or M.onPad(i, s.x, s.y + 90) then land = false end end
   end
+  local clear2, theme = true, true
+  for i = 1, 5 do
+    for t = 0, 1, .005 do local x, y = M.along(i, t); if M.lakeAt(i, x, y, 60) or M.tier(i, x, y) > 0 then clear2 = false end end
+    if #M.hills[i] < 3 or #M.lakes[i] < 1 or #M.patches[i] < 10 then theme = false end
+    for _, f in ipairs(M.lakes[i]) do local x, y = M.push(i, f.x + 5, f.y); if M.lakeAt(i, x, y) then clear2 = false end end
+  end
+  check("큰길에 못·언덕 없음, 못에서 밀려남", clear2, true); check("섬마다 언덕·못·땅 무늬", theme, true)
+  local function pace(x, y, push)                 -- 1초 동안 간 거리
+    local r = R.new(0, rng(3)); r.enemies, r.packs, r.near, r.island, r.x, r.y = {}, {}, {}, 1, x, y
+    for _ = 1, 60 do R.step(r, 1 / 60, 0, push) end
+    return math.abs(r.y - y) / push
+  end
+  local rx, ry = M.world(1, 900, 95)
+  local far = pace(rx, ry + 1500, .9)
+  check("부스터로 빨라짐", pace(rx, ry + 1500, 1) > far * 1.2, true)
   check("길이 섬 안에 이어짐", ok, true); check("바다로 못 나감·포탈 자리", land, true)
 
   -- 내 사주로 시작: 2000-01-01 午시 = 己卯년 丙子월 戊午일 → 토끼띠, 일간 戊(토) → 누런 언덕 마을
@@ -110,7 +125,7 @@ return function(check)
   for _, e in ipairs(g.enemies) do
     if e.animal and e.kind ~= "boss" and G.branchElement(e.animal) ~= e.element then match = false end
     if e.kind == "lone" then lone = lone + 1 end
-    if not M.inside(e.dir, e.hx, e.hy) then sea = true end
+    if not M.inside(e.dir, e.hx, e.hy) or M.lakeAt(e.dir, e.hx, e.hy) then sea = true end
     if e.hx ^ 2 + e.hy ^ 2 < 1300 ^ 2 then calm = false end
     if e.kind == "wild" and M.roadGap(e.dir, e.hx, e.hy) < R.sight(e) - 40 then road = false end
   end

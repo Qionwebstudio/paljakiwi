@@ -124,6 +124,17 @@ local function shots()
     game.island = 5; game.x, game.y = M.along(5, .15); game.y = game.y + 500; game.hp, game.scan = game.stats.hp, 0
     run(.6); V.flash, V.noticeTime = 0, 0; shoot("pig-" .. lv)
   end
+  -- 지형 확인: 섬마다 가장 큰 언덕과 못 곁에서 한 장씩, 부스터로 달리는 모습
+  game.near, game.enemies, game.packs, game.waiting = {}, {}, {}, {}; game.level = 24; R.refresh(game)
+  for i = 1, 5 do
+    game.island = i
+    for name, list in pairs({ hill = M.hills[i], lake = M.lakes[i] }) do
+      local big = list[1]
+      for _, f in ipairs(list) do if not f.crater and f.r > big.r or f.tiers and f.tiers > big.tiers then big = f end end
+      game.x, game.y = big.x + big.r * .5, big.y + (name == "hill" and 0 or big.r * .8); game.hp = game.stats.hp; run(.4); V.noticeTime = 0; shoot(name .. i)
+    end
+  end
+  game.island = 1; game.x, game.y = M.along(1, .06); V.stick = { x = 360, y = 960, mx = .8, my = .6 }; run(1.2, .8, .6); shoot("boost"); V.stick = nil
   V.practice = true; shoot("practice"); V.practice = false
   -- 4방향 확인: 아래로 걷기(앞모습이 있으면 앞모습)
   game.level = 5; R.refresh(game); run(.4, 0, 1); shoot("look-down"); run(.4, 1, 0); shoot("look-side")

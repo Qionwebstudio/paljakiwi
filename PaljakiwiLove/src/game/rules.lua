@@ -7,6 +7,7 @@ local M = require("src.game.map")
 local R = {}
 
 R.RINGS = M.RINGS           -- 멀수록 센 고리 1..6
+R.ROAD, R.BOOST = 1.5, .4     -- 길 위 걸음 배수, 조이스틱을 끝까지 밀었을 때(부스터) 더해지는 빠르기
 R.NEAR = 1150               -- 이 안의 상대만 움직인다(넓은 맵에서도 가볍게)
 R.EVOLVE = { 1, 10, 22, 36 }
 R.TIER_MULT = { 1, 1.25, 1.6, 2.1 }
@@ -258,7 +259,7 @@ local function harden(g)
 end
 function R.populate(g)
   g.enemies, g.bosses, g.near, g.scan, g.timed, g.waiting, g.packs = {}, {}, {}, 0, {}, {}, {}
-  local function open(dir, x, y) return M.inside(dir, x, y, 260) and not M.safeAt(dir, x, y, 420) end
+  local function open(dir, x, y) return M.inside(dir, x, y, 260) and not M.safeAt(dir, x, y, 420) and not M.lakeAt(dir, x, y, 270) end
   -- 무리 하나: 네댓 마리. 길 바로 옆에는 두지 않아 길 위는 비교적 안전하다
   -- 무리(p)는 다시 나오기 시계 하나와 땅 표시 자리(가운데)를 가진다
   local function pack(dir, ring, x, y)
@@ -527,7 +528,7 @@ local function pals(g, dt, home)
     local tx, ty = R.palSpot(g, p.slot)
     local dx, dy = tx - p.x, ty - p.y
     if dx * dx + dy * dy > 300 ^ 2 then p.x, p.y = tx, ty            -- 포탈·깨어남: 바로 제자리로
-    else local f = min(1, dt * 12); p.x, p.y = p.x + dx * f, p.y + dy * f end
+    else local f = min(1, dt * 26); p.x, p.y = p.x + dx * f, p.y + dy * f end
     if math.abs(dx) > .5 then p.face = dx > 0 and 1 or -1 end
     p.bite = p.bite - dt * s.haste
     if not home and g.down <= 0 and p.bite <= 0 then
@@ -609,7 +610,7 @@ local function enemies(g, dt, home)
       end
       if tx ~= 0 or ty ~= 0 then
         local v = (125 + e.ring * 9) * (e.slow > 0 and .5 or 1) * dt
-        e.x, e.y = e.x + tx * v, e.y + ty * v
+        e.x, e.y = M.push(e.dir, e.x + tx * v, e.y + ty * v)
         if math.abs(tx) > .1 then e.face = tx > 0 and 1 or -1 end
         local s = M.safeAt(e.dir, e.x, e.y, 30)                  -- 마을과 쉼터에는 못 들어온다
         if s then
@@ -661,10 +662,12 @@ function R.step(g, dt, mx, my)
   local len = sqrt(mx * mx + my * my)
   if len > 1 then mx, my = mx / len, my / len end
   g.moving = len > .1
+  -- 부스터: 끝까지 밀고 있으면 0.4초에 걸쳐 붙고, 놓으면 금방 식는다
+  g.boost = len >= .98 and min(1, (g.boost or 0) + dt * 2.5) or max(0, (g.boost or 0) - dt * 5)
   if g.moving then
     g.road = M.onRoad(g.island, g.x, g.y)
-    local v = s.speed * (g.road and 1.25 or 1) * dt       -- 길 위에서는 빠르다
-    g.x, g.y = M.clamp(g.island, g.x + mx * v, g.y + my * v)
+    local v = s.speed * (g.road and R.ROAD or 1) * (1 + R.BOOST * g.boost) * dt       -- 길 위에서는 빠르다
+    g.x, g.y = M.push(g.island, M.clamp(g.island, g.x + mx * v, g.y + my * v))
     if math.abs(mx) > .1 then g.face = mx > 0 and 1 or -1 end
   end
   local home = M.safeAt(g.island, g.x, g.y)

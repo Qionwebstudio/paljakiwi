@@ -202,4 +202,98 @@ function M.onPad(i, x, y)
   return s ~= nil and (x - s.padX) ^ 2 + (y - s.padY) ^ 2 < M.PAD * M.PAD
 end
 
+-- ── 지형: 섬마다 다른 언덕·못·땅 무늬(2026-12-28 사용자 요청: 섬마다 특색, 언덕, 다양한 지형지물) ──
+-- 언덕: 층층이 올라가는 단(올라가면 그림이 층마다 M.LIFT만큼 위로). 못(물·용암·서리 호수)과 분화구: 못 지나간다(가장자리로 미끄러진다).
+-- 땅 무늬(a, b): 보기만 다르다. 모양은 일그러진 타원, 언제나 같은 자리(고정 난수)
+M.LIFT, M.SQUASH = 32, .72
+M.FLOOR = 1 - .3                                  -- 한 단 올라갈 때마다 줄어드는 비율(1, .7, .4)
+local THEMES = {                                  -- {언덕 수, 낮은 단, 높은 단, 못 수, 무늬 a, 무늬 b, 화산 수}
+  { 11, 1, 2, 5, 11, 11, 0 },                     -- 푸른 숲: 풀 언덕, 꽃밭, 이끼 숲
+  { 6, 1, 2, 9, 11, 11, 6 },                      -- 불타는 들: 화산, 용암 못, 재, 갈라진 땅
+  { 20, 2, 3, 1, 10, 10, 0 },                     -- 누런 언덕: 높은 언덕이 많다, 밭, 마른 땅
+  { 12, 2, 3, 5, 13, 9, 0 },                      -- 은빛 벌: 바위 언덕, 서리 호수, 눈밭
+  { 5, 1, 1, 16, 11, 11, 0 },                     -- 깊은 못: 못이 많다, 갯벌, 모래톱
+}
+function M.blob(f, a) return f.r * (1 + .13 * sin(2 * a + f.p) + .09 * sin(3 * a + 2 * f.p) + .05 * sin(5 * a + 3 * f.p)) end
+-- 모양 안에서 어디쯤인가: 0 가운데, 1 가장자리(1보다 크면 바깥)
+local function within(f, x, y, room)
+  local dx, dy = x - f.x, (y - f.y) / M.SQUASH
+  local d2 = dx * dx + dy * dy
+  if d2 > (f.r * 1.3 + (room or 0)) ^ 2 then return 9 end
+  return sqrt(d2) / M.blob(f, atan2(dy, dx))
+end
+M.hills, M.lakes, M.patches = {}, {}, {}
+for i = 1, 5 do
+  local t, seed = THEMES[i], 4000 + i * 977
+  local function rnd(a, b) seed = seed * 16807 % 2147483647; return a + (b - a) * (seed / 2147483647) end
+  local hills, lakes, patches, solid = {}, {}, {}, {}
+  M.hills[i], M.lakes[i], M.patches[i] = hills, lakes, patches
+  local function put(list, r, blocks, f)
+    for _ = 1, 80 do
+      local a, d = rnd(0, 2 * pi), sqrt(rnd(0, 1)) * 7600
+      local x, y = M.center[i].x + cos(a) * d, M.center[i].y + sin(a) * d
+      if M.inside(i, x, y, r + (blocks and 260 or 60)) then
+        local ok = true
+        if blocks then
+          ok = not M.safeAt(i, x, y, r * 1.3 + 120) and (x - M.bosses[i].x) ^ 2 + (y - M.bosses[i].y) ^ 2 > (r * 1.3 + 420) ^ 2
+          for k = 1, 3 do local e = M.elites[i][k]; if (x - e.x) ^ 2 + (y - e.y) ^ 2 < (r * 1.3 + 380) ^ 2 then ok = false end end
+          for k = 1, #solid do local o = solid[k]; if (x - o.x) ^ 2 + (y - o.y) ^ 2 < ((r + o.r) * 1.15 + 130) ^ 2 then ok = false; break end end
+          ok = ok and M.roadGap(i, x, y) > r * 1.22 + 130
+        else
+          for k = 1, #patches do local o = patches[k]; if (x - o.x) ^ 2 + (y - o.y) ^ 2 < ((r + o.r) * .75) ^ 2 then ok = false; break end end
+        end
+        if ok then
+          f.x, f.y, f.r, f.p = floor(x), floor(y), floor(r), rnd(0, 6)
+          list[#list + 1] = f
+          if blocks then solid[#solid + 1] = f end
+          return f
+        end
+      end
+    end
+  end
+  for _ = 1, t[7] do                              -- 화산: 세 단, 꼭대기는 분화구
+    local f = put(hills, rnd(480, 620), true, { tiers = 3, crater = true })
+    if f then lakes[#lakes + 1] = { x = f.x, y = f.y, r = f.r * .4, p = f.p, crater = true } end
+  end
+  for k = 1, t[1] do put(hills, rnd(260, k % 3 == 0 and 640 or 460), true, { tiers = floor(rnd(t[2], t[3] + .99)) }) end
+  for k = 1, t[4] do put(lakes, rnd(200, k % 3 == 0 and 620 or 400), true, {}) end
+  for k = 1, t[5] + t[6] do put(patches, rnd(420, 1000), false, { kind = k % 2 == 0 and 1 or 2 }) end
+  table.sort(hills, function(a, b) return a.y < b.y end)
+end
+-- 언덕의 몇 단 위인가(평지 0)
+function M.tier(i, x, y)
+  local list = M.hills[i]
+  for k = 1, #list do
+    local f = list[k]
+    if abs(x - f.x) < f.r * 1.3 and abs(y - f.y) < f.r then
+      local w = within(f, x, y)
+      if w < 1 then
+        local n = 1
+        while n < f.tiers and w < 1 - n * (1 - M.FLOOR) do n = n + 1 end
+        return n
+      end
+    end
+  end
+  return 0
+end
+-- 못·분화구 안(가장자리에서 margin까지)이면 그 못
+function M.lakeAt(i, x, y, margin)
+  local list = M.lakes[i]
+  for k = 1, #list do
+    local f = list[k]
+    local far = f.r * 1.3 + (margin or 0)
+    if abs(x - f.x) < far and abs(y - f.y) < far and within(f, x, y, margin and margin * 1.3) < 1 + (margin or 0) / f.r then return f end
+  end
+end
+-- 못에 들어서면 가장자리로 밀어낸다
+function M.push(i, x, y)
+  local f = M.lakeAt(i, x, y, 18)
+  if not f then return x, y end
+  local dx, dy = x - f.x, (y - f.y) / M.SQUASH
+  local d = sqrt(dx * dx + dy * dy)
+  if d < 1 then dx, dy, d = 0, 1, 1 end
+  local k = (M.blob(f, atan2(dy, dx)) * (1 + 18 / f.r) + .5) / d
+  return f.x + dx * k, f.y + dy * k * M.SQUASH
+end
+
 return M

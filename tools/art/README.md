@@ -27,3 +27,7 @@ GPT 픽셀아트 그림에서 실제 픽셀 간격(색이 바뀌는 자리의 �
 격자 맞춘 시트(한 칸 = 1픽셀, 큰 그림 윗줄·작은 그림 아랫줄)를 낱장으로 나눈다. 이름 수와 그림 수가 다르면 저장하지 않고 멈춘다.
 
 - `python -I tools/art/split_sheet.py 격자맞춤.png 저장폴더 이름1,이름2,...`
+
+## prop_variants.py (Python)
+
+있는 섬 장식에서 크기(`-s`)·색이 다른 변형을 만들어 `assets/art/field/`에 넣는다(벚나무·단풍·눈 소나무 등). 저장소 루트에서 `python -I tools/art/prop_variants.py`.

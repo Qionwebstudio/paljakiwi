@@ -20,7 +20,7 @@ local LANDS = {
   { { .55, .31, .24 }, { .62, .37, .27 }, { .35, .16, .16 }, { .3, .12, .16 }, { .3, .17, .16 }, { .76, .52, .36 } },
   { { .72, .57, .32 }, { .78, .64, .38 }, { .56, .4, .24 }, { .22, .37, .43 }, { .5, .36, .22 }, { .88, .77, .53 } },
   { { .62, .65, .67 }, { .69, .72, .74 }, { .8, .84, .9 }, { .23, .29, .4 }, { .43, .45, .51 }, { .84, .82, .76 } },
-  { { .25, .36, .5 }, { .29, .42, .57 }, { .36, .58, .82 }, { .07, .12, .27 }, { .19, .23, .35 }, { .56, .6, .66 } },
+  { { .27, .43, .46 }, { .32, .49, .52 }, { .36, .58, .82 }, { .07, .14, .3 }, { .19, .29, .33 }, { .62, .67, .64 } },
 }
 local DIVINE = { "azure-dragon", "vermilion-bird", "earth-dragon", "white-tiger", "black-tortoise" }
 local PILLARS = { "연주", "월주", "일주", "시주" }
@@ -276,7 +276,7 @@ end
 
 local TIMERS = { "lunge", "heroFlash", "gulp", "gourd" }
 function V.update(g, dt)
-  V.time = V.time + dt
+  V.time, V.dt = V.time + dt, dt
   fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt)
   V.shake = max(0, V.shake - 30 * dt)
   V.noticeTime = max(0, V.noticeTime - dt)
@@ -288,6 +288,7 @@ function V.update(g, dt)
     for i = 1, #g.near do local e = g.near[i]; if e.lunge then e.lunge = e.lunge > 0 and e.lunge - 5 * dt or nil end end
     for i = 1, #g.pals do local p = g.pals[i]; if p.lunge then p.lunge = p.lunge > 0 and p.lunge - 5 * dt or nil end end
     if g.moving then V.hint = false end
+    V.run(g, dt)
   end
 end
 
@@ -338,12 +339,16 @@ local function road(g, i, inset, c)
 end
 -- 섬 장식 그림(assets/art/field): 큰 장식 4종은 발 위치 순서로, 작은 무늬 6종은 땅에 깔아 그린다
 local ISLES = { "wood", "fire", "earth", "metal", "water" }
-local BIG = { { "pine", "oak", "bamboo", "stump" }, { "rock", "vent", "deadtree", "crystal" }, { "mound", "reed", "boulder", "dolmen" },
-  { "menhir", "crystal", "ore", "sword" }, { "pond", "reed", "lotus", "shellrock" } }
+local BIG = {
+  { "pine", "cherry-s", "oak", "mossrock", "pine-s", "bamboo", "cherry", "stump", "oak-s", "mossrock-s" },
+  { "rock", "charpine", "basalt-s", "vent", "deadtree", "obsidian", "crystal-s", "charpine-s", "rock-s", "basalt", "deadtree-s", "crystal" },
+  { "mound", "maple", "boulder-s", "reed", "ginkgo", "menhir-s", "dolmen", "maple-s", "boulder", "ginkgo-s", "menhir" },
+  { "menhir", "snowpine", "crystal-s", "ore", "baretree", "menhir-s", "sword", "snowpine-s", "crystal", "ore-s", "baretree-s" },
+  { "reed", "willow", "shellrock-s", "coral-s", "bluerock", "lotus", "willow-s", "shellrock", "reed-s", "coral", "bluerock-s", "pond" } }
 local PROPS, DETAILS, HOUSE_ART = {}, {}, {}
 for i = 1, 5 do
   PROPS[i], DETAILS[i], HOUSE_ART[i] = {}, {}, "field/house-" .. ISLES[i]
-  for k = 1, 4 do PROPS[i][k] = "field/" .. ISLES[i] .. "-" .. BIG[i][k] end
+  for k = 1, #BIG[i] do PROPS[i][k] = "field/" .. ISLES[i] .. "-" .. BIG[i][k] end
   for k = 1, 6 do DETAILS[i][k] = "field/" .. ISLES[i] .. "-d" .. (i == 5 and k == 3 and 2 or k) end    -- 물결(water-d3)은 점처럼 보여 연잎으로 대신
 end
 local props, propCount = {}, 0                   -- 이번 화면의 큰 장식(표 재사용)
@@ -356,6 +361,111 @@ local function drawProp(g, o)
   local hidden = o.y > g.y and o.y - g.y < a.h * 2 and abs(o.x - g.x) < a.w + 30
   lg.setColor(1, 1, 1, hidden and .5 or 1); still(a, o.x, o.y, o.flip)
 end
+-- ── 지형 그리기: 땅 무늬 → 길 → 못 → 언덕 ──
+-- 모양(M.blob)은 메시로 한 번만 만든다. 색은 섬마다: 무늬 a·b 바탕, 언덕 {절벽 밝은 띠, 절벽 어두운 띠, 윗면 가장자리, 윗면}, 못 {둑, 깊은 곳, 겉, 반짝임}
+local RELIEF = {
+  { a = { .4, .6, .36 }, b = { .24, .41, .31 }, hill = { { .47, .37, .25 }, { .38, .29, .21 }, { .55, .74, .42 }, { .39, .58, .37 } }, lake = { { .52, .46, .3 }, { .13, .36, .47 }, { .2, .5, .6 }, { .7, .9, .92 } } },
+  { a = { .33, .23, .23 }, b = { .45, .22, .17 }, hill = { { .34, .2, .2 }, { .24, .14, .16 }, { .5, .3, .26 }, { .4, .24, .22 } }, lake = { { .2, .11, .12 }, { .78, .2, .08 }, { .95, .42, .12 }, { 1, .82, .32 } } },
+  { a = { .6, .44, .25 }, b = { .8, .68, .45 }, hill = { { .62, .43, .24 }, { .5, .34, .2 }, { .9, .78, .5 }, { .78, .63, .37 } }, lake = { { .55, .4, .24 }, { .25, .45, .45 }, { .35, .58, .55 }, { .85, .93, .8 } } },
+  { a = { .88, .91, .95 }, b = { .47, .5, .56 }, hill = { { .47, .5, .58 }, { .36, .39, .47 }, { .93, .95, .98 }, { .74, .77, .82 } }, lake = { { .8, .86, .92 }, { .42, .62, .78 }, { .62, .8, .9 }, { 1, 1, 1 } } },
+  { a = { .22, .36, .33 }, b = { .72, .68, .52 }, hill = { { .3, .36, .42 }, { .22, .27, .34 }, { .46, .66, .62 }, { .34, .53, .52 } }, lake = { { .62, .62, .5 }, { .1, .26, .5 }, { .16, .4, .68 }, { .72, .9, 1 } } },
+}
+local function buildRelief()
+  local function mesh(f)
+    local v = { { 0, 0 } }
+    for k = 0, 72 do local a = k / 72 * 2 * pi; local r = M.blob(f, a); v[#v + 1] = { cos(a) * r, sin(a) * r * M.SQUASH } end
+    f.mesh = lg.newMesh(v, "fan", "static")
+  end
+  for i = 1, 5 do
+    for _, f in ipairs(M.hills[i]) do mesh(f) end
+    for _, f in ipairs(M.lakes[i]) do if not f.crater then mesh(f) end end
+    for n, f in ipairs(M.patches[i]) do
+      mesh(f)
+      f.marks = {}                                -- 무늬 위의 잔 표시: x, y, 종류
+      for k = 1, floor(f.r / 11) do
+        local a, d = (k * 2.39996 + n) % (2 * pi), sqrt((k - .5) / floor(f.r / 11)) * .9
+        local r = M.blob(f, a) * d
+        f.marks[#f.marks + 1] = floor(cos(a) * r); f.marks[#f.marks + 1] = floor(sin(a) * r * M.SQUASH); f.marks[#f.marks + 1] = (k * 7 + n * 3) % 11
+      end
+    end
+  end
+end
+local function seen(g, f, up) return abs(f.x - g.x) < f.r * 1.3 + 380 and f.y - g.y < f.r + 680 + (up or 0) and g.y - f.y < f.r + 660 end
+local FLOWERS = { { .97, .8, .35 }, { .95, .55, .65 }, { .93, .93, .97 } }
+local function patch(i, f)
+  local c, first = RELIEF[i], f.kind == 1
+  color(first and c.a or c.b, .4); lg.draw(f.mesh, f.x, f.y, 0, 1.05, 1.05)
+  color(first and c.a or c.b); lg.draw(f.mesh, f.x, f.y)
+  local m = f.marks
+  for k = 1, #m, 3 do
+    local x, y, n = f.x + m[k], f.y + m[k + 1], m[k + 2]
+    if i == 1 then
+      if first then color(FLOWERS[n % 3 + 1]); lg.rectangle("fill", x - 4, y - 4, 8, 8); lg.rectangle("fill", x + 12, y + 6, 6, 6); lg.setColor(.3, .48, .3); lg.rectangle("fill", x - 2, y + 4, 4, 6)
+      else lg.setColor(.3, .49, .36); lg.ellipse("fill", x, y, 18 + n * 2, 7 + n % 4) end
+    elseif i == 2 then
+      if first then lg.setColor(.42, .31, .3); lg.ellipse("fill", x, y, 16 + n * 2, 6 + n % 3)
+      else                                        -- 갈라진 틈으로 비치는 용암
+        lg.setLineWidth(8); lg.setColor(.25, .1, .1); lg.line(x - 34, y - n, x - 8, y + 8, x + 12, y - 6, x + 36, y + n)
+        lg.setLineWidth(4); lg.setColor(.95, .45, .15, .65 + .3 * sin(V.time * 2 + k)); lg.line(x - 34, y - n, x - 8, y + 8, x + 12, y - 6, x + 36, y + n)
+      end
+    elseif i == 3 then
+      if first then                               -- 밭이랑과 새싹
+        lg.setColor(.5, .35, .2); lg.rectangle("fill", x - 44, y, 88, 6); lg.setColor(.68, .52, .3); lg.rectangle("fill", x - 44, y - 4, 88, 4)
+        lg.setColor(.5, .62, .28); for j = -1, 1 do lg.rectangle("fill", x + j * 28 - 2, y - 12, 4, 8); lg.rectangle("fill", x + j * 28 - 6, y - 14, 12, 4) end
+      else lg.setLineWidth(4); lg.setColor(.64, .5, .31); lg.line(x - 30, y + n, x - 6, y - 6, x + 8, y + 8, x + 32, y - n); lg.line(x - 6, y - 6, x - 2, y - 24) end
+    elseif i == 4 then
+      if first then                               -- 눈밭의 둔덕과 반짝임
+        lg.setColor(.76, .81, .89); lg.ellipse("fill", x, y + 4, 26 + n * 2, 8); lg.setColor(.97, .98, 1); lg.ellipse("fill", x, y, 26 + n * 2, 8)
+        local s = sin(V.time * 2.5 + k * 1.7); if s > .75 then lg.setColor(1, 1, 1); lg.rectangle("fill", x + 28, y - 18, 4, 12); lg.rectangle("fill", x + 24, y - 14, 12, 4) end
+      else lg.setColor(.4, .43, .49); lg.polygon("fill", x - 24, y + 8, x - 12, y - 8, x + 20, y - 6, x + 28, y + 8) end
+    elseif first then lg.setColor(.17, .29, .29); lg.ellipse("fill", x, y, 20 + n * 3, 8 + n % 3); lg.setColor(.42, .6, .58, .6); lg.rectangle("fill", x - 8, y - 2, 14, 2)
+    else lg.setColor(.62, .57, .42); lg.setLineWidth(4); lg.line(x - 30, y, x - 10, y - 6, x + 10, y, x + 30, y - 6) end
+  end
+end
+-- 못: 둑 → 깊은 곳 → 겉 물결. 용암은 꿈틀거리며 빛난다. up: 분화구가 놓인 높이
+local function lake(i, f, mesh, k, up)
+  local c, x, y = RELIEF[i].lake, f.x, f.y - up
+  color(c[1]); lg.draw(mesh, x, y, 0, k * 1.07, k * 1.07)
+  lg.setColor(0, 0, 0, .28); lg.draw(mesh, x, y, 0, k, k)
+  color(c[2]); lg.draw(mesh, x, y + 8, 0, k * .97, k * .95)
+  local wave = .02 * sin(V.time * 1.6 + f.p)
+  color(c[3]); lg.draw(mesh, x, y + 10, 0, k * (.8 + wave), k * (.78 + wave))
+  local n = max(3, floor(f.r * k / 60))
+  for j = 1, n do
+    local a = j * 2.4 + f.p
+    local r = f.r * k * .7 * sqrt(j / n)
+    local px, py = x + cos(a) * r, y + 10 + sin(a) * r * M.SQUASH + sin(V.time * 1.3 + j) * 4
+    if i == 2 then color(c[4], .5 + .4 * sin(V.time * 2 + j * 2)); lg.ellipse("fill", px, py, 14 + j % 3 * 8, 6 + j % 3 * 3)
+    elseif i == 4 then color(c[4], .8); lg.setLineWidth(3); lg.line(px - 26, py - 6, px - 4, py + 4, px + 20, py - 4); lg.line(px - 4, py + 4, px + 2, py + 16)
+    else color(c[4], .35 + .3 * sin(V.time * 1.8 + j * 2)); lg.rectangle("fill", px - 16, py, 32, 4); lg.rectangle("fill", px + 4, py + 8, 18, 3) end
+  end
+end
+local function hill(i, f)
+  local c = RELIEF[i].hill
+  lg.setColor(0, 0, 0, .18); lg.draw(f.mesh, f.x, f.y + 16, 0, 1.02, 1.02)
+  for t = 1, f.tiers do
+    local k, base = 1 - (t - 1) * (1 - M.FLOOR), f.y - (t - 1) * M.LIFT
+    if t > 1 then lg.setColor(0, 0, 0, .14); lg.draw(f.mesh, f.x, base + 12, 0, k * 1.03, k * 1.03) end
+    for up = 0, M.LIFT - 4, 4 do color(c[(up / 4 + t) % 4 < 1 and 2 or up < 10 and 2 or 1]); lg.draw(f.mesh, f.x, base - up, 0, k, k) end      -- 절벽: 흙·바위 켜
+    color(c[3]); lg.draw(f.mesh, f.x, base - M.LIFT, 0, k, k)
+    local inner, light = k - 12 / f.r, (t - 1) * .035
+    lg.setColor(c[4][1] + light, c[4][2] + light, c[4][3] + light); lg.draw(f.mesh, f.x, base - M.LIFT + 2, 0, inner, inner)
+  end
+  if f.crater then lake(i, f, f.mesh, .4 * .92, M.LIFT * f.tiers) end
+end
+-- 그 자리의 그림 높이
+local function lift(i, x, y) return M.tier(i, x, y) * M.LIFT end
+-- 층을 오르내릴 때 부드럽게: o에 지금 높이를 기억한다
+local function rise(o, i, x, y)
+  local to = lift(i, x, y)
+  local z = o.riseZ or to
+  z = z + (to - z) * min(1, (V.dt or .016) * 14)
+  if abs(to - z) < 1 then z = to end
+  o.riseZ = z
+  return floor(z / 2 + .5) * 2
+end
+-- 자리마다 늘 같은 0..1 값(규칙적인 무늬가 보이지 않게 잘 섞인다)
+local function hash(a, b, c) local v = sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - floor(v) end
 local function ground(g)
   local i = g.island
   color(LANDS[i][4]); lg.rectangle("fill", g.x - 440, g.y - 720, 880, 1520)
@@ -371,27 +481,43 @@ local function ground(g)
   strip(i, 0, LANDS[i][1])
   local size = 150
   propCount = 0
-  for pass = 1, 2 do          -- 무늬 → 길 → 장식 순서로 그려 길이 가려지지 않게 한다
-    for cy = floor((g.y - 720) / size), floor((g.y + 960) / size) do
-      for cx = floor((g.x - 460) / size), floor((g.x + 460) / size) do
-        local n = (cx * 73856093 + cy * 19349663) % 9973
-        local x, y = cx * size + n % 110, cy * size + n * 7 % 110
+  for k = 1, #M.patches[i] do local f = M.patches[i][k]; if seen(g, f) then patch(i, f) end end
+  local x0, x1, y0, y1 = floor((g.x - 460) / size), floor((g.x + 460) / size), floor((g.y - 720) / size), floor((g.y + 1060) / size)
+  for cy = y0, y1 do                             -- 땅 얼룩
+    for cx = x0, x1 do
+      local h = hash(cx, cy, i)
+      if h < .4 then
+        local x, y = (cx + hash(cx, cy, 11)) * size, (cy + hash(cx, cy, 12)) * size
+        if M.inside(i, x, y, 70) then color(LANDS[i][2], .55); lg.ellipse("fill", x, y, 20 + h * 80, 8 + h * 18) end
+      end
+    end
+  end
+  road(g, i, 0, LANDS[i][5]); road(g, i, 14, LANDS[i][6])
+  for k = 1, #M.lakes[i] do local f = M.lakes[i][k]; if not f.crater and seen(g, f) then lake(i, f, f.mesh, 1, 0) end end
+  for k = 1, #M.hills[i] do local f = M.hills[i][k]; if seen(g, f, 100) then hill(i, f) end end
+  -- 장식: 같은 그림은 세 칸쯤 떨어진다
+  local list = PROPS[i]
+  for cy = y0, y1 do
+    for cx = x0, x1 do
+      local h = hash(cx, cy, i + 20)
+      if h < .62 then
+        local x, y = (cx + .15 + .7 * hash(cx, cy, 21)) * size, (cy + .15 + .7 * hash(cx, cy, 22)) * size
         if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) then
-          local grove = sin(x / 520 + i) + sin(y / 430 + i * 2) + sin((x + y) / 610) > .9        -- 장식이 모여 숲·바위밭을 이루는 곳
-          if grove and n % 5 <= 2 or n % 11 == 0 then
-            if pass == 2 and not M.onRoad(i, x - 60, y) and not M.onRoad(i, x + 60, y) and not M.onRoad(i, x, y - 30) then
+          local up, flip = M.tier(i, x, y), hash(cx, cy, 23) < .5
+          local flat = up == M.tier(i, x - 50, y) and up == M.tier(i, x + 50, y) and up == M.tier(i, x, y + 24) and up == M.tier(i, x, y - 24)
+          if flat and h < .24 then
+            if not M.onRoad(i, x - 60, y) and not M.onRoad(i, x + 60, y) and not M.onRoad(i, x, y - 30) and not M.lakeAt(i, x, y, 60) then
               propCount = propCount + 1
               local o = props[propCount] or {}
               props[propCount] = o
-              o.prop, o.x, o.y, o.flip = Art.get(PROPS[i][floor(n / 5) % 4 + 1]), x, y, floor(n / 20) % 2 == 0
+              o.prop, o.x, o.y, o.flip, o.z = Art.get(list[(cx + cy * (#list == 11 and 4 or 3)) % #list + 1]), x, y, flip, up * M.LIFT
             end
-          elseif n % 5 <= 2 then
-            if pass == 2 and not M.onRoad(i, x - 30, y) and not M.onRoad(i, x + 30, y) then lg.setColor(1, 1, 1); still(Art.get(DETAILS[i][floor(n / 5) % 6 + 1]), x, y, floor(n / 30) % 2 == 0) end
-          elseif pass == 1 then color(LANDS[i][2]); lg.ellipse("fill", x, y, 20 + n % 4 * 10, 9 + n % 3 * 4) end
+          elseif flat and h >= .24 and not M.onRoad(i, x - 30, y) and not M.onRoad(i, x + 30, y) and not M.lakeAt(i, x, y, 30) then
+            lg.setColor(1, 1, 1); still(Art.get(DETAILS[i][(cx * 2 + cy * 3) % 6 + 1]), x, y - up * M.LIFT, flip)
+          end
         end
       end
     end
-    if pass == 1 then road(g, i, 0, LANDS[i][5]); road(g, i, 14, LANDS[i][6]) end
   end
 end
 
@@ -546,6 +672,71 @@ end
 -- 들판은 절반 크기 화면(Art.PIXEL배 작게)에 그린 뒤 nearest로 키운다: 땅·길·원도 캐릭터와 같은 크기의 픽셀이 된다
 local canvas
 local camX, camY = 0, 0
+local heroZ = 0
+-- ── 달리기 효과: 길에서는 흙먼지, 부스터가 붙으면 잔상·바람 줄·발밑 불꽃 ──
+local ghosts, dust = {}, {}
+local ghostTime, dustTime = 0, 0
+function V.run(g, dt)
+  fade(ghosts, dt, .3); fade(dust, dt)
+  local dx, dy = g.x - (V.lastX or g.x), g.y - (V.lastY or g.y)
+  V.lastX, V.lastY = g.x, g.y
+  local d = sqrt(dx * dx + dy * dy)
+  if d < .5 or d > 60 or g.down > 0 then return end
+  V.dirX, V.dirY = dx / d, dy / d
+  local boost = g.boost or 0
+  ghostTime, dustTime = ghostTime + dt, dustTime + dt
+  if boost > .5 and ghostTime > .05 then
+    ghostTime = 0
+    local art, turned = lookArt(R.tier(g.level), g.animal + 1, V.heroLook.look or "side")
+    ghosts[#ghosts + 1] = { art = art, flip = g.face > 0 and not turned, x = g.x, y = g.y, z = heroZ, t = 0 }
+  end
+  if (g.road or boost > .3) and dustTime > (boost > .5 and .035 or .09) then
+    dustTime = 0
+    dust[#dust + 1] = { x = g.x - V.dirX * 26 + rnd(-16, 16), y = g.y - V.dirY * 12 + rnd(-6, 4), z = heroZ, vx = -V.dirX * 60 + rnd(-20, 20), vy = -V.dirY * 40 - rnd(10, 40), t = 0, life = .35 + rnd() * .2, r = rnd(6, 12), hot = boost > .5 and rnd() < .55 }
+  end
+end
+local function trail(g)
+  local c = ELEMENT[G.branchElement(g.animal) + 1]
+  for k = 1, #ghosts do
+    local o = ghosts[k]
+    color(c, .45 * (1 - o.t / .3)); Art.stand(o.art, o.x, o.y - o.z, Art.fixed(o.art, V.heroSize(g)), o.flip)
+  end
+  for k = 1, #dust do
+    local o = dust[k]
+    local p = min(1, o.t / o.life)
+    if o.hot then color(p < .4 and GOLD or c, 1 - p) else color(LANDS[g.island][6], .8 * (1 - p)) end
+    lg.circle("fill", o.x + o.vx * o.t, o.y - o.z + o.vy * o.t, o.r * (o.hot and 1 - p * .7 or 1 + p * .6))
+  end
+  local b = g.boost or 0
+  if b > .5 and g.moving and V.dirX then           -- 바람 줄: 달리는 방향의 뒤로 흐른다
+    lg.setLineWidth(4)
+    for k = 1, 7 do
+      local flow = (V.time * 2.6 + k * .37) % 1
+      local side = (k - 4) * 26
+      local x, y = g.x - V.dirX * (40 + flow * 170) - V.dirY * side, g.y - heroZ - 34 - V.dirY * (40 + flow * 170) + V.dirX * side
+      color(CREAM, .75 * (1 - flow) * b); lg.line(x, y, x - V.dirX * 46, y - V.dirY * 46)
+    end
+  end
+end
+-- ── 섬마다 다른 날씨: 꽃잎 · 불티 · 흙바람 · 눈 · 비 ──
+local function weather(g)
+  local i, t = g.island, V.time
+  local left, top = -camX, -camY
+  for k = 1, i == 5 and 34 or 26 do
+    local a, b = hash(k, 1, 3), hash(k, 2, 5)
+    local vx, vy = 0, 0
+    if i == 1 then vx, vy = -34 - 30 * a, 42 + 30 * b elseif i == 2 then vx, vy = 14 * (a - .5), -70 - 60 * b
+    elseif i == 3 then vx, vy = 190 + 140 * a, 8 elseif i == 4 then vx, vy = -26 + 40 * a, 60 + 40 * b else vx, vy = -120, 720 end
+    -- 땅에 붙어 흐르게 자리를 세계 좌표로 잡고 화면 크기로 되감는다
+    local x = left + (a * 720 + vx * t + (i == 1 and sin(t * 1.4 + k) * 26 or 0) - left) % 760 - 20
+    local y = top + (b * 1280 + vy * t - top) % 1320 - 20
+    if i == 1 then color(k % 3 == 0 and FLOWERS[2] or ELEMENT[1], .85); lg.rectangle("fill", x, y, 8, 4 + floor(t * 3 + k) % 2 * 4)
+    elseif i == 2 then color(k % 2 == 0 and GOLD or ELEMENT[2], .5 + .4 * sin(t * 5 + k)); lg.rectangle("fill", x, y, 4 + k % 2 * 2, 4 + k % 2 * 2)
+    elseif i == 3 then lg.setColor(.95, .86, .62, .35); lg.rectangle("fill", x, y, 40 + 40 * b, 2)
+    elseif i == 4 then lg.setColor(1, 1, 1, .85); lg.rectangle("fill", x, y, 4 + k % 3 * 2, 4 + k % 3 * 2)
+    else lg.setColor(.75, .88, 1, .35); lg.rectangle("fill", x, y, 2, 22) end
+  end
+end
 local function world(g)
   local P = Art.PIXEL
   camX = floor((CX - g.x + sin(V.time * 71) * V.shake) / P) * P            -- 픽셀 칸에 맞춘 카메라
@@ -556,6 +747,7 @@ local function world(g)
   lg.setCanvas(canvas); lg.clear(0, 0, 0, 1)
   lg.push(); lg.origin(); lg.scale(1 / P); lg.setLineStyle("rough")
   lg.translate(camX, camY)
+  heroZ = rise(V.heroLook, g.island, g.x, g.y)
   ground(g); yard(g)
   for i = 1, #g.near do
     local e = g.near[i]
@@ -567,7 +759,12 @@ local function world(g)
     color(GOLD, .25 + .15 * sin(V.time * 5)); lg.circle("fill", g.spillX, g.spillY, 62)
     for i = 0, 6 do coin(g.spillX + cos(i * 2.4) * (12 + i * 5), g.spillY + sin(i * 2.4) * (8 + i * 3), 11) end
   end
-  for i = 1, #g.waiting do waitMark(g, g.waiting[i]) end
+  for i = 1, #g.waiting do
+    local e = g.waiting[i]
+    e.markZ = e.markZ or lift(g.island, e.hx, e.hy)
+    lg.push(); lg.translate(0, -e.markZ); waitMark(g, e); lg.pop()
+  end
+  trail(g)
   for i = #order, 1, -1 do order[i] = nil end
   for i = 1, #g.near do
     local e = g.near[i]
@@ -592,10 +789,13 @@ local function world(g)
   table.sort(order, byFoot)
   for i = 1, #order do
     local o = order[i]
+    lg.push(); lg.translate(0, -(o == g and heroZ or o.prop and o.z or o.kind and rise(o, g.island, o.x, o.y) or 0))
     if o == g then drawHero(g) elseif o == pillarSpot then for k = 1, 4 do pillar(g, k) end
     elseif o.prop then drawProp(g, o) elseif o.gate then portal(o.x, o.y)
     elseif o.totem then totem(o.x, o.y, o.flip) elseif o[1] then house(o[1], o[2], g.island) else drawEnemy(g, o) end
+    lg.pop()
   end
+  lg.push(); lg.translate(0, -heroZ)               -- 소환 동물·부적·효과는 내 높이에 맞춘다
   if #g.pals > 0 and g.down <= 0 then
     local s = g.synergy
     for i = 1, #s.pairs do
@@ -636,19 +836,25 @@ local function world(g)
     else color(s.c); lg.circle("fill", x, y, s.r * (1 - p * .4)) end
   end
   lg.pop()
+  weather(g)
+  lg.pop()
   lg.setCanvas(target and { target, stencil = true } or nil)
   if sx then lg.setScissor(sx, sy, sw, sh) end
   lg.setColor(1, 1, 1); lg.draw(canvas, 0, 0, 0, P, P)
   -- 글자·체력 막대: 원래 해상도
   lg.push(); lg.translate(camX, camY)
-  for i = 1, #g.waiting do waitTop(g, g.waiting[i]) end
+  for i = 1, #g.waiting do local e = g.waiting[i]; lg.push(); lg.translate(0, -(e.markZ or 0)); waitTop(g, e); lg.pop() end
   for i = 1, #order do
     local o = order[i]
-    if o == g then heroTop(g) elseif o.kind then enemyTop(g, o) end
+    if o == g or o.kind then
+      lg.push(); lg.translate(0, -(o == g and heroZ or floor((o.riseZ or 0) / 2 + .5) * 2))
+      if o == g then heroTop(g) else enemyTop(g, o) end
+      lg.pop()
+    end
   end
   for i = 1, #floats do
     local f = floats[i]
-    outlined(f.s, f.x - 150, f.y - 60 * f.t, 300, "center", f.f, f.c, min(1, (.8 - f.t) * 4))
+    outlined(f.s, f.x - 150, f.y - heroZ - 60 * f.t, 300, "center", f.f, f.c, min(1, (.8 - f.t) * 4))
   end
   lg.pop()
 end
@@ -693,6 +899,13 @@ local function islandMap(g, i, cx, cy, k)
   local function at(x, y) return cx + (x - mx) * k, cy + (y - my) * k end
   lg.push(); lg.translate(cx, cy); lg.scale(k); lg.translate(-mx, -my)
   strip(i, 2.5 / k, { .87, .79, .58 }); strip(i, 0, LANDS[i][1])
+  for n = 1, #M.patches[i] do local f = M.patches[i][n]; color(RELIEF[i][f.kind == 1 and "a" or "b"]); gfx.draw(f.mesh, f.x, f.y) end
+  for n = 1, #M.lakes[i] do local f = M.lakes[i][n]; if f.mesh then color(RELIEF[i].lake[3]); gfx.draw(f.mesh, f.x, f.y) end end
+  for n = 1, #M.hills[i] do
+    local f = M.hills[i][n]
+    color(RELIEF[i].hill[2]); gfx.draw(f.mesh, f.x, f.y + 90); color(RELIEF[i].hill[3]); gfx.draw(f.mesh, f.x, f.y)
+    if f.crater then color(RELIEF[i].lake[3]); gfx.draw(f.mesh, f.x, f.y, 0, .45, .45) end
+  end
   lg.setLineJoin("bevel")
   for pass = 1, 2 do
     color(LANDS[i][pass == 1 and 5 or 6])
@@ -1173,7 +1386,16 @@ function V.draw(g)
   if V.practice and not V.team then practicePanel(g) end
   local st = V.stick
   if st then
-    lg.setLineWidth(5); color(CREAM, .35); lg.circle("line", st.x, st.y, 92); color(CREAM, .5); lg.circle("fill", st.x + st.mx * 92, st.y + st.my * 92, 38)
+    local b = g.boost or 0
+    if b > 0 then                                -- 부스터: 테두리가 금빛으로 차오르고 미는 쪽에 불꽃 화살
+      color(GOLD, .25 * b); lg.circle("fill", st.x, st.y, 92 + 6 * b); color(GOLD, b); lg.setLineWidth(8); lg.circle("line", st.x, st.y, 96 + 4 * sin(V.time * 14) * b)
+      for k = 1, 2 do
+        local d = 118 + k * 20 + sin(V.time * 14) * 4
+        local x, y = st.x + st.mx * d, st.y + st.my * d
+        color(k == 1 and GOLD or ELEMENT[2], b); lg.polygon("fill", x + st.mx * 16, y + st.my * 16, x - st.my * 20, y + st.mx * 20, x - st.mx * 2, y - st.my * 2, x + st.my * 20, y - st.mx * 20)
+      end
+    end
+    lg.setLineWidth(5); color(b > .5 and GOLD or CREAM, .35 + .4 * b); lg.circle("line", st.x, st.y, 92); color(CREAM, .5 + .4 * b); lg.circle("fill", st.x + st.mx * 92, st.y + st.my * 92, 38)
   elseif V.hint then
     local p = sin(V.time * 2.2)
     lg.setLineWidth(5); color(CREAM, .5); lg.circle("line", CX, 960, 62); color(CREAM, .85); lg.circle("fill", CX + p * 50, 960, 24)
@@ -1189,13 +1411,13 @@ end
 
 function V.load()
   for _, size in ipairs({ 24, 36, 48, 72 }) do font[size] = lg.newFont("assets/fonts/Galmuri11.ttf", size) end
-  buildIslands()
+  buildIslands(); buildRelief()
   canvas = lg.newCanvas(W / Art.PIXEL, H / Art.PIXEL)
   canvas:setFilter("nearest", "nearest")
   -- 들판·단추 그림은 미리 읽어 걷는 중에 끊기지 않게 한다
   for i = 1, 5 do
     Art.get(HOUSE_ART[i])
-    for k = 1, 4 do Art.get(PROPS[i][k]) end
+    for k = 1, #PROPS[i] do Art.get(PROPS[i][k]) end
     for k = 1, 6 do Art.get(DETAILS[i][k]) end
   end
   for k = 1, #MENU do if MENU[k][2] then Art.get(MENU[k][2]) end end
