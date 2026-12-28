@@ -366,6 +366,9 @@ local function drawEnemy(g, e)
   if e.slow > 0 then lg.setColor(.6, .8, 1) else lg.setColor(1, 1, 1) end
   local art = enemyArt(e)
   Art.stand(art, e.x + l * e.face * 24, e.y - bob, Art.fixed(art, e.size) * s, e.face > 0, 1, 1 + .02 * sin(V.time * 4 + e.hx))
+end
+-- 체력 막대·글자는 픽셀 화면 위에 원래 해상도로 얹는다
+local function enemyTop(g, e)
   local top = e.y - e.size - 52
   if e.kind ~= "boss" then                       -- 상대 체력은 언제나 빨간색
     hpBar(e.x - 55, top - 12, 110, 28, e.hp / e.maxHp, RED, hpText(e))
@@ -404,8 +407,10 @@ local function drawHero(g)
       color(ELEMENT[4]); lg.polygon("fill", bx - tx, by - ty, bx + cos(a) * 9, by + sin(a) * 9, bx + tx, by + ty, bx - cos(a) * 5, by - sin(a) * 5)
     end
   end
+end
+local function heroTop(g)
   local ratio = g.hp / g.stats.hp
-  hpBar(g.x - 70, g.y - size - 36, 140, 30, ratio, V.heroColor(ratio), hpText(g))
+  hpBar(g.x - 70, g.y - V.heroSize(g) - 36, 140, 30, ratio, V.heroColor(ratio), hpText(g))
 end
 
 -- 다시 나오기까지: 다시 나올 자리 땅에 둥근 시계(찬 만큼 다 됨)와 남은 시간(분:초)
@@ -420,6 +425,9 @@ local function waitMark(g, e)
   color(INK, .9); lg.setLineWidth(12); lg.circle("line", 0, 0, r)
   color(e.kind == "wild" and c or e.kind == "lone" and RED or GOLD); lg.setLineWidth(7); lg.circle("line", 0, 0, r)
   lg.pop()
+end
+local function waitTop(g, e)
+  if abs(e.hx - g.x) > 520 or e.hy - g.y < -720 or e.hy - g.y > 960 then return end
   local s = math.ceil(e.dead)
   if e.waitSeen ~= s then e.waitSeen, e.waitText = s, clock(s) end
   outlined(e.waitText, e.hx - 60, e.hy - 14, 120, "center", 24, CREAM, .9)
@@ -433,9 +441,19 @@ local function drawPal(g, p)
   Art.stand(Art.get(ART[1][p.animal + 1]), p.x + l * p.face * 14, p.y + size * .45, size, p.face > 0)
 end
 
+-- 들판은 절반 크기 화면(Art.PIXEL배 작게)에 그린 뒤 nearest로 키운다: 땅·길·원도 캐릭터와 같은 크기의 픽셀이 된다
+local canvas
+local camX, camY = 0, 0
 local function world(g)
-  lg.push()
-  lg.translate(floor(CX - g.x + sin(V.time * 71) * V.shake), floor(CY - g.y + sin(V.time * 97) * V.shake * .6))
+  local P = Art.PIXEL
+  camX = floor((CX - g.x + sin(V.time * 71) * V.shake) / P) * P            -- 픽셀 칸에 맞춘 카메라
+  camY = floor((CY - g.y + sin(V.time * 97) * V.shake * .6) / P) * P
+  local sx, sy, sw, sh = lg.getScissor()
+  local target = lg.getCanvas()                 -- 스크린샷 등 바깥 화면이 있으면 돌아갈 곳
+  lg.setScissor()
+  lg.setCanvas(canvas); lg.clear(0, 0, 0, 1)
+  lg.push(); lg.origin(); lg.scale(1 / P); lg.setLineStyle("rough")
+  lg.translate(camX, camY)
   ground(g); yard(g)
   for i = 1, #g.near do
     local e = g.near[i]
@@ -509,6 +527,17 @@ local function world(g)
     if not s.art then local a = (1 - p) * p * 90; x, y = x + cos(p * 9 + s.r) * a, y + sin(p * 9 + s.r) * a * .6 end      -- 소용돌이
     if s.art then lg.setColor(1, 1, 1); Art.center(s.art, x, y - s.size * .4 * (1 - p), s.size * (1 - .85 * p), true)
     else color(s.c); lg.circle("fill", x, y, s.r * (1 - p * .4)) end
+  end
+  lg.pop(); lg.setLineStyle("smooth")
+  lg.setCanvas(target and { target, stencil = true } or nil)
+  if sx then lg.setScissor(sx, sy, sw, sh) end
+  lg.setColor(1, 1, 1); lg.draw(canvas, 0, 0, 0, P, P)
+  -- 글자·체력 막대: 원래 해상도
+  lg.push(); lg.translate(camX, camY)
+  for i = 1, #g.waiting do waitTop(g, g.waiting[i]) end
+  for i = 1, #order do
+    local o = order[i]
+    if o == g then heroTop(g) elseif o.kind then enemyTop(g, o) end
   end
   for i = 1, #floats do
     local f = floats[i]
@@ -977,6 +1006,8 @@ end
 
 function V.load()
   for _, size in ipairs({ 24, 36, 48, 72 }) do font[size] = lg.newFont("assets/fonts/Galmuri11.ttf", size) end
+  canvas = lg.newCanvas(W / Art.PIXEL, H / Art.PIXEL)
+  canvas:setFilter("nearest", "nearest")
 end
 
 return V

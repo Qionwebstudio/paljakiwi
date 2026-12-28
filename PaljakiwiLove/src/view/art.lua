@@ -55,7 +55,7 @@ end
 -- 발끝을 (x, y)에 두고 긴 변을 size로. flip이면 오른쪽을 본다(원본은 왼쪽 보기)
 function Art.stand(a, x, y, size, flip, sx, sy, angle)
   local s = scale(a, size)
-  if a.pixel then x, y = floor(x + .5), floor(y + .5) end
+  if a.pixel then x, y = floor(x / Art.PIXEL + .5) * Art.PIXEL, floor(y / Art.PIXEL + .5) * Art.PIXEL end   -- 픽셀 칸에 맞춘다
   love.graphics.draw(a.img, x, y, angle or 0, s * tweak(a, sx) * (flip and -1 or 1), s * tweak(a, sy), a.cx, a.foot)
 end
 
