@@ -373,7 +373,7 @@ local BIG = {
   { "menhir", "snowpine", "crystal-s", "ore", "baretree", "menhir-s", "sword", "snowpine-s", "crystal", "ore-s", "baretree-s" },
   { "reed", "willow", "shellrock-s", "coral-s", "bluerock", "lotus", "willow-s", "shellrock", "reed-s", "coral", "bluerock-s", "pond" } }
 local FOREST_TREES = {
-  { "pine", "oak", "cherry", "bamboo", "pine-s", "oak-s", "cherry-s" }, { "charpine", "deadtree", "charpine-s", "deadtree-s" },
+  { "forest-l", "pine", "oak", "forest-l", "cherry", "bamboo", "pine-s", "oak-s", "cherry-s" }, { "charpine", "deadtree", "charpine-s", "deadtree-s" },
   { "maple", "ginkgo", "maple-s", "ginkgo-s" }, { "snowpine", "baretree", "snowpine-s", "baretree-s" }, { "willow", "reed", "willow-s", "reed-s" } }
 local PROPS, DETAILS, HOUSE_ART = {}, {}, {}
 for i = 1, 5 do

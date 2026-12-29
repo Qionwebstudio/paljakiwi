@@ -1,6 +1,7 @@
 -- 손그림 → 작은 픽셀 그림(몸 면적 맞춤). Python이 없는 컴퓨터용으로 pixel_grid.py --area를 Lua로 옮긴 것(색 수 제한은 없음).
 --   lovec tools/art/monster_pixel <원본폴더> <결과폴더> <칸 수> [<칸 수2> <결과폴더2> ...]
 --   원본폴더 안의 하위 폴더(동물 이름)마다 *.png를 읽어 결과폴더/<파일 이름>으로 저장한다.
+--   칸 수 앞에 s를 붙이면(예: s100) 몸 면적 대신 몸의 긴 변을 그 칸 수로 맞춘다.
 -- 결과: 반투명 없음(알파 128 기준), 몸 면적(불투명 칸 수)을 목표 ±1%로, 투명 여백 잘라 사방 6px.
 local floor, ceil, sqrt, max, min = math.floor, math.ceil, math.sqrt, math.max, math.min
 
@@ -37,7 +38,13 @@ local function shrink(s, k)
   end
   return out, nw, nh, area
 end
-local function fit(s, target)
+local function fit(s, target, side)
+  if side then                                   -- 긴 변을 side칸으로(몸 크기 기준)
+    local x0, y0, x1, y1 = s.w, s.h, 0, 0
+    for i = 0, s.w * s.h - 1 do if s.A[i] > .5 then local x, y = i % s.w, floor(i / s.w); x0, y0, x1, y1 = min(x0, x), min(y0, y), max(x1, x), max(y1, y) end end
+    local out, nw, nh, area = shrink(s, side / max(x1 - x0 + 1, y1 - y0 + 1))
+    return out, nw, nh, area
+  end
   local full = 0
   for i = 0, s.w * s.h - 1 do if s.A[i] > .5 then full = full + 1 end end
   local k = sqrt(target / full)
@@ -63,16 +70,19 @@ end
 function love.load(args)
   local src = args[1]
   local jobs = {}
-  for i = 2, #args - 1, 2 do jobs[#jobs + 1] = { dir = args[i], target = tonumber(args[i + 1]) } end
+  for i = 2, #args - 1, 2 do
+    local t = args[i + 1]
+    jobs[#jobs + 1] = { dir = args[i], target = tonumber((t:gsub("^s", ""))), side = t:sub(1, 1) == "s" }
+  end
   local list = io.popen('dir /b /s "' .. src:gsub("/", "\\") .. '\\*.png"')
   local n, worst = 0, 0
   for path in list:lines() do
     local name = path:match("([^\\]+)%.png$")
     local s = grab(load(path))
     for _, j in ipairs(jobs) do
-      local out, nw, nh, area = fit(s, j.target)
+      local out, nw, nh, area = fit(s, j.target, j.side and j.target)
       save(out, nw, nh, j.dir .. "/" .. name .. ".png")
-      worst = max(worst, math.abs(area - j.target) / j.target)
+      if not j.side then worst = max(worst, math.abs(area - j.target) / j.target) end
     end
     n = n + 1
   end

@@ -1,6 +1,6 @@
 # Codex 요청: 전장 요소 늘리기 (2026-12-29)
 
-AGENTS.md "그림 파일" 규칙대로. 기존 `PaljakiwiLove/assets/art/field/<섬>-*.png`와 **같은 픽셀 크기·색 수·외곽선·시점**(위에서 비스듬히, 투명 배경, 여백 6px). 이름은 영어 소문자 `<섬>-<이름>.png`(섬: wood·fire·earth·metal·water). 원본은 `ArtConcepts/2026-12-29_전장요소/`.
+AGENTS.md "그림 파일" 규칙대로. **원본만 만들어 `ArtConcepts/2026-12-29_전장요소/원본-*.png`에 두면 된다. 이 노트북엔 Python·Pixel Snapper가 없으니 게임용 변환·저장은 Claude가 한다**(`tools/art/monster_pixel`). 기존 `PaljakiwiLove/assets/art/field/<섬>-*.png`와 **같은 픽셀 크기·색 수·외곽선·시점**(위에서 비스듬히, 투명 배경, 여백 6px). 이름은 영어 소문자 `<섬>-<이름>.png`(섬: wood·fire·earth·metal·water). 원본은 `ArtConcepts/2026-12-29_전장요소/`.
 
 섬마다 3가지, 모두 15장:
 | 섬 | 큰 지형물 2 (나무 큰 그림 정도) | 땅 무늬 1 (d1~d6 정도 크기) |
