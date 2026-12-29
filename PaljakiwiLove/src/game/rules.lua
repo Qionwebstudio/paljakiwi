@@ -169,6 +169,8 @@ function R.refresh(g)
     for k = 2, R.TEAM do local a = g.team[k]; if a and a >= 0 and G.branchElement(a) + 1 == e then n = n + 1 end end
     s.element[e] = 1 + R.SYNERGY.trio * syn.trio[e] + R.elementBonus(n)
   end
+  s.natal = R.natalCounts(g.natal, s.natal)                     -- 타고난 명식 글자: 그 오행 동물 공격력·주문력 +10%씩
+  for e = 1, 5 do s.element[e] = s.element[e] + R.NATAL_PER * s.natal[e] end
   s.critDamage = 2                                              -- 치명타 피해(고정)
   s.bossDamage = (1 + .003 * A[4]) * (1 + .06 * L[4])          -- 금: 신수·우두머리에게 주는 피해 배율(대인은 상대가 생기면 같이 쓴다)
   s.haste = 1                                                   -- 공격속도(수에서 뺐다. 지금은 고정)
@@ -178,6 +180,21 @@ function R.refresh(g)
   g.hp = min(g.hp or s.hp, s.hp)
 end
 
+-- 타고난 명식(처음 시작할 때 고른 사주) 8글자를 오행으로 센다: 천간 오행 + 지지 오행. 모르는 기둥(-1)은 세지 않는다
+-- 게임 효과(2026-12-30 사용자 요청): 글자 하나에 그 오행 동물(내 동물 물기·소환 동물 주문)의 공격력·주문력 +10%. 10%는 Claude 해석
+R.NATAL_PER = .1
+function R.natalCounts(natal, out)
+  out = out or {}
+  for e = 1, 5 do out[e] = 0 end
+  for i = 1, 4 do
+    local c = natal and natal[i] or -1
+    if c and c >= 0 then
+      local a, b = G.stemElement(c) + 1, G.branchElement(c) + 1
+      out[a], out[b] = out[a] + 1, out[b] + 1
+    end
+  end
+  return out
+end
 -- 내 사주로 시작할 때의 재료. pillars: 연·월·일·시주(모르면 -1). 동물은 띠, 시작 섬은 일간 오행
 function R.birth(pillars)
   return { animal = G.branch(pillars[1]), home = G.stemElement(pillars[3]) + 1, natal = { pillars[1], pillars[2], pillars[3], pillars[4] } }

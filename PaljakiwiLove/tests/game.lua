@@ -208,6 +208,14 @@ return function(check)
   local me = R.new(R.birth(S.pillars(2000, 1, 1, 6)), rng(5))
   check("띠 동물", me.animal, 3); check("시작 섬", M.REGIONS[me.island].name, "잿빛 언덕"); check("첫 부적", me.equip[3], 1)
   check("일주에 내 간지", G.name(me.hand[3]), "戊午"); check("네 기둥 모두 새김", me.hand[1] >= 0 and me.hand[4] >= 0, true)
+  -- 타고난 명식 오행: 己卯 丙子 戊午 + 시주 → 8글자, 토·화 둘 이상. 글자 하나에 그 오행 공격력 +10%
+  local nc = R.natalCounts(me.natal)
+  check("명식 8글자", nc[1] + nc[2] + nc[3] + nc[4] + nc[5], 8); check("토 글자", nc[3] >= 2, true); check("화 글자", nc[2] >= 2, true)
+  local withNatal = me.stats.element[3]
+  local keepNatal = me.natal; me.natal = { -1, -1, -1, -1 }; R.refresh(me)
+  check("명식 토 보너스", math.floor((withNatal - me.stats.element[3]) * 100 + .5), nc[3] * 10)
+  me.natal = keepNatal; R.refresh(me)
+  check("모르는 기둥은 안 셈", R.natalCounts({ -1, -1, me.natal[3], -1 })[3] + R.natalCounts({ -1, -1, me.natal[3], -1 })[2], 2)
   check("포탈 밖에서는 이동 불가", R.travel(me, 1), false)
   me.x, me.y = M.safe[3][1].padX, M.safe[3][1].padY
   check("포탈 이동", R.travel(me, 1), true); check("도착 섬", me.island, 1)

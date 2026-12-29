@@ -1645,15 +1645,17 @@ local function profile(g)
   lg.setColor(1, 1, 1); Art.center(Art.get(ART[R.heroTier(g)][g.animal + 1]), 200, 430, 200)
   text(G.animalNames[g.animal + 1], 340, 370, 290, "left", 48, CREAM)
   text(R.TIER_NAMES[R.heroTier(g)], 340, 436, 90, "left", 36, GOLD); text(memo(SLOT_KEYS[1], g.alv[g.animal + 1], level), 440, 436, 170, "left", 36)
+  text("타고난 명식", 60, 506, 600, "center", 24, GOLD)
   for i = 1, 4 do
-    local x, c = 100 + (i - 1) * 134, g.hand[i]
-    text(PILLARS[i], x, 560, 118, "center", 24, CREAM)
+    local x, c = 100 + (i - 1) * 134, g.natal[i]                  -- 처음 시작할 때 고른 명식(2026-12-30 사용자 요청)
+    text(PILLARS[i], x, 540, 118, "center", 24, CREAM)
     for k = 0, 1 do
       local e = c < 0 and 0 or (k == 0 and G.stemElement(c) or G.branchElement(c)) + 1
-      box(x + 26, 592 + k * 72, 66, 66, e > 0 and ELEMENT[e] or INK, 8)
-      if e > 0 then text(k == 0 and G.stems[c % 10 + 1] or G.branches[c % 12 + 1], x + 26, 606 + k * 72, 66, "center", 36, INK) end
+      box(x + 26, 570 + k * 64, 60, 60, e > 0 and ELEMENT[e] or INK, 8)
+      if e > 0 then text(k == 0 and G.stems[c % 10 + 1] or G.branches[c % 12 + 1], x + 26, 582 + k * 64, 60, "center", 36, INK) end
     end
   end
+  V.natalChips(g.natal, 76, 704, 568, 42, 24)
   local dy = button("bag", nil, 90, 756, 540, 116) and 4 or 0
   box(90, 758 + dy, 540, 108, LINE, 12)
   Art.icon(Art.get("icons/charm"), 136, 812 + dy, 60)
@@ -1798,6 +1800,18 @@ local function stepper(field, label, x, w)
   color(CREAM); lg.polygon("fill", x + w / 2 - 20, y + 180, x + w / 2, y + 206, x + w / 2 + 20, y + 180)
 end
 -- keep: 옛 저장을 이어 하는 경우의 내 동물 번호(없으면 nil)
+-- 타고난 명식의 오행 칩 다섯: 木 +20% (글자 없는 오행은 흐리게). 시작 화면·프로필이 같이 쓴다
+V.natalBuf = {}
+function V.natalChips(natal, x, y, w, h, f)
+  local n = R.natalCounts(natal, V.natalBuf)
+  local gap = 8
+  local cw = (w - gap * 4) / 5
+  for e = 1, 5 do
+    local cx = x + (e - 1) * (cw + gap)
+    box(cx, y, cw, h, n[e] > 0 and ELEMENT[e] or INK, 8, n[e] > 0 and 1 or .55)
+    text(G.elementHanja[e] .. "+" .. floor(n[e] * R.NATAL_PER * 100 + .5) .. "%", cx, y + (h - f) / 2 - 2, cw, "center", f, n[e] > 0 and INK or DIM)
+  end
+end
 function V.drawBirth(keep)
   count = 0
   local p = V.birthPillars()
@@ -1823,7 +1837,8 @@ function V.drawBirth(keep)
   house(190, 990, home); house(545, 1000, home)
   lg.setColor(0, 0, 0, .25); lg.ellipse("fill", 360, 1050, 80, 20)
   lg.setColor(1, 1, 1); Art.stand(Art.get("cubs/" .. G.animalIds[(keep or p[1] % 12) + 1]), 360, 1050 - abs(sin(V.time * 3)) * 8, 200, true)
-  outlined(M.REGIONS[home].name .. " 마을", 0, 776, W, "center", 48, CREAM)
+  V.natalChips(p, 40, 750, 640, 52, 24)          -- 명식 오행 = 그 오행 동물 공격력·주문력
+  outlined(G.animalNames[(keep or p[1] % 12) + 1] .. "띠 · " .. M.REGIONS[home].name .. " 마을", 0, 818, W, "center", 36, CREAM)
   local held = button("start", nil, 190, 1140, 340, 100)
   box(190, 1144 + (held and 4 or 0), 340, 88, GOLD, 16); text("시작", 190, 1158 + (held and 4 or 0), 340, "center", 48, INK)
 end
