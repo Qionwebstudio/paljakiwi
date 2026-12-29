@@ -61,6 +61,22 @@ return function(check)
   local atk = t.stats.atk
   t.shards[7] = 100; R.upgrade(t, 6)
   check("내 동물 강화 → 공격", t.stats.atk > atk, true)
+  -- 신수·계절 동물: 세 띠 동물 조각 1개씩 → 조각 1개(청룡 = 亥卯未, 봄 = 寅卯辰)
+  for a = 1, 12 do t.shards[a] = 0 end
+  t.shards[12], t.shards[4] = 2, 1
+  check("세 동물이 다 없으면 교환 못 함", R.trade(t, 1), false)
+  t.shards[8] = 3
+  check("청룡 교환", R.trade(t, 1), true); check("청룡 조각 1", t.holy[1], 1)
+  check("세 동물 조각 1개씩 씀", t.shards[12] * 100 + t.shards[4] * 10 + t.shards[8], 102)
+  check("남은 조각으로는 교환 못 함(卯 0)", R.trade(t, 1), false)
+  t.shards[3], t.shards[4], t.shards[5] = 5, 5, 5
+  check("봄은 寅卯辰", R.tradeMax(t, 5), 5); check("여름은 아직", R.tradeMax(t, 6), 0)
+  R.trade(t, 5, 3); check("봄 세 번", t.holy[5] * 10 + t.shards[3], 32)
+  check("조각 모자라면 레벨 못 올림", R.canHolyUp(t, 1), false)
+  check("봄 얻기", R.holyUp(t, 5), true); check("봄 LV1", t.hlv[5], 1); check("봄 조각 씀", t.holy[5], 3 - R.shardNeed(0))
+  local tk = Save.decode(Save.encode(t, 1))
+  check("신수 조각·레벨 저장", tk.holy[1] * 10 + tk.hlv[5], 11)
+  check("옛 저장은 신수 0", Save.decode("version=5\nanimal=1\nlevel=3\n").holy[8], 0)
   -- 단계는 내 사냥 레벨이 아니라 동물 레벨이 정한다
   local lv = t.level
   t.level = 60; check("사냥 레벨이 높아도 새끼", R.heroTier(t), 1); t.level = lv

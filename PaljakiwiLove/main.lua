@@ -117,7 +117,9 @@ local function shots()
   for _, a in ipairs({ 0, 1, 8, 4, 6 }) do game.alv[a + 1] = math.max(1, game.alv[a + 1]); R.place(game, k, a); k = k + 1 end   -- 子丑 육합, 申子辰 삼합, 子午 충
   game.x, game.y = M.along(4, .62); game.y = game.y - 350; game.island = 4; game.hp, game.scan = game.stats.hp, 0
   run(1.5); V.flash, V.noticeTime = 0, 0; shoot("team-field")
-  V.team, V.slot = true, 5; shoot("team"); V.filter = 3; shoot("team-filter"); V.team, V.filter = false, nil
+  V.team, V.slot = true, 5; shoot("team"); V.filter = 3; shoot("team-filter")
+  for a = 1, 12 do game.shards[a] = 1 end; R.trade(game, 1); game.shards[4] = 0; game.holy[2], game.hlv[3] = 3, 2; V.filter = 6; shoot("team-holy")   -- 신수 칸: 청룡 교환 1번, 주작 레벨 올리기 가능
+  V.team, V.filter = false, nil
   -- 돼지 픽셀아트 확인: 내 동물을 돼지로 바꿔 새끼·영수 한 장씩(물 섬, 돼지 무리 곁)
   game.animal, game.team[1] = 11, 11; R.pals(game)
   for _, lv in ipairs({ 5, 36 }) do
@@ -232,6 +234,8 @@ local function act(id, arg)
   elseif id == "pick" then ok = R.place(game, V.slot, arg); save()
   elseif id == "unslot" then ok = R.place(game, V.slot, -1); save()
   elseif id == "upgrade" then ok = R.upgrade(game, arg); save()
+  elseif id == "trade" then ok = R.trade(game, arg); save()
+  elseif id == "holyUp" then ok = R.holyUp(game, arg); save()
   elseif id == "spin" then ok = R.spin(game, arg); save()
   elseif id == "team" then V.team, V.filter = false, nil
   elseif id == "filter" then V.filter = arg > 0 and arg or nil

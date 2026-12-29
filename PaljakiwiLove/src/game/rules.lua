@@ -188,6 +188,7 @@ function R.new(start, draw)
     eaten = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, fortunes = { 0, 0, 0, 0, 0, 0 },
     team = { -1, -1, -1, -1, -1, -1 }, spins = 0,
     shards = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    holy = { 0, 0, 0, 0, 0, 0, 0, 0 }, hlv = { 0, 0, 0, 0, 0, 0, 0, 0 },
   }
   local e = home
   g.charms[e], g.equip[e] = 1, 1          -- 내 오행 부적 하나로 시작
@@ -201,6 +202,7 @@ function R.start(g, draw)
   g.cool, g.spin = { .3, .3, .3, .3, .3 }, 0
   -- 동물 칸 다듬기(옛 저장 포함): 1번째 칸은 언제나 내 동물. 없는 동물·겹친 동물·닫힌 칸은 비운다
   g.spins = g.spins or 0
+  g.holy, g.hlv = g.holy or { 0, 0, 0, 0, 0, 0, 0, 0 }, g.hlv or { 0, 0, 0, 0, 0, 0, 0, 0 }   -- 신수·계절 동물 조각·레벨
   g.team[1] = g.animal
   if g.alv[g.animal + 1] < 1 then g.alv[g.animal + 1] = 1 end
   local open = R.teamOpen(g)
@@ -861,6 +863,40 @@ function R.upgrade(g, a)
   R.refresh(g)
   emit(g, "upgrade", g.x, g.y, a, g.alv[i])
   if a == g.animal and R.heroTier(g) > R.tier(g.alv[i] - 1) then emit(g, "evolve", g.x, g.y) end
+  return true
+end
+-- ── 신수·계절 동물 조각(2026-12-29 사용자 결정) ──
+-- 정해진 띠 동물 셋의 조각을 1개씩 모아 내면 신수·계절 동물 조각 1개로 바꿀 수 있다. 모은 조각으로 레벨을 올린다(필요 조각은 동물과 같다).
+-- 전통 개념: 신수 셋은 삼합(세 지지가 한 오행 국을 이룸 — 亥卯未 목국, 寅午戌 화국, 巳酉丑 금국, 申子辰 수국)을 그 오행의 사신에 짝지었다.
+--   계절 동물은 방합(같은 계절 세 지지 — 寅卯辰 봄, 巳午未 여름, 申酉戌 가을, 亥子丑 겨울).
+-- 게임이 정한 것: 짝짓기·교환 비율·레벨. 황룡(토)은 토국 삼합이 없어 아직 교환 대상이 아니다. 레벨 효과는 아직 없다(정할 것).
+R.HOLY = {
+  { name = "청룡", set = G.trios[1], art = "divine/azure-dragon", element = 0 },     -- 亥卯未 목국
+  { name = "주작", set = G.trios[2], art = "divine/vermilion-bird", element = 1 },   -- 寅午戌 화국
+  { name = "백호", set = G.trios[3], art = "divine/white-tiger", element = 3 },      -- 巳酉丑 금국
+  { name = "현무", set = G.trios[4], art = "divine/black-tortoise", element = 4 },   -- 申子辰 수국
+  { name = "봄", set = G.seasons[1], element = 0 },                                  -- 寅卯辰
+  { name = "여름", set = G.seasons[2], element = 1 },                                -- 巳午未
+  { name = "가을", set = G.seasons[3], element = 3 },                                -- 申酉戌
+  { name = "겨울", set = G.seasons[4], element = 4 },                                -- 亥子丑
+}
+function R.tradeMax(g, h)              -- 지금 바꿀 수 있는 횟수(세 동물 조각 중 가장 적은 것)
+  local t = R.HOLY[h].set
+  return min(g.shards[t[1] + 1], g.shards[t[2] + 1], g.shards[t[3] + 1])
+end
+function R.trade(g, h, times)
+  local n = min(times or 1, R.tradeMax(g, h))
+  if n < 1 then return false end
+  for _, a in ipairs(R.HOLY[h].set) do g.shards[a + 1] = g.shards[a + 1] - n end
+  g.holy[h] = g.holy[h] + n
+  emit(g, "trade", g.x, g.y, h, n)
+  return true
+end
+function R.canHolyUp(g, h) return g.holy[h] >= R.shardNeed(g.hlv[h]) end
+function R.holyUp(g, h)
+  if not R.canHolyUp(g, h) then return false end
+  g.holy[h], g.hlv[h] = g.holy[h] - R.shardNeed(g.hlv[h]), g.hlv[h] + 1
+  emit(g, "holyUp", g.x, g.y, h, g.hlv[h])
   return true
 end
 -- slot 칸에 동물 a를 넣는다(a = -1이면 뺀다). 1번째 칸을 바꾸면 내 동물이 바뀐다

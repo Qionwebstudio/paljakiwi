@@ -5,9 +5,10 @@ Save.VERSION = 5
 
 local numbers = { "animal", "level", "exp", "gold", "pouch", "luck", "era", "pending", "x", "y", "spill", "spillX", "spillY", "restX", "restY", "home", "island", "restAt", "spillAt", "born", "spins" }
 local defaults = { level = 1, era = 1, restY = 90 }
--- team·shards·alv(동물 칸·조각·동물 레벨)는 옛 저장에 없으면 기본값으로 채우고 R.start가 다듬는다
+-- team·shards·alv·holy·hlv(동물 칸·조각·동물 레벨·신수 조각·신수 레벨)는 옛 저장에 없으면 기본값으로 채우고 R.start가 다듬는다
 local lists = { pillars = { 4, 0 }, hand = { 4, -1 }, absorb = { 5, 0 }, charms = { 5, 0 }, equip = { 5, 0 }, beaten = { 5, 0 }, natal = { 4, -1 }, eaten = { 12, 0 }, fortunes = { 6, 0 },
-  team = { 6, -1 }, shards = { 12, 0 }, alv = { 12, 0 }, wait = { 20, 0 } }
+  team = { 6, -1 }, shards = { 12, 0 }, alv = { 12, 0 }, wait = { 20, 0 },
+  holy = { 8, 0 }, hlv = { 8, 0 } }   -- 신수·계절 동물 조각·레벨(2026-12-29, 옛 저장은 0)
 
 function Save.encode(g, now)
   local out = { "version=" .. Save.VERSION, "time=" .. ("%d"):format(now) }

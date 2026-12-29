@@ -70,6 +70,7 @@ end
 local SLOT_SIZE, SLOT_GAP = 96, 114
 local function slotX(k) return 24 + (k - 1) * SLOT_GAP end
 for a = 1, 12 do CARD_KEYS[a] = { "clv" .. a, "csh" .. a } end
+for h = 1, 8 do CARD_KEYS[12 + h] = { "hlv" .. h, "hsh" .. h } end   -- 신수·계절 동물 카드
 
 -- ── 수 표기: 1000부터 1.0k, 이어서 M·B·T… 같은 값이면 글자를 새로 만들지 않는다 ──
 local UNITS = { "k", "M", "B", "T", "Qa", "Qi", "Sx", "Sp" }
@@ -275,6 +276,8 @@ function V.consume(g, play)
       local list, sum = {}, 0
       for a = 1, 12 do if g.gained[a] > 0 then sum = sum + g.gained[a]; list[#list + 1] = G.animalNames[a] .. " " .. g.gained[a] end end
       V.say(sum > 0 and ("조각 +" .. sum .. "  " .. table.concat(list, " · ", 1, min(#list, 4))) or "공명 없음")
+    elseif k == "trade" then V.say(R.HOLY[e.a].name .. " 조각 +" .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("level")
+    elseif k == "holyUp" then V.say(R.HOLY[e.a].name .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("evolve")
     elseif k == "upgrade" then V.say(G.animalNames[e.a + 1] .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, e.a; play("evolve")
     elseif k == "open" then V.say("새 칸"); V.slotGlow = 1; play("evolve")
     elseif k == "swap" then V.flash = .5; play("level")
@@ -1399,6 +1402,43 @@ local function card(g, a, x, y)
     outlined(memo(CARD_KEYS[i][2], n * 1000 + need, function(v) return floor(v / 1000) .. "/" .. v % 1000 end), x, y + 148, CELL_W, "center", 24, CREAM)
   end
 end
+-- 신수·계절 동물 카드: 위 그림을 누르면 세 동물 조각 1개씩 → 조각 1개로 교환, 아래 단추는 레벨 올리기
+local function holyCard(g, h, x, y)
+  local d, el = R.HOLY[h], ELEMENT[R.HOLY[h].element + 1]
+  local lv, n, need, ways = g.hlv[h], g.holy[h], R.shardNeed(g.hlv[h]), R.tradeMax(g, h)
+  local own = lv > 0
+  local dy = button("trade", h, x, y, CELL_W, 134) and 3 or 0
+  color(INK); prect(x, y + 4, CELL_W, CELL_W, 10)
+  color(own and el or LINE); prect(x, y + dy, CELL_W, CELL_W, 10)
+  color(PANEL, own and .62 or .8); prect(x + 4, y + 4 + dy, CELL_W - 8, CELL_W - 8, 8)
+  if own then lg.setColor(1, 1, 1) else lg.setColor(.05, .05, .1, .85) end
+  if d.art then Art.center(Art.get(d.art), x + CELL_W / 2, y + 40 + dy, 62)
+  else outlined(d.name, x, y + 22 + dy, CELL_W, "center", 36, own and el or DIM) end
+  -- 세 동물: 조각이 있으면 밝게, 없으면 그림자
+  for k = 1, 3 do
+    local a = d.set[k] + 1
+    if g.shards[a] > 0 then lg.setColor(1, 1, 1) else lg.setColor(.05, .05, .1, .7) end
+    Art.center(Art.get(ART[1][a]), x + 20 + (k - 1) * 32, y + 86 + dy, 30)
+  end
+  if ways > 0 then color(GOLD); pframe(x - 4, y - 4 + dy, CELL_W + 8, CELL_W + 8, 12, 4) end   -- 바꿀 수 있음
+  if V.cardGlow > 0 and V.cardAnimal == 100 + h then color(GOLD, .5 * V.cardGlow); prect(x, y, CELL_W, CELL_W, 10) end
+  if own then outlined(memo(CARD_KEYS[12 + h][1], lv, level), x, y + 4 + dy, CELL_W - 8, "right", 24, CREAM) end
+  text(d.name, x - 6, y + 110, CELL_W + 12, "center", 24, own and CREAM or DIM)
+  local up = button("holyUp", h, x, y + 136, CELL_W, 80) and 3 or 0
+  if R.canHolyUp(g, h) then
+    box(x, y + 142 + up, CELL_W, 52, GOLD, 10)
+    local mx, my = x + CELL_W / 2, y + 168 + up         -- 동물 카드와 같은 ▲(올리기)·+(얻기)
+    for pass = 1, 2 do
+      if pass == 1 then lg.setColor(1, 1, 1) else color(INK) end
+      local e = pass == 1 and 4 or 0
+      if own then lg.polygon("fill", mx - 20 - e * 2, my + 13 + e, mx, my - 15 - e * 1.6, mx + 20 + e * 2, my + 13 + e)
+      else prect(mx - 4 - e, my - 16 - e, 8 + 2 * e, 32 + 2 * e, 0); prect(mx - 16 - e, my - 4 - e, 32 + 2 * e, 8 + 2 * e, 0); if pass == 2 then prect(mx - 4, my - 16, 8, 32, 0) end end
+    end
+  else
+    color(LINE); prect(x - 2, y + 144, CELL_W + 4, 34, 8); bar(x, y + 146, CELL_W, 30, n / need, GOLD)
+    outlined(memo(CARD_KEYS[12 + h][2], n * 1000 + need, function(v) return floor(v / 1000) .. "/" .. v % 1000 end), x, y + 148, CELL_W, "center", 24, CREAM)
+  end
+end
 function teamPanel(g)
   veil()
   local x, y, w, h = 8, 60, 704, 944
@@ -1410,18 +1450,22 @@ function teamPanel(g)
   stats(g, 28, 100, 664, 276)
   -- 오행 갈래: 고른 오행의 동물만
   color(INK); prect(24, 384, 486, 56, 10)
-  for e = 0, 5 do
-    local tx, on = 28 + e * 80, (V.filter or 0) == e
-    button("filter", e, tx, 374, 80, 72)
-    if on then box(tx, 388, 76, 46, GOLD, 8) end
-    if e == 0 then text("전체", tx, 398, 76, "center", 24, on and INK or CREAM)
-    else text(G.elementHanja[e], tx, 390, 76, "center", 36, on and INK or ELEMENT[e]) end
+  for e = 0, 6 do                                  -- 전체 · 목화토금수 · 신수(신수·계절 동물)
+    local tx, on = 28 + e * 68, (V.filter or 0) == e
+    button("filter", e, tx, 374, 68, 72)
+    if on then box(tx, 388, 64, 46, GOLD, 8) end
+    if e == 0 or e == 6 then text(e == 0 and "전체" or "신수", tx, 398, 64, "center", 24, on and INK or CREAM)
+    else text(G.elementHanja[e], tx, 390, 64, "center", 36, on and INK or ELEMENT[e]) end
   end
   coin(546, 412, 15); text(num("gold", g.gold), 572, 394, 124, "left", 36, GOLD)
   color(INK); prect(18, 448, 684, 446, 10)
   local n = 0
-  for a = 0, 11 do
-    if not V.filter or G.branchElement(a) + 1 == V.filter then card(g, a, slotX(n % 6 + 1) - 4, 460 + floor(n / 6) * CELL_H); n = n + 1 end
+  if V.filter == 6 then
+    for h = 1, 8 do holyCard(g, h, slotX(n % 6 + 1) - 4, 460 + floor(n / 6) * CELL_H); n = n + 1 end
+  else
+    for a = 0, 11 do
+      if not V.filter or G.branchElement(a) + 1 == V.filter then card(g, a, slotX(n % 6 + 1) - 4, 460 + floor(n / 6) * CELL_H); n = n + 1 end
+    end
   end
   for k = n, 11 do color(CARD, .45); prect(slotX(k % 6 + 1) - 4, 460 + floor(k / 6) * CELL_H, CELL_W, CELL_W, 10) end
   -- 명식판 돌리기: 나온 간지 넷과 그 지지의 띠 동물
