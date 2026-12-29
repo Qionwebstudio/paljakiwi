@@ -40,3 +40,4 @@
 - `2026-12-29_십이지10마리-아이콘/` 연결 · Codex(합본 3장)·Claude(`tools/art/split_blobs.py` 분리 → `pixel_grid.py --area` 748·1685·3094) · 소·호랑이·토끼·용·뱀·말·양·원숭이·닭·개 새끼·성체·왕 분리·픽셀·확인 그림 · 최종본 `PaljakiwiLove/assets/art/{cubs,adults,kings}/<동물>.png`
 - `2026-12-29_픽셀풍-임시변환/` · Claude(`pixel_grid.py`) · 10마리 영수(손그림 → --area 3274)·신수 5(--size 120) 임시 픽셀 변환, 덮어쓴 손그림 원본(새끼·성체·왕·영수·신수) 보관, 전체 스크린샷 · 최종본 `PaljakiwiLove/assets/art/{spirits,divine}/`(Codex 영수·신수가 오면 바꾼다)
 - `2026-12-29_명식판-코드픽셀/` · Claude(`src/view/pixelkit.lua`) · 명식판 칸·알약·태극·딱지·단추를 코드로 칠하고 글자를 픽셀 글꼴 정수 칸에 놓은 스크린샷 · 최종본 없음(코드로 그림)
+- `2026-12-30_들판장식-픽셀/` · Claude 변환(`tools/art/prop_pixel.py`) · 색이 수백~수천 개이던 들판 장식 27장을 20색+짙은 외곽선 픽셀로, 지형물 10장은 3배 칸으로 · 최종본 `PaljakiwiLove/assets/art/field/`

@@ -8,7 +8,9 @@ local M = {}
 
 M.HOME = 420                 -- 마을 반지름
 -- 2026-12-29 사용자 요청: 섬 넓이를 4분의 1로(가로·세로 절반). 길 설계도·고리·지형 자리를 M.K배로 줄인다. 바닷길 폭·포탈 사이(1300)는 그대로
-M.K = .5
+-- 2026-12-30 사용자 요청: 넓이를 다시 절반으로(가로·세로 × .7) → .5 × .7 = .35
+M.K = .35
+M.S = M.K / .5                 -- 2026-12-29 크기(.5) 대비 배율: 지형 크기·띄움 거리도 함께 줄인다
 M.RADIUS, M.MIDDLE = 6900 * M.K, 5650 * M.K      -- 섬 평균 반지름, 마을에서 섬 가운데까지
 M.START, M.RING = 2000 * M.K, 1600 * M.K         -- 첫 사냥터까지 거리, 고리 하나의 폭(마을에서 곧은 거리로 잰다)
 M.RINGS = 6
@@ -283,14 +285,14 @@ for i = 1, 5 do
     for _ = 1, 80 do
       local a, d = rnd(0, 2 * pi), sqrt(rnd(0, 1)) * 7600 * M.K
       local x, y = M.center[i].x + cos(a) * d, M.center[i].y + sin(a) * d
-      if M.inside(i, x, y, r + (blocks and 260 or 60)) then
+      if M.inside(i, x, y, r + (blocks and 260 * M.S or 60)) then
         local ok = true
         if blocks then
-          ok = not M.safeAt(i, x, y, r * 1.3 + 120) and (x - M.bosses[i].x) ^ 2 + (y - M.bosses[i].y) ^ 2 > (r * 1.3 + 420) ^ 2
-          for k = 1, 2 do local e = M.gates[i][k]; if (x - e.x) ^ 2 + (y - e.y) ^ 2 < (r * 1.3 + 400) ^ 2 then ok = false end end
-          for k = 1, 3 do local e = M.elites[i][k]; if (x - e.x) ^ 2 + (y - e.y) ^ 2 < (r * 1.3 + 380) ^ 2 then ok = false end end
-          for k = 1, #solid do local o = solid[k]; if (x - o.x) ^ 2 + (y - o.y) ^ 2 < ((r + o.r) * 1.15 + 130) ^ 2 then ok = false; break end end
-          ok = ok and M.roadGap(i, x, y) > r * 1.22 + 130
+          ok = not M.safeAt(i, x, y, r * 1.3 + 120 * M.S) and (x - M.bosses[i].x) ^ 2 + (y - M.bosses[i].y) ^ 2 > (r * 1.3 + 420 * M.S) ^ 2
+          for k = 1, 2 do local e = M.gates[i][k]; if (x - e.x) ^ 2 + (y - e.y) ^ 2 < (r * 1.3 + 400 * M.S) ^ 2 then ok = false end end
+          for k = 1, 3 do local e = M.elites[i][k]; if (x - e.x) ^ 2 + (y - e.y) ^ 2 < (r * 1.3 + 380 * M.S) ^ 2 then ok = false end end
+          for k = 1, #solid do local o = solid[k]; if (x - o.x) ^ 2 + (y - o.y) ^ 2 < ((r + o.r) * 1.15 + 130 * M.S) ^ 2 then ok = false; break end end
+          ok = ok and M.roadGap(i, x, y) > r * 1.22 + 130 * M.S
         else
           for k = 1, #patches do local o = patches[k]; if (x - o.x) ^ 2 + (y - o.y) ^ 2 < ((r + o.r) * .75) ^ 2 then ok = false; break end end
         end
@@ -305,12 +307,12 @@ for i = 1, 5 do
   end
   local function few(n) return n > 0 and max(1, floor(n * .4 + .5)) or 0 end   -- 섬이 4분의 1이 되어 지형 수도 줄인다
   for _ = 1, few(t[7]) do                         -- 화산: 세 단, 꼭대기는 분화구
-    local f = put(hills, rnd(480, 620), true, { tiers = 3, crater = true })
+    local f = put(hills, rnd(480, 620) * M.S, true, { tiers = 3, crater = true })
     if f then lakes[#lakes + 1] = { x = f.x, y = f.y, r = f.r * .4, p = f.p, crater = true } end
   end
-  for k = 1, few(t[1]) do put(hills, rnd(260, k % 3 == 0 and 640 or 460), true, { tiers = floor(rnd(t[2], t[3] + .99)) }) end
-  for k = 1, few(t[4]) do put(lakes, rnd(200, k % 3 == 0 and 620 or 400), true, {}) end
-  for k = 1, few(t[5] + t[6]) do put(patches, rnd(420, 1000), false, { kind = k % 2 == 0 and 1 or 2 }) end
+  for k = 1, few(t[1]) do put(hills, rnd(260, k % 3 == 0 and 640 or 460) * M.S, true, { tiers = floor(rnd(t[2], t[3] + .99)) }) end
+  for k = 1, few(t[4]) do put(lakes, rnd(200, k % 3 == 0 and 620 or 400) * M.S, true, {}) end
+  for k = 1, few(t[5] + t[6]) do put(patches, rnd(420, 1000) * M.S, false, { kind = k % 2 == 0 and 1 or 2 }) end
   table.sort(hills, function(a, b) return a.y < b.y end)
 end
 -- 언덕의 몇 단 위인가(평지 0)

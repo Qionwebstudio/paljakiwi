@@ -28,6 +28,9 @@ GPT 픽셀아트 그림에서 실제 픽셀 간격(색이 바뀌는 자리의 �
 
 - `python -I tools/art/split_sheet.py 격자맞춤.png 저장폴더 이름1,이름2,...`
 
+## prop_pixel.py (Python)
+- 들판 장식을 진짜 픽셀로: 줄이고 → 20색 → 외톨이 점 지움 → 짙은 외곽선 한 칸. `python -I tools/art/prop_pixel.py 원본.png 결과.png --size 80 [--colors 20] [--no-line]` (크기는 몸 긴 변 칸)
+
 ## prop_variants.py (Python)
 
 있는 섬 장식에서 크기(`-s`)·색이 다른 변형을 만들어 `assets/art/field/`에 넣는다(벚나무·단풍·눈 소나무 등). 저장소 루트에서 `python -I tools/art/prop_variants.py`.

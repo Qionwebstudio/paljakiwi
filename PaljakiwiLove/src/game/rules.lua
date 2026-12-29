@@ -286,7 +286,7 @@ local function harden(g)
 end
 function R.populate(g)
   g.enemies, g.bosses, g.near, g.scan, g.timed, g.waiting, g.packs = {}, {}, {}, 0, {}, {}, {}
-  local function open(dir, x, y) return M.inside(dir, x, y, 260) and not M.safeAt(dir, x, y, 420) and not M.lakeAt(dir, x, y, 270) and M.forest(dir, x, y) < M.FOREST end   -- 숲 속에는 두지 않는다(가려짐)
+  local function open(dir, x, y) return M.inside(dir, x, y, 260 * M.S) and not M.safeAt(dir, x, y, 420 * M.S) and not M.lakeAt(dir, x, y, 270 * M.S) and M.forest(dir, x, y) < M.FOREST end   -- 숲 속에는 두지 않는다(가려짐)
   -- 무리 하나: 서너 마리. 길 바로 옆에는 두지 않아 길 위는 비교적 안전하다
   -- 무리(p)는 다시 나오기 시계 하나와 땅 표시 자리(가운데)를 가진다
   local function pack(dir, ring, x, y)
@@ -322,20 +322,20 @@ function R.populate(g)
     for k = 1, 3 do spots[#spots + 1] = M.elites[dir][k].x; spots[#spots + 1] = M.elites[dir][k].y end
     for k = 1, 2 do spots[#spots + 1] = M.gates[dir][k].x; spots[#spots + 1] = M.gates[dir][k].y end
     for ring = 1, R.RINGS do
-      local near = 330 + ring * 25
+      local near = (330 + ring * 25) * M.S
       -- 2026-12-29 사용자 결정: 몬스터는 웬만하면 혼자, 무리는 가끔. 무리 3개(서너 마리) 먼저 자리 잡고, 나머지는 혼자
       local animals = M.REGIONS[dir].animals
-      -- 2026-12-29 사용자 요청: 섬이 작아지고 몬스터는 듬성듬성. 고리마다 혼자 6 + 센 몬스터 1, 짝수 고리에 무리 1, 서로 450 넘게 떨어진다
-      if ring % 2 == 0 then                                 -- 무리는 가끔(짝수 고리에 하나)
-        local x0, y0 = spot(dir, ring, near, 9999, 560, spots)
+      -- 2026-12-29 사용자 요청: 섬이 작아지고 몬스터는 듬성듬성. 2026-12-30 더 듬성하게: 섬이 다시 절반: 고리마다 혼자 3 + 센 몬스터 1, 무리는 섬마다 하나(4번째 고리), 거리는 M.S배
+      if ring == 4 then                                     -- 무리는 가끔(2026-12-30: 섬마다 4번째 고리에 하나)
+        local x0, y0 = spot(dir, ring, near, 9999, 700 * M.S, spots)
         if x0 then pack(dir, ring, x0, y0) end
       end
-      for k = 1, 6 do                                       -- 혼자 있는 동물 몬스터: 반은 길가, 반은 길에서 먼 곳
-        local x, y = spot(dir, ring, near, k % 2 == 0 and near + 260 or 9999, 450, spots)
+      for k = 1, 3 do                                       -- 혼자 있는 동물 몬스터: 길가와 길에서 먼 곳
+        local x, y = spot(dir, ring, near, k % 2 == 0 and near + 260 * M.S or 9999, 600 * M.S, spots)
         if x then place(g, "wild", ring, dir, x, y, animals[g.draw(#animals) + 1]) end
       end
       for _ = 1, 1 do                                       -- 혼자 다니는 센 몬스터(큰 그림)
-        local x, y = spot(dir, ring, 500, 1600, 380, spots)
+        local x, y = spot(dir, ring, 500 * M.S, 1600 * M.S, 380 * M.S, spots)
         if x then place(g, "lone", ring, dir, x, y, animals[g.draw(#animals) + 1]) end
       end
       if ring % 2 == 0 then

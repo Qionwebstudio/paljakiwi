@@ -93,7 +93,7 @@ function Art.get(path)
   local data = love.image.newImageData("assets/art/" .. path .. ".png")
   local w, h = data:getDimensions()
   local x0, y0, x1, y1 = w, h, 0, 0
-  local pixel = math.max(w, h) <= 160          -- 작은 그림 = 픽셀아트(한 칸 = 1픽셀)
+  local pixel = math.max(w, h) <= 300          -- 작은 그림 = 픽셀아트(한 칸 = 1픽셀). 큰 지형물은 290칸까지
   local step = pixel and 1 or 4
   for y = 0, h - 1, step do
     for x = 0, w - 1, step do

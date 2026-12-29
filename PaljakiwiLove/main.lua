@@ -142,9 +142,11 @@ local function shots()
   for i = 1, 5 do
     game.island = i
     for name, list in pairs({ hill = M.hills[i], lake = M.lakes[i] }) do
-      local big = list[1]
-      for _, f in ipairs(list) do if not f.crater and f.r > big.r or f.tiers and f.tiers > big.tiers then big = f end end
-      game.x, game.y = big.x + big.r * .5, big.y + (name == "hill" and 0 or big.r * .8); game.hp = game.stats.hp; run(.4); V.noticeTime = 0; shoot(name .. i)
+      local big = list[1]                           -- 못·언덕이 없는 섬도 있다
+      if big then
+        for _, f in ipairs(list) do if not f.crater and f.r > big.r or f.tiers and f.tiers > big.tiers then big = f end end
+        game.x, game.y = big.x + big.r * .5, big.y + (name == "hill" and 0 or big.r * .8); game.hp = game.stats.hp; run(.4); V.noticeTime = 0; shoot(name .. i)
+      end
     end
   end
   for i = 1, 5 do local s = M.gates[i][1]; game.island, game.x, game.y = i, s.inX, s.inY; run(.3); V.flash, V.noticeTime = 0, 0; shoot("gate" .. i) end

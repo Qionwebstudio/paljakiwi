@@ -122,7 +122,7 @@ return function(check)
   check("소환 동물 스킬", bit, true)
   -- 무리마다 시계 하나: 다 잡아야 돈다
   local pk = e2.pack
-  for _, m in ipairs(pk.members) do if m.dead <= 0 then m.hp = 1e-9; t.island, t.x, t.y, t.scan = m.dir, m.x - 60, m.y, 0; for _ = 1, 120 do if m.dead > 0 then break end; R.step(t, 1 / 60, 0, 0); clear(t) end end end
+  for _, m in ipairs(pk.members) do if m.dead <= 0 then m.hp = 1e-9; t.island, t.x, t.y, t.scan = m.dir, m.x - 60, m.y, 0; for _ = 1, 120 do if m.dead > 0 then break end; t.hp, t.down = t.stats.hp, 0; R.step(t, 1 / 60, 0, 0); clear(t) end end end   -- 4번째 고리 무리라 세서 체력을 채워 둔다
   check("무리 시계는 다 잡혀야", pk.dead > 0, true)
   t.x, t.y, t.scan = pk.hx, pk.hy, 0; R.step(t, 1 / 60, 0, 0)
   local shown = 0
@@ -199,9 +199,9 @@ return function(check)
     for _ = 1, 60 do R.step(r, 1 / 60, 0, push) end
     return math.abs(r.y - y) / push
   end
-  local rx, ry = M.world(1, 900, 95)
-  local far = pace(rx, ry + 1500, .9)
-  check("부스터로 빨라짐", pace(rx, ry + 1500, 1) > far * 1.2, true)
+  local rx, ry = M.world(1, 900 * M.S, 95 * M.S)
+  local far = pace(rx, ry + 1500 * M.S, .9)
+  check("부스터로 빨라짐", pace(rx, ry + 1500 * M.S, 1) > far * 1.2, true)
   check("길이 섬 안에 이어짐", ok, true); check("바다로 못 나감·포탈 자리", land, true)
 
   -- 내 사주로 시작: 2000-01-01 午시 = 己卯년 丙子월 戊午일 → 토끼띠, 일간 戊(토) → 잿빛 언덕 마을
@@ -320,10 +320,12 @@ return function(check)
   check("옛 기둥 돌려받기", refund.gold, 10 + 25 + 40 + 25); check("옛 기둥 0", table.concat(refund.pillars, ","), "0,0,0,0")
 
   -- 저절로 낫기: 싸우는 중에도 조금씩, 3초 동안 안 맞으면 더 빨리
-  g.x, g.y = M.world(g.island, 1000, 300); g.scan, g.hp, g.calm = 0, 1, 0
+  local en, ne = g.enemies, g.near; g.enemies, g.near = {}, {}   -- 둘레 몬스터에게 맞지 않게 잠시 비운다
+  g.x, g.y = M.world(g.island, 1000 * M.S, 300 * M.S); g.scan, g.hp, g.calm = 0, 1, 0
   R.step(g, .5, 0, 0); local slow = g.hp - 1
   g.hp, g.calm = 1, 5; R.step(g, .5, 0, 0)
   check("싸우는 중 회복", slow > 0, true); check("쉴 때 2배", math.floor((g.hp - 1) / slow + .5), 2)
+  g.enemies, g.near = en, ne
 
   -- 쓰러지면 들른 쉼터에서 깨어나고, 쏟은 정기는 되찾는다
   local rest = M.safe[2][2]

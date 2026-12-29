@@ -366,8 +366,8 @@ local function road(g, i, inset, c)
         local dx, dy = x - px, y - py
         local len = max(1, sqrt(dx * dx + dy * dy))
         local h = (k * 7919 + n * 104729) % 97
-        local e = half - 8
-        lg.circle("fill", x - dy / len * e, y + dx / len * e, 14 + h % 5 * 5); lg.circle("fill", x + dy / len * e, y - dx / len * e, 14 + h % 7 * 4)
+        local e, grow = half - 8, inset < 0 and -inset or 0
+        lg.circle("fill", x - dy / len * e, y + dx / len * e, 14 + h % 5 * 5 + grow); lg.circle("fill", x + dy / len * e, y - dx / len * e, 14 + h % 7 * 4 + grow)
       elseif size > 0 then
         for j = #path, size + 1, -1 do path[j] = nil end
         if size >= 4 then lg.line(path) end
@@ -526,9 +526,9 @@ function PROPS.add(a, x, y, flip, up)
   o.prop, o.x, o.y, o.flip, o.z, o.scale = a, x, y, flip, up * M.LIFT, 1
   return o
 end
--- 지형물(기와집·무너진 다리 등): 섬마다 두 가지를 하나씩만, 정해진 자리에 3배로 크게(2026-12-30 사용자 결정)
+-- 지형물(기와집·무너진 다리 등): 섬마다 두 가지를 하나씩만, 정해진 자리에 3배로 크게(2026-12-30 사용자 결정. 그림이 이미 3배 크기)
 -- 자리는 처음 한 번 찾는다: 평평하고, 길·못·쉼터·건너가기 포탈에서 넉넉히 떨어지고, 둘이 서로 멀리
-PROPS.MARK_SCALE = 3
+PROPS.MARK_SCALE = 1                              -- 그림 자체를 3배 칸으로 다시 만들어(2026-12-30) 픽셀 크기가 다른 장식과 같다
 PROPS.spots = {}
 function PROPS.findSpots(i, nearGateF)
   local c, far = M.center[i], M.extent[i]
@@ -560,8 +560,39 @@ function PROPS.nearMark(i, x, y)                 -- 큰 지형물 둘레에는 �
   return false
 end
 function PROPS.clear(i, x, y, r) return not M.onRoad(i, x - r, y) and not M.onRoad(i, x + r, y) and not M.onRoad(i, x, y - r * .5) and not M.onRoad(i, x, y + r * .5) and not M.lakeAt(i, x, y, r) end
+-- 땅·길 낟알 무늬(2026-12-30): 한 칸(화면 2px)짜리 점·두 칸 줄·풀포기를 흩뿌린 64칸 무늬를 이어 붙여 픽셀이 드러나게 한다
+function PROPS.grainArt()
+  if PROPS.grain then return PROPS.grain end
+  local N = 64
+  local function make(seed, rate)
+    local d = love.image.newImageData(N, N)
+    for y = 0, N - 1 do
+      for x = 0, N - 1 do
+        if hash(x, y, seed) < rate then
+          d:setPixel(x, y, 1, 1, 1, 1)
+          local k = hash(x, y, seed + 1)
+          if k < .35 then d:setPixel((x + 1) % N, y, 1, 1, 1, 1)                                             -- 두 칸 줄
+          elseif k < .55 then d:setPixel((x + 1) % N, (y + N - 1) % N, 1, 1, 1, 1); d:setPixel((x + N - 1) % N, (y + N - 1) % N, 1, 1, 1, 1) end   -- 풀포기(V)
+        end
+      end
+    end
+    local im = lg.newImage(d); im:setFilter("nearest", "nearest"); im:setWrap("repeat", "repeat")
+    return im
+  end
+  PROPS.grain = { dark = make(31, .03), light = make(47, .018), quad = lg.newQuad(0, 0, 640, 1200, N, N) }
+  for k = 1, 5 do local c = LANDS[k][5]; LANDS[k].edge = { c[1] * .62, c[2] * .62, c[3] * .62 } end
+  PROPS.landMask = function() strip(PROPS.maskI, 0, LANDS[PROPS.maskI][1]) end
+  PROPS.roadMask = function() road(PROPS.maskG, PROPS.maskI, 0, LANDS[PROPS.maskI][5]) end
+  return PROPS.grain
+end
+-- 무늬를 칸(2px)에 맞춰 세계에 붙여 그린다(걸어도 무늬가 따라오지 않는다). dx: 두 번째 무늬 어긋남
+function PROPS.grainDraw(g, im, dx)
+  local gr = PROPS.grain
+  lg.draw(im, gr.quad, floor((g.x - 640) / 128) * 128 + dx, floor((g.y - 1000) / 128) * 128 + dx, 0, 2, 2)
+end
 local function ground(g)
   local i = g.island
+  local gr = PROPS.grainArt()
   color(LANDS[i][4]); lg.rectangle("fill", g.x - 440, g.y - 720, 880, 1520)
   lg.setLineWidth(3)
   for cy = floor((g.y - 700) / 90), floor((g.y + 740) / 90) do             -- 물결
@@ -594,7 +625,18 @@ local function ground(g)
       end
     end
   end
-  road(g, i, 0, LANDS[i][5]); road(g, i, 14, LANDS[i][6])
+  PROPS.maskI, PROPS.maskG = i, g                -- 섬 바닥에만 낟알 무늬(바다엔 안 묻게)
+  local c1, c5 = LANDS[i][1], LANDS[i][5]
+  lg.stencil(PROPS.landMask, "replace", 1); lg.setStencilTest("greater", 0)
+  lg.setColor(c1[1] * .8, c1[2] * .8, c1[3] * .8); PROPS.grainDraw(g, gr.dark, 0)
+  lg.setColor(c1[1] * .4 + .6, c1[2] * .4 + .6, c1[3] * .4 + .6, .7); PROPS.grainDraw(g, gr.light, 38)
+  lg.setStencilTest()
+  road(g, i, -4, LANDS[i].edge)                  -- 길 외곽선 두 칸
+  road(g, i, 0, c5); road(g, i, 14, LANDS[i][6])
+  lg.stencil(PROPS.roadMask, "replace", 1); lg.setStencilTest("greater", 0)   -- 길 위 자갈
+  lg.setColor(c5[1] * .9, c5[2] * .9, c5[3] * .9); PROPS.grainDraw(g, gr.light, 18)
+  local c6 = LANDS[i][6]; lg.setColor(c6[1] * .4 + .6, c6[2] * .4 + .6, c6[3] * .4 + .6); PROPS.grainDraw(g, gr.dark, 70)
+  lg.setStencilTest()
   for n = 1, 2 do                                -- 건너가기 포탈 터와 바다로 이어지는 징검돌
     local s = M.gates[i][n]
     if abs(s.x - g.x) < 1500 and abs(s.y - g.y) < 1800 then
@@ -879,7 +921,8 @@ local function world(g)
   local sx, sy, sw, sh = lg.getScissor()
   local target = lg.getCanvas()                 -- 스크린샷 등 바깥 화면이 있으면 돌아갈 곳
   lg.setScissor()
-  lg.setCanvas(canvas); lg.clear(0, 0, 0, 1)
+  PROPS.canvasT = PROPS.canvasT and PROPS.canvasT[1] == canvas and PROPS.canvasT or { canvas, stencil = true }   -- 낟알 무늬에 스텐실을 쓴다
+  lg.setCanvas(PROPS.canvasT); lg.clear(0, 0, 0, 1)
   lg.push(); lg.origin(); lg.scale(1 / P); lg.setLineStyle("rough")
   lg.translate(camX, camY)
   heroZ = rise(V.heroLook, g.island, g.x, g.y)
