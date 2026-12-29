@@ -13,7 +13,10 @@ local lists = { pillars = { 4, 0 }, hand = { 4, -1 }, absorb = { 5, 0 }, charms 
 function Save.encode(g, now)
   local out = { "version=" .. Save.VERSION, "time=" .. ("%d"):format(now) }
   for _, k in ipairs(numbers) do out[#out + 1] = k .. "=" .. ("%.17g"):format(g[k]) end
-  for k in pairs(lists) do out[#out + 1] = k .. "=" .. table.concat(g[k] or {}, ",") end
+  for k in pairs(lists) do
+    local v = k == "hand" and g.keep or g[k]                -- 명식판을 연 채 저장하면 확정 전 명식을 남긴다
+    out[#out + 1] = k .. "=" .. table.concat(v or {}, ",")
+  end
   return table.concat(out, "\n") .. "\n"
 end
 

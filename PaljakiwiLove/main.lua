@@ -117,7 +117,7 @@ local function shots()
   roll("flip", 2, 0, function() R.flip(game, 2) end); Board.update(game, .19, true); shoot("pillars-flip"); Board.update(game, 3, true)
   roll("row", nil, 1, function() R.rerollRow(game, 1) end); Board.update(game, .1, true); shoot("pillars-row"); Board.update(game, 3, true)
   set(Gz.index(9, 11), Gz.index(3, 3), Gz.index(7, 7), Gz.index(0, 2))   -- 癸亥 丁卯 辛未 甲寅: 삼합 목(亥卯未), 공명 둘
-  game.freeRolls = 0; Board.update(game, 1, true); shoot("pillars-combo")
+  Board.update(game, 1, true); shoot("pillars-combo")
   V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
   game.gold = 9000
@@ -226,7 +226,10 @@ local function act(id, arg)
   elseif id == "map" then V.map, V.world, V.mapAt = not V.map, false, nil
   elseif id == "world" then V.world = true
   elseif id == "mapIsland" then V.world, V.mapAt = false, arg
-  elseif id == "pillars" then V.panel = not V.panel; if V.panel then R.openBoard(game) end
+  elseif id == "pillars" then                              -- 명식판 열기 · 확정 없이 닫기(되돌림)
+    V.panel = not V.panel
+    if V.panel then R.openBoard(game) else R.closeBoard(game); save() end
+  elseif id == "confirm" then R.confirmBoard(game); V.panel = false; save()
   elseif id == "reroll" or id == "rerollRow" or id == "rerollAll" or id == "rerollCell" or id == "flip" then
     -- 명식판: 바꾸기 전 명식을 남겨 두고, 바뀌면 천명록 연출을 건다(board.lua)
     local h, old = game.hand, oldHand

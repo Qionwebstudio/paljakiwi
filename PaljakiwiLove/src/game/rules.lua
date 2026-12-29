@@ -767,17 +767,27 @@ function R.carve(g)
     if g.hand[i] < 0 then g.hand[i] = g.natal[i] >= 0 and g.natal[i] or g.draw(60) end
   end
 end
--- 명식판 리롤(2026-12-29 사용자 결정): 기둥 하나·행(천간 넷 또는 지지 넷)·전체.
--- 명식판을 열 때마다 무료 2회, 그다음부터 한 번에 다이아(luck) 1개. 무료 횟수는 저장하지 않는다
-R.FREE_ROLLS, R.ROLL_COST = 2, 1
-function R.openBoard(g) g.freeRolls = R.FREE_ROLLS end
-function R.rollCost(g) return (g.freeRolls or 0) > 0 and 0 or R.ROLL_COST end
-function R.canRoll(g) return g.hand[1] >= 0 and g.luck >= R.rollCost(g) end
-local function payRoll(g)
-  if not R.canRoll(g) then return false end
-  if (g.freeRolls or 0) > 0 then g.freeRolls = g.freeRolls - 1 else g.luck = g.luck - R.ROLL_COST end
+-- 명식판 리롤(2026-12-29 사용자 결정): 기둥 하나·행(천간 넷 또는 지지 넷)·전체·칸 하나.
+-- 리롤은 비용 없이 몇 번이든 돌릴 수 있다(2026-12-29 사용자 결정, 전에는 무료 2회 뒤 다이아 1). 음양 전환(R.flip)만 다이아 1
+R.ROLL_COST = 0
+-- 확정(2026-12-29 사용자 결정): 명식판을 열 때 지금 명식을 g.keep에 남긴다. 확정을 누르면 새 명식을 쓰고,
+-- 확정 없이 닫으면 남긴 명식으로 되돌린다(리롤이 무료라 마음에 들 때까지 돌리고 확정한다). 음양 전환의 다이아는 돌려주지 않는다
+function R.openBoard(g)
+  local h = g.hand
+  g.keep = { h[1], h[2], h[3], h[4] }
+end
+function R.confirmBoard(g) g.keep = nil end
+function R.closeBoard(g)
+  local k = g.keep
+  if not k then return false end
+  for i = 1, 4 do g.hand[i] = k[i] end
+  g.keep = nil
+  R.refresh(g)
   return true
 end
+function R.rollCost(g) return 0 end
+function R.canRoll(g) return g.hand[1] >= 0 end
+local function payRoll(g) return R.canRoll(g) end
 -- 기둥 다시 뽑기: 지금과 천간 오행도, 지지 동물도 다른 60갑자 40개 중에서 고르게(rok 규칙)
 function R.redraw(old, draw)
   if old < 0 then return draw(60) end

@@ -57,6 +57,9 @@ L.tune = {
   rerollBranches = { x = 0, y = 0, scale = 1 },
 }
 
+-- 확정 단추(팔자키우기, 2026-12-29 사용자 요청): 판 밑 리롤 비용 칸 오른쪽. 옻칠 단추 색을 쓴다
+L.confirm = { rect = { 1096, 857, 300, 140 }, radius = 34, edge = 5, depth = 10, size = 63 }
+
 -- 색(0~1). 천명록 Sanctuary.cs 값 그대로
 local function c(r, g, b, a) return { r / 255, g / 255, b / 255, (a or 255) / 255 } end
 L.color = {
