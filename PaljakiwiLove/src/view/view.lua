@@ -57,8 +57,16 @@ local SYN = { { "trio", "삼합" }, { "season", "방합" }, { "pair", "육합" }
 local SYN_COLOR = { trio = { .97, .77, .34 }, season = { .97, .77, .34 }, pair = { .97, .77, .34 }, clash = { .9, .33, .3 }, punish = { .72, .45, .9 }, self = { .72, .45, .9 } }
 local SYN_KEYS = {}
 local SYN_FMT = {}
-for i = 1, #SYN do SYN_KEYS[i] = "syn" .. SYN[i][1]; SYN_FMT[i] = function(v) return SYN[i][2] .. " " .. v end end
-local function times(v) return ("×%.2f"):format(v) end
+-- 관계마다 효과 하나(rules R.SYNERGY). v = 개수(삼합은 개수 × 10 + 오행 번호)
+local SYN_TEXT = { season = "대기-%d%%", pair = "체력+%d%%", clash = "치명+%d%%", punish = "받는피해+%d%%", self = "회복-%d%%" }
+for i = 1, #SYN do
+  local kind = SYN[i][1]
+  SYN_KEYS[i] = "syn" .. kind
+  SYN_FMT[i] = function(v)
+    if kind == "trio" then return "삼합 " .. G.elementHanja[v % 10 + 1] .. "+50%" end
+    return SYN[i][2] .. " " .. SYN_TEXT[kind]:format(floor(R.SYNERGY[kind] * 100 * v + .5))
+  end
+end
 local SLOT_SIZE, SLOT_GAP = 96, 114
 local function slotX(k) return 24 + (k - 1) * SLOT_GAP end
 for a = 1, 12 do CARD_KEYS[a] = { "clv" .. a, "csh" .. a } end
@@ -256,8 +264,17 @@ function V.consume(g, play)
     local k = e.kind
     if k == "hit" then float(V.number(e.a), e.x + rnd(-24, 24), e.y, e.b and GOLD or CREAM, e.b and 48 or 36); play("hit")
     elseif k == "bite" then V.lunge, V.lungeX, V.lungeY = 1, e.x - g.x, e.y - g.y
-    elseif k == "swing" or k == "palBite" then e.a.lunge = 1
-    elseif k == "spin" then V.spinT = 1; play("level")
+    elseif k == "swing" then e.a.lunge = 1
+    elseif k == "palCast" then                    -- 소환 동물 스킬: 그 오행 빛줄기(+ 넓으면 고리)
+      local p, c = e.a, ELEMENT[e.a.element + 1]
+      p.lunge = 1
+      rings[#rings + 1] = { line = true, fx = p.x, fy = p.y, x = e.x, y = e.y, c = c, t = 0, life = .25 }
+      if e.b > 0 then ring(e.x, e.y - 30, e.b, c, .3) end
+    elseif k == "spin" then                       -- 공명으로 얻은 조각을 알린다(누를 때 한 번만 글자를 만든다)
+      V.spinT = 1; play(g.spinBest > 0 and "evolve" or "level")
+      local list, sum = {}, 0
+      for a = 1, 12 do if g.gained[a] > 0 then sum = sum + g.gained[a]; list[#list + 1] = G.animalNames[a] .. " " .. g.gained[a] end end
+      V.say(sum > 0 and ("조각 +" .. sum .. "  " .. table.concat(list, " · ", 1, min(#list, 4))) or "공명 없음")
     elseif k == "upgrade" then V.say(G.animalNames[e.a + 1] .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, e.a; play("evolve")
     elseif k == "open" then V.say("새 칸"); V.slotGlow = 1; play("evolve")
     elseif k == "swap" then V.flash = .5; play("level")
@@ -904,8 +921,9 @@ local function world(g)
     color(r.c, 1 - p)
     if r.line then
       lg.setLineWidth(9)
-      local mx, my = (g.x + r.x) / 2, (g.y + r.y) / 2 - 50
-      lg.line(g.x, g.y - 30, mx, my, r.x, r.y - 30); lg.circle("fill", r.x, r.y - 30, 22 * (1 - p))
+      local sx, sy = r.fx or g.x, r.fy or g.y - 30
+      local mx, my = (sx + r.x) / 2, (sy + r.y - 30) / 2 - 30
+      lg.line(sx, sy, mx, my, r.x, r.y - 30); lg.circle("fill", r.x, r.y - 30, 22 * (1 - p))
     else lg.setLineWidth(14 * (1 - p) + 2); lg.circle("line", r.x, r.y, r.r * (.4 + .6 * p)); color(r.c, .25 * (1 - p)); lg.circle("fill", r.x, r.y, r.r * (.4 + .6 * p)) end
   end
   for i = 1, #sparks do
@@ -1289,18 +1307,21 @@ local function teamBar(g, picked)       -- picked: 십이지 창에서 고른 �
   panel(8, y - 14, W - 16, SLOT_SIZE + 28, .75)
   for k = 1, R.TEAM do slot(g, k, slotX(k), y, SLOT_SIZE, k == picked) end
   if V.slotGlow > 0 then local x = slotX(R.teamOpen(g)); color(GOLD, V.slotGlow); lg.setLineWidth(6); lg.rectangle("line", x - 6, y - 6, SLOT_SIZE + 12, SLOT_SIZE + 12, 15) end
-  -- 소환 동물 관계: 칸 위에 이름·개수, 오른쪽 끝에 배율
+  -- 소환 동물 관계: 칸 위에 관계 이름과 효과
   local s, bx = g.synergy, 24
   for i = 1, #SYN do
-    local n = s.count[SYN[i][1]] or 0
+    local kind = SYN[i][1]
+    local n = s.count[kind] or 0
     if n > 0 then
-      local c = SYN_COLOR[SYN[i][1]]
-      box(bx, y - 58, 96, 36, INK, 8, .85); color(c); lg.setLineWidth(3); lg.rectangle("line", bx, y - 58, 96, 36, 8)
-      text(memo(SYN_KEYS[i], n, SYN_FMT[i]), bx, y - 54, 96, "center", 24, c)
-      bx = bx + 104
+      if kind == "trio" then for e = 1, 5 do if s.trio[e] > 0 then n = 10 + e - 1 end end end
+      local c, label = SYN_COLOR[kind], memo(SYN_KEYS[i], n, SYN_FMT[i])
+      local w = font[24]:getWidth(label) + 20
+      if bx + w > W - 16 then break end
+      box(bx, y - 58, w, 36, INK, 8, .85); color(c); lg.setLineWidth(3); lg.rectangle("line", bx, y - 58, w, 36, 8)
+      text(label, bx, y - 54, w, "center", 24, c)
+      bx = bx + w + 8
     end
   end
-  if bx > 24 then outlined(memo("synAll", s.all, times), bx, y - 56, 110, "left", 24, s.all >= 1 and GOLD or RED) end
 end
 -- ── 십이지 창: 위 능력치(오행) · 가운데 동물 12칸 · 명식판 돌리기 · 아래는 들판과 같은 자리의 동물 칸 ──
 local teamPanel                                    -- 파일 하나의 지역 변수는 200개까지라 묶어 둔다
@@ -1313,7 +1334,7 @@ local STAT = {                                   -- {그림, 이름, 값, 표기
 }
 for i = 1, #STAT do STAT[i].art = false end
 -- 능력치 판: 공격·체력·회복, 그 아래 목화토금수 흡수량과 올려 주는 능력, 여섯째 칸은 동물 관계 배율
-local RAISE = { "체력", "공격", "회복", "보스", "주문" }
+local RAISE = { "체력", "공격", "회복", "보스", "소환" }
 local function stats(g, x, y, w, h)
   color(CREAM); prect(x, y, w, h, 10); color(EDGE); pframe(x, y, w, h, 10, 4)
   text("능력치", x, y + 8, w, "center", 24, INK)
@@ -1335,8 +1356,12 @@ local function stats(g, x, y, w, h)
       if i > 3 then text(memo("abl" .. i, ABILITY[i][2](g.stats), ABILITY[i][3]), cx + 120, cy + 34, 80, "right", 24, CREAM)
       else color(GOLD); lg.polygon("fill", cx + 180, cy + 54, cx + 189, cy + 40, cx + 198, cy + 54) end
     else
-      box(cx + 8, cy + 9, 48, 48, GOLD, 8); text("合", cx + 8, cy + 14, 48, "center", 36, INK)
-      text(memo("synAll", g.synergy.all, times), cx + 64, cy + 14, 140, "left", 36, g.synergy.all >= 1 and GOLD or RED)
+      local best = 1                              -- 소환 동물로 가장 크게 오른 오행 속성 공격력
+      for e = 2, 5 do if g.stats.element[e] > g.stats.element[best] then best = e end end
+      local v = g.stats.element[best]
+      box(cx + 8, cy + 9, 48, 48, v > 1 and ELEMENT[best] or LINE, 8); text(G.elementHanja[best], cx + 8, cy + 14, 48, "center", 36, INK)
+      text("속성", cx + 130, cy + 8, 70, "right", 24, DIM)
+      text(memo("elemBest", floor(v * 100 + .5), function(x) return "+" .. (x - 100) .. "%" end), cx + 64, cy + 30, 136, "right", 36, v > 1 and GOLD or DIM)
     end
   end
 end
@@ -1405,17 +1430,22 @@ function teamPanel(g)
     local cx, c = 24 + (i - 1) * 86, g.spun[i]
     color(INK); prect(cx, sy, 78, 92, 8)
     if c then
+      if G.resonates(c) then color(GOLD); pframe(cx - 2, sy - 2, 82, 96, 8, 4) end      -- 공명 = 조각
       box(cx + 4, sy + 4, 70, 30, ELEMENT[G.branchElement(c) + 1], 7)
       text(GANJI[c + 1], cx, sy + 7, 78, "center", 24, INK)
       lg.setColor(1, 1, 1); Art.center(Art.get(ART[1][G.branch(c) + 1]), cx + 39, sy + 62, 52 * (1 + .2 * V.spinT))
     end
   end
   local cost = R.spinCost(g)
-  local can = g.gold >= cost
-  local dy = button("spin", nil, 372, sy, 324, 96) and 4 or 0
-  box(372, sy + dy, 324, 84, can and GOLD or LINE, 12)
-  turnMark(420, sy + 44 + dy, 1)
-  coin(482, sy + 42 + dy, 16); text(num("spinCost", cost), 508, sy + 22 + dy, 180, "left", 36, can and INK or DIM)
+  for k = 1, 2 do                                  -- 한 번 · 열 번(금전 10배, 보상 10배)
+    local n, bx = k == 1 and 1 or R.SPIN_MANY, k == 1 and 372 or 538
+    local can = g.gold >= cost * n
+    local dy = button("spin", n, bx, sy, 158, 96) and 4 or 0
+    box(bx, sy + dy, 158, 84, can and GOLD or LINE, 12)
+    turnMark(bx + 34, sy + 30 + dy, .6)
+    outlined(k == 1 and "×1" or "×10", bx + 56, sy + 10 + dy, 96, "center", 24, can and CREAM or DIM)
+    coin(bx + 26, sy + 64 + dy, 11); text(num(k == 1 and "spinCost" or "spinCost10", cost * n), bx + 40, sy + 50 + dy, 112, "center", 24, can and INK or DIM)
+  end
   -- 닫기
   dy = button("team", nil, 634, 28, 86, 86) and 4 or 0
   color({ .5, .14, .14 }); prect(646, 40, 64, 64, 10); color(RED); prect(646, 34 + dy, 64, 64, 10); color(INK); pframe(646, 34 + dy, 64, 64, 10, 2)

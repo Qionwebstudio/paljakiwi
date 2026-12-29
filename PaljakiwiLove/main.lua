@@ -232,7 +232,7 @@ local function act(id, arg)
   elseif id == "pick" then ok = R.place(game, V.slot, arg); save()
   elseif id == "unslot" then ok = R.place(game, V.slot, -1); save()
   elseif id == "upgrade" then ok = R.upgrade(game, arg); save()
-  elseif id == "spin" then ok = R.spin(game); save()
+  elseif id == "spin" then ok = R.spin(game, arg); save()
   elseif id == "team" then V.team, V.filter = false, nil
   elseif id == "filter" then V.filter = arg > 0 and arg or nil
   elseif id == "restart" then V.restart = true

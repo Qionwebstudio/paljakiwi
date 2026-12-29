@@ -34,10 +34,21 @@ return function(check)
   check("1번째 칸 = 시작 동물", t.team[1], 6); check("시작 동물 LV1", t.alv[7], 1); check("1레벨 열린 칸", R.teamOpen(t), 1)
   check("정기 없으면 못 돌림", R.spin(t), false)
   t.gold = 1e6
-  local shards = 0
+  -- 돌리기: 공명한 기둥의 띠 동물 조각만, 공명 1·2·3·4개 → 1·2·4·8개씩
+  local function deal(list) local k = 0; return function() k = k % #list + 1; return list[k] end end
+  local draw0, ws, wc = t.draw, G.index(8, 0), G.index(0, 0)          -- 壬子 공명(수·수), 甲子 공명 아님(목·수)
+  local function shardSum() local n = 0; for i = 1, 12 do n = n + t.shards[i] end; return n end
+  t.draw = deal({ wc, wc, wc, wc }); R.spin(t); check("공명 없으면 조각 없음", shardSum(), 0)
+  t.draw = deal({ ws, wc, wc, wc }); R.spin(t); check("공명 1개 → 1개", t.shards[1], 1)
+  t.draw = deal({ ws, ws, wc, wc }); R.spin(t); check("공명 2개 → 2개씩", t.shards[1], 5)
+  t.draw = deal({ ws, ws, ws, wc }); R.spin(t); check("공명 3개 → 4개씩", t.shards[1], 17)
+  t.draw = deal({ ws, ws, ws, ws }); R.spin(t); check("공명 4개 → 8개씩", t.shards[1], 49)
+  local gold, spins, cost = t.gold, t.spins, R.spinCost(t)
+  R.spin(t, 10); check("열 번: 금전 10배", gold - t.gold, cost * 10); check("열 번: 보상 열 번 몫", t.gained[1], 320); check("열 번 센다", t.spins, spins + 10)
+  t.draw = draw0
   for _ = 1, 30 do R.spin(t) end
-  for i = 1, 12 do shards = shards + t.shards[i] end
-  check("한 번에 조각 4개", shards, 120); check("돌릴수록 비쌈", R.spinCost(t) > 30, true)
+  check("돌릴수록 비쌈", R.spinCost(t) > 30, true)
+  check("레벨이 오를수록 조각이 크게 는다", R.shardNeed(20) > R.shardNeed(10) * 3 and R.shardNeed(1) >= 2, true)
   local pick = t.shards[1] >= 2 and 0 or nil
   for a = 0, 11 do if not pick and a ~= 6 and t.shards[a + 1] >= 2 then pick = a end end
   check("없는 동물은 못 넣음", R.place(t, 1, pick), false)
@@ -62,8 +73,8 @@ return function(check)
   local e2 = t.enemies[1]
   t.island, t.x, t.y, t.scan = e2.dir, e2.x - 90, e2.y, 0
   local bit = false
-  for _ = 1, 300 do R.step(t, 1 / 60, 0, 0); for _, ev in ipairs(t.events) do if ev.kind == "palBite" then bit = true end end; clear(t) end
-  check("동료 물기", bit, true)
+  for _ = 1, 300 do R.step(t, 1 / 60, 0, 0); for _, ev in ipairs(t.events) do if ev.kind == "palCast" then bit = true end end; clear(t) end
+  check("소환 동물 스킬", bit, true)
   -- 무리마다 시계 하나: 다 잡아야 돈다
   local pk = e2.pack
   for _, m in ipairs(pk.members) do if m.dead <= 0 then m.hp = 1e-9; t.island, t.x, t.y, t.scan = m.dir, m.x - 60, m.y, 0; R.step(t, 1 / 60, 0, 0); clear(t) end end
@@ -75,21 +86,28 @@ return function(check)
   local saw = pk.dead
   for _ = 1, 3 do t.scan = 0; R.step(t, 1 / 60, 0, 0) end
   check("무리 시계 흐름", pk.dead < saw, true)
-  -- 소환 동물 관계: 子丑 육합 + 子午 충 + 申子辰 삼합 = ×1.30 / 辰辰 자형 ×0.85 / 寅巳 형 ×0.9
+  -- 소환 동물 관계(관계마다 효과 하나): 子丑 육합 + 子午 충 + 申子辰 삼합(수국)
   check("육합 子丑·寅亥", G.sixPair(0, 1) and G.sixPair(2, 11) and not G.sixPair(0, 0), true); check("형 子卯·寅申", G.punish(0, 3) and G.punish(2, 8) and not G.punish(2, 3), true)
   local syn = R.new(0, rng(1))
   syn.level, syn.alv = 30, { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }
+  R.refresh(syn)
+  local hp0, crit0 = syn.stats.hp, syn.stats.crit
   for k, a in ipairs({ 0, 1, 8, 4, 6 }) do R.place(syn, k + 1, a) end
-  local sb = syn.synergy
-  check("관계 개수", sb.count.pair .. "," .. sb.count.clash .. "," .. sb.count.trio, "1,1,1"); check("관계 배율", math.floor(sb.all * 100 + .5), 130)
-  check("관계 선", #sb.pairs, 2)
+  local sb, st = syn.synergy, syn.stats
+  check("관계 개수", sb.count.pair .. "," .. sb.count.clash .. "," .. sb.count.trio, "1,1,1"); check("관계 선", #sb.pairs, 2)
+  check("육합 → 체력 +10%", math.floor(st.hp / hp0 * 100 + .5), 110); check("충 → 치명 +8%p", math.floor((st.crit - crit0) * 100 + .5), 8)
+  -- 수 속성: 삼합 수국 +50%, 소환 수 동물 子·辰? (子 수, 辰 토) → 수 동물 1마리 +10%
+  check("삼합 수국 + 수 소환 1마리", math.floor(st.element[5] * 100 + .5), 160)
+  check("토 소환 2마리(丑·辰) +30%", math.floor(st.element[3] * 100 + .5), 130)
   for k = 2, 6 do R.place(syn, k, -1) end
-  R.place(syn, 2, 4); R.place(syn, 3, 4); check("자형", math.floor(syn.synergy.all * 100 + .5), 85)
-  R.place(syn, 2, 2); R.place(syn, 3, 5); check("형", math.floor(syn.synergy.all * 100 + .5), 90)
+  for k = 2, 6 do R.place(syn, k, 4) end                    -- 辰 다섯: 辰辰은 자형(子子는 자형이 아니다)
+  check("같은 오행 다섯 → +150%", math.floor(syn.stats.element[3] * 100 + .5), 250); check("辰辰 자형 → 회복 줄어듦", (syn.synergy.count.self or 0) > 0 and syn.stats.regenSpeed < R.new(0, rng(1)).stats.regenSpeed, true)
+  for k = 2, 6 do R.place(syn, k, -1) end
+  R.place(syn, 2, 2); R.place(syn, 3, 5); check("형 → 받는 피해 +10%", math.floor(syn.stats.guard * 100 + .5), 110)
   check("소환 다섯", R.TEAM - 1, 5)
   local tb = Save.decode(Save.encode(t, 1))
   check("저장 칸", table.concat(tb.team, ","), table.concat(t.team, ",")); check("저장 조각", table.concat(tb.shards, ","), table.concat(t.shards, ","))
-  check("저장 동물 레벨", table.concat(tb.alv, ","), table.concat(t.alv, ",")); check("저장 돌린 수", tb.spins, 30)
+  check("저장 동물 레벨", table.concat(tb.alv, ","), table.concat(t.alv, ",")); check("저장 돌린 수", tb.spins, t.spins)
   local legacy = R.start(Save.decode("version=2\nanimal=4\nlevel=12\n"), rng(2))
   check("옛 저장 1번째 칸", legacy.team[1], 4); check("옛 저장 동물 LV1", legacy.alv[5], 1)
 
@@ -182,7 +200,10 @@ return function(check)
   check("가득 차면 담김", g.gold >= g.stats.pouch, true)
   check("먹은 만큼 흡수", g.absorb[e.element + 1] >= e.gain, true)
   check("돈으로 올리는 기둥 없음", R.raise, nil); check("복 부족", R.reroll(g, 1), false)
-  check("부적 칸은 레벨로", R.slots(g), 3)
+  check("스킬 수 = 단계(새끼 1)", R.slots(g), 1)
+  g.alv[g.animal + 1] = 25; R.refresh(g); check("왕은 스킬 셋", R.slots(g), 3)
+  g.equip = { 1, 1, 1, 0, 0 }; g.charms = { 1, 1, 1, 0, 0 }
+  g.alv[g.animal + 1] = 1; R.refresh(g); check("새끼로 내려가면 넘친 스킬을 뺌", R.equipped(g), 1)
   -- 몬스터: 웬만하면 혼자(무리는 가끔), 그림 번호는 고리 몫 3종 안, 그림 파일이 모두 있다
   do
     local solo, inPack, okLook, files = 0, 0, true, true
@@ -306,7 +327,7 @@ return function(check)
     if s.pending > 0 then R.chooseFortune(s, 1); s.goal = nil end
     if tick % 60 == 0 then
       if tick % 1800 == 0 then                   -- 1분마다: 돌리고, 강화하고, 빈 칸에 넣는다
-        if s.gold > R.spinCost(s) * 3 then R.spin(s) end
+        if s.gold > R.spinCost(s) * 30 then R.spin(s, 10) elseif s.gold > R.spinCost(s) * 3 then R.spin(s) end
         for a = 0, 11 do R.upgrade(s, a) end
         for k = 2, R.teamOpen(s) do
           if s.team[k] < 0 then
