@@ -1267,14 +1267,6 @@ local function fortune(g)
   end
 end
 
-local function offline()
-  veil()
-  box(110, 460, 500, 280, CARD, 16)
-  outlined("다녀온 사이", 110, 490, 500, "center", 36, CREAM)
-  coin(250, 582, 18); text(V.offline, 285, 564, 300, "left", 36, GOLD)
-  button("close", nil, 230, 636, 260, 80); box(230, 640, 260, 72, GOLD); text("받기", 230, 656, 260, "center", 36, INK)
-end
-
 -- ── 동물 칸: 화면 밑 8칸과 십이지 창 ──
 local GANJI = {}
 for c = 0, 59 do GANJI[c + 1] = G.name(c) end
@@ -1747,7 +1739,7 @@ local function practicePanel(g)
   lg.pop()
 end
 
-function V.blocked(g) return V.settings or V.profile or V.bag or V.panel or V.team or V.restart or V.portal or V.map or V.offline ~= nil or g.pending > 0 end
+function V.blocked(g) return V.settings or V.profile or V.bag or V.panel or V.team or V.restart or V.portal or V.map or g.pending > 0 end
 function V.draw(g)
   count = 0
   world(g)
@@ -1778,7 +1770,7 @@ function V.draw(g)
     lg.setLineWidth(5); color(CREAM, .5); lg.circle("line", CX, 960, 62); color(CREAM, .85); lg.circle("fill", CX + p * 50, 960, 24)
   end
   if V.flash > 0 then lg.setColor(1, 1, .9, V.flash * .8); lg.rectangle("fill", 0, 0, W, H) end
-  if V.offline then offline() elseif g.pending > 0 then fortune(g) elseif V.bag then bag(g)
+  if g.pending > 0 then fortune(g) elseif V.bag then bag(g)
   elseif V.restart then restartMenu() elseif V.settings then settingsMenu() elseif V.profile then profile(g)
   elseif V.portal then portalMenu(g) elseif V.map then (V.world and worldMap or bigMap)(g)
   elseif V.panel then veil(); Board.draw(g)

@@ -33,11 +33,6 @@ local function save()
   love.filesystem.write(SAVE_FILE, Save.encode(game, os.time()))
 end
 
-local function reward(seconds)
-  local gold = R.offline(game, seconds)
-  if gold > 0 then V.offline = "+" .. V.number(gold); save() end
-end
-
 local function loadSave()
   for _, name in ipairs({ SAVE_FILE, SAVE_FILE .. ".bak" }) do
     local text = love.filesystem.read(name)
@@ -46,7 +41,6 @@ local function loadSave()
     if g then
       game = R.start(g, draw)
       R.elapse(game, math.max(0, os.time() - time))
-      if game.born == 1 then reward(os.time() - time) end
       return
     end
   end
@@ -276,8 +270,7 @@ local function act(id, arg)
     love.filesystem.remove(SAVE_FILE); love.filesystem.remove(SAVE_FILE .. ".bak")
     game = nil
     V.settings, V.profile = false, false
-    V.restart, V.team, V.panel, V.bag, V.map, V.portal, V.offline, V.stick = false, false, false, false, false, false, nil, nil
-  elseif id == "close" then V.offline = nil
+    V.restart, V.team, V.panel, V.bag, V.map, V.portal, V.stick = false, false, false, false, false, false, nil
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
   elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, R.heroTier(game))
   elseif id == "pTier" then practiceSet(game.animal, arg)
@@ -354,13 +347,9 @@ function love.keypressed(key)
 end
 function love.resize() fit() end
 
--- 앱을 내리면 바로 저장하고, 모바일에서 돌아오면 비운 시간만큼 보상한다
-local leftAt
+-- 앱을 내리면 바로 저장한다(다녀온 사이 보상은 없다, 2026-12-29 사용자 결정)
 function love.focus(on)
   if not V then return end
-  if not on then release(); leftAt = os.time(); save() end
-end
-function love.visible(on)
-  if on and leftAt and not choosing() and not V.offline and love.system.getOS() == "Android" then reward(os.time() - leftAt) end
+  if not on then release(); save() end
 end
 function love.quit() if V then save() end end

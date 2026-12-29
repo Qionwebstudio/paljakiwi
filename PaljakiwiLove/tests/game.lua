@@ -323,8 +323,6 @@ return function(check)
   local gold = g.gold
   g.spillX, g.spillY = g.x, g.y; R.step(g, 1 / 60, 0, 0)
   check("되찾음", g.gold - gold, 3)
-  check("1분 안 되면 자리비움 0", R.offline(R.new(0, rng(1)), 59), 0)
-  check("자리비움 상한", R.offline(g, 1e9), R.offline(g, 8 * 3600))
 
   -- 잡은 뒤 다시 나오기: 보통 2분(멀수록 길게), 우두머리 20분, 신수 30분. 우두머리·신수 시간은 저장된다
   check("다시 나오기", R.respawn({ kind = "wild", ring = 1 }) .. "," .. R.respawn({ kind = "wild", ring = 6 }) .. "," .. R.respawn({ kind = "lone" }) .. "," .. R.respawn({ kind = "elite" }) .. "," .. R.respawn({ kind = "boss" }), "120,220,300,1200,1800")

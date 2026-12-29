@@ -957,12 +957,4 @@ function R.chooseFortune(g, i)
   return true
 end
 
--- 자리 비운 동안 정기가 모인다: 1시간에 호리병 하나, 최대 8시간
-function R.offline(g, seconds)
-  if seconds < 60 then return 0 end
-  local gold = floor(g.stats.pouch * g.stats.gold * min(seconds, 8 * 3600) / 3600)
-  g.gold = g.gold + gold
-  return gold
-end
-
 return R
