@@ -141,9 +141,9 @@ return function(check)
   check("부스터로 빨라짐", pace(rx, ry + 1500, 1) > far * 1.2, true)
   check("길이 섬 안에 이어짐", ok, true); check("바다로 못 나감·포탈 자리", land, true)
 
-  -- 내 사주로 시작: 2000-01-01 午시 = 己卯년 丙子월 戊午일 → 토끼띠, 일간 戊(토) → 누런 언덕 마을
+  -- 내 사주로 시작: 2000-01-01 午시 = 己卯년 丙子월 戊午일 → 토끼띠, 일간 戊(토) → 잿빛 언덕 마을
   local me = R.new(R.birth(S.pillars(2000, 1, 1, 6)), rng(5))
-  check("띠 동물", me.animal, 3); check("시작 섬", M.REGIONS[me.island].name, "누런 언덕"); check("첫 부적", me.equip[3], 1)
+  check("띠 동물", me.animal, 3); check("시작 섬", M.REGIONS[me.island].name, "잿빛 언덕"); check("첫 부적", me.equip[3], 1)
   check("일주에 내 간지", G.name(me.hand[3]), "戊午"); check("네 기둥 모두 새김", me.hand[1] >= 0 and me.hand[4] >= 0, true)
   check("포탈 밖에서는 이동 불가", R.travel(me, 1), false)
   me.x, me.y = M.safe[3][1].padX, M.safe[3][1].padY
