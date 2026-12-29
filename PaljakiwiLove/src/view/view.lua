@@ -1223,6 +1223,28 @@ end
 
 local function veil() button("veil", nil, 0, 0, W, H); lg.setColor(.03, .03, .07, .82); lg.rectangle("fill", 0, 0, W, H) end
 
+-- 확정 결과: 이번에 얻은 동물 조각(동물 그림 + "+n"), 4칸씩. 없으면 "얻은 조각 없음"
+function V.drawGot(g)
+  local list = V.got
+  local rows = math.max(1, math.ceil(#list / 4))
+  local h = 220 + rows * 170
+  local y0 = floor((H - h) / 2)
+  veil()
+  panel(40, y0, 640, h)
+  outlined("얻은 조각", 0, y0 + 26, W, "center", 36, GOLD)
+  if #list == 0 then text("공명 없음", 0, y0 + 130, W, "center", 36, CREAM) end
+  for k, e in ipairs(list) do
+    local col, row = (k - 1) % 4, floor((k - 1) / 4)
+    local cnt = row < rows - 1 and 4 or #list - (rows - 1) * 4
+    local x = CX + (col - (cnt - 1) / 2) * 148
+    local y = y0 + 96 + row * 170
+    box(x - 66, y, 132, 156, CARD, 12)
+    lg.setColor(1, 1, 1); Art.center(Art.get(ART[1][e[1] + 1]), x, y + 62, 96)
+    outlined(e[3], x - 66, y + 112, 132, "center", 36, GOLD)
+  end
+  local dy = button("gotOk", nil, CX - 130, y0 + h - 104, 260, 84) and 4 or 0
+  box(CX - 130, y0 + h - 100 + dy, 260, 72, GOLD, 12); text("확인", CX - 130, y0 + h - 84 + dy, 260, "center", 36, INK)
+end
 local function bag(g)
   veil()
   outlined("부적", 0, 250, W, "center", 48, GOLD)
@@ -1705,7 +1727,7 @@ local function practicePanel(g)
   lg.pop()
 end
 
-function V.blocked(g) return V.settings or V.profile or V.bag or V.panel or V.team or V.restart or V.portal or V.map or g.pending > 0 end
+function V.blocked(g) return V.got ~= nil or V.settings or V.profile or V.bag or V.panel or V.team or V.restart or V.portal or V.map or g.pending > 0 end
 function V.draw(g)
   count = 0
   world(g)
@@ -1736,7 +1758,7 @@ function V.draw(g)
     lg.setLineWidth(5); color(CREAM, .5); lg.circle("line", CX, 960, 62); color(CREAM, .85); lg.circle("fill", CX + p * 50, 960, 24)
   end
   if V.flash > 0 then lg.setColor(1, 1, .9, V.flash * .8); lg.rectangle("fill", 0, 0, W, H) end
-  if g.pending > 0 then fortune(g) elseif V.bag then bag(g)
+  if V.got then V.drawGot(g) elseif g.pending > 0 then fortune(g) elseif V.bag then bag(g)
   elseif V.restart then restartMenu() elseif V.settings then settingsMenu() elseif V.profile then profile(g)
   elseif V.portal then portalMenu(g) elseif V.map then (V.world and worldMap or bigMap)(g)
   elseif V.panel then veil(); Board.draw(g)

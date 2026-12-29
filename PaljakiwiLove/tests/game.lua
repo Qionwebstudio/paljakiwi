@@ -56,7 +56,9 @@ return function(check)
   R.toggleMany(t); t.luck = 10; rollKeep({ wc, wc, ws, ws })
   check("×10: 다이아 10개, 조각 10배", t.luck * 1000 + t.shards[1], 89 * 1000 + 40)
   t.luck = 9; check("×10: 다이아 모자라면 못 함", R.reroll(t, 1), false)
+  check("판을 연 뒤 얻은 조각 모음(확정 때 보여 줌)", t.boardGot[1], 1 + 4 + 12 + 32 + 40)
   R.toggleMany(t); R.openBoard(t); check("×1: 무료 2회", R.rollCost(t), 0)
+  check("다시 열면 모음 0", t.boardGot[1], 0)
   R.confirmBoard(t); board(hand0); t.luck = luck0              -- 아래 시험을 위해 명식을 되돌린다
   t.shards[1] = 6
   check("레벨이 오를수록 조각이 크게 는다", R.shardNeed(20) > R.shardNeed(10) * 3 and R.shardNeed(1) >= 2, true)

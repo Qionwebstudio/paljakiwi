@@ -777,6 +777,9 @@ function R.openBoard(g)
   local h = g.hand
   g.keep = { h[1], h[2], h[3], h[4] }
   g.freeRolls, g.many = R.FREE_ROLLS, false
+  local b = g.boardGot or {}
+  for a = 1, 12 do b[a] = 0 end
+  g.boardGot = b                                   -- 이번에 판을 연 뒤 얻은 동물별 조각(확정 때 보여 준다)
 end
 -- 동물 조각(2026-12-29 사용자 결정, 옛 '명식판 돌리기'를 없애고 명식판 리롤로 통일): 리롤할 때마다
 -- 리롤한 뒤 명식판의 공명 기둥마다 그 띠 동물 조각을 딱지 배수대로 얻는다. 같은 동물 공명 1개 = 1개,
@@ -797,6 +800,7 @@ local function boardShards(g)
       local a = c % 12 + 1
       local each = 2 ^ (counts[a] - 1) * k
       g.shards[a], got[a], sum = g.shards[a] + each, got[a] + each, sum + each
+      if g.boardGot then g.boardGot[a] = g.boardGot[a] + each end
     end
   end
   emit(g, "shards", g.x, g.y, sum)
