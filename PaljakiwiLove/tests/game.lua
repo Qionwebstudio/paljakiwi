@@ -282,6 +282,24 @@ return function(check)
     local all = true
     for c = 0, 59 do for row = 0, 1 do for _ = 1, 6 do local n = R.changeCell(c, row, function(k) return math.random(0, k - 1) end); all = all and n ~= c and (row == 0 and n % 12 == c % 12 or row == 1 and n % 10 == c % 10) end end end
     check("칸 바꾸기는 늘 올바른 60갑자", all, true)
+    -- 음양이 섞인 기둥(양 천간 + 음 지지 등)은 어떤 리롤·전환으로도 나오지 않는다
+    local same, seen = true, {}
+    g.luck = 100000
+    for n = 1, 3000 do
+      R.openBoard(g)
+      local k, i = n % 5, n % 4 + 1
+      if k == 0 then R.reroll(g, i) elseif k == 1 then R.rerollRow(g, n % 2) elseif k == 2 then R.rerollAll(g)
+      elseif k == 3 then R.rerollCell(g, i, n % 2) else R.flip(g, i) end
+      for p = 1, 4 do
+        local c = g.hand[p]
+        same = same and c >= 0 and c < 60 and (c % 10) % 2 == (c % 12) % 2
+        seen[c] = true
+      end
+    end
+    local kinds = 0
+    for _ in pairs(seen) do kinds = kinds + 1 end
+    check("음양이 섞인 기둥은 나오지 않음", same, true); check("60갑자 모두 나올 수 있음", kinds, 60)
+    R.closeBoard(g)
   end
   local refund = R.start(Save.decode("version=2\nanimal=1\ngold=10\npillars=2,0,0,1\n"), rng(4))
   check("옛 기둥 돌려받기", refund.gold, 10 + 25 + 40 + 25); check("옛 기둥 0", table.concat(refund.pillars, ","), "0,0,0,0")
