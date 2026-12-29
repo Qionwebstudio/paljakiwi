@@ -776,23 +776,26 @@ R.FREE_ROLLS, R.ROLL_COST = 2, 1
 function R.openBoard(g)
   local h = g.hand
   g.keep = { h[1], h[2], h[3], h[4] }
-  g.freeRolls, g.many = R.FREE_ROLLS, false
+  g.freeRolls, g.many, g.rolled, g.rolledMany = R.FREE_ROLLS, false, false, false
   local b = g.boardGot or {}
   for a = 1, 12 do b[a] = 0 end
-  g.boardGot = b                                   -- 이번에 판을 연 뒤 얻은 동물별 조각(확정 때 보여 준다)
+  g.boardGot = b                                   -- 이번 확정으로 얻은 동물별 조각(확정 결과 창)
 end
--- 동물 조각(2026-12-29 사용자 결정, 옛 '명식판 돌리기'를 없애고 명식판 리롤로 통일): 리롤할 때마다
--- 리롤한 뒤 명식판의 공명 기둥마다 그 띠 동물 조각을 딱지 배수대로 얻는다. 같은 동물 공명 1개 = 1개,
--- 2개 = 2개씩, 3개 = 4개씩, 4개 = 8개씩(명식판 ×2·×4·×8 딱지). 음양 전환(무료)으로는 얻지 않는다.
--- ×10(g.many): 리롤 한 번에 다이아 10개(무료 횟수는 쓰지 않음), 조각도 10배. 저장하지 않는다
+-- 동물 조각(2026-12-29 사용자 결정, 옛 '명식판 돌리기'를 없애고 명식판으로 통일): 리롤은 판만 바꾸고,
+-- 확정을 누를 때 그 판의 공명 기둥마다 그 띠 동물 조각을 딱지 배수대로 한 번 얻는다. 같은 동물 공명 1개 = 1개,
+-- 2개 = 2개씩, 3개 = 4개씩, 4개 = 8개씩(명식판 ×2·×4·×8 딱지).
+-- 판을 연 뒤 리롤을 한 번도 안 했으면(음양 전환만 했어도) 확정해도 조각이 없다(열고 확정만 되풀이해 얻지 못하게).
+-- ×10(g.many): 리롤 한 번에 다이아 10개(무료 횟수는 쓰지 않음). 이번에 ×10 리롤을 한 번이라도 했고 ×10을 고른 채 확정하면 조각 10배.
 R.MANY = 10
 function R.toggleMany(g) g.many = not g.many end
 function R.setMany(g, on) g.many = on and true or false end
-local function boardShards(g)
-  local counts, k = G.resonanceCounts(g.hand), g.many and R.MANY or 1
-  local got = g.gained or {}
+function R.confirmBoard(g)
+  g.keep = nil
+  local got = g.boardGot or {}
   for a = 1, 12 do got[a] = 0 end
-  g.gained = got
+  g.boardGot = got
+  if not g.rolled then return 0 end
+  local counts, k = G.resonanceCounts(g.hand), (g.many and g.rolledMany) and R.MANY or 1
   local sum = 0
   for i = 1, 4 do
     local c = g.hand[i]
@@ -800,12 +803,12 @@ local function boardShards(g)
       local a = c % 12 + 1
       local each = 2 ^ (counts[a] - 1) * k
       g.shards[a], got[a], sum = g.shards[a] + each, got[a] + each, sum + each
-      if g.boardGot then g.boardGot[a] = g.boardGot[a] + each end
     end
   end
+  g.rolled, g.rolledMany = false, false
   emit(g, "shards", g.x, g.y, sum)
+  return sum
 end
-function R.confirmBoard(g) g.keep = nil end
 function R.closeBoard(g)
   local k = g.keep
   if not k then return false end
@@ -822,6 +825,8 @@ function R.canRoll(g) return g.hand[1] >= 0 and g.luck >= R.rollCost(g) end
 local function payRoll(g)
   if not R.canRoll(g) then return false end
   if not g.many and (g.freeRolls or 0) > 0 then g.freeRolls = g.freeRolls - 1 else g.luck = g.luck - R.rollCost(g) end
+  g.rolled = true
+  if g.many then g.rolledMany = true end
   return true
 end
 -- 기둥 다시 뽑기: 지금과 천간 오행도, 지지 동물도 다른 60갑자 40개 중에서 고르게(rok 규칙)
@@ -851,28 +856,24 @@ function R.reroll(g, i)                -- 기둥 하나
   if g.hand[i] < 0 or not payRoll(g) then return false end
   g.hand[i] = R.redraw(g.hand[i], g.draw)
   R.refresh(g)
-  boardShards(g)
   return true
 end
 function R.rerollCell(g, i, row)       -- 칸 하나(천명록 규칙: 칸을 누르면 그 칸만). 같은 음양 안 다른 글자로
   if g.hand[i] < 0 or not payRoll(g) then return false end
   g.hand[i] = R.changeCell(g.hand[i], row, g.draw)
   R.refresh(g)
-  boardShards(g)
   return true
 end
 function R.rerollRow(g, row)           -- 행: 0 = 천간 넷, 1 = 지지 넷
   if not payRoll(g) then return false end
   for i = 1, 4 do if g.hand[i] >= 0 then g.hand[i] = R.changeCell(g.hand[i], row, g.draw) end end
   R.refresh(g)
-  boardShards(g)
   return true
 end
 function R.rerollAll(g)                -- 네 기둥 모두
   if not payRoll(g) then return false end
   for i = 1, 4 do if g.hand[i] >= 0 then g.hand[i] = R.redraw(g.hand[i], g.draw) end end
   R.refresh(g)
-  boardShards(g)
   return true
 end
 function R.flip(g, i)                  -- 음양 전환: 비용 없음

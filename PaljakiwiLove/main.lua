@@ -113,7 +113,7 @@ local function shots()
   set(Gz.index(9, 11), Gz.index(3, 3), Gz.index(7, 7), Gz.index(0, 2))   -- 癸亥 丁卯 辛未 甲寅: 삼합 목(亥卯未), 공명 둘
   Board.update(game, 1, true); shoot("pillars-combo")
   game.many = true; shoot("pillars-many"); game.many = false
-  V.panel = false; V.got = { { 4, 12, "+12" }, { 0, 3, "+3" }, { 11, 1, "+1" }, { 6, 8, "+8" }, { 2, 2, "+2" } }; shoot("board-got"); V.got = nil; V.got = {}; shoot("board-got-none"); V.got = nil; V.panel = true
+  V.panel = false; V.got = { { 4, 12, "+12" }, { 0, 3, "+3" }, { 11, 1, "+1" }, { 6, 8, "+8" }, { 2, 2, "+2" } }; shoot("board-got"); V.got, V.gotRolled = {}, false; shoot("board-got-none"); V.got = nil; V.panel = true
   V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
   game.gold = 9000
@@ -230,10 +230,12 @@ local function act(id, arg)
   elseif id == "pillars" then                              -- 명식판 열기 · 확정 없이 닫기(되돌림)
     V.panel = not V.panel
     if V.panel then R.openBoard(game) else R.closeBoard(game); save() end
-  elseif id == "confirm" then              -- 확정: 판을 연 뒤 얻은 조각을 바로 보여 준다
+  elseif id == "confirm" then              -- 확정: 그 판의 공명대로 조각을 한 번 얻고 바로 보여 준다
+    local rolled = game.rolled
+    R.confirmBoard(game)
     local list = {}
-    for a = 1, 12 do local n = game.boardGot and game.boardGot[a] or 0; if n > 0 then list[#list + 1] = { a - 1, n, "+" .. n } end end
-    R.confirmBoard(game); V.panel = false; V.got = list; save()
+    for a = 1, 12 do local n = game.boardGot[a]; if n > 0 then list[#list + 1] = { a - 1, n, "+" .. n } end end
+    V.panel, V.got, V.gotRolled = false, list, rolled; save()
   elseif id == "gotOk" then V.got = nil
   elseif id == "reroll" or id == "rerollRow" or id == "rerollAll" or id == "rerollCell" or id == "flip" then
     -- 명식판: 바꾸기 전 명식을 남겨 두고, 바뀌면 천명록 연출을 건다(board.lua)

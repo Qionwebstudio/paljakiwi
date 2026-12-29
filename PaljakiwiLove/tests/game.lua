@@ -32,33 +32,30 @@ return function(check)
   -- 동물 칸: 1번째 칸은 시작 동물, 칸은 레벨로 열림, 명식판 돌리기 → 조각 → 강화 → 칸에 넣기
   local t = R.new(6, rng(9))
   check("1번째 칸 = 시작 동물", t.team[1], 6); check("시작 동물 LV1", t.alv[7], 1); check("1레벨 열린 칸", R.teamOpen(t), 1)
-  -- 명식판 리롤 → 조각: 리롤한 뒤 공명 기둥마다 그 띠 동물 조각, 같은 동물 공명 1·2·3·4개 → 1·2·4·8개씩(×10은 10배)
-  local function deal(list) local k = 0; return function() k = k % #list + 1; return list[k] end end
-  local draw0 = t.draw
-  local function shardSum() local n = 0; for i = 1, 12 do n = n + t.shards[i] end; return n end
+  -- 명식판 → 조각: 리롤은 판만 바꾸고, 확정할 때 그 판의 공명 기둥마다 띠 동물 조각을 한 번.
+  -- 같은 동물 공명 1·2·3·4개 → 1·2·4·8개씩. 리롤을 안 했으면 없음. ×10 리롤을 했고 ×10으로 확정하면 10배
   local ws, wc = G.index(8, 0), G.index(0, 0)                         -- 壬子 공명(수·수), 甲子 공명 아님(목·수)
+  local function shardSum() local n = 0; for i = 1, 12 do n = n + t.shards[i] end; return n end
   local function board(list) for i = 1, 4 do t.hand[i] = list[i] end; R.refresh(t) end
-  local function rollKeep(list)                  -- 기둥 4를 리롤했는데 그 결과가 list[4]가 되게(나머지는 그대로)
-    board(list); local want = list[4]; t.hand[4] = G.index(2, 2)   -- 丙寅에서 다시 뽑아 want가 나오게
-    for n = 0, 39 do t.draw = deal({ n }); if R.redraw(t.hand[4], t.draw) == want then break end end
-    t.luck = 99; R.reroll(t, 4); t.draw = draw0
-  end
+  local function zero() for a = 1, 12 do t.shards[a] = 0 end end
   local hand0, luck0 = { t.hand[1], t.hand[2], t.hand[3], t.hand[4] }, t.luck
-  R.openBoard(t)
-  board({ ws, wc, wc, wc })
-  local before = shardSum(); R.flip(t, 1); check("음양 전환으로는 조각 없음", shardSum(), before)
-  for _, case in ipairs({ { { wc, wc, wc, ws }, 1, "공명 1개 → 1개" }, { { wc, wc, ws, ws }, 4, "같은 동물 공명 2개 → 2개씩" },
-      { { wc, ws, ws, ws }, 12, "3개 → 4개씩" }, { { ws, ws, ws, ws }, 32, "4개 → 8개씩" } }) do
-    for a = 1, 12 do t.shards[a] = 0 end
-    rollKeep(case[1]); check(case[3], t.shards[1], case[2])
+  t.luck = 99
+  R.openBoard(t); zero(); board({ ws, ws, wc, wc }); R.flip(t, 1); R.confirmBoard(t)
+  check("리롤 안 하고 확정하면 조각 없음", shardSum(), 0)
+  R.openBoard(t); zero(); R.reroll(t, 1)
+  check("리롤만으로는 조각 없음", shardSum(), 0)
+  for _, case in ipairs({ { { wc, wc, wc, ws }, 1, "확정: 공명 1개 → 1개" }, { { wc, wc, ws, ws }, 4, "확정: 같은 동물 공명 2개 → 2개씩" },
+      { { wc, ws, ws, ws }, 12, "확정: 3개 → 4개씩" }, { { ws, ws, ws, ws }, 32, "확정: 4개 → 8개씩" } }) do
+    R.openBoard(t); zero(); R.reroll(t, 1); board(case[1]); R.confirmBoard(t)
+    check(case[3], t.shards[1] * 100 + t.boardGot[1], case[2] * 101)
   end
-  for a = 1, 12 do t.shards[a] = 0 end
-  R.toggleMany(t); t.luck = 10; rollKeep({ wc, wc, ws, ws })
-  check("×10: 다이아 10개, 조각 10배", t.luck * 1000 + t.shards[1], 89 * 1000 + 40)
-  t.luck = 9; check("×10: 다이아 모자라면 못 함", R.reroll(t, 1), false)
-  check("판을 연 뒤 얻은 조각 모음(확정 때 보여 줌)", t.boardGot[1], 1 + 4 + 12 + 32 + 40)
-  R.toggleMany(t); R.openBoard(t); check("×1: 무료 2회", R.rollCost(t), 0)
-  check("다시 열면 모음 0", t.boardGot[1], 0)
+  R.confirmBoard(t); check("한 번만(다시 확정해도 더 없음)", t.shards[1], 32)
+  R.openBoard(t); zero(); R.setMany(t, true); t.luck = 10; R.reroll(t, 1); board({ wc, wc, ws, ws }); R.confirmBoard(t)
+  check("×10: 다이아 10개, 확정 조각 10배", t.luck * 1000 + t.shards[1], 40)
+  R.openBoard(t); zero(); R.reroll(t, 1); R.setMany(t, true); board({ wc, wc, ws, ws }); R.confirmBoard(t)
+  check("×10 리롤 없이 ×10만 고르고 확정하면 1배", t.shards[1], 4)
+  R.openBoard(t); R.setMany(t, true); t.luck = 9; check("×10: 다이아 모자라면 못 함", R.reroll(t, 1), false)
+  R.openBoard(t); check("다시 열면 ×1·무료 2회", R.rollCost(t), 0)
   R.confirmBoard(t); board(hand0); t.luck = luck0              -- 아래 시험을 위해 명식을 되돌린다
   t.shards[1] = 6
   check("레벨이 오를수록 조각이 크게 는다", R.shardNeed(20) > R.shardNeed(10) * 3 and R.shardNeed(1) >= 2, true)
@@ -394,7 +391,7 @@ return function(check)
     if s.pending > 0 then R.chooseFortune(s, 1); s.goal = nil end
     if tick % 60 == 0 then
       if tick % 1800 == 0 then                   -- 1분마다: 돌리고, 강화하고, 빈 칸에 넣는다
-        R.openBoard(s); R.rerollAll(s); R.rerollAll(s)   -- 명식판 무료 리롤 2번으로 조각(다이아는 쓰지 않음)
+        R.openBoard(s); R.rerollAll(s); R.rerollAll(s)   -- 명식판 무료 리롤 2번(+다이아)을 하고 확정해 조각
         while s.luck >= R.ROLL_COST and R.rerollAll(s) do end
         R.confirmBoard(s)
         for a = 0, 11 do R.upgrade(s, a) end
