@@ -8,7 +8,7 @@
 - 한 일: 큰 지형물은 그림 네모 전체에 길·못이 없는 자리에만(`PROPS.footClear`). 스크린샷 mark1~5에 b(두 번째 지형물) 추가.
 - 한 일: 포식왕류 비교 분석(한 칸 크기 1.7배 차이·도형 땅·빈 화면·반투명). 땅·장식을 한 칸 4px로(`V.ground4`, `Art.half`), 그림자·얼룩 단색, 장식 더 빽빽하게. 캐릭터는 아직 2px.
 - 확인: 시험 456개 통과(시 모름 화면 `shot-birth-unknown`), `--shot` 픽셀 아닌 그림 0개. 화면 `ArtConcepts/2026-12-30_들판장식-픽셀/`.
-- 다음 할 일(Codex): 10마리 영수 합본(`docs/CODEX-십이지-아이콘.md` 4번째), 우편·상점·VIP 아이콘. 신수 픽셀 그림.
+- 다음 할 일(Codex): **섬 땅 타일 세트 합본 5장(`docs/CODEX-섬타일.md`, 사용자 결정: 먼저)**. 그다음 캐릭터 반 해상도(4px용), 10마리 영수 합본, 우편·상점·VIP 아이콘.
 - 사용자 결정 기다림: 명식판 여는 비용·정기 쓸 곳, 신수·계절 동물 효과·황룡, 상점·우편·VIP, 안 쓰는 그림 지우기.
 - 알려진 문제: 안 쓰는 그림 `ui/myeongsik/`·`myeongsik-reference/`·`myeongsik-glyphs/`·`myeongsik-hangul/`·`myeongsik-gold/`·`four-pillars/`·`myeongsik-badges/`·`animals/`·`kings/` 시트 3장(약 20MB), `myeongsik-pixel/` 부품. 면적 ±1% 밖 몇 마리(최대 3%).
 - 알려진 문제: 명식판 열고 확정만 되풀이해도 조각이 공짜(여는 비용 없음). 정기(금화) 쓸 곳 없음.
