@@ -344,6 +344,7 @@ end
 -- ── 숲 덩어리(2026-12-29): 큰 나무는 고르게 흩지 않고 숲으로 뭉치고, 사이에 빈터가 생긴다 ──
 -- 값 잡음(격자 FOREST_CELL마다 난수, 그 사이는 부드럽게 이음). 0..1, 클수록 빽빽한 숲. 마을·쉼터 둘레는 옅게(길 위는 화면에서 비운다)
 M.FOREST_CELL, M.FOREST = 1100, .64         -- 잡음 격자 크기, 이 값을 넘으면 숲
+M.WOODED = { true, true, false, false, false }   -- 숲이 있는 섬: 목·화만(2026-12-29 사용자 결정, 토·금·수는 나무 없음), 잡음은 상대 자리 고르기에 그대로 씀
 local function noise(i, gx, gy)
   local n = math.sin(gx * 127.1 + gy * 311.7 + i * 74.7) * 43758.5453
   return n - math.floor(n)

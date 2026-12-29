@@ -368,13 +368,13 @@ end
 local ISLES = { "wood", "fire", "earth", "metal", "water" }
 local BIG = {
   { "pine", "cherry-s", "oak", "mossrock", "pine-s", "bamboo", "cherry", "stump", "oak-s", "mossrock-s" },
-  { "rock", "charpine", "basalt-s", "vent", "deadtree", "obsidian", "crystal-s", "charpine-s", "rock-s", "basalt", "deadtree-s", "crystal" },
-  { "mound", "maple", "boulder-s", "reed", "ginkgo", "menhir-s", "dolmen", "maple-s", "boulder", "ginkgo-s", "menhir" },
+  { "rock", "charpine", "basalt-s", "vent", "deadtree", "obsidian", "crystal-s", "deadtree-s", "rock-s", "basalt", "deadtree-s", "crystal" },   -- 화: 잎 있는 나무는 숯 소나무 하나
+  { "mound", "boulder-s", "reed", "menhir-s", "dolmen", "boulder", "menhir", "mound", "boulder-s", "dolmen", "menhir-s" },   -- 토: 나무 없음
   { "menhir", "ore", "crystal-s", "sword", "menhir-s", "ore-s", "crystal", "sword", "menhir", "ore-s", "crystal-s" },   -- 금: 눈 덮인 소나무·서리 나무는 뺌
-  { "reed", "willow", "shellrock-s", "coral-s", "bluerock", "lotus", "willow-s", "shellrock", "reed-s", "coral", "bluerock-s", "pond" } }
+  { "reed", "lotus", "shellrock-s", "coral-s", "bluerock", "lotus", "reed", "shellrock", "reed-s", "coral", "bluerock-s", "pond" } }   -- 수: 나무 없음
 local FOREST_TREES = {
-  { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "oak" }, { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "deadtree" },
-  { "maple", "ginkgo", "maple-s", "ginkgo-s" }, { "@earth-ginkgo", "@earth-ginkgo-s", "@earth-ginkgo", "@earth-ginkgo-s" }, { "willow", "reed", "willow-s", "reed-s" } }   -- 목·화는 숲 나무(2026-12-29 Codex), 토·금·수는 사용자 결정으로 새 숲 나무를 빼고 원래 나무, 금은 금빛 나무가 올 때까지 토 섬 은행나무(@ = 다른 섬 그림)
+  { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "oak" },
+  { "deadtree", "deadtree-s", "deadtree", "deadtree-s", "deadtree", "deadtree-s", "deadtree", "forest-m" }, {}, {}, {} }   -- 목은 숲 나무, 화는 앙상하게 불탄 나무(잎 있는 건 8그루에 1그루), 토·금·수는 숲 없음(M.WOODED, 2026-12-29 사용자 결정)
 local MARKS = {   -- 지형물(2026-12-29 Codex 합본): 큰 것 둘 + 바닥 무늬 하나
   { "shrinetree", "pavilion", "flowers" }, { "lavapool", "burntshrine", "cracked" }, { "cairn", "mudwall", "gravel" },
   { "bell", "stele", "d2" }, { "bridge", "well", "puddle" } }
@@ -570,7 +570,7 @@ local function ground(g)
       if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) and not nearGate(i, x, y) then
         local up, flip = M.tier(i, x, y), hash(cx, cy, 23) < .5
         local flat = up == M.tier(i, x - 50, y) and up == M.tier(i, x + 50, y) and up == M.tier(i, x, y + 24) and up == M.tier(i, x, y - 24)
-        local wood = M.forest(i, x, y)
+        local wood = M.WOODED[i] and M.forest(i, x, y) or 0
         if flat and wood > M.FOREST and clear(i, x, y, 90) then          -- 숲: 짙은 덤불 바닥 + 큰 나무 둘
           color(LANDS[i][3], .45); lg.ellipse("fill", x, y - up * M.LIFT, 120, 70)
           local n = #trees
