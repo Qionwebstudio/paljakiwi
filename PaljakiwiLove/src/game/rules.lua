@@ -41,7 +41,9 @@ end
 -- 같은 동물을 여러 칸에 넣을 수 있다(자형이 생길 수 있게).
 R.TEAM = 6
 R.TEAM_OPEN = { 1, 5, 10, 15, 20, 25 }
-R.PAL_RADIUS = 130          -- 오각형 가로 반지름(내 발끝 둘레 땅 위)
+R.PAL_MIN_SIZE = 148        -- 이 크기보다 작아도 오각형은 이 크기 기준(가로 반지름 130)
+R.PAL_SPREAD = .88          -- 오각형 가로 반지름 = 내 동물 크기 × 이 값(왕 첫 레벨 148 → 130). 내 동물이 크면 함께 벌어진다
+R.PAL_DROP = .11            -- 오각형 가운데를 내 발끝보다 내 동물 크기 × 이 값만큼 앞(아래)으로: 앞 동물 머리가 내 발에 숨지 않게
 R.PAL_FLAT = .34            -- 세로 납작함: 내 동물 밑 표시 타원(가로 .5·세로 .17)과 같은 비율
 function R.teamOpen(g)
   local n = 0
@@ -100,6 +102,12 @@ function R.tier(level)       -- level: 동물 레벨
   return 1
 end
 function R.heroTier(g) return R.tier(g.alv[g.animal + 1]) end   -- 내 동물의 단계
+-- 내 동물 크기(화면 px 기준값): 단계마다 20씩, 단계 안에서도 레벨 따라 조금씩 큰다. 밑 표시 타원·소환 오각형도 이 크기를 따른다
+function R.heroSize(g)
+  local t = R.heroTier(g)
+  local from, to = R.EVOLVE[t], R.EVOLVE[t + 1] or 45
+  return 108 + (t - 1) * 20 + 20 * min(1, (g.alv[g.animal + 1] - from) / (to - from))
+end
 function R.expNeed(level) return round(14 * 1.2 ^ (level - 1)) end
 local function oldPillarCost(level) return round(25 * 1.6 ^ level) end   -- 옛 저장 돌려주기용
 
@@ -546,7 +554,9 @@ end
 -- 꼭짓점은 내 동물 밑 타원과 같은 각도로 눕힌 타원 위에 놓는다. 돌려주는 자리는 소환 동물 발끝(땅)
 function R.palSpot(g, slot)
   local a = (slot - 2) * 2 * pi / 5 + pi / 2
-  return g.x + cos(a) * R.PAL_RADIUS, g.y + sin(a) * R.PAL_RADIUS * R.PAL_FLAT
+  local size = max(R.heroSize(g), R.PAL_MIN_SIZE)       -- 작은 새끼 때도 소환 동물끼리 겹치지 않게 지금 간격이 가장 좁은 값
+  local r = size * R.PAL_SPREAD
+  return g.x + cos(a) * r, g.y + size * R.PAL_DROP + sin(a) * r * R.PAL_FLAT
 end
 R.PAL_COOL, R.PAL_RANGE = 1.8, 340
 local function pals(g, dt, home)

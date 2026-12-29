@@ -240,11 +240,7 @@ end
 function V.say(s) V.notice, V.noticeTime = s, 2 end
 local rnd = love.math.random
 
-function V.heroSize(g)
-  local t = R.heroTier(g)
-  local from, to = R.EVOLVE[t], R.EVOLVE[t + 1] or 45
-  return 108 + (t - 1) * 20 + 20 * min(1, (g.alv[g.animal + 1] - from) / (to - from))
-end
+function V.heroSize(g) return R.heroSize(g) end
 local enemyArt
 do
 local MON = { small = {}, large = {} }               -- 동물 몬스터 그림 경로: MON[크기][동물 + 1][종 + 1]
@@ -661,7 +657,7 @@ end
 
 -- ── 움직이는 것들: 발 위치(y) 순서로 그린다 ──
 local order = {}
-local function byFoot(a, b) return a.y < b.y end
+local function byFoot(a, b) return (a.sortY or a.y) < (b.sortY or b.y) end   -- sortY: 소환 동물은 내 동물보다 먼저(밑에) 그린다
 local pillarSpot = { y = -92 }
 local gates = { { gate = true }, { gate = true }, { gate = true } }
 local crossings = { { gate = true }, { gate = true } }
@@ -876,7 +872,11 @@ local function world(g)
     if e.dead <= 0 and abs(e.x - g.x) < 520 and e.y - g.y > -720 and e.y - g.y < 960 then order[#order + 1] = e end
   end
   order[#order + 1] = g
-  if g.down <= 0 then for i = 1, #g.pals do order[#order + 1] = g.pals[i] end end   -- 소환 동물도 땅 위(발끝 순서)
+  -- 소환 동물도 땅 위. 내 동물은 늘 소환 동물 위에 그려 가리지 않게 하고(앞 꼭짓점 동물은 내 발 앞이라 머리끝만 숨는다),
+  -- 소환 동물끼리는 발끝 순서를 지킨다(2026-12-30 사용자 요청)
+  if g.down <= 0 then
+    for i = 1, #g.pals do local p = g.pals[i]; p.sortY = g.y - 1 + (p.y - g.y) * .001; order[#order + 1] = p end
+  end
   if g.x * g.x + g.y * g.y < 2.2e6 then
     order[#order + 1] = pillarSpot
     for k = 1, 4 do order[#order + 1] = HOUSES[k] end
