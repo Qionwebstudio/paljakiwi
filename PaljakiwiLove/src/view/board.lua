@@ -76,7 +76,7 @@ local COST_BOX = { (BW - 532) / 2, BH + COST_GAP + (COST_H - 165) / 2, 532, 165 
 local function cell(v) return floor(v * K + .5) end
 local function cellRect(r) local x, y = cell(r[1]), cell(r[2]); return { x, y, cell(r[1] + r[3]) - x, cell(r[2] + r[4]) - y } end
 local BWC, BHC = cell(BW), cell(BH)
-local cTOP, cBOTTOM, cPILL, cRES, cTIER, cCOLUMN = {}, {}, {}, {}, {}, {}
+local cTOP, cBOTTOM, cPILL, cRES, cTIER, cMULT, cCOLUMN = {}, {}, {}, {}, {}, {}, {}
 for i = 1, 4 do
   cTOP[i], cBOTTOM[i], cPILL[i] = cellRect(TOP[i]), cellRect(BOTTOM[i]), cellRect(PILL[i])
   cRES[i], cTIER[i], cCOLUMN[i] = cellRect(RES[i]), cellRect(TIER[i]), cellRect(COLUMN[i])
@@ -353,7 +353,7 @@ function B.draw(g)
       if G.resonates(c) then
         resBadge(cRES[i])
         local n = min(counts[c % 12 + 1], 4)
-        if n >= 2 then tierBadge(cTIER[i], n, C.paper); up = cTIER[i][4] + 1 end
+        if n >= 2 then tierBadge(cMULT[i], n, C.paper); up = cMULT[i][4] + 1 end
       end
       if comboMid == i then badge(IMG.combo, cTIER[i], COMBOS[combo + 1], C.paper, up) end
     end
@@ -445,6 +445,9 @@ function B.init(t)
     local w, h = PK.width(PK.RESONANCE) + 14, 15                -- 공명 딱지: 높이는 그대로, 글자만 작게
     local r = cRES[i]
     r[1], r[2], r[3], r[4] = floor(r[1] + (r[3] - w) / 2 + .5), floor(r[2] + (r[4] - h) / 2 + .5), w, h
+    -- ×2·×4·×8 딱지는 공명 딱지와 같은 크기로, 조합 딱지 자리 가운데에(2026-12-29 사용자 결정)
+    local t = cTIER[i]
+    cMULT[i] = { floor(t[1] + (t[3] - w) / 2 + .5), t[2], w, h }
   end
   local shadow = { C.letterShadow[1], C.letterShadow[2], C.letterShadow[3], .7 }
   IMG.res = PK.capsule(cRES[1][3], cRES[1][4], PK.rgb(70, 40, 22), PK.rgb(232, 186, 92))
@@ -452,7 +455,7 @@ function B.init(t)
   IMG.resText = PK.icon(PK.RESONANCE, C.resonance, shadow)
   IMG.yang = PK.icon(PK.YANG, C.letter, shadow)
   IMG.tier = {}
-  for n = 2, 4 do IMG.tier[n] = PK.capsule(cTIER[1][3], 15, PK.shade(TIER_COLOR[n], .4), TIER_COLOR[n]) end
+  for n = 2, 4 do IMG.tier[n] = PK.capsule(cMULT[1][3], cMULT[1][4], PK.shade(TIER_COLOR[n], .4), TIER_COLOR[n]) end
   IMG.combo = PK.capsule(cTIER[1][3], 15, PK.shade(teal, .35), teal)
   IMG.wood = { column = PK.wood(cCOLUMN[1][3], cCOLUMN[1][4], 2), all = PK.wood(cALL[3], cALL[4], 2), row = PK.wood(cSTEMS[3], cSTEMS[4], 2) }
   local cream, ink = PK.rgb(255, 238, 196), PK.rgb(60, 32, 14)
