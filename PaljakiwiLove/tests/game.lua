@@ -17,7 +17,7 @@ return function(check)
   end
   check("목극토", R.beats(0, 2), true); check("토극수", R.beats(2, 4), true)
   check("수극화", R.beats(4, 1), true); check("화극금", R.beats(1, 3), true); check("금극목", R.beats(3, 0), true)
-  check("동물 2레벨 새끼", R.tier(2), 1); check("동물 3레벨 성체", R.tier(3), 2); check("동물 5레벨 왕", R.tier(5), 3); check("동물 8레벨 영수", R.tier(8), 4)
+  check("동물 14레벨 새끼", R.tier(14), 1); check("동물 15레벨 성체", R.tier(15), 2); check("동물 25레벨 왕", R.tier(25), 3); check("동물 35레벨 영수", R.tier(35), 4)
   check("부적 없음", R.charmGrade(0), 0); check("부적 셋", R.charmGrade(3), 2); check("부적 81", R.charmGrade(81), 5)
   check("삼합", R.handBonus({ G.index(4, 8), G.index(0, 0), G.index(0, 4), -1 }).combo, 3)
   check("충", R.handBonus({ G.index(0, 0), -1, -1, G.index(0, 6) }).bad, 1)
@@ -53,10 +53,10 @@ return function(check)
   -- 단계는 내 사냥 레벨이 아니라 동물 레벨이 정한다
   local lv = t.level
   t.level = 60; check("사냥 레벨이 높아도 새끼", R.heroTier(t), 1); t.level = lv
-  clear(t); R.upgrade(t, 6)
+  t.alv[7], t.shards[7] = 14, 100; clear(t); R.upgrade(t, 6)
   local evolved = false
   for _, ev in ipairs(t.events) do if ev.kind == "evolve" then evolved = true end end
-  check("동물 3레벨 → 성체 진화", evolved and R.heroTier(t), 2)
+  check("동물 15레벨 → 성체 진화", evolved and R.heroTier(t), 2)
   check("1번째 칸 바꾸면 내 동물", R.place(t, 1, pick) and t.animal, pick); check("같은 동물 두 칸", t.team[2], pick)
   -- 동료가 상대를 문다
   local e2 = t.enemies[1]

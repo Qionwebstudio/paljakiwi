@@ -233,7 +233,7 @@ local rnd = love.math.random
 
 function V.heroSize(g)
   local t = R.heroTier(g)
-  local from, to = R.EVOLVE[t], R.EVOLVE[t + 1] or 15
+  local from, to = R.EVOLVE[t], R.EVOLVE[t + 1] or 45
   return 108 + (t - 1) * 20 + 20 * min(1, (g.alv[g.animal + 1] - from) / (to - from))
 end
 local enemyArt
@@ -375,9 +375,9 @@ local BIG = {
 local FOREST_TREES = {
   { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "oak" },
   { "burnt1", "burnt2", "burnt3", "burnt4", "deadtree", "burnt1", "burnt3", "deadtree-s", "burnt2", "burnt4", "burnt1", "forest-m" }, {}, {}, {} }   -- 목은 숲 나무, 화는 앙상하게 불탄 나무(잎 있는 건 12그루에 1그루), 토·금·수는 숲 없음(M.WOODED, 2026-12-29 사용자 결정)
-local MARKS = {   -- 지형물(2026-12-29 Codex 합본): 큰 것 둘 + 바닥 무늬 하나
-  { "shrinetree", "pavilion", "flowers" }, { "lavapool", "burntshrine", "cracked" }, { "cairn", "mudwall", "gravel" },
-  { "goldbell", "stele", "goldsand" }, { "bridge", "well", "puddle" } }
+local MARKS = {   -- 지형물(2026-12-29 Codex 합본): 큰 것 둘 + 바닥 무늬 하나. 갈라진 땅·금모래는 바닥에서 보이게 다시 칠한 2번(Claude)
+  { "shrinetree", "pavilion", "flowers" }, { "lavapool", "burntshrine", "cracked2" }, { "cairn", "mudwall", "gravel" },
+  { "goldbell", "stele", "goldsand2" }, { "bridge", "well", "puddle" } }
 local PROPS, DETAILS, HOUSE_ART = {}, {}, {}
 for i = 1, 5 do
   PROPS[i], DETAILS[i], HOUSE_ART[i] = {}, {}, "field/house-" .. ISLES[i]
@@ -1547,8 +1547,8 @@ local function bigMap(g)
   outlined(M.REGIONS[i].name, 0, 130, W, "center", 48, GOLD)
   islandMap(g, i, M.center[i].x, M.center[i].y, 360, 600, 318 / M.extent[i], 20, 220, 680, 760)
   frame(20, 220, 680, 760)
-  dot(120, 1004, 3, RED); text("동물", 136, 992, 70, "left", 24); dot(250, 1004, 4, GHOST); text("요괴", 266, 992, 70, "left", 24)
-  spot(382, 1004, 6, GOLD); text("우두머리", 400, 992, 140, "left", 24); spot(546, 1004, 9, RED); text("신수", 566, 992, 70, "left", 24)
+  dot(90, 1004, 3, RED); text("동물", 106, 992, 90, "left", 24); dot(230, 1004, 4, GHOST); text("요괴", 246, 992, 90, "left", 24)
+  spot(370, 1004, 6, GOLD); text("우두머리", 386, 992, 130, "left", 24); spot(556, 1004, 9, RED); text("신수", 574, 992, 90, "left", 24)
   pushButton("world", nil, 60, 1030, 280, 84, LINE, "월드맵"); pushButton("map", nil, 380, 1030, 280, 84, GOLD, "닫기")
 end
 -- 월드맵: 오각형을 이룬 다섯 섬. 섬을 누르면 그 섬 지도
