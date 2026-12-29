@@ -81,6 +81,13 @@ for i = 1, 4 do
   cRES[i], cTIER[i], cCOLUMN[i] = cellRect(RES[i]), cellRect(TIER[i]), cellRect(COLUMN[i])
 end
 local cALL, cSTEMS, cBRANCHES, cCOST, cCONFIRM = cellRect(B.ALL), cellRect(B.STEMS), cellRect(B.BRANCHES), cellRect(COST_BOX), cellRect(L.confirm.rect)
+do -- 리롤 비용 칸과 확정 단추는 같은 크기(108×34칸)로 판 가운데 줄에서 좌우 대칭(사이 16칸)
+  local w, h, gap = 108, 34, 16
+  local y = cCOST[2] + floor((cCOST[4] - h) / 2)
+  local mid = floor(BWC / 2)
+  cCOST[1], cCOST[2], cCOST[3], cCOST[4] = mid - gap / 2 - w, y, w, h
+  cCONFIRM[1], cCONFIRM[2], cCONFIRM[3], cCONFIRM[4] = mid + gap / 2, y, w, h
+end
 -- ── 글꼴: small = Galmuri11 12칸(한자는 2배 24칸), big = Neo둥근모 16칸. 늘 정수 칸에 놓는다 ──
 local small, big
 local function text(s, cx, cy, f, scale, kx, c, a)   -- (cx, cy) 가운데에. 그림자 1칸 먼저
@@ -119,8 +126,8 @@ local function face(i, row, v, x, y, w, h, a)
     text(G.stems[v + 1], cx + (-2) * k, y + 17, small, 2, k, ink, a)
     text(G.stemNames[v + 1], cx + (-2) * k, y + 36, small, 1, k, ink, a)
   else
-    text(G.branches[v + 1], cx + (-14) * k, y + 18, small, 2, k, ink, a)
-    text(G.branchNames[v + 1], cx + (-14) * k, y + 36, small, 1, k, ink, a)
+    text(G.branches[v + 1], cx + (-14) * k, y + 20, small, 2, k, ink, a)
+    text(G.branchNames[v + 1], cx + (-14) * k, y + 38, small, 1, k, ink, a)
     local im = img(ANIMAL[v + 1])
     blit(im, cx + (14) * k - im:getWidth() / 2, y + h - im:getHeight() - 7, k, a)   -- 동물은 그림 그대로(1배)
   end
@@ -225,9 +232,9 @@ local function tile(i, row, c, r, a)
   end
 end
 
-local function glow(r, gold, a)                   -- 칸 둘레 빛 테(칸보다 사방 1칸 크게)
+local function glow(r, gold, a)                   -- 칸 둘레 빛 테(칸보다 사방 2칸 크게)
   local im = (gold and IMG.glow or IMG.divine)[r[4] > cTOP[1][4] and 2 or 1]
-  blit(im, r[1] - 1, r[2] - 1, 1, a)
+  blit(im, r[1] - 2, r[2] - 2, 1, a)
 end
 -- 누르는 자리(칸 단위 r → 화면, grow = 화면 px로 넓히기, shrink = 칸 단위로 줄이기)
 local function hit(id, arg, r, grow, shrink)
@@ -282,6 +289,7 @@ local function tierBadge(r, n, c)
   text(t[1], x + w1 / 2, r[2] + r[4] / 2, f, 1, 1, c)
   text(t[2], x + w1 + gap + w2 / 2, r[2] + r[4] / 2, f, 1, 1, c)
 end
+local HOVER = { false, false, false, false, false, false, false, false }
 local function inGroup(c, t) local b = c % 12; return c >= 0 and (b == t[1] or b == t[2] or b == t[3]) end
 
 function B.draw(g)
@@ -299,6 +307,14 @@ function B.draw(g)
       local h0 = hit("rerollCell", i * 10, cTOP[i], 0, 1)
       local h1 = hit("rerollCell", i * 10 + 1, cBOTTOM[i], 0, 1)
       tile(i, 0, c, cTOP[i]); tile(i, 1, c, cBOTTOM[i])
+      HOVER[i * 2 - 1], HOVER[i * 2] = h0, h1
+    end
+  end
+  -- 빛 테는 칸을 모두 깐 뒤에 그린다(다음 기둥 칸이 오른쪽 테를 덮지 않게)
+  for i = 1, 4 do
+    local c = g.hand[i]
+    if c >= 0 then
+      local h0, h1 = HOVER[i * 2 - 1], HOVER[i * 2]
       if not pillarBusy(i) then
         if G.resonates(c) then glow(cTOP[i], true); glow(cBOTTOM[i], true)
         else
@@ -357,7 +373,7 @@ function B.draw(g)
   local r = cCOST
   blit(IMG.cost, r[1], r[2])
   text("리롤 비용", r[1] + r[3] / 2, r[2] + 8, small, 1, 1, C.muted)
-  local vy = r[2] + r[4] - 14
+  local vy = r[2] + r[4] - 12
   local free = R.rollCost(g) == 0                 -- 무료가 남으면 "무료 n", 다 쓰면 다이아 + 1
   if free then text(ui.memo("free", g.freeRolls, B.freeText), r[1] + r[3] / 2, vy, big, 1, 1, C.free)
   else text(ui.memo("cost", R.ROLL_COST, tostring), r[1] + r[3] / 2 + 8, vy, big, 1, 1, g.luck >= R.ROLL_COST and C.paid or C.warn) end
@@ -400,8 +416,8 @@ function B.init(t)
     for k = 1, 2 do IMG.tile[e][k] = { PK.tile(tw, th, FACE_COLOR[e][k]), PK.tile(tw, bh, FACE_COLOR[e][k]) } end
   end
   local gold, teal = PK.rgb(255, 214, 110), C.divine
-  IMG.glow = { PK.glow(tw + 2, th + 2, gold), PK.glow(tw + 2, bh + 2, gold) }
-  IMG.divine = { PK.glow(tw + 2, th + 2, teal), PK.glow(tw + 2, bh + 2, teal) }
+  IMG.glow = { PK.glow(tw + 4, th + 4, gold), PK.glow(tw + 4, bh + 4, gold) }
+  IMG.divine = { PK.glow(tw + 4, th + 4, teal), PK.glow(tw + 4, bh + 4, teal) }
   local pw, ph = cPILL[1][3], cPILL[1][4]
   IMG.pill = { PK.capsule(pw, ph, PK.rgb(150, 96, 46), PK.rgb(222, 170, 96)), PK.capsule(pw, ph, PK.rgb(30, 56, 104), PK.rgb(98, 140, 200)) }
   IMG.taegeuk = PK.taegeuk(ph - 3, PK.rgb(250, 240, 214), PK.rgb(30, 44, 86), PK.rgb(28, 20, 16))

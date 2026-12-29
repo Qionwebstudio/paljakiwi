@@ -56,12 +56,12 @@ function PK.tile(w, h, face)
   return image(d)
 end
 -- 빛 테: 칸 둘레 2칸 금빛(바깥 1칸은 옅게)
-function PK.glow(w, h, c)
+function PK.glow(w, h, c)                         -- 칸보다 사방 2칸 큰 빛 테: 바깥 1칸 반투명 + 진한 3칸
   local d = love.image.newImageData(w, h)
-  rounded(d, w, h, 7, { { 0, { c[1], c[2], c[3], .45 } }, { 1, c }, { 3, { 0, 0, 0, 0 } } })
+  rounded(d, w, h, 8, { { 0, { c[1], c[2], c[3], .6 } }, { 1, c }, { 4, { 0, 0, 0, 0 } } })
   -- 안쪽을 비운다(겹 칠하기라 투명을 덮어 쓴다)
-  for y = 3, h - 4 do for x = 3, w - 4 do
-    if inside(x - 3, y - 3, w - 6, h - 6, 4) then d:setPixel(x, y, 0, 0, 0, 0) end
+  for y = 4, h - 5 do for x = 4, w - 5 do
+    if inside(x - 4, y - 4, w - 8, h - 8, 4) then d:setPixel(x, y, 0, 0, 0, 0) end
   end end
   return image(d)
 end
