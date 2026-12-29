@@ -340,4 +340,23 @@ function M.push(i, x, y)
   return f.x + dx * k, f.y + dy * k * M.SQUASH
 end
 
+
+-- ── 숲 덩어리(2026-12-29): 큰 나무는 고르게 흩지 않고 숲으로 뭉치고, 사이에 빈터가 생긴다 ──
+-- 값 잡음(격자 FOREST_CELL마다 난수, 그 사이는 부드럽게 이음). 0..1, 클수록 빽빽한 숲. 마을·쉼터 둘레는 옅게(길 위는 화면에서 비운다)
+M.FOREST_CELL, M.FOREST = 1100, .64         -- 잡음 격자 크기, 이 값을 넘으면 숲
+local function noise(i, gx, gy)
+  local n = math.sin(gx * 127.1 + gy * 311.7 + i * 74.7) * 43758.5453
+  return n - math.floor(n)
+end
+function M.forest(i, x, y)
+  local fx, fy = x / M.FOREST_CELL, y / M.FOREST_CELL
+  local gx, gy = math.floor(fx), math.floor(fy)
+  local tx, ty = fx - gx, fy - gy
+  tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+  local a, b = noise(i, gx, gy), noise(i, gx + 1, gy)
+  local c, d = noise(i, gx, gy + 1), noise(i, gx + 1, gy + 1)
+  local v = (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty
+  if M.safeAt(i, x, y, 380) then v = v * .4 end
+  return v
+end
 return M

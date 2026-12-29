@@ -372,11 +372,16 @@ local BIG = {
   { "mound", "maple", "boulder-s", "reed", "ginkgo", "menhir-s", "dolmen", "maple-s", "boulder", "ginkgo-s", "menhir" },
   { "menhir", "snowpine", "crystal-s", "ore", "baretree", "menhir-s", "sword", "snowpine-s", "crystal", "ore-s", "baretree-s" },
   { "reed", "willow", "shellrock-s", "coral-s", "bluerock", "lotus", "willow-s", "shellrock", "reed-s", "coral", "bluerock-s", "pond" } }
+local FOREST_TREES = {
+  { "pine", "oak", "cherry", "bamboo", "pine-s", "oak-s", "cherry-s" }, { "charpine", "deadtree", "charpine-s", "deadtree-s" },
+  { "maple", "ginkgo", "maple-s", "ginkgo-s" }, { "snowpine", "baretree", "snowpine-s", "baretree-s" }, { "willow", "reed", "willow-s", "reed-s" } }
 local PROPS, DETAILS, HOUSE_ART = {}, {}, {}
 for i = 1, 5 do
   PROPS[i], DETAILS[i], HOUSE_ART[i] = {}, {}, "field/house-" .. ISLES[i]
   for k = 1, #BIG[i] do PROPS[i][k] = "field/" .. ISLES[i] .. "-" .. BIG[i][k] end
   for k = 1, 6 do DETAILS[i][k] = "field/" .. ISLES[i] .. "-d" .. (i == 5 and k == 3 and 2 or k) end    -- 물결(water-d3)은 점처럼 보여 연잎으로 대신
+  PROPS[i].trees = {}                                                       -- 숲에 쓰는 나무만
+  for k = 1, #FOREST_TREES[i] do PROPS[i].trees[k] = "field/" .. ISLES[i] .. "-" .. FOREST_TREES[i][k] end
 end
 local props, propCount = {}, 0                   -- 이번 화면의 큰 장식(표 재사용)
 local function shadow(a, x, y) lg.setColor(0, 0, 0, .2); lg.ellipse("fill", x, y - 2, a.w * .95, max(6, a.w * .24)) end
@@ -496,6 +501,14 @@ local function hash(a, b, c) local v = sin(a * 127.1 + b * 311.7 + c * 74.7) * 4
 local function nearGate(i, x, y)                 -- 건너가기 포탈 터와 그 앞은 비워 둔다
   for n = 1, 2 do local s = M.gates[i][n]; if (x - s.x) ^ 2 + (y - s.y) ^ 2 < 240 ^ 2 then return true end end
 end
+-- 장식 하나를 이번 화면 목록에 넣는다(표 재사용) · 길·못에서 r만큼 비었는지
+function PROPS.add(a, x, y, flip, up)
+  propCount = propCount + 1
+  local o = props[propCount] or {}
+  props[propCount] = o
+  o.prop, o.x, o.y, o.flip, o.z = a, x, y, flip, up * M.LIFT
+end
+function PROPS.clear(i, x, y, r) return not M.onRoad(i, x - r, y) and not M.onRoad(i, x + r, y) and not M.onRoad(i, x, y - r * .5) and not M.onRoad(i, x, y + r * .5) and not M.lakeAt(i, x, y, r) end
 local function ground(g)
   local i = g.island
   color(LANDS[i][4]); lg.rectangle("fill", g.x - 440, g.y - 720, 880, 1520)
@@ -545,26 +558,30 @@ local function ground(g)
   end
   for k = 1, #M.lakes[i] do local f = M.lakes[i][k]; if not f.crater and seen(g, f) then lake(i, f, f.mesh, 1, 0) end end
   for k = 1, #M.hills[i] do local f = M.hills[i][k]; if seen(g, f, 100) then hill(i, f) end end
-  -- 장식: 같은 그림은 세 칸쯤 떨어진다
-  local list = PROPS[i]
+  -- 장식(2026-12-29): 숲 잡음(M.forest)이 큰 곳은 나무가 겹겹이 뭉친 숲, 가장자리는 작은 나무, 빈터는 장식이 드물다
+  local list, trees, add, clear = PROPS[i], PROPS[i].trees, PROPS.add, PROPS.clear
   for cy = y0, y1 do
     for cx = x0, x1 do
       local h = hash(cx, cy, i + 20)
-      if h < .62 then
-        local x, y = (cx + .15 + .7 * hash(cx, cy, 21)) * size, (cy + .15 + .7 * hash(cx, cy, 22)) * size
-        if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) and not nearGate(i, x, y) then
-          local up, flip = M.tier(i, x, y), hash(cx, cy, 23) < .5
-          local flat = up == M.tier(i, x - 50, y) and up == M.tier(i, x + 50, y) and up == M.tier(i, x, y + 24) and up == M.tier(i, x, y - 24)
-          if flat and h < .24 then
-            if not M.onRoad(i, x - 60, y) and not M.onRoad(i, x + 60, y) and not M.onRoad(i, x, y - 30) and not M.lakeAt(i, x, y, 60) then
-              propCount = propCount + 1
-              local o = props[propCount] or {}
-              props[propCount] = o
-              o.prop, o.x, o.y, o.flip, o.z = Art.get(list[(cx + cy * (#list == 11 and 4 or 3)) % #list + 1]), x, y, flip, up * M.LIFT
-            end
-          elseif flat and h >= .24 and not M.onRoad(i, x - 30, y) and not M.onRoad(i, x + 30, y) and not M.lakeAt(i, x, y, 30) then
-            lg.setColor(1, 1, 1); still(Art.get(DETAILS[i][(cx * 2 + cy * 3) % 6 + 1]), x, y - up * M.LIFT, flip)
+      local x, y = (cx + .15 + .7 * hash(cx, cy, 21)) * size, (cy + .15 + .7 * hash(cx, cy, 22)) * size
+      if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) and not nearGate(i, x, y) then
+        local up, flip = M.tier(i, x, y), hash(cx, cy, 23) < .5
+        local flat = up == M.tier(i, x - 50, y) and up == M.tier(i, x + 50, y) and up == M.tier(i, x, y + 24) and up == M.tier(i, x, y - 24)
+        local wood = M.forest(i, x, y)
+        if flat and wood > M.FOREST and clear(i, x, y, 90) then          -- 숲: 짙은 덤불 바닥 + 큰 나무 둘
+          color(LANDS[i][3], .45); lg.ellipse("fill", x, y - up * M.LIFT, 120, 70)
+          local n = #trees
+          add(Art.get(trees[(cx * 3 + cy * 5) % n + 1]), x, y, flip, up)
+          if h < .8 then
+            local x2, y2 = x + (hash(cx, cy, 24) - .5) * 120, y + size * .5
+            if clear(i, x2, y2, 80) then add(Art.get(trees[(cx * 7 + cy * 2 + 1) % n + 1]), x2, y2, not flip, up) end
           end
+        elseif flat and wood > M.FOREST - .1 and h < .45 and clear(i, x, y, 60) then   -- 숲 가장자리: 작은 나무
+          add(Art.get(trees[(cx + cy * 3) % #trees + 1]), x, y, flip, up)
+        elseif flat and h < .1 and clear(i, x, y, 60) then                           -- 빈터: 바위·나무 드문드문
+          add(Art.get(list[(cx + cy * (#list == 11 and 4 or 3)) % #list + 1]), x, y, flip, up)
+        elseif flat and h >= .24 and h < .62 and not M.onRoad(i, x - 30, y) and not M.onRoad(i, x + 30, y) and not M.lakeAt(i, x, y, 30) then
+          lg.setColor(1, 1, 1); still(Art.get(DETAILS[i][(cx * 2 + cy * 3) % 6 + 1]), x, y - up * M.LIFT, flip)
         end
       end
     end

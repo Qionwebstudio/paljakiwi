@@ -264,7 +264,7 @@ local function harden(g)
 end
 function R.populate(g)
   g.enemies, g.bosses, g.near, g.scan, g.timed, g.waiting, g.packs = {}, {}, {}, 0, {}, {}, {}
-  local function open(dir, x, y) return M.inside(dir, x, y, 260) and not M.safeAt(dir, x, y, 420) and not M.lakeAt(dir, x, y, 270) end
+  local function open(dir, x, y) return M.inside(dir, x, y, 260) and not M.safeAt(dir, x, y, 420) and not M.lakeAt(dir, x, y, 270) and M.forest(dir, x, y) < M.FOREST end   -- 숲 속에는 두지 않는다(가려짐)
   -- 무리 하나: 서너 마리. 길 바로 옆에는 두지 않아 길 위는 비교적 안전하다
   -- 무리(p)는 다시 나오기 시계 하나와 땅 표시 자리(가운데)를 가진다
   local function pack(dir, ring, x, y)
