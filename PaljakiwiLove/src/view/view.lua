@@ -20,9 +20,9 @@ local ELEMENT = { { .36, .72, .43 }, { .91, .39, .3 }, { .82, .62, .33 }, { .76,
 local LANDS = {
   { { .32, .5, .35 }, { .37, .56, .39 }, { .16, .35, .25 }, { .15, .36, .42 }, { .46, .38, .25 }, { .69, .58, .38 } },
   { { .55, .31, .24 }, { .62, .37, .27 }, { .35, .16, .16 }, { .3, .12, .16 }, { .3, .17, .16 }, { .76, .52, .36 } },
-  { { .72, .57, .32 }, { .78, .64, .38 }, { .56, .4, .24 }, { .22, .37, .43 }, { .5, .36, .22 }, { .88, .77, .53 } },
-  { { .62, .65, .67 }, { .69, .72, .74 }, { .8, .84, .9 }, { .23, .29, .4 }, { .43, .45, .51 }, { .84, .82, .76 } },
-  { { .27, .43, .46 }, { .32, .49, .52 }, { .36, .58, .82 }, { .07, .14, .3 }, { .19, .29, .33 }, { .62, .67, .64 } },
+  { { .6, .58, .54 }, { .68, .66, .61 }, { .44, .42, .39 }, { .22, .37, .43 }, { .42, .39, .35 }, { .82, .79, .72 } },   -- 토: 회색빛 돌 언덕(2026-12-29 사용자 결정)
+  { { .88, .82, .6 }, { .94, .89, .68 }, { .74, .62, .3 }, { .2, .27, .42 }, { .66, .52, .24 }, { .98, .95, .84 } },   -- 금: 밝은 금빛 벌(2026-12-29 사용자 결정, 눈밭에서 바꿈)
+  { { .42, .68, .74 }, { .5, .76, .8 }, { .26, .5, .6 }, { .12, .3, .52 }, { .28, .46, .54 }, { .82, .9, .88 } },   -- 수: 밝은 물빛(2026-12-29 사용자 결정)
 }
 local DIVINE = { "azure-dragon", "vermilion-bird", "earth-dragon", "white-tiger", "black-tortoise" }
 local PILLARS = { "연주", "월주", "일주", "시주" }
@@ -370,14 +370,14 @@ local BIG = {
   { "pine", "cherry-s", "oak", "mossrock", "pine-s", "bamboo", "cherry", "stump", "oak-s", "mossrock-s" },
   { "rock", "charpine", "basalt-s", "vent", "deadtree", "obsidian", "crystal-s", "charpine-s", "rock-s", "basalt", "deadtree-s", "crystal" },
   { "mound", "maple", "boulder-s", "reed", "ginkgo", "menhir-s", "dolmen", "maple-s", "boulder", "ginkgo-s", "menhir" },
-  { "menhir", "snowpine", "crystal-s", "ore", "baretree", "menhir-s", "sword", "snowpine-s", "crystal", "ore-s", "baretree-s" },
+  { "menhir", "ore", "crystal-s", "sword", "menhir-s", "ore-s", "crystal", "sword", "menhir", "ore-s", "crystal-s" },   -- 금: 눈 덮인 소나무·서리 나무는 뺌
   { "reed", "willow", "shellrock-s", "coral-s", "bluerock", "lotus", "willow-s", "shellrock", "reed-s", "coral", "bluerock-s", "pond" } }
 local FOREST_TREES = {
   { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "oak" }, { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "deadtree" },
-  { "maple", "ginkgo", "maple-s", "ginkgo-s" }, { "snowpine", "baretree", "snowpine-s", "baretree-s" }, { "willow", "reed", "willow-s", "reed-s" } }   -- 목·화는 숲 나무(2026-12-29 Codex), 토·금·수는 사용자 결정으로 새 숲 나무를 빼고 원래 나무
+  { "maple", "ginkgo", "maple-s", "ginkgo-s" }, { "@earth-ginkgo", "@earth-ginkgo-s", "@earth-ginkgo", "@earth-ginkgo-s" }, { "willow", "reed", "willow-s", "reed-s" } }   -- 목·화는 숲 나무(2026-12-29 Codex), 토·금·수는 사용자 결정으로 새 숲 나무를 빼고 원래 나무, 금은 금빛 나무가 올 때까지 토 섬 은행나무(@ = 다른 섬 그림)
 local MARKS = {   -- 지형물(2026-12-29 Codex 합본): 큰 것 둘 + 바닥 무늬 하나
   { "shrinetree", "pavilion", "flowers" }, { "lavapool", "burntshrine", "cracked" }, { "cairn", "mudwall", "gravel" },
-  { "bell", "stele", "ice" }, { "bridge", "well", "puddle" } }
+  { "bell", "stele", "d2" }, { "bridge", "well", "puddle" } }
 local PROPS, DETAILS, HOUSE_ART = {}, {}, {}
 for i = 1, 5 do
   PROPS[i], DETAILS[i], HOUSE_ART[i] = {}, {}, "field/house-" .. ISLES[i]
@@ -385,7 +385,7 @@ for i = 1, 5 do
   for k = 1, 6 do DETAILS[i][k] = "field/" .. ISLES[i] .. "-d" .. (i == 5 and k == 3 and 2 or k) end    -- 물결(water-d3)은 점처럼 보여 연잎으로 대신
   PROPS[i].marks, DETAILS[i].flat = { "field/" .. ISLES[i] .. "-" .. MARKS[i][1], "field/" .. ISLES[i] .. "-" .. MARKS[i][2] }, "field/" .. ISLES[i] .. "-" .. MARKS[i][3]
   PROPS[i].trees = {}                                                       -- 숲에 쓰는 나무만
-  for k = 1, #FOREST_TREES[i] do PROPS[i].trees[k] = "field/" .. ISLES[i] .. "-" .. FOREST_TREES[i][k] end
+  for k = 1, #FOREST_TREES[i] do local n = FOREST_TREES[i][k]; PROPS[i].trees[k] = n:sub(1, 1) == "@" and "field/" .. n:sub(2) or "field/" .. ISLES[i] .. "-" .. n end
 end
 local props, propCount = {}, 0                   -- 이번 화면의 큰 장식(표 재사용)
 local function shadow(a, x, y) lg.setColor(0, 0, 0, .2); lg.ellipse("fill", x, y - 2, a.w * .95, max(6, a.w * .24)) end
@@ -402,9 +402,9 @@ end
 local RELIEF = {
   { a = { .4, .6, .36 }, b = { .24, .41, .31 }, hill = { { .47, .37, .25 }, { .38, .29, .21 }, { .55, .74, .42 }, { .39, .58, .37 } }, lake = { { .52, .46, .3 }, { .13, .36, .47 }, { .2, .5, .6 }, { .7, .9, .92 } } },
   { a = { .33, .23, .23 }, b = { .45, .22, .17 }, hill = { { .34, .2, .2 }, { .24, .14, .16 }, { .5, .3, .26 }, { .4, .24, .22 } }, lake = { { .2, .11, .12 }, { .78, .2, .08 }, { .95, .42, .12 }, { 1, .82, .32 } } },
-  { a = { .6, .44, .25 }, b = { .8, .68, .45 }, hill = { { .62, .43, .24 }, { .5, .34, .2 }, { .9, .78, .5 }, { .78, .63, .37 } }, lake = { { .55, .4, .24 }, { .25, .45, .45 }, { .35, .58, .55 }, { .85, .93, .8 } } },
-  { a = { .88, .91, .95 }, b = { .47, .5, .56 }, hill = { { .47, .5, .58 }, { .36, .39, .47 }, { .93, .95, .98 }, { .74, .77, .82 } }, lake = { { .8, .86, .92 }, { .42, .62, .78 }, { .62, .8, .9 }, { 1, 1, 1 } } },
-  { a = { .22, .36, .33 }, b = { .72, .68, .52 }, hill = { { .3, .36, .42 }, { .22, .27, .34 }, { .46, .66, .62 }, { .34, .53, .52 } }, lake = { { .62, .62, .5 }, { .1, .26, .5 }, { .16, .4, .68 }, { .72, .9, 1 } } },
+  { a = { .52, .5, .46 }, b = { .76, .73, .67 }, hill = { { .5, .47, .43 }, { .4, .38, .35 }, { .78, .76, .7 }, { .65, .62, .57 } }, lake = { { .48, .46, .42 }, { .25, .45, .45 }, { .35, .58, .55 }, { .85, .93, .8 } } },
+  { a = { 1, .93, .62 }, b = { .66, .52, .26 }, hill = { { .7, .56, .26 }, { .56, .43, .2 }, { .98, .91, .64 }, { .88, .76, .44 } }, lake = { { .72, .6, .32 }, { .26, .48, .66 }, { .46, .7, .82 }, { 1, .9, .5 } } },
+  { a = { .32, .56, .6 }, b = { .84, .9, .84 }, hill = { { .34, .5, .58 }, { .26, .4, .48 }, { .6, .82, .84 }, { .46, .7, .74 } }, lake = { { .7, .8, .76 }, { .16, .42, .72 }, { .3, .62, .88 }, { .85, .96, 1 } } },
 }
 local function buildRelief()
   local function mesh(f)
@@ -446,16 +446,16 @@ local function patch(i, f)
       end
     elseif i == 3 then
       if first then                               -- 밭이랑과 새싹
-        lg.setColor(.5, .35, .2); lg.rectangle("fill", x - 44, y, 88, 6); lg.setColor(.68, .52, .3); lg.rectangle("fill", x - 44, y - 4, 88, 4)
+        lg.setColor(.44, .42, .38); lg.rectangle("fill", x - 44, y, 88, 6); lg.setColor(.62, .6, .55); lg.rectangle("fill", x - 44, y - 4, 88, 4)
         lg.setColor(.5, .62, .28); for j = -1, 1 do lg.rectangle("fill", x + j * 28 - 2, y - 12, 4, 8); lg.rectangle("fill", x + j * 28 - 6, y - 14, 12, 4) end
-      else lg.setLineWidth(4); lg.setColor(.64, .5, .31); lg.line(x - 30, y + n, x - 6, y - 6, x + 8, y + 8, x + 32, y - n); lg.line(x - 6, y - 6, x - 2, y - 24) end
+      else lg.setLineWidth(4); lg.setColor(.5, .48, .44); lg.line(x - 30, y + n, x - 6, y - 6, x + 8, y + 8, x + 32, y - n); lg.line(x - 6, y - 6, x - 2, y - 24) end
     elseif i == 4 then
-      if first then                               -- 눈밭의 둔덕과 반짝임
-        lg.setColor(.76, .81, .89); lg.ellipse("fill", x, y + 4, 26 + n * 2, 8); lg.setColor(.97, .98, 1); lg.ellipse("fill", x, y, 26 + n * 2, 8)
-        local s = sin(V.time * 2.5 + k * 1.7); if s > .75 then lg.setColor(1, 1, 1); lg.rectangle("fill", x + 28, y - 18, 4, 12); lg.rectangle("fill", x + 24, y - 14, 12, 4) end
-      else lg.setColor(.4, .43, .49); lg.polygon("fill", x - 24, y + 8, x - 12, y - 8, x + 20, y - 6, x + 28, y + 8) end
-    elseif first then lg.setColor(.17, .29, .29); lg.ellipse("fill", x, y, 20 + n * 3, 8 + n % 3); lg.setColor(.42, .6, .58, .6); lg.rectangle("fill", x - 8, y - 2, 14, 2)
-    else lg.setColor(.62, .57, .42); lg.setLineWidth(4); lg.line(x - 30, y, x - 10, y - 6, x + 10, y, x + 30, y - 6) end
+      if first then                               -- 금모래 둔덕과 반짝임
+        lg.setColor(.8, .66, .32); lg.ellipse("fill", x, y + 4, 26 + n * 2, 8); lg.setColor(.98, .9, .58); lg.ellipse("fill", x, y, 26 + n * 2, 8)
+        local s = sin(V.time * 2.5 + k * 1.7); if s > .75 then lg.setColor(1, .98, .85); lg.rectangle("fill", x + 28, y - 18, 4, 12); lg.rectangle("fill", x + 24, y - 14, 12, 4) end
+      else lg.setColor(.7, .5, .18); lg.polygon("fill", x - 24, y + 8, x - 12, y - 8, x + 20, y - 6, x + 28, y + 8); lg.setColor(.96, .8, .34); lg.polygon("fill", x - 14, y + 2, x - 8, y - 4, x + 12, y - 2, x + 16, y + 4) end   -- 금덩이
+    elseif first then lg.setColor(.3, .54, .6); lg.ellipse("fill", x, y, 20 + n * 3, 8 + n % 3); lg.setColor(.72, .9, .92, .6); lg.rectangle("fill", x - 8, y - 2, 14, 2)
+    else lg.setColor(.86, .88, .76); lg.setLineWidth(4); lg.line(x - 30, y, x - 10, y - 6, x + 10, y, x + 30, y - 6) end
   end
 end
 -- 못: 둑 → 깊은 곳 → 겉 물결. 용암은 꿈틀거리며 빛난다. up: 분화구가 놓인 높이
@@ -472,7 +472,6 @@ local function lake(i, f, mesh, k, up)
     local r = f.r * k * .7 * sqrt(j / n)
     local px, py = x + cos(a) * r, y + 10 + sin(a) * r * M.SQUASH + sin(V.time * 1.3 + j) * 4
     if i == 2 then color(c[4], .5 + .4 * sin(V.time * 2 + j * 2)); lg.ellipse("fill", px, py, 14 + j % 3 * 8, 6 + j % 3 * 3)
-    elseif i == 4 then color(c[4], .8); lg.setLineWidth(3); lg.line(px - 26, py - 6, px - 4, py + 4, px + 20, py - 4); lg.line(px - 4, py + 4, px + 2, py + 16)
     else color(c[4], .35 + .3 * sin(V.time * 1.8 + j * 2)); lg.rectangle("fill", px - 16, py, 32, 4); lg.rectangle("fill", px + 4, py + 8, 18, 3) end
   end
 end
@@ -796,7 +795,7 @@ local function trail(g)
     end
   end
 end
--- ── 섬마다 다른 날씨: 꽃잎 · 불티 · 흙바람 · 눈 · 비 ──
+-- ── 섬마다 다른 날씨: 꽃잎 · 불티 · 흙바람 · 금빛 반짝이 · 비 ──
 local function weather(g)
   local i, t = g.island, V.time
   local left, top = -camX, -camY
@@ -804,14 +803,14 @@ local function weather(g)
     local a, b = hash(k, 1, 3), hash(k, 2, 5)
     local vx, vy = 0, 0
     if i == 1 then vx, vy = -34 - 30 * a, 42 + 30 * b elseif i == 2 then vx, vy = 14 * (a - .5), -70 - 60 * b
-    elseif i == 3 then vx, vy = 190 + 140 * a, 8 elseif i == 4 then vx, vy = -26 + 40 * a, 60 + 40 * b else vx, vy = -120, 720 end
+    elseif i == 3 then vx, vy = 190 + 140 * a, 8 elseif i == 4 then vx, vy = -12 + 24 * a, 16 + 20 * b else vx, vy = -120, 720 end
     -- 땅에 붙어 흐르게 자리를 세계 좌표로 잡고 화면 크기로 되감는다
     local x = left + (a * 720 + vx * t + (i == 1 and sin(t * 1.4 + k) * 26 or 0) - left) % 760 - 20
     local y = top + (b * 1280 + vy * t - top) % 1320 - 20
     if i == 1 then color(k % 3 == 0 and FLOWERS[2] or ELEMENT[1], .85); lg.rectangle("fill", x, y, 8, 4 + floor(t * 3 + k) % 2 * 4)
     elseif i == 2 then color(k % 2 == 0 and GOLD or ELEMENT[2], .5 + .4 * sin(t * 5 + k)); lg.rectangle("fill", x, y, 4 + k % 2 * 2, 4 + k % 2 * 2)
-    elseif i == 3 then lg.setColor(.95, .86, .62, .35); lg.rectangle("fill", x, y, 40 + 40 * b, 2)
-    elseif i == 4 then lg.setColor(1, 1, 1, .85); lg.rectangle("fill", x, y, 4 + k % 3 * 2, 4 + k % 3 * 2)
+    elseif i == 3 then lg.setColor(.86, .85, .8, .35); lg.rectangle("fill", x, y, 40 + 40 * b, 2)
+    elseif i == 4 then lg.setColor(1, .86, .4, .45 + .45 * sin(t * 4 + k * 1.3)); lg.rectangle("fill", x, y, 4 + k % 3 * 2, 4 + k % 3 * 2)
     else lg.setColor(.75, .88, 1, .35); lg.rectangle("fill", x, y, 2, 22) end
   end
 end
