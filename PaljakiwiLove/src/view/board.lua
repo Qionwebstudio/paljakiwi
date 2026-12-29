@@ -15,6 +15,7 @@ local B = {}
 local ui                                          -- view.lua의 그리기 도움 함수(B.init로 받는다)
 local T, C, P = L.tune, L.color, L.pixel
 local PIX = "ui/myeongsik-pixel/"
+local PK = require("src.view.pixelkit")
 local ELEMENT_NAME = { "wood", "fire", "earth", "metal", "water" }
 local ANIMAL_NAME = { "rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig" }
 local COMBOS = { "삼합 목", "삼합 화", "삼합 금", "삼합 수", "방합 봄", "방합 여름", "방합 가을", "방합 겨울" }
@@ -33,14 +34,13 @@ local function sx(x) return OX + x * S end
 local function sy(y) return OY + y * S end
 
 -- 그림 이름 표(매 프레임 문자열을 만들지 않게 미리)
-local TILE, STEM_G, BRANCH_G, ANIMAL = {}, {}, {}, {}          -- TILE[오행][양 1·음 2][천간 1·지지 2]
-for e = 1, 5 do
-  TILE[e] = {}
-  for k, p in ipairs({ "yang", "yin" }) do TILE[e][k] = { PIX .. "tile-" .. ELEMENT_NAME[e] .. "-" .. p .. "-top", PIX .. "tile-" .. ELEMENT_NAME[e] .. "-" .. p .. "-bottom" } end
-end
-for v = 0, 9 do STEM_G[v + 1] = ("%sstem-%02d"):format(PIX, v) end
-for v = 0, 11 do BRANCH_G[v + 1], ANIMAL[v + 1] = ("%sbranch-%02d"):format(PIX, v), PIX .. "animal-" .. ANIMAL_NAME[v + 1] end
-local GLOW_IMG = { PIX .. "tile-glow-top", PIX .. "tile-glow-bottom" }
+local ANIMAL = {}
+for v = 0, 11 do ANIMAL[v + 1] = PIX .. "animal-" .. ANIMAL_NAME[v + 1] end
+-- 칸 면 색(오행 × 양·음): 천명록 칸 그림의 가운데 색. 양은 밝게, 음은 어둡게
+local FACE_COLOR = {
+  { PK.rgb(53, 120, 64), PK.rgb(39, 77, 66) }, { PK.rgb(150, 70, 55), PK.rgb(88, 48, 47) }, { PK.rgb(95, 102, 111), PK.rgb(59, 68, 78) },
+  { PK.rgb(139, 102, 50), PK.rgb(80, 65, 42) }, { PK.rgb(48, 97, 146), PK.rgb(32, 65, 96) },
+}
 
 -- ── 판 위 자리 계산(한 번만) ──
 local PILL, TOP, BOTTOM, RES, TIER, COLUMN = {}, {}, {}, {}, {}, {}
@@ -71,81 +71,58 @@ do
 end
 local COST_BOX = { (BW - 532) / 2, BH + COST_GAP + (COST_H - 165) / 2, 532, 165 }
 
--- ── 글꼴: 픽셀 글꼴을 제 크기(캔버스 칸)로. small = Galmuri11 12칸, big = Neo둥근모 16칸 ──
+-- ── 칸 좌표: 판 그림 좌표를 캔버스 칸으로 바꿔 둔다(정수). 모든 그림·글자는 칸에 맞춰 그린다 ──
+local function cell(v) return floor(v * K + .5) end
+local function cellRect(r) local x, y = cell(r[1]), cell(r[2]); return { x, y, cell(r[1] + r[3]) - x, cell(r[2] + r[4]) - y } end
+local BWC, BHC = cell(BW), cell(BH)
+local cTOP, cBOTTOM, cPILL, cRES, cTIER, cCOLUMN = {}, {}, {}, {}, {}, {}
+for i = 1, 4 do
+  cTOP[i], cBOTTOM[i], cPILL[i] = cellRect(TOP[i]), cellRect(BOTTOM[i]), cellRect(PILL[i])
+  cRES[i], cTIER[i], cCOLUMN[i] = cellRect(RES[i]), cellRect(TIER[i]), cellRect(COLUMN[i])
+end
+local cALL, cSTEMS, cBRANCHES, cCOST, cCONFIRM = cellRect(B.ALL), cellRect(B.STEMS), cellRect(B.BRANCHES), cellRect(COST_BOX), cellRect(L.confirm.rect)
+-- ── 글꼴: small = Galmuri11 12칸(한자는 2배 24칸), big = Neo둥근모 16칸. 늘 정수 칸에 놓는다 ──
 local small, big
-local function ptext(s, x, y, w, h, f, c, a)       -- 판 좌표 (x, y, w, h) 가운데에 글자(칸에 맞춰 반올림). 그림자 1칸 먼저
-  local tw, th = f:getWidth(s) / K, f:getHeight() / K
-  local tx, ty = floor((x + (w - tw) / 2) * K + .5) / K, (floor((y + (h - th) / 2) * K + .5) - 1) / K   -- 글꼴 아래 여백만큼 1칸 위로
+local function text(s, cx, cy, f, scale, kx, c, a)   -- (cx, cy) 가운데에. 그림자 1칸 먼저
+  local sc = scale or 1
+  local w, h = f:getWidth(s) * sc * (kx or 1), (f:getHeight() - 1) * sc
+  local x, y = floor(cx - w / 2 + .5), floor(cy - h / 2 + .5)
   lg.setFont(f)
-  lg.setColor(C.letterShadow[1], C.letterShadow[2], C.letterShadow[3], C.letterShadow[4] * (a or 1))
-  lg.print(s, tx, ty + 1 / K, 0, 1 / K)
+  lg.setColor(C.letterShadow[1], C.letterShadow[2], C.letterShadow[3], .7 * (a or 1))
+  lg.print(s, x, y + 1, 0, sc * (kx or 1), sc)
   lg.setColor(c[1], c[2], c[3], a or 1)
-  lg.print(s, tx, ty, 0, 1 / K)
+  lg.print(s, x, y, 0, sc * (kx or 1), sc)
 end
-
--- ── 그림 그리기 도움 ──
-local function img(name) return Art.get(name).img end
-local function fill(name, r, a, c)                -- 사각형에 꽉 채워 늘림
-  local im = img(name)
-  local iw, ih = im:getDimensions()
+local function blit(im, x, y, kx, a, c)          -- 칸에 맞춰 그림 하나(kx = 가로 배율, 뒤집기)
   if c then lg.setColor(c[1], c[2], c[3], a or 1) else lg.setColor(1, 1, 1, a or 1) end
-  lg.draw(im, r[1], r[2], 0, r[3] / iw, r[4] / ih)
-end
-local function fit(name, cx, cy, w, h, a, kx)     -- 비율을 지켜 (w, h) 안 가운데에. kx = 가로만 더 줄이기(뒤집기)
-  local im = img(name)
-  local iw, ih = im:getDimensions()
-  local k = min(w / iw, h / ih)
-  lg.setColor(1, 1, 1, a or 1)
-  lg.draw(im, cx, cy, 0, k * (kx or 1), k, iw / 2, ih / 2)
-end
--- 글자 그림(256px 캔버스, 본체 약 204px): 자리 가운데 + 옮김에 size 크기로. 색을 곱한다
-local function glyph(name, slot, item, k, c, a)
-  local im = img(name)
-  local iw, ih = im:getDimensions()
-  local side = item.size * 256 / 204
-  lg.setColor(c[1], c[2], c[3], a or 1)
-  lg.draw(im, slot[1] + slot[3] / 2 + item.x * k, slot[2] + slot[4] / 2 + item.y, 0, side / iw * k, side / ih, iw / 2, ih / 2)
+  local k = kx or 1
+  local w = im:getWidth()
+  lg.draw(im, floor(x + w * (1 - k) / 2 + .5), floor(y + .5), 0, k, 1)
 end
 
--- TileSlot: 원본 칸(orig) 기준 자리(slot)를 지금 칸(x, y, w, h)으로 옮긴다. 결과는 재사용 표 out에
-local function place(out, slot, orig, x, y, w, h)
-  local k, down = w / orig[3], (h - orig[4]) / 2
-  out[1], out[2], out[3], out[4] = x + (slot[1] - orig[1]) * k, y + down + (slot[2] - orig[2]), slot[3] * k, slot[4]
-  return out
-end
-local SLOT = { 0, 0, 0, 0 }
+-- ── 코드로 칠한 픽셀 부품(B.init에서 만든다) ──
+local IMG = {}
+local function img(name) return Art.get(name).img end
 
--- 칸 얼굴 하나: row 0 = 천간(v 0~9), 1 = 지지(v 0~11). 기둥 i의 원본 칸 기준으로 (x, y, w, h)에 그린다
-local FACE = { 0, 0, 0, 0 }
--- 작은 글자(독음·오행 표식): 원본 자리 가운데 + 손질 옮김에 Galmuri11. 뒤집기로 좁아지면 가로를 같이 줄인다
-local function word(s, slot, item, k, c, a)
-  local f = small
-  local tw, th = f:getWidth(s) / K * k, f:getHeight() / K
-  local cx, cy = slot[1] + slot[3] / 2 + item.x * k, slot[2] + slot[4] / 2 + item.y
-  lg.setFont(f)
-  lg.setColor(C.letterShadow[1], C.letterShadow[2], C.letterShadow[3], C.letterShadow[4] * (a or 1))
-  lg.print(s, cx - tw / 2, cy - th / 2 + 1 / K, 0, k / K, 1 / K)
-  lg.setColor(c[1], c[2], c[3], a or 1)
-  lg.print(s, cx - tw / 2, cy - th / 2, 0, k / K, 1 / K)
-end
+-- 칸 얼굴 하나: row 0 = 천간(v 0~9), 1 = 지지(v 0~11). (x, y, w, h)는 칸 단위, w가 원래보다 좁으면 뒤집기 중
+-- 픽셀풍 배치(칸 단위, 칸 왼쪽 위 기준): 한자 24칸(Galmuri 2배)·이름 12칸·오행 글자 12칸이 서로 겹치지 않게 직접 정했다.
+-- 천간 칸: 한자 가운데 위, 이름 그 밑, 오행 오른쪽 위. 지지 칸: 한자 왼쪽 위, 이름 그 밑, 동물 오른쪽, 오행 오른쪽 위.
 local function face(i, row, v, x, y, w, h, a)
-  local p = L.pillars[i]
   local e = row == 0 and floor(v / 2) or G.branchElements[v + 1]
-  local orig = row == 0 and p.top or p.bottom
-  local k = w / orig[3]
-  FACE[1], FACE[2], FACE[3], FACE[4] = x, y, w, h
-  fill(TILE[e + 1][v % 2 + 1][row + 1], FACE, a)
+  local full = row == 0 and cTOP[i][3] or cBOTTOM[i][3]
+  local k = w / full
+  local cx = x + w / 2
+  blit(IMG.tile[e + 1][v % 2 + 1][row + 1], x - (full - w) / 2, y, k, a)
   local ink = C.ink[e + 1]
+  text(G.elementHanja[e + 1], cx + (full / 2 - 9) * k, y + 9, small, 1, k, ink, a)
   if row == 0 then
-    glyph(STEM_G[v + 1], place(SLOT, p.stemText, orig, x, y, w, h), P.stemHanja, k, ink, a)
-    word(G.stemNames[v + 1], place(SLOT, p.stemNameText, orig, x, y, w, h), P.stemName, k, ink, a)
-    word(G.elementHanja[e + 1], place(SLOT, p.elementTopText, orig, x, y, w, h), T.elementMark, k, ink, a)
+    text(G.stems[v + 1], cx + (-2) * k, y + 17, small, 2, k, ink, a)
+    text(G.stemNames[v + 1], cx + (-2) * k, y + 36, small, 1, k, ink, a)
   else
-    glyph(BRANCH_G[v + 1], place(SLOT, p.branchText, orig, x, y, w, h), P.branchHanja, k, ink, a)
-    word(G.branchNames[v + 1], place(SLOT, p.nameText, orig, x, y, w, h), P.branchName, k, ink, a)
-    word(G.elementHanja[e + 1], place(SLOT, p.elementBottomText, orig, x, y, w, h), T.elementMark, k, ink, a)
-    local s, t = place(SLOT, p.animal, orig, x, y, w, h), T.animal
-    fit(ANIMAL[v + 1], s[1] + s[3] / 2 + t.x * k, s[2] + s[4] / 2 + t.y, s[3] / k * t.scale, s[4] * t.scale, a, k)
+    text(G.branches[v + 1], cx + (-14) * k, y + 18, small, 2, k, ink, a)
+    text(G.branchNames[v + 1], cx + (-14) * k, y + 36, small, 1, k, ink, a)
+    local im = img(ANIMAL[v + 1])
+    blit(im, cx + (14) * k - im:getWidth() / 2, y + h - im:getHeight() - 7, k, a)   -- 동물은 그림 그대로(1배)
   end
 end
 
@@ -187,15 +164,11 @@ function B.update(g, dt, open)
   if land then Sfx.play("land") elseif tick then Sfx.play("tick") end
 end
 
--- 판 안만 보이게 자르기(지금 변환을 거친 화면 좌표로)
-local function clipBoard()
-  local ax, ay = lg.transformPoint(0, 0)
-  local bx, by = lg.transformPoint(BW, BH)
-  lg.setScissor(floor(ax), floor(ay), floor(bx - ax + .5), floor(by - ay + .5))
-end
+-- 판 안만 보이게 자르기(캔버스 칸)
+local function clipBoard() lg.setScissor(0, 0, BWC, BHC) end
 local function value(row, c) return row == 0 and c % 10 or c % 12 end
 
--- 칸 하나를 연출과 함께 그린다
+-- 칸 하나를 연출과 함께 그린다(칸 단위)
 local function tile(i, row, c, r, a)
   local f = fx[cellOf(i, row)]
   local x, y, w, h = r[1], r[2], r[3], r[4]
@@ -208,141 +181,119 @@ local function tile(i, row, c, r, a)
   if f.kind == "swipe" or f.kind == "rise" then
     clipBoard()
     if f.kind == "swipe" then
-      face(i, row, old, x - BW * e, y, w, h, a)
-      local nx = x + BW * (1 - e)
+      face(i, row, old, x - BWC * e, y, w, h, a)
+      local nx = floor(x + BWC * (1 - e) + .5)
       face(i, row, new, nx, y, w, h, a)
-      lg.setColor(1, .95, .8, .55 * (1 - p)); lg.rectangle("fill", nx - 6, y, 12, h)
-      lg.setColor(1, .9, .6, .18 * (1 - p)); lg.rectangle("fill", nx, y, 40, h)
+      lg.setColor(1, .95, .8, .55 * (1 - p)); lg.rectangle("fill", nx - 1, y, 3, h)
+      lg.setColor(1, .9, .6, .18 * (1 - p)); lg.rectangle("fill", nx, y, 9, h)
     else
-      face(i, row, old, x, y - BH * e, w, h, a)
-      local ny = y + BH * (1 - e)
+      face(i, row, old, x, y - BHC * e, w, h, a)
+      local ny = floor(y + BHC * (1 - e) + .5)
       face(i, row, new, x, ny, w, h, a)
-      lg.setColor(1, .95, .8, .55 * (1 - p)); lg.rectangle("fill", x, ny - 5, w, 10)
-      lg.setColor(1, .9, .6, .18 * (1 - p)); lg.rectangle("fill", x, ny, w, 34)
+      lg.setColor(1, .95, .8, .55 * (1 - p)); lg.rectangle("fill", x, ny - 1, w, 2)
+      lg.setColor(1, .9, .6, .18 * (1 - p)); lg.rectangle("fill", x, ny, w, 8)
     end
     lg.setScissor()
   elseif f.kind == "swap" then                    -- 휘어 들어오기: 옛 칸은 왼쪽 위로 휘어 나가고 새 칸이 오른쪽 위에서 휘어 든다
-    local Rr, tilt = L.fx.swapRadius, L.fx.swapTilt * pi / 180
+    local Rr, tilt = L.fx.swapRadius * K, L.fx.swapTilt * pi / 180
     local cx, cy = x + w / 2, y + h / 2
     local go = min(1, max(0, p / .7)); go = go * go
     if go < 1 then
       local phi = go * pi / 2
-      lg.push(); lg.translate(cx - Rr + Rr * cos(phi), cy - Rr * sin(phi)); lg.rotate(-tilt * go)
-      face(i, row, old, -w / 2, -h / 2, w, h, (a or 1) * (1 - go)); lg.pop()
+      lg.push(); lg.translate(floor(cx - Rr + Rr * cos(phi)), floor(cy - Rr * sin(phi))); lg.rotate(-tilt * go)
+      face(i, row, old, -floor(w / 2), -floor(h / 2), w, h, (a or 1) * (1 - go)); lg.pop()
     end
     if p >= .12 then
       local b = min(1, max(0, (p - .12) / .88))
       local s = 1 - (1 - b) ^ 3
       local th = pi / 2 * (1 + s)
-      lg.push(); lg.translate(cx + Rr + Rr * cos(th), cy - Rr * sin(th)); lg.rotate(tilt * (1 - s))
-      face(i, row, new, -w / 2, -h / 2, w, h, (a or 1) * min(1, b * 3))
-      if b > .8 then lg.setColor(1, .92, .7, (1 - b) * 5); lg.setLineWidth(3); lg.rectangle("line", -w / 2, -h / 2, w, h, 9) end
+      lg.push(); lg.translate(floor(cx + Rr + Rr * cos(th)), floor(cy - Rr * sin(th))); lg.rotate(tilt * (1 - s))
+      face(i, row, new, -floor(w / 2), -floor(h / 2), w, h, (a or 1) * min(1, b * 3))
+      if b > .8 then lg.setColor(1, .92, .7, (1 - b) * 5); lg.rectangle("line", -floor(w / 2) + .5, -floor(h / 2) + .5, w - 1, h - 1) end
       lg.pop()
     end
   else                                            -- 뒤집기: 세로축으로 가로만 줄였다 편다
     local k = max(.02, abs(cos(p * pi)))
-    local nw = w * k
-    local nx = x + (w - nw) / 2
+    local nw = max(1, floor(w * k + .5))
+    local nx = x + floor((w - nw) / 2)
     face(i, row, p < .5 and old or new, nx, y, nw, h, a)
-    lg.setColor(0, 0, 0, .45 * (1 - k)); lg.rectangle("fill", nx, y, nw, h, 9)
+    lg.setColor(0, 0, 0, .45 * (1 - k)); lg.rectangle("fill", nx, y, nw, h)
     lg.setColor(1, 1, 1, .22 * sin(p * pi))
-    local bx = nx - 30 + (nw + 60) * p
-    local l, rr = max(nx, bx), min(nx + nw, bx + 30)
+    local bx = floor(nx - 7 + (nw + 14) * p)
+    local l, rr = max(nx, bx), min(nx + nw, bx + 7)
     if rr > l then lg.rectangle("fill", l, y, rr - l, h) end
   end
 end
 
-local GLOW = { 0, 0, 0, 0 }
-local function glow(r, pad, c, a)
-  GLOW[1], GLOW[2], GLOW[3], GLOW[4] = r[1] - pad, r[2] - pad, r[3] + pad * 2, r[4] + pad * 2
-  fill(GLOW_IMG[r[4] > TOP[1][4] and 2 or 1], GLOW, a, c)   -- 지지 칸(더 높음)은 지지용 빛
+local function glow(r, gold, a)                   -- 칸 둘레 빛 테(칸보다 사방 1칸 크게)
+  local im = (gold and IMG.glow or IMG.divine)[r[4] > cTOP[1][4] and 2 or 1]
+  blit(im, r[1] - 1, r[2] - 1, 1, a)
 end
--- 누르는 자리(판 좌표 r을 화면으로, grow = 화면 px로 넓히기, shrink = 판 px로 줄이기)
+-- 누르는 자리(칸 단위 r → 화면, grow = 화면 px로 넓히기, shrink = 칸 단위로 줄이기)
 local function hit(id, arg, r, grow, shrink)
   local d = shrink or 0
-  return ui.button(id, arg, sx(r[1] + d) - grow, sy(r[2] + d) - grow, (r[3] - 2 * d) * S + 2 * grow, (r[4] - 2 * d) * S + 2 * grow)
+  return ui.button(id, arg, OX + (r[1] + d) * 2 - grow, OY + (r[2] + d) * 2 - grow, (r[3] - 2 * d) * 2 + 2 * grow, (r[4] - 2 * d) * 2 + 2 * grow)
 end
 
--- 나무 단추(비율을 지켜 맞춤) + 아이콘. icon: "reroll"·"swap"·"column"(↓↑, swap을 돌려 반쪽씩)
-local quadTop, quadBottom
-local ICON_RECT = { 0, 0, 0, 0 }
-local function woodButton(id, arg, r, icon, ok)
-  local held = ok and hit(id, arg, r, 12)
-  local k, a = held and .92 or 1, ok and 1 or .45
-  local cx, cy = r[1] + r[3] / 2, r[2] + r[4] / 2
-  local scale = r[3] / L.right.stems[3]
-  lg.push(); lg.translate(cx, cy); lg.scale(k); lg.translate(-cx, -cy)
-  fit(PIX .. "button-wood-square", cx, cy, r[3], r[4], a)
-  lg.setColor(1, 1, 1, a)
-  if icon == "column" then
-    local gw, gh = L.icon.swap[1] * scale, L.icon.swap[2] * scale
-    local gx, gy = cx - gw / 2, cy - gh / 2
-    local im = img(PIX .. "icon-swap")
-    local iw, ih = im:getDimensions()
-    lg.push(); lg.translate(cx, cy); lg.rotate(pi / 2); lg.translate(-cx, -cy)    -- 90° 시계 방향
-    lg.draw(im, quadTop, gx + gw * .025, gy - 1.5 * scale, 0, gw * .95 / iw, gh / ih)
-    lg.draw(im, quadBottom, gx + gw * .025, cy + 1.5 * scale, 0, gw * .95 / iw, gh / ih)
-    lg.pop()
-  else
-    local size = L.icon[icon]
-    ICON_RECT[1], ICON_RECT[2], ICON_RECT[3], ICON_RECT[4] = cx - size[1] * scale / 2, cy - size[2] * scale / 2, size[1] * scale, size[2] * scale
-    fill(PIX .. (icon == "reroll" and "icon-reroll" or "icon-swap"), ICON_RECT, a)
-  end
-  lg.pop()
+-- 나무 단추 + 아이콘. 누르면 1칸 내려앉는다
+local function woodButton(id, arg, r, icon, kind)
+  local down = hit(id, arg, r, 12) and 1 or 0
+  local im = IMG.wood[kind]
+  blit(im, r[1], r[2] + down)
+  local ic = IMG[icon]
+  blit(ic, r[1] + floor((r[3] - ic:getWidth()) / 2), r[2] + down + floor((r[4] - 2 - ic:getHeight()) / 2))
 end
 
--- 음양 알약: 양 = "양 ☯", 음 = "☯ 음". 누르면 음양 전환(비용 없음)
-local PILL_WORD = { 0, 0, 0, 0 }
-local function pill(i, c, ok)
-  local r = PILL[i]
-  local held = ok and hit("flip", i, r, 12)
+-- 음양 알약: 양 = "양 ☯"(밝은 갈색), 음 = "☯ 음"(남색). 누르면 음양 전환(비용 없음), 누르는 동안 1칸 내려앉는다
+local function pill(i, c)
+  local r = cPILL[i]
+  local down = hit("flip", i, r, 12) and 1 or 0
   local yang = G.isYang(c)
-  local a = ok and 1 or .45
-  fill(PIX .. (yang and "pill-yang" or "pill-yin"), r, a)
-  local cx, cy, w = r[1] + r[3] / 2, r[2] + r[4] / 2, r[3]
-  local ww = w * .36
-  PILL_WORD[1], PILL_WORD[2], PILL_WORD[3], PILL_WORD[4] = cx + (yang and -.32 or .32) * w / 2 - ww / 2, r[2] - 1, ww, r[4]
-  ptext(yang and "양" or "음", PILL_WORD[1], PILL_WORD[2] + T.pillWord.y, PILL_WORD[3], PILL_WORD[4], small, C.letter, a)
-  local side = r[4] * .74 * T.pillMark.scale
-  fit(PIX .. "icon-taegeuk", cx + (yang and .36 or -.36) * w / 2 + T.pillMark.x, cy + T.pillMark.y, side, side, a)
-  if held then lg.setColor(C.gold[1], C.gold[2], C.gold[3], 1); lg.setLineWidth(4); lg.rectangle("line", r[1] - 2, r[2] - 2, r[3] + 4, r[4] + 4, r[4] / 2) end
+  blit(IMG.pill[yang and 1 or 2], r[1], r[2] + down)
+  local tg = IMG.taegeuk
+  local n = tg:getWidth()
+  local mx = yang and r[1] + r[3] - n - 2 or r[1] + 2           -- 태극: 양은 오른쪽, 음은 왼쪽
+  blit(tg, mx, r[2] + down + floor((r[4] - n) / 2))
+  local tx = yang and (r[1] + 2 + (mx - r[1] - 2) / 2) or (mx + n + (r[1] + r[3] - 2 - mx - n) / 2)
+  text(yang and "양" or "음", tx, r[2] + down + r[4] / 2, small, 1, 1, C.letter)
 end
 
--- 등급 딱지: 바탕 그림에 등급 색을 곱하고, "×n"과 등급 이름을 따로 재서 사이를 글자 크기 .34배 띄운다
+-- 딱지(공명·등급·조합): 코드로 칠한 알약 + 글자
+local function badge(im, r, s, c, dy)
+  blit(im, r[1], r[2] - (dy or 0))
+  text(s, r[1] + r[3] / 2, r[2] - (dy or 0) + r[4] / 2, small, 1, 1, c)
+end
 local function tierBadge(r, n, c)
-  fill(PIX .. "badge-tier", r, 1, c)
+  blit(IMG.tier[n], r[1], r[2])
   local f = small
   local t = TIER_TEXT[n]
-  local w1, w2, gap = f:getWidth(t[1]) / K, f:getWidth(t[2]) / K, T.tier.size * .34
+  local w1, w2, gap = f:getWidth(t[1]), f:getWidth(t[2]), 3
   local x = r[1] + (r[3] - w1 - w2 - gap) / 2
-  ptext(t[1], x, r[2], w1, r[4], f, c)
-  ptext(t[2], x + w1 + gap, r[2], w2, r[4], f, c)
+  text(t[1], x + w1 / 2, r[2] + r[4] / 2, f, 1, 1, c)
+  text(t[2], x + w1 + gap + w2 / 2, r[2] + r[4] / 2, f, 1, 1, c)
 end
 local function inGroup(c, t) local b = c % 12; return c >= 0 and (b == t[1] or b == t[2] or b == t[3]) end
-local COMBO_RECT = { 0, 0, 0, 0 }
 
 function B.draw(g)
   ui.button("pillars", nil, 0, 0, 720, 1280)      -- 판 밖을 누르면 닫는다
-  ui.button("veil", nil, sx(40), sy(20), (BW - 80) * S, (BH + COST_GAP + COST_H - 20) * S)
+  ui.button("veil", nil, OX + 18, OY + 10, CW * 2 - 36, CH * 2 - 10)
   -- 리롤을 다 써도 판을 흐리게 하지 않는다(2026-12-29 사용자 결정). 다이아가 모자라면 누를 때 알린다(main.lua)
-  local ok, canFlip = true, true
   local counts = G.resonanceCounts(g.hand)
-  lg.push("all"); lg.setCanvas(canvas); lg.clear(0, 0, 0, 0); lg.origin(); lg.scale(K)
-  lg.setLineStyle("rough")
-  fill(PIX .. "board", { 0, 0, BW, BH })
+  lg.push("all"); lg.setCanvas(canvas); lg.clear(0, 0, 0, 0); lg.origin()
+  lg.setLineStyle("rough"); lg.setLineWidth(1)
+  blit(img(PIX .. "board"), 0, 0)
   -- 칸(누르는 자리를 먼저 깔아 알약·단추가 겹치는 곳에서 이긴다). 칸을 누르면 그 칸 하나만 리롤
-  local ta = 1
   for i = 1, 4 do
     local c = g.hand[i]
     if c >= 0 then
-      local h0 = ok and hit("rerollCell", i * 10, TOP[i], 0, 6)
-      local h1 = ok and hit("rerollCell", i * 10 + 1, BOTTOM[i], 0, 6)
-      tile(i, 0, c, TOP[i], ta); tile(i, 1, c, BOTTOM[i], ta)
+      local h0 = hit("rerollCell", i * 10, cTOP[i], 0, 1)
+      local h1 = hit("rerollCell", i * 10 + 1, cBOTTOM[i], 0, 1)
+      tile(i, 0, c, cTOP[i]); tile(i, 1, c, cBOTTOM[i])
       if not pillarBusy(i) then
-        if G.resonates(c) then glow(TOP[i], L.glowPad); glow(BOTTOM[i], L.glowPad)
+        if G.resonates(c) then glow(cTOP[i], true); glow(cBOTTOM[i], true)
         else
-          if h0 then glow(TOP[i], L.glowPad) end
-          if h1 then glow(BOTTOM[i], L.glowPad) end
+          if h0 then glow(cTOP[i], true) end
+          if h1 then glow(cBOTTOM[i], true) end
         end
       end
     end
@@ -364,7 +315,7 @@ function B.draw(g)
       local breath, k = .65 + .35 * sin(now * 3.2), 0
       for i = 1, 4 do
         if inGroup(g.hand[i], group) then
-          glow(BOTTOM[i], L.glowPad * 1.6, C.divine, breath)
+          glow(cBOTTOM[i], false, breath)
           k = k + 1
           if k == floor((n + 1) / 2) then comboMid = i end
         end
@@ -377,53 +328,39 @@ function B.draw(g)
     if c >= 0 and not pillarBusy(i) then
       local up = 0
       if G.resonates(c) then
-        local r = RES[i]
-        fill(PIX .. "badge-resonance", r)
-        ptext("★ 공명", r[1], r[2], r[3], r[4], small, C.resonance)
+        badge(IMG.res, cRES[i], "★ 공명", C.resonance)
         local n = min(counts[c % 12 + 1], 4)
-        if n >= 2 then tierBadge(TIER[i], n, TIER_COLOR[n]); up = TIER[i][4] + 4 end
+        if n >= 2 then tierBadge(cTIER[i], n, C.paper); up = cTIER[i][4] + 1 end
       end
-      if comboMid == i then
-        local r = TIER[i]
-        COMBO_RECT[1], COMBO_RECT[2], COMBO_RECT[3], COMBO_RECT[4] = r[1], r[2] - up, r[3], r[4]
-        fill(PIX .. "badge-tier", COMBO_RECT, 1, C.divine)
-        ptext(COMBOS[combo + 1], r[1], r[2] - up, r[3], r[4], small, C.divine)
-      end
+      if comboMid == i then badge(IMG.combo, cTIER[i], COMBOS[combo + 1], C.paper, up) end
     end
   end
   -- 알약·단추
   for i = 1, 4 do
-    local c = g.hand[i]
-    if c >= 0 then pill(i, c, canFlip) end
-    woodButton("reroll", i, COLUMN[i], "column", ok)
+    if g.hand[i] >= 0 then pill(i, g.hand[i]) end
+    woodButton("reroll", i, cCOLUMN[i], "column", "column")
   end
-  woodButton("rerollAll", nil, B.ALL, "reroll", ok)
-  woodButton("rerollRow", 0, B.STEMS, "swap", ok)
-  woodButton("rerollRow", 1, B.BRANCHES, "swap", ok)
+  woodButton("rerollAll", nil, cALL, "reroll", "all")
+  woodButton("rerollRow", 0, cSTEMS, "swap", "row")
+  woodButton("rerollRow", 1, cBRANCHES, "swap", "row")
   -- 리롤 비용 칸(판 바로 밑)
-  local r = COST_BOX
-  lg.setColor(0, 0, 0, .28); lg.rectangle("fill", r[1], r[2], r[3], r[4], 38)
-  lg.setColor(201 / 255, 158 / 255, 82 / 255, .35); lg.setLineWidth(1 / K); lg.rectangle("line", r[1], r[2], r[3], r[4], 38)
-  ptext("리롤 비용", r[1], r[2] + 16, r[3], 51, small, C.muted)
-  local vy, vh = r[2] + 66, r[4] - 76
+  local r = cCOST
+  blit(IMG.cost, r[1], r[2])
+  text("리롤 비용", r[1] + r[3] / 2, r[2] + 8, small, 1, 1, C.muted)
+  local vy = r[2] + r[4] - 14
   local free = R.rollCost(g) == 0                 -- 무료가 남으면 "무료 n", 다 쓰면 다이아 + 1
-  if free then ptext(ui.memo("free", g.freeRolls, B.freeText), r[1], vy, r[3], vh, big, C.free)
-  else ptext(ui.memo("cost", R.ROLL_COST, tostring), r[1] + 50, vy, r[3], vh, big, g.luck >= R.ROLL_COST and C.paid or C.warn) end
+  if free then text(ui.memo("free", g.freeRolls, B.freeText), r[1] + r[3] / 2, vy, big, 1, 1, C.free)
+  else text(ui.memo("cost", R.ROLL_COST, tostring), r[1] + r[3] / 2 + 8, vy, big, 1, 1, g.luck >= R.ROLL_COST and C.paid or C.warn) end
   -- 확정 단추: 누르면 지금 명식을 쓰고 닫는다(확정 없이 판 밖을 누르면 되돌린다)
-  local q = L.confirm
-  local cr = q.rect
-  local down = hit("confirm", nil, cr, 12) and q.depth or 0
-  local c1, c2, c3 = C.lacquerEdge, C.lacquer, C.paper
-  lg.setColor(c1[1], c1[2], c1[3]); lg.rectangle("fill", cr[1], cr[2] + q.depth, cr[3], cr[4] - q.depth, q.radius)   -- 아래 두께
-  lg.rectangle("fill", cr[1], cr[2] + down, cr[3], cr[4] - q.depth, q.radius)
-  lg.setColor(c2[1], c2[2], c2[3]); lg.rectangle("fill", cr[1] + q.edge, cr[2] + down + q.edge, cr[3] - 2 * q.edge, cr[4] - q.depth - 2 * q.edge, q.radius - q.edge)
-  lg.setColor(1, 1, 1, .12); lg.rectangle("fill", cr[1] + q.edge * 3, cr[2] + down + q.edge * 2, cr[3] - q.edge * 6, 10, 5)                  -- 위쪽 윤
-  ptext("확정", cr[1], cr[2] + down, cr[3], cr[4] - q.depth, big, c3)
+  local q = cCONFIRM
+  local down = hit("confirm", nil, q, 12) and 2 or 0
+  blit(IMG.confirm, q[1], q[2] + down)
+  text("확정", q[1] + q[3] / 2, q[2] + down + (q[4] - 3) / 2, big, 1, 1, C.paper)
   lg.pop()                                         -- 캔버스·변환을 되돌리고 2배로 올린다
   lg.setColor(1, 1, 1); lg.draw(canvas, OX, OY, 0, 2, 2)
-  if not free then ui.diamond(sx(r[1] + r[3] / 2 - 50), sy(vy + vh / 2)) end
+  if not free then ui.diamond(OX + (r[1] + r[3] / 2 - 10) * 2, OY + vy * 2) end
   -- 명식 효과(팔자키우기 정보): 오행 글자 수 · 합/충 · 전체 배율
-  local b, by = g.bonus, floor(sy(BH + COST_GAP + COST_H)) + 12
+  local b, by = g.bonus, OY + CH * 2 + 12
   ui.panel(20, by, 680, 76, .9)
   for i = 1, 5 do
     local x = 34 + (i - 1) * 58
@@ -443,15 +380,36 @@ function B.init(t)
   big = lg.newFont("assets/fonts/neodgm.ttf", 16, "mono"); big:setFilter("nearest", "nearest")
   big:setFallbacks(small)
   canvas = lg.newCanvas(CW, CH); canvas:setFilter("nearest", "nearest")
-  local names = { PIX .. "board", PIX .. "button-wood-square", PIX .. "icon-reroll", PIX .. "icon-swap", PIX .. "icon-taegeuk",
-    PIX .. "pill-yang", PIX .. "pill-yin", PIX .. "badge-resonance", PIX .. "badge-tier", GLOW_IMG[1], GLOW_IMG[2] }
-  for e = 1, 5 do for k = 1, 2 do names[#names + 1] = TILE[e][k][1]; names[#names + 1] = TILE[e][k][2] end end
-  for v = 1, 10 do names[#names + 1] = STEM_G[v] end
-  for v = 1, 12 do names[#names + 1] = BRANCH_G[v]; names[#names + 1] = ANIMAL[v] end
-  for _, n in ipairs(names) do img(n):setFilter("nearest", "nearest") end   -- 픽셀 부품
-  local iw, ih = img(PIX .. "icon-swap"):getDimensions()
-  quadTop = lg.newQuad(0, 0, iw, ih / 2, iw, ih)
-  quadBottom = lg.newQuad(0, ih / 2, iw, ih / 2, iw, ih)
+  img(PIX .. "board"):setFilter("nearest", "nearest")
+  for v = 1, 12 do img(ANIMAL[v]):setFilter("nearest", "nearest") end
+  -- 코드로 칠하는 부품: 칸(오행 × 음양 × 천간·지지 크기), 빛 테, 알약, 딱지, 단추, 아이콘, 태극, 비용 칸
+  local tw, th, bh = cTOP[1][3], cTOP[1][4], cBOTTOM[1][4]
+  IMG.tile = {}
+  for e = 1, 5 do
+    IMG.tile[e] = {}
+    for k = 1, 2 do IMG.tile[e][k] = { PK.tile(tw, th, FACE_COLOR[e][k]), PK.tile(tw, bh, FACE_COLOR[e][k]) } end
+  end
+  local gold, teal = PK.rgb(255, 214, 110), C.divine
+  IMG.glow = { PK.glow(tw + 2, th + 2, gold), PK.glow(tw + 2, bh + 2, gold) }
+  IMG.divine = { PK.glow(tw + 2, th + 2, teal), PK.glow(tw + 2, bh + 2, teal) }
+  local pw, ph = cPILL[1][3], cPILL[1][4]
+  IMG.pill = { PK.capsule(pw, ph, PK.rgb(150, 96, 46), PK.rgb(222, 170, 96)), PK.capsule(pw, ph, PK.rgb(30, 56, 104), PK.rgb(98, 140, 200)) }
+  IMG.taegeuk = PK.taegeuk(ph - 3, PK.rgb(250, 240, 214), PK.rgb(30, 44, 86), PK.rgb(28, 20, 16))
+  -- 딱지는 글자 폭 + 14칸, 높이 15칸(글자 11칸 + 위아래 테)으로 다시 잡는다(가운데는 그대로)
+  local function fitBadge(r, s)
+    local w, h = small:getWidth(s) + 14, 15
+    r[1], r[2], r[3], r[4] = floor(r[1] + (r[3] - w) / 2 + .5), floor(r[2] + (r[4] - h) / 2 + .5), w, h
+  end
+  for i = 1, 4 do fitBadge(cRES[i], "★ 공명"); fitBadge(cTIER[i], "방합 여름") end
+  IMG.res = PK.capsule(cRES[1][3], 15, PK.rgb(70, 40, 22), PK.rgb(232, 186, 92))
+  IMG.tier = {}
+  for n = 2, 4 do IMG.tier[n] = PK.capsule(cTIER[1][3], 15, PK.shade(TIER_COLOR[n], .4), TIER_COLOR[n]) end
+  IMG.combo = PK.capsule(cTIER[1][3], 15, PK.shade(teal, .35), teal)
+  IMG.wood = { column = PK.wood(cCOLUMN[1][3], cCOLUMN[1][4], 2), all = PK.wood(cALL[3], cALL[4], 2), row = PK.wood(cSTEMS[3], cSTEMS[4], 2) }
+  local cream, ink = PK.rgb(255, 238, 196), PK.rgb(60, 32, 14)
+  IMG.reroll, IMG.swap, IMG.column = PK.icon(PK.REROLL, cream, ink), PK.icon(PK.SWAP, cream, ink), PK.icon(PK.COLUMN, cream, ink)
+  IMG.cost = PK.panel(cCOST[3], cCOST[4], 6, PK.rgb(28, 22, 18, 240), PK.rgb(201, 158, 82))
+  IMG.confirm = PK.wood(cCONFIRM[3], cCONFIRM[4], 3, C.lacquer, C.lacquerEdge)
 end
 
 return B

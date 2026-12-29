@@ -34,7 +34,7 @@ GPT 픽셀아트 그림에서 실제 픽셀 간격(색이 바뀌는 자리의 �
 
 ## board_pixel.py (Python)
 
-천명록 명식판 손그림 부품(`ui/myeongsik/`·`myeongsik-reference/`·`myeongsik-glyphs/`)을 한 칸 = 화면 2px(판 1px = .225칸)로 줄이고 반투명을 없애 색 수를 줄인 픽셀 부품을 `ui/myeongsik-pixel/`에 만든다. 알약·딱지·한자 크기는 `boardlayout.lua` L.pixel과 같게 둔다. 저장소 루트에서 `python -I tools/art/board_pixel.py`.
+천명록 명식판 손그림 부품(`ui/myeongsik/`·`myeongsik-reference/`·`myeongsik-glyphs/`)을 한 칸 = 화면 2px(판 1px = .225칸)로 줄이고 반투명을 없애 색 수를 줄인 픽셀 부품을 `ui/myeongsik-pixel/`에 만든다. 알약·딱지·한자 크기는 `boardlayout.lua` L.pixel과 같게 둔다. 지금 `board.lua`는 이 중 `board.png`·`animal-*.png`만 쓴다(나머지 부품은 `src/view/pixelkit.lua`가 코드로 칠함). 저장소 루트에서 `python -I tools/art/board_pixel.py`.
 
 ## split_blobs.py (Python)
 
