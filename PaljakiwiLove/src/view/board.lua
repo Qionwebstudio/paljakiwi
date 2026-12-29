@@ -1,6 +1,6 @@
 -- 명식판 창: 천명록 Unity 최신 명식판과 같은 모양·자리·크기·글자·연출을 세로 화면(720×1280) 가운데에 그린다(2026-12-29).
 -- 숫자(자리·손질값·색·연출 시간)는 모두 src/view/boardlayout.lua(판 그림 1584×801 픽셀)에서 읽는다.
--- 게임 규칙(리롤 무료·리롤 후보·음양 전환 다이아 1·확정)은 팔자키우기 rules.lua 그대로다. 손그림이라 linear 필터로 그린다.
+-- 게임 규칙(리롤 무료 2회 뒤 다이아 1·리롤 후보·음양 전환 무료·확정)은 팔자키우기 rules.lua 그대로다. 손그림이라 linear 필터로 그린다.
 -- 판 좌표로 그리려고 판 전체를 한 번 옮기고(OX, OY) 줄인다(S). 누르는 자리만 화면 좌표로 바꿔 넘긴다.
 local G = require("src.saju.ganji")
 local R = require("src.game.rules")
@@ -278,7 +278,7 @@ local function woodButton(id, arg, r, icon, ok)
   lg.pop()
 end
 
--- 음양 알약: 양 = "양 ☯", 음 = "☯ 음". 누르면 음양 전환(다이아 1)
+-- 음양 알약: 양 = "양 ☯", 음 = "☯ 음". 누르면 음양 전환(비용 없음)
 local PILL_WORD = { 0, 0, 0, 0 }
 local function pill(i, c, ok)
   local r = PILL[i]
@@ -311,7 +311,7 @@ local COMBO_RECT = { 0, 0, 0, 0 }
 function B.draw(g)
   ui.button("pillars", nil, 0, 0, 720, 1280)      -- 판 밖을 누르면 닫는다
   ui.button("veil", nil, sx(40), sy(20), (BW - 80) * S, (BH + COST_GAP + COST_H - 20) * S)
-  local ok, canFlip = R.canRoll(g), g.luck >= 1
+  local ok, canFlip = R.canRoll(g), true          -- 음양 전환은 비용 없음
   local counts = G.resonanceCounts(g.hand)
   lg.push(); lg.translate(OX, OY); lg.scale(S)
   fill(DIR .. "board", { 0, 0, BW, BH })
@@ -391,7 +391,9 @@ function B.draw(g)
   lg.setColor(201 / 255, 158 / 255, 82 / 255, .35); lg.setLineWidth(1 / S); lg.rectangle("line", r[1], r[2], r[3], r[4], 38)
   jtext("리롤 비용", r[1], r[2] + 16, r[3], 51, 38, C.muted)
   local vy, vh = r[2] + 66, r[4] - 76
-  jtext("무료", r[1], vy, r[3], vh, 63, C.free)  -- 리롤은 늘 무료(2026-12-29 사용자 결정)
+  local free = R.rollCost(g) == 0                 -- 무료가 남으면 "무료 n", 다 쓰면 다이아 + 1
+  if free then jtext(ui.memo("free", g.freeRolls, B.freeText), r[1], vy, r[3], vh, 63, C.free)
+  else jtext(ui.memo("cost", R.ROLL_COST, tostring), r[1] + 50, vy, r[3], vh, 63, g.luck >= R.ROLL_COST and C.paid or C.warn) end
   -- 확정 단추: 누르면 지금 명식을 쓰고 닫는다(확정 없이 판 밖을 누르면 되돌린다)
   local q = L.confirm
   local cr = q.rect
@@ -403,6 +405,7 @@ function B.draw(g)
   lg.setColor(1, 1, 1, .12); lg.rectangle("fill", cr[1] + q.edge * 3, cr[2] + down + q.edge * 2, cr[3] - q.edge * 6, 10, 5)                  -- 위쪽 윤
   jtext("확정", cr[1], cr[2] + down, cr[3], cr[4] - q.depth, q.size, c3)
   lg.pop()
+  if not free then ui.diamond(sx(r[1] + r[3] / 2 - 50), sy(vy + vh / 2)) end
   -- 명식 효과(팔자키우기 정보): 오행 글자 수 · 합/충 · 전체 배율
   local b, by = g.bonus, floor(sy(BH + COST_GAP + COST_H)) + 12
   ui.panel(20, by, 680, 76, .9)
@@ -415,6 +418,7 @@ function B.draw(g)
   ui.text(mark, 324, by + 28, 200, "center", 24, b.combo < 0 and b.bad > 0 and RED or GOLD)
   ui.text(ui.memo("all", b.all, B.allText), 520, by + 20, 166, "right", 36, b.all >= 1 and GOLD or RED)
 end
+function B.freeText(v) return "무료 " .. v end
 function B.allText(v) return ("×%.2f"):format(v) end
 
 function B.init(t)

@@ -64,13 +64,13 @@ return function(check)
   -- 칸 하나 리롤(천명록 규칙): 그 칸만, 같은 음양 안 다른 글자
   do
     local luck, c = t.luck, G.index(4, 4)
-    t.hand[1], t.hand[2], t.luck = c, G.index(5, 9), 3
+    t.hand[1], t.hand[2], t.freeRolls, t.luck = c, G.index(5, 9), 0, 3
     check("지지 칸 리롤", R.rerollCell(t, 1, 1), true)
     local n = t.hand[1]
     check("천간은 그대로", n % 10, 4); check("지지는 다른 양 지지", n % 12 ~= 4 and n % 2 == 0, true)
-    check("다른 기둥은 그대로", t.hand[2], G.index(5, 9)); check("칸 리롤은 다이아 안 씀", t.luck, 3)
+    check("다른 기둥은 그대로", t.hand[2], G.index(5, 9)); check("다이아 1", t.luck, 2)
     R.rerollCell(t, 2, 0); check("천간 칸 리롤: 지지 그대로", t.hand[2] % 12 == 9 and t.hand[2] % 10 ~= 5, true)
-    t.luck = 0; check("다이아 없어도 칸 리롤", R.rerollCell(t, 1, 0), true)
+    t.luck = 0; check("다이아 없으면 못 함", R.rerollCell(t, 1, 0), false)
     t.luck = luck
   end
   -- 신수·계절 동물: 세 띠 동물 조각 1개씩 → 조각 1개(청룡 = 亥卯未, 봄 = 寅卯辰)
@@ -229,7 +229,7 @@ return function(check)
   for _ = 1, 120 do R.step(g, 1 / 60, 0, 0); if g.gold > 0 then break end end
   check("가득 차면 담김", g.gold >= g.stats.pouch, true)
   check("먹은 만큼 흡수", g.absorb[e.element + 1] >= e.gain, true)
-  check("돈으로 올리는 기둥 없음", R.raise, nil); check("리롤은 다이아 없이도", R.reroll(g, 1), true)
+  check("돈으로 올리는 기둥 없음", R.raise, nil); check("복 부족", R.reroll(g, 1), false)
   check("스킬 수 = 단계(새끼 1)", R.slots(g), 1)
   g.alv[g.animal + 1] = 25; R.refresh(g); check("왕은 스킬 셋", R.slots(g), 3)
   g.equip = { 1, 1, 1, 0, 0 }; g.charms = { 1, 1, 1, 0, 0 }
@@ -249,11 +249,11 @@ return function(check)
     check("무리도 가끔 있음", inPack > 0, true)
     check("몬스터 그림 번호는 고리 몫", okLook, true); check("몬스터 그림 파일 있음", files, true)
   end
-  -- 명식판 리롤: 비용 없이 몇 번이든. 기둥은 천간 오행·지지 둘 다 바뀌고, 행은 그 행만 같은 음양 다른 글자로
+  -- 명식판 리롤: 열 때마다 무료 2회, 그다음 다이아 1. 음양 전환은 비용 없음. 기둥은 천간 오행·지지 둘 다 바뀌고, 행은 그 행만 같은 음양 다른 글자로
   do
     local h = { g.hand[1], g.hand[2], g.hand[3], g.hand[4] }
     g.luck = 1; R.openBoard(g)
-    check("리롤 비용 0", R.rollCost(g), 0)
+    check("무료 리롤 비용 0", R.rollCost(g), 0)
     check("기둥 리롤", R.reroll(g, 2), true)
     check("기둥: 다른 오행·다른 동물", G.stemElement(g.hand[2]) ~= G.stemElement(h[2]) and g.hand[2] % 12 ~= h[2] % 12, true)
     check("기둥: 다른 기둥 그대로", g.hand[1] == h[1] and g.hand[3] == h[3] and g.hand[4] == h[4], true)
@@ -262,22 +262,22 @@ return function(check)
     local ok = true
     for i = 1, 4 do ok = ok and g.hand[i] % 12 == h[i] % 12 and g.hand[i] % 10 ~= h[i] % 10 and g.hand[i] % 2 == h[i] % 2 end
     check("천간 행: 지지 그대로·천간 바뀜", ok, true)
-    check("여러 번 돌려도 비용 0", R.rollCost(g), 0)
+    check("무료 다 씀 → 다이아 1", R.rollCost(g), 1)
     h = { g.hand[1], g.hand[2], g.hand[3], g.hand[4] }
-    check("전체 리롤", R.rerollAll(g), true); check("다이아 그대로", g.luck, 1)
+    check("전체 리롤(다이아)", R.rerollAll(g), true); check("다이아 냄", g.luck, 0)
     ok = true
     for i = 1, 4 do ok = ok and g.hand[i] % 12 ~= h[i] % 12 end
     check("전체: 네 동물 모두 바뀜", ok, true)
-    g.luck = 0
+    check("다이아 없으면 못 함", R.rerollRow(g, 1), false)
     local many = true
-    for _ = 1, 50 do many = many and R.rerollRow(g, 1) and R.reroll(g, 3) and R.rerollAll(g) end
-    check("다이아 없어도 끝없이 리롤", many and g.luck == 0, true)
-    check("음양 전환은 다이아 1(없으면 못 함)", R.flip(g, 1), false)
+    for _ = 1, 30 do many = many and R.flip(g, 1) end
+    check("음양 전환은 다이아 없이 몇 번이든", many and g.luck == 0, true)
+    R.openBoard(g); check("다시 열면 무료 2", R.rerollRow(g, 1) and R.rerollRow(g, 1) and R.rollCost(g), 1)
     -- 확정: 열 때 명식을 남기고, 확정 없이 닫으면 되돌린다
     R.openBoard(g); local before = table.concat(g.hand, ","); R.rerollAll(g)
     check("열린 채 저장하면 확정 전 명식", table.concat(Save.decode(Save.encode(g, 1)).hand, ","), before)
     check("확정 없이 닫으면 되돌림", R.closeBoard(g) and table.concat(g.hand, ","), before)
-    R.openBoard(g); R.rerollAll(g); local after = table.concat(g.hand, ","); R.confirmBoard(g)
+    g.luck = 5; R.openBoard(g); R.rerollAll(g); local after = table.concat(g.hand, ","); R.confirmBoard(g)
     check("확정하면 새 명식", R.closeBoard(g) == false and table.concat(g.hand, ","), after)
     local all = true
     for c = 0, 59 do for row = 0, 1 do for _ = 1, 6 do local n = R.changeCell(c, row, function(k) return math.random(0, k - 1) end); all = all and n ~= c and (row == 0 and n % 12 == c % 12 or row == 1 and n % 10 == c % 10) end end end
