@@ -560,39 +560,10 @@ function PROPS.nearMark(i, x, y)                 -- 큰 지형물 둘레에는 �
   return false
 end
 function PROPS.clear(i, x, y, r) return not M.onRoad(i, x - r, y) and not M.onRoad(i, x + r, y) and not M.onRoad(i, x, y - r * .5) and not M.onRoad(i, x, y + r * .5) and not M.lakeAt(i, x, y, r) end
--- 땅·길 낟알 무늬(2026-12-30): 한 칸(화면 2px)짜리 점·두 칸 줄·풀포기를 흩뿌린 64칸 무늬를 이어 붙여 픽셀이 드러나게 한다
-function PROPS.grainArt()
-  if PROPS.grain then return PROPS.grain end
-  local N = 64
-  local function make(seed, rate)
-    local d = love.image.newImageData(N, N)
-    for y = 0, N - 1 do
-      for x = 0, N - 1 do
-        if hash(x, y, seed) < rate then
-          d:setPixel(x, y, 1, 1, 1, 1)
-          local k = hash(x, y, seed + 1)
-          if k < .35 then d:setPixel((x + 1) % N, y, 1, 1, 1, 1)                                             -- 두 칸 줄
-          elseif k < .55 then d:setPixel((x + 1) % N, (y + N - 1) % N, 1, 1, 1, 1); d:setPixel((x + N - 1) % N, (y + N - 1) % N, 1, 1, 1, 1) end   -- 풀포기(V)
-        end
-      end
-    end
-    local im = lg.newImage(d); im:setFilter("nearest", "nearest"); im:setWrap("repeat", "repeat")
-    return im
-  end
-  PROPS.grain = { dark = make(31, .03), light = make(47, .018), quad = lg.newQuad(0, 0, 640, 1200, N, N) }
-  for k = 1, 5 do local c = LANDS[k][5]; LANDS[k].edge = { c[1] * .62, c[2] * .62, c[3] * .62 } end
-  PROPS.landMask = function() strip(PROPS.maskI, 0, LANDS[PROPS.maskI][1]) end
-  PROPS.roadMask = function() road(PROPS.maskG, PROPS.maskI, 0, LANDS[PROPS.maskI][5]) end
-  return PROPS.grain
-end
--- 무늬를 칸(2px)에 맞춰 세계에 붙여 그린다(걸어도 무늬가 따라오지 않는다). dx: 두 번째 무늬 어긋남
-function PROPS.grainDraw(g, im, dx)
-  local gr = PROPS.grain
-  lg.draw(im, gr.quad, floor((g.x - 640) / 128) * 128 + dx, floor((g.y - 1000) / 128) * 128 + dx, 0, 2, 2)
-end
+local LAND_EDGE = {}                              -- 길 외곽선 색(길 가장자리 색보다 짙게)
+for k = 1, 5 do local c = LANDS[k][5]; LAND_EDGE[k] = { c[1] * .62, c[2] * .62, c[3] * .62 } end
 local function ground(g)
   local i = g.island
-  local gr = PROPS.grainArt()
   color(LANDS[i][4]); lg.rectangle("fill", g.x - 440, g.y - 720, 880, 1520)
   lg.setLineWidth(3)
   for cy = floor((g.y - 700) / 90), floor((g.y + 740) / 90) do             -- 물결
@@ -625,18 +596,8 @@ local function ground(g)
       end
     end
   end
-  PROPS.maskI, PROPS.maskG = i, g                -- 섬 바닥에만 낟알 무늬(바다엔 안 묻게)
-  local c1, c5 = LANDS[i][1], LANDS[i][5]
-  lg.stencil(PROPS.landMask, "replace", 1); lg.setStencilTest("greater", 0)
-  lg.setColor(c1[1] * .8, c1[2] * .8, c1[3] * .8); PROPS.grainDraw(g, gr.dark, 0)
-  lg.setColor(c1[1] * .4 + .6, c1[2] * .4 + .6, c1[3] * .4 + .6, .7); PROPS.grainDraw(g, gr.light, 38)
-  lg.setStencilTest()
-  road(g, i, -4, LANDS[i].edge)                  -- 길 외곽선 두 칸
-  road(g, i, 0, c5); road(g, i, 14, LANDS[i][6])
-  lg.stencil(PROPS.roadMask, "replace", 1); lg.setStencilTest("greater", 0)   -- 길 위 자갈
-  lg.setColor(c5[1] * .9, c5[2] * .9, c5[3] * .9); PROPS.grainDraw(g, gr.light, 18)
-  local c6 = LANDS[i][6]; lg.setColor(c6[1] * .4 + .6, c6[2] * .4 + .6, c6[3] * .4 + .6); PROPS.grainDraw(g, gr.dark, 70)
-  lg.setStencilTest()
+  road(g, i, -4, LAND_EDGE[i])                   -- 길 외곽선 두 칸(픽셀 계단이 드러나게)
+  road(g, i, 0, LANDS[i][5]); road(g, i, 14, LANDS[i][6])
   for n = 1, 2 do                                -- 건너가기 포탈 터와 바다로 이어지는 징검돌
     local s = M.gates[i][n]
     if abs(s.x - g.x) < 1500 and abs(s.y - g.y) < 1800 then
@@ -921,8 +882,7 @@ local function world(g)
   local sx, sy, sw, sh = lg.getScissor()
   local target = lg.getCanvas()                 -- 스크린샷 등 바깥 화면이 있으면 돌아갈 곳
   lg.setScissor()
-  PROPS.canvasT = PROPS.canvasT and PROPS.canvasT[1] == canvas and PROPS.canvasT or { canvas, stencil = true }   -- 낟알 무늬에 스텐실을 쓴다
-  lg.setCanvas(PROPS.canvasT); lg.clear(0, 0, 0, 1)
+  lg.setCanvas(canvas); lg.clear(0, 0, 0, 1)
   lg.push(); lg.origin(); lg.scale(1 / P); lg.setLineStyle("rough")
   lg.translate(camX, camY)
   heroZ = rise(V.heroLook, g.island, g.x, g.y)
@@ -1779,13 +1739,24 @@ function V.turn(field, way)
   if field == "year" then b.year = max(S.minYear, min(S.maxYear, b.year + way))
   elseif field == "month" then b.month = (b.month - 1 + way) % 12 + 1
   elseif field == "day" then b.day = (b.day - 1 + way) % S.daysIn(b.year, b.month) + 1
-  else b.hour = (b.hour + 1 + way) % 13 - 1 end
+  else
+    b.hour = (b.hour + 1 + way) % 13 - 1
+    if b.hour < 0 then b.guess = nil end           -- 모름을 고를 때마다 시주를 새로 뽑는다
+  end
   b.day = min(b.day, S.daysIn(b.year, b.month))
   b.pillars = nil
 end
+-- 시를 모르면 시주는 무작위(2026-12-30 사용자 요청): 시지(子~亥)를 뽑고, 시간(時干)은 전통 규칙대로 일간에서 정한다(갑기일 갑자시…)
 function V.birthPillars()
   local b = V.birth
-  b.pillars = b.pillars or S.pillars(b.year, b.month, b.day, b.hour)
+  if not b.pillars then
+    b.pillars = S.pillars(b.year, b.month, b.day, b.hour)
+    if b.hour < 0 then
+      b.guess = b.guess or love.math.random(0, 11)
+      local day = b.pillars[3]
+      b.pillars[4] = G.index((G.stem(day) * 2 + b.guess) % 10, b.guess)
+    end
+  end
   return b.pillars
 end
 local function stepper(field, label, x, w)
@@ -1800,7 +1771,7 @@ local function stepper(field, label, x, w)
   color(CREAM); lg.polygon("fill", x + w / 2 - 20, y + 180, x + w / 2, y + 206, x + w / 2 + 20, y + 180)
 end
 -- keep: 옛 저장을 이어 하는 경우의 내 동물 번호(없으면 nil)
--- 타고난 명식의 오행 칩 다섯: 木 +20% (글자 없는 오행은 흐리게). 시작 화면·프로필이 같이 쓴다
+-- 타고난 명식의 오행 칩 다섯: 木+2% (글자 없는 오행은 흐리게). 시작 화면·프로필이 같이 쓴다
 V.natalBuf = {}
 function V.natalChips(natal, x, y, w, h, f)
   local n = R.natalCounts(natal, V.natalBuf)
@@ -1809,8 +1780,26 @@ function V.natalChips(natal, x, y, w, h, f)
   for e = 1, 5 do
     local cx = x + (e - 1) * (cw + gap)
     box(cx, y, cw, h, n[e] > 0 and ELEMENT[e] or INK, 8, n[e] > 0 and 1 or .55)
-    text(G.elementHanja[e] .. "+" .. floor(n[e] * R.NATAL_PER * 100 + .5) .. "%", cx, y + (h - f) / 2 - 2, cw, "center", f, n[e] > 0 and INK or DIM)
+    text(G.elementHanja[e] .. "+" .. floor((R.natalMult(n[e]) - 1) * 100 + .5) .. "%", cx, y + (h - f) / 2 - 2, cw, "center", f, n[e] > 0 and INK or DIM)
   end
+end
+-- 명식이 정하는 것 설명판: 띠 → 기본 동물, 일간 → 시작 섬, 오행 글자 → 그 오행 동물 공격력·주문력, 시주
+function V.birthGuide(p, keep, home)
+  local animal = keep or p[1] % 12
+  panel(36, 818, 648, 290, .9)
+  lg.setColor(0, 0, 0, .25); lg.ellipse("fill", 114, 1000, 54, 12)
+  lg.setColor(1, 1, 1); Art.stand(Art.get("cubs/" .. G.animalIds[animal + 1]), 114, 1000 - abs(sin(V.time * 3)) * 8, 130, true)
+  text(G.animalNames[animal + 1], 44, 1030, 140, "center", 24, CREAM)
+  local lx, vx, vw = 192, 282, 396                -- 줄마다 두 줄 자리(64)
+  local day = p[3]
+  text("띠", lx, 836, 70, "left", 24, GOLD)
+  text(G.branches[p[1] % 12 + 1] .. " → 기본 동물 " .. G.animalNames[animal + 1], vx, 836, vw, "left", 24, CREAM)
+  text("일간", lx, 900, 70, "left", 24, GOLD)
+  text(G.stems[day % 10 + 1] .. "(" .. G.elementNames[home] .. ") = 나 → " .. M.REGIONS[home].name .. "에서 시작", vx, 900, vw, "left", 24, CREAM)
+  text("오행", lx, 964, 70, "left", 24, GOLD)
+  text("글자마다 그 오행 동물 공격력·주문력 ×" .. (1 + R.NATAL_PER), vx, 964, vw, "left", 24, CREAM)
+  text("시주", lx, 1028, 70, "left", 24, GOLD)
+  text(V.birth.hour < 0 and "시 모름 → 무작위. 모름을 다시 고르면 새로" or "태어난 시로 정함", vx, 1028, vw, "left", 24, CREAM)
 end
 function V.drawBirth(keep)
   count = 0
@@ -1819,14 +1808,14 @@ function V.drawBirth(keep)
   local land = LANDS[home]
   color(land[4]); lg.rectangle("fill", 0, 0, W, H)
   for i = 0, 11 do lg.setColor(1, 1, 1, .09); lg.setLineWidth(4); lg.arc("line", "open", (i * 197 + V.time * 14) % 800 - 40, 620 + i * 53, 30, pi * 1.2, pi * 1.8) end
-  color({ .87, .79, .58 }); lg.ellipse("fill", 360, 1010, 330, 130); color(land[1]); lg.ellipse("fill", 360, 1000, 306, 112)
   outlined("팔자키우기", 0, 56, W, "center", 72, GOLD)
   text("태어난 날 (양력)", 0, 160, W, "center", 24)
   stepper("year", "년", 30, 190); stepper("month", "월", 236, 140); stepper("day", "일", 392, 140); stepper("hour", "시", 548, 142)
   for i = 1, 4 do
     local x, c = 88 + (i - 1) * 140, p[i]
     local me = i == 3
-    text(PILLARS[i], x, 520, 124, "center", 24, me and GOLD or CREAM)
+    local guess = i == 4 and V.birth.hour < 0           -- 시 모름: 무작위 시주
+    text(guess and "시주 ?" or PILLARS[i], x, 520, 124, "center", 24, me and GOLD or guess and DIM or CREAM)
     for k = 0, 1 do
       local e = c < 0 and 0 or (k == 0 and G.stemElement(c) or G.branchElement(c)) + 1
       box(x + 20, 556 + k * 92, 84, 84, e > 0 and ELEMENT[e] or CARD)
@@ -1834,11 +1823,8 @@ function V.drawBirth(keep)
     end
     if me then color(CREAM); lg.setLineWidth(5); lg.rectangle("line", x + 18, 554, 88, 88, 11) end       -- 일간 = 나
   end
-  house(190, 990, home); house(545, 1000, home)
-  lg.setColor(0, 0, 0, .25); lg.ellipse("fill", 360, 1050, 80, 20)
-  lg.setColor(1, 1, 1); Art.stand(Art.get("cubs/" .. G.animalIds[(keep or p[1] % 12) + 1]), 360, 1050 - abs(sin(V.time * 3)) * 8, 200, true)
   V.natalChips(p, 40, 750, 640, 52, 24)          -- 명식 오행 = 그 오행 동물 공격력·주문력
-  outlined(G.animalNames[(keep or p[1] % 12) + 1] .. "띠 · " .. M.REGIONS[home].name .. " 마을", 0, 818, W, "center", 36, CREAM)
+  V.birthGuide(p, keep, home)
   local held = button("start", nil, 190, 1140, 340, 100)
   box(190, 1144 + (held and 4 or 0), 340, 88, GOLD, 16); text("시작", 190, 1158 + (held and 4 or 0), 340, "center", 48, INK)
 end

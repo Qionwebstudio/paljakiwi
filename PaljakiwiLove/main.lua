@@ -64,6 +64,8 @@ local function shots()
   love.math.setRandomSeed(8)
   V.birth.year, V.birth.month, V.birth.day, V.birth.hour, V.birth.pillars = 1994, 6, 15, 4, nil
   shoot("birth")
+  V.birth.hour, V.birth.pillars, V.birth.guess = -1, nil, nil; shoot("birth-unknown")   -- 시 모름: 시주 무작위
+  V.birth.hour, V.birth.pillars = 4, nil
   game = R.new(R.birth(V.birthPillars()), draw)
   run(.2); V.noticeTime = 0; shoot("village")
   V.hint = false
