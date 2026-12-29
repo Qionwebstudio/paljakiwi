@@ -4,6 +4,7 @@ local R = require("src.game.rules")
 local M = require("src.game.map")
 local S = require("src.saju.saju")
 local Art = require("src.view.art")
+local Board = require("src.view.board")
 local V = { time = 0, shake = 0, noticeTime = 0, bag = false, hint = true, stick = nil, spinT = 0, cardGlow = 0, slotGlow = 0 }
 
 local lg = love.graphics
@@ -25,7 +26,6 @@ local LANDS = {
 }
 local DIVINE = { "azure-dragon", "vermilion-bird", "earth-dragon", "white-tiger", "black-tortoise" }
 local PILLARS = { "연주", "월주", "일주", "시주" }
-local COMBOS = { "삼합 목", "삼합 화", "삼합 금", "삼합 수", "방합 봄", "방합 여름", "방합 가을", "방합 겨울" }
 local CHARMS = { "덩굴", "불씨", "지진", "칼날", "물결" }
 -- 동물 그림 경로: 매 프레임 글자를 잇지 않게 미리 만든다. ART[단계][동물 번호 + 1]
 local ART = {}
@@ -288,6 +288,7 @@ end
 local TIMERS = { "lunge", "heroFlash", "gulp", "gourd" }
 function V.update(g, dt)
   V.time, V.dt = V.time + dt, dt
+  if g then Board.update(g, dt, V.panel) end
   fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt)
   V.shake = max(0, V.shake - 30 * dt)
   V.noticeTime = max(0, V.noticeTime - dt)
@@ -1168,38 +1169,6 @@ local function charm(x, y, s, i, on)
   text(G.elementHanja[i], x - 30, y - 18, 60, "center", 36, on and INK or DIM)
 end
 
--- ── 명식: 네 기둥 간지(복으로 다시 뽑기·음양 바꾸기). 돈으로 올리는 기둥 세우기는 없앴다 ──
-local PANEL_TOP = 940
-local function pillars(g)
-  local top = PANEL_TOP
-  button("panel", nil, 0, top, W, H - top)
-  color(PANEL, .96); lg.rectangle("fill", 0, top, W, H - top + 20, 18)
-  for i = 1, 4 do
-    local x, c = 14 + (i - 1) * 174, g.hand[i]
-    local match = c >= 0 and G.resonates(c)
-    box(x, top + 14, 168, 232, CARD)
-    if match then color(GOLD); lg.setLineWidth(4); lg.rectangle("line", x + 2, top + 16, 164, 228, 10) end
-    text(PILLARS[i], x, top + 22, 168, "center", 24, match and GOLD or CREAM)
-    if c >= 0 then
-      box(x + 14, top + 56, 68, 68, ELEMENT[G.stemElement(c) + 1]); text(G.stems[c % 10 + 1], x + 14, top + 66, 68, "center", 48, INK)
-      box(x + 86, top + 56, 68, 68, ELEMENT[G.branchElement(c) + 1]); text(G.branches[c % 12 + 1], x + 86, top + 66, 68, "center", 48, INK)
-    else box(x + 14, top + 56, 68, 68, INK); box(x + 86, top + 56, 68, 68, INK) end
-    local ok, by = g.luck > 0 and c >= 0, top + 136
-    button("reroll", i, x, by, 84, 108); box(x + 10, by + 14, 70, 82, ok and GOLD or LINE)
-    turnMark(x + 45, by + 56, .85)
-    button("flip", i, x + 84, by, 84, 108); box(x + 88, by + 14, 70, 82, ok and CREAM or LINE)
-    local yang = c < 0 or G.isYang(c)
-    lg.setColor(1, 1, 1); lg.circle("fill", x + 123, by + 55, 25); color(yang and RED or INK); lg.arc("fill", x + 123, by + 55, 21, -pi / 2, pi / 2); color(yang and INK or RED); lg.arc("fill", x + 123, by + 55, 21, pi / 2, pi * 1.5)
-  end
-  local b = g.bonus
-  for i = 1, 5 do
-    local x = 14 + (i - 1) * 58
-    box(x, top + 260, 52, 48, ELEMENT[i], 8, b.letters[i] > 0 and 1 or .3); text(memo("let" .. i, b.letters[i], tostring), x, top + 266, 52, "center", 36, INK)
-  end
-  local mark = b.combo >= 0 and COMBOS[b.combo + 1] or b.bad > 0 and "충·자형" or b.resonance > 0 and "공명" or ""
-  text(mark, 310, top + 274, 200, "center", 24, b.combo < 0 and b.bad > 0 and RED or GOLD)
-  text(memo("all", b.all, function(v) return ("×%.2f"):format(v) end), 530, top + 266, 176, "right", 36, b.all >= 1 and GOLD or RED)
-end
 
 local function veil() button("veil", nil, 0, 0, W, H); lg.setColor(.03, .03, .07, .82); lg.rectangle("fill", 0, 0, W, H) end
 
@@ -1699,7 +1668,7 @@ function V.draw(g)
   if V.offline then offline() elseif g.pending > 0 then fortune(g) elseif V.bag then bag(g)
   elseif V.restart then restartMenu() elseif V.settings then settingsMenu() elseif V.profile then profile(g)
   elseif V.portal then portalMenu(g) elseif V.map then (V.world and worldMap or bigMap)(g)
-  elseif V.panel then veil(); button("pillars", nil, 0, 0, W, PANEL_TOP); pillars(g)
+  elseif V.panel then veil(); Board.draw(g)
   elseif V.team then teamPanel(g) end
   if V.noticeTime > 0 then outlined(V.notice, 0, 300, W, "center", 48, GOLD, min(1, V.noticeTime * 2)) end
 end
@@ -1717,6 +1686,7 @@ function V.load()
   end
   for k = 1, #MENU do if MENU[k][2] then Art.get(MENU[k][2]) end end
   Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
+  Board.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, diamond = diamond, ELEMENT = ELEMENT, INK = INK })
 end
 
 return V

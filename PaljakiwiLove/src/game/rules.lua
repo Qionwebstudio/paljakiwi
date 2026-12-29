@@ -736,9 +736,55 @@ function R.carve(g)
     if g.hand[i] < 0 then g.hand[i] = g.natal[i] >= 0 and g.natal[i] or g.draw(60) end
   end
 end
-function R.reroll(g, i)
-  if g.luck < 1 or g.hand[i] < 0 then return false end
-  g.luck, g.hand[i] = g.luck - 1, g.draw(60)
+-- 명식판 리롤(2026-12-29 사용자 결정): 기둥 하나·행(천간 넷 또는 지지 넷)·전체.
+-- 명식판을 열 때마다 무료 2회, 그다음부터 한 번에 다이아(luck) 1개. 무료 횟수는 저장하지 않는다
+R.FREE_ROLLS, R.ROLL_COST = 2, 1
+function R.openBoard(g) g.freeRolls = R.FREE_ROLLS end
+function R.rollCost(g) return (g.freeRolls or 0) > 0 and 0 or R.ROLL_COST end
+function R.canRoll(g) return g.hand[1] >= 0 and g.luck >= R.rollCost(g) end
+local function payRoll(g)
+  if not R.canRoll(g) then return false end
+  if (g.freeRolls or 0) > 0 then g.freeRolls = g.freeRolls - 1 else g.luck = g.luck - R.ROLL_COST end
+  return true
+end
+-- 기둥 다시 뽑기: 지금과 천간 오행도, 지지 동물도 다른 60갑자 40개 중에서 고르게(rok 규칙)
+function R.redraw(old, draw)
+  if old < 0 then return draw(60) end
+  local k = draw(40)
+  for n = 0, 59 do
+    if G.stemElement(n) ~= G.stemElement(old) and n % 12 ~= old % 12 then
+      if k == 0 then return n end
+      k = k - 1
+    end
+  end
+end
+-- 한 칸 바꾸기: row 0 = 천간, 1 = 지지. 다른 칸은 그대로, 음양이 같은 다른 글자로(천간 4개·지지 5개 중)
+function R.changeCell(c, row, draw)
+  local stem, branch, parity = c % 10, c % 12, c % 2
+  if row == 0 then
+    local pick = parity + 2 * draw(4)
+    if pick >= stem then pick = pick + 2 end
+    return G.index(pick, branch)
+  end
+  local pick = parity + 2 * draw(5)
+  if pick >= branch then pick = pick + 2 end
+  return G.index(stem, pick)
+end
+function R.reroll(g, i)                -- 기둥 하나
+  if g.hand[i] < 0 or not payRoll(g) then return false end
+  g.hand[i] = R.redraw(g.hand[i], g.draw)
+  R.refresh(g)
+  return true
+end
+function R.rerollRow(g, row)           -- 행: 0 = 천간 넷, 1 = 지지 넷
+  if not payRoll(g) then return false end
+  for i = 1, 4 do if g.hand[i] >= 0 then g.hand[i] = R.changeCell(g.hand[i], row, g.draw) end end
+  R.refresh(g)
+  return true
+end
+function R.rerollAll(g)                -- 네 기둥 모두
+  if not payRoll(g) then return false end
+  for i = 1, 4 do if g.hand[i] >= 0 then g.hand[i] = R.redraw(g.hand[i], g.draw) end end
   R.refresh(g)
   return true
 end

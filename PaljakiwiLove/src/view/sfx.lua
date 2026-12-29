@@ -26,6 +26,8 @@ function Sfx.load()
   sources.chomp = make(.18, function(t, p) return (sine(420 - 1700 * t, t) + (love.math.random() - .5) * .8) * (1 - p) ^ 2 end, .4)
   sources.eat = make(.16, function(t, p) return sine(260 + 2400 * t, t) * math.sin(math.pi * p) end, .28)
   sources.tap = make(.06, function(t, p) return sine(700, t) * (1 - p) ^ 2 end, .2)
+  sources.tick = make(.03, function(t, p) return sine(1300, t) * (1 - p) ^ 3 end, .14)              -- 룰렛 도는 딸깍
+  sources.land = make(.28, notes({ 880, 1320 }, .06), .22)                                      -- 룰렛 멈춤
   sources.level = make(.5, notes({ 392, 494, 587 }, .1), .28)
   sources.evolve = make(1.1, notes({ 294, 370, 440, 587, 740 }, .14), .35)
   sources.bank = make(.45, notes({ 784, 988, 1175 }, .07), .2)

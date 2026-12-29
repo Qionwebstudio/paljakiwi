@@ -11,7 +11,7 @@ end
 local function clear(g) for i = #g.events, 1, -1 do g.events[i] = nil end end
 
 return function(check)
-  for _, file in ipairs({ "main.lua", "conf.lua", "src/view/view.lua", "src/view/art.lua", "src/view/sfx.lua" }) do   -- 화면 파일 문법(지역 변수 200개 제한 포함)
+  for _, file in ipairs({ "main.lua", "conf.lua", "src/view/view.lua", "src/view/art.lua", "src/view/sfx.lua", "src/view/board.lua" }) do   -- 화면 파일 문법(지역 변수 200개 제한 포함)
     local ok, why = love.filesystem.load(file)
     check(file .. " 문법 " .. (why or ""), ok ~= nil, true)
   end
@@ -183,6 +183,32 @@ return function(check)
   check("먹은 만큼 흡수", g.absorb[e.element + 1] >= e.gain, true)
   check("돈으로 올리는 기둥 없음", R.raise, nil); check("복 부족", R.reroll(g, 1), false)
   check("부적 칸은 레벨로", R.slots(g), 3)
+  -- 명식판 리롤: 열 때마다 무료 2회, 그다음 다이아 1. 기둥은 천간 오행·지지 둘 다 바뀌고, 행은 그 행만 같은 음양 다른 글자로
+  do
+    local h = { g.hand[1], g.hand[2], g.hand[3], g.hand[4] }
+    g.luck = 1; R.openBoard(g)
+    check("무료 리롤 비용 0", R.rollCost(g), 0)
+    check("기둥 리롤", R.reroll(g, 2), true)
+    check("기둥: 다른 오행·다른 동물", G.stemElement(g.hand[2]) ~= G.stemElement(h[2]) and g.hand[2] % 12 ~= h[2] % 12, true)
+    check("기둥: 다른 기둥 그대로", g.hand[1] == h[1] and g.hand[3] == h[3] and g.hand[4] == h[4], true)
+    h = { g.hand[1], g.hand[2], g.hand[3], g.hand[4] }
+    check("행 리롤", R.rerollRow(g, 0), true)
+    local ok = true
+    for i = 1, 4 do ok = ok and g.hand[i] % 12 == h[i] % 12 and g.hand[i] % 10 ~= h[i] % 10 and g.hand[i] % 2 == h[i] % 2 end
+    check("천간 행: 지지 그대로·천간 바뀜", ok, true)
+    check("무료 다 씀 → 다이아 1", R.rollCost(g), 1)
+    h = { g.hand[1], g.hand[2], g.hand[3], g.hand[4] }
+    check("전체 리롤(다이아)", R.rerollAll(g), true); check("다이아 냄", g.luck, 0)
+    ok = true
+    for i = 1, 4 do ok = ok and g.hand[i] % 12 ~= h[i] % 12 end
+    check("전체: 네 동물 모두 바뀜", ok, true)
+    check("다이아 없으면 못 함", R.rerollRow(g, 1), false)
+    R.openBoard(g); check("다시 열면 무료 2", R.rerollRow(g, 1), true)
+    local all = true
+    for c = 0, 59 do for row = 0, 1 do for _ = 1, 6 do local n = R.changeCell(c, row, function(k) return math.random(0, k - 1) end); all = all and n ~= c and (row == 0 and n % 12 == c % 12 or row == 1 and n % 10 == c % 10) end end end
+    check("칸 바꾸기는 늘 올바른 60갑자", all, true)
+    R.openBoard(g); g.freeRolls = 0
+  end
   local refund = R.start(Save.decode("version=2\nanimal=1\ngold=10\npillars=2,0,0,1\n"), rng(4))
   check("옛 기둥 돌려받기", refund.gold, 10 + 25 + 40 + 25); check("옛 기둥 0", table.concat(refund.pillars, ","), "0,0,0,0")
 

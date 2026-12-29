@@ -106,7 +106,9 @@ local function shots()
   V.bag = true; shoot("bag"); V.bag = false
   V.map = true; shoot("map"); for i = 1, 4 do game.island = i; shoot("map" .. i) end; game.island = 5; V.world = true; shoot("world"); V.map, V.world = false, false
   game.x, game.y = M.safe[5][1].padX, M.safe[5][1].padY; run(.1); V.noticeTime = 0; shoot("portal"); V.portal = false
-  V.panel = true; shoot("pillars"); V.panel = false; V.restart = true; shoot("restart"); V.restart = false
+  V.panel = true; R.openBoard(game); require("src.view.board").update(game, 0, true); shoot("pillars")
+  R.rerollAll(game); require("src.view.board").update(game, 0, true); require("src.view.board").update(game, .5, true); shoot("pillars-roll"); require("src.view.board").update(game, 3, true)
+  V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
   game.gold = 9000
   for _ = 1, 12 do R.spin(game) end
@@ -212,8 +214,10 @@ local function act(id, arg)
   elseif id == "map" then V.map, V.world, V.mapAt = not V.map, false, nil
   elseif id == "world" then V.world = true
   elseif id == "mapIsland" then V.world, V.mapAt = false, arg
-  elseif id == "pillars" then V.panel = not V.panel
+  elseif id == "pillars" then V.panel = not V.panel; if V.panel then R.openBoard(game) end
   elseif id == "reroll" then ok = R.reroll(game, arg); save()
+  elseif id == "rerollRow" then ok = R.rerollRow(game, arg); save()
+  elseif id == "rerollAll" then ok = R.rerollAll(game); save()
   elseif id == "flip" then ok = R.flip(game, arg); save()
   elseif id == "settings" then V.settings = not V.settings
   elseif id == "profile" then V.profile = not V.profile
