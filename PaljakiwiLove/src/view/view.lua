@@ -373,8 +373,8 @@ local BIG = {
   { "menhir", "snowpine", "crystal-s", "ore", "baretree", "menhir-s", "sword", "snowpine-s", "crystal", "ore-s", "baretree-s" },
   { "reed", "willow", "shellrock-s", "coral-s", "bluerock", "lotus", "willow-s", "shellrock", "reed-s", "coral", "bluerock-s", "pond" } }
 local FOREST_TREES = {
-  { "forest-l", "pine", "oak", "forest-l", "cherry", "bamboo", "pine-s", "oak-s", "cherry-s" }, { "charpine", "deadtree", "charpine-s", "deadtree-s" },
-  { "maple", "ginkgo", "maple-s", "ginkgo-s" }, { "snowpine", "baretree", "snowpine-s", "baretree-s" }, { "willow", "reed", "willow-s", "reed-s" } }
+  { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "oak" }, { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "deadtree" },
+  { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "ginkgo" }, { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "snowpine" }, { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "willow" } }   -- 숲 나무(2026-12-29 Codex) 위주, 섬 나무 하나 섞음
 local PROPS, DETAILS, HOUSE_ART = {}, {}, {}
 for i = 1, 5 do
   PROPS[i], DETAILS[i], HOUSE_ART[i] = {}, {}, "field/house-" .. ISLES[i]
@@ -1724,6 +1724,7 @@ function V.load()
   for i = 1, 5 do
     Art.get(HOUSE_ART[i])
     for k = 1, #PROPS[i] do Art.get(PROPS[i][k]) end
+    for k = 1, #PROPS[i].trees do Art.get(PROPS[i].trees[k]) end
     for k = 1, 6 do Art.get(DETAILS[i][k]) end
   end
   for k = 1, #MENU do if MENU[k][2] then Art.get(MENU[k][2]) end end
