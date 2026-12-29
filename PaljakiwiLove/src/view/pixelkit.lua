@@ -115,6 +115,34 @@ PK.REROLL = {
   "..XXXXXXXX..",
   "....XXXX....",
 }
+-- 손으로 찍은 글자(줄마다 같은 길이). 글꼴(Galmuri11)보다 작거나 획을 고친 곳에만 쓴다
+function PK.width(rows) return #rows[1] end
+-- "★ 공명" 9칸 높이(Galmuri11 11칸보다 조금 작게)
+PK.RESONANCE = {
+  "..........XXXXXX...XXXX..X",
+  "...X...........X...X..X.XX",
+  "..XXX..........X...X..X..X",
+  "XXXXXXX......X.....XXXX.XX",
+  ".XXXXX....XXXXXXX........X",
+  "..XXX......XXXXX....XXXXX.",
+  ".XX.XX....X.....X..X.....X",
+  ".X...X....X.....X..X.....X",
+  "...........XXXXX....XXXXX.",
+}
+-- "양": Galmuri11 글자에서 ㅑ 가로획 두 개를 오른쪽으로 2칸 늘림
+PK.YANG = {
+  "..XXX....X...",
+  ".X...X...XXX.",
+  "X.....X..X...",
+  "X.....X..XXX.",
+  ".X...X...X...",
+  "..XXX....X...",
+  ".............",
+  "..XXXXXXX....",
+  ".X.......X...",
+  ".X.......X...",
+  "..XXXXXXX....",
+}
 PK.SWAP = {                                                     -- ⇄ 줄 바꾸기
   ".......X....",
   ".......XX...",

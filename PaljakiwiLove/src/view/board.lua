@@ -244,24 +244,34 @@ local function woodButton(id, arg, r, icon, kind)
   blit(ic, r[1] + floor((r[3] - ic:getWidth()) / 2), r[2] + down + floor((r[4] - 2 - ic:getHeight()) / 2))
 end
 
+local PILL_SPREAD = 9                              -- 알약 가운데에서 글자·태극 가운데까지(칸)
 -- 음양 알약: 양 = "양 ☯"(밝은 갈색), 음 = "☯ 음"(남색). 누르면 음양 전환(비용 없음), 누르는 동안 1칸 내려앉는다
 local function pill(i, c)
   local r = cPILL[i]
   local down = hit("flip", i, r, 12) and 1 or 0
   local yang = G.isYang(c)
   blit(IMG.pill[yang and 1 or 2], r[1], r[2] + down)
+  -- 태극과 글자를 알약 가운데에서 좌우 대칭으로(가운데 ± PILL_SPREAD칸). 양은 글자 왼쪽·태극 오른쪽, 음은 반대
   local tg = IMG.taegeuk
   local n = tg:getWidth()
-  local mx = yang and r[1] + r[3] - n - 2 or r[1] + 2           -- 태극: 양은 오른쪽, 음은 왼쪽
-  blit(tg, mx, r[2] + down + floor((r[4] - n) / 2))
-  local tx = yang and (r[1] + 2 + (mx - r[1] - 2) / 2) or (mx + n + (r[1] + r[3] - 2 - mx - n) / 2)
-  text(yang and "양" or "음", tx, r[2] + down + r[4] / 2, small, 1, 1, C.letter)
+  local cx, cy = r[1] + r[3] / 2, r[2] + down + r[4] / 2
+  local d = yang and PILL_SPREAD or -PILL_SPREAD
+  blit(tg, floor(cx + d - n / 2 + .5), r[2] + down + floor((r[4] - n) / 2))
+  if yang then                                                 -- "양"은 ㅑ 가로획을 오른쪽으로 길게 손으로 찍은 글자
+    local w = IMG.yang
+    blit(w, floor(cx - d - w:getWidth() / 2 + .5), floor(cy - (w:getHeight() - 1) / 2 + .5))
+  else text("음", cx - d, cy, small, 1, 1, C.letter) end
 end
 
 -- 딱지(공명·등급·조합): 코드로 칠한 알약 + 글자
 local function badge(im, r, s, c, dy)
   blit(im, r[1], r[2] - (dy or 0))
   text(s, r[1] + r[3] / 2, r[2] - (dy or 0) + r[4] / 2, small, 1, 1, c)
+end
+local function resBadge(r)                        -- 공명 딱지: 손으로 찍은 작은 "★ 공명"(9칸)
+  blit(IMG.res, r[1], r[2])
+  local t = IMG.resText
+  blit(t, r[1] + floor((r[3] - t:getWidth()) / 2 + .5), r[2] + floor((r[4] - t:getHeight() + 1) / 2))
 end
 local function tierBadge(r, n, c)
   blit(IMG.tier[n], r[1], r[2])
@@ -328,7 +338,7 @@ function B.draw(g)
     if c >= 0 and not pillarBusy(i) then
       local up = 0
       if G.resonates(c) then
-        badge(IMG.res, cRES[i], "★ 공명", C.resonance)
+        resBadge(cRES[i])
         local n = min(counts[c % 12 + 1], 4)
         if n >= 2 then tierBadge(cTIER[i], n, C.paper); up = cTIER[i][4] + 1 end
       end
@@ -400,8 +410,16 @@ function B.init(t)
     local w, h = small:getWidth(s) + 14, 15
     r[1], r[2], r[3], r[4] = floor(r[1] + (r[3] - w) / 2 + .5), floor(r[2] + (r[4] - h) / 2 + .5), w, h
   end
-  for i = 1, 4 do fitBadge(cRES[i], "★ 공명"); fitBadge(cTIER[i], "방합 여름") end
-  IMG.res = PK.capsule(cRES[1][3], 15, PK.rgb(70, 40, 22), PK.rgb(232, 186, 92))
+  for i = 1, 4 do
+    fitBadge(cTIER[i], "방합 여름")
+    local w, h = PK.width(PK.RESONANCE) + 14, 15                -- 공명 딱지: 높이는 그대로, 글자만 작게
+    local r = cRES[i]
+    r[1], r[2], r[3], r[4] = floor(r[1] + (r[3] - w) / 2 + .5), floor(r[2] + (r[4] - h) / 2 + .5), w, h
+  end
+  local shadow = { C.letterShadow[1], C.letterShadow[2], C.letterShadow[3], .7 }
+  IMG.res = PK.capsule(cRES[1][3], cRES[1][4], PK.rgb(70, 40, 22), PK.rgb(232, 186, 92))
+  IMG.resText = PK.icon(PK.RESONANCE, C.resonance, shadow)
+  IMG.yang = PK.icon(PK.YANG, C.letter, shadow)
   IMG.tier = {}
   for n = 2, 4 do IMG.tier[n] = PK.capsule(cTIER[1][3], 15, PK.shade(TIER_COLOR[n], .4), TIER_COLOR[n]) end
   IMG.combo = PK.capsule(cTIER[1][3], 15, PK.shade(teal, .35), teal)
