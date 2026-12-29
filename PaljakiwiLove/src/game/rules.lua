@@ -90,7 +90,6 @@ function R.teamBonus(g)
   g.synergy = s
   return s
 end
-function R.spinCost(g) return round(30 * 1.1 ^ g.spins) end
 -- 레벨을 올리는 데 드는 조각: 레벨이 오를수록 크게 늘어난다(0 → 1레벨이 '얻기')
 function R.shardNeed(lv) return round(2 * 1.15 ^ lv) end
 function R.animalMult(lv) return 1 + .1 * (lv - 1) end      -- 1번째 칸 동물: 공격·체력
@@ -219,7 +218,7 @@ function R.start(g, draw)
     g.pillars[i] = 0
   end
   R.carve(g)
-  g.pals, g.spun = nil, {}
+  g.pals = nil
   R.pals(g)
   R.refresh(g)
   g.hp = g.stats.hp
@@ -777,7 +776,29 @@ R.FREE_ROLLS, R.ROLL_COST = 2, 1
 function R.openBoard(g)
   local h = g.hand
   g.keep = { h[1], h[2], h[3], h[4] }
-  g.freeRolls = R.FREE_ROLLS
+  g.freeRolls, g.many = R.FREE_ROLLS, false
+end
+-- 동물 조각(2026-12-29 사용자 결정, 옛 '명식판 돌리기'를 없애고 명식판 리롤로 통일): 리롤할 때마다
+-- 리롤한 뒤 명식판의 공명 기둥마다 그 띠 동물 조각을 딱지 배수대로 얻는다. 같은 동물 공명 1개 = 1개,
+-- 2개 = 2개씩, 3개 = 4개씩, 4개 = 8개씩(명식판 ×2·×4·×8 딱지). 음양 전환(무료)으로는 얻지 않는다.
+-- ×10(g.many): 리롤 한 번에 다이아 10개(무료 횟수는 쓰지 않음), 조각도 10배. 저장하지 않는다
+R.MANY = 10
+function R.toggleMany(g) g.many = not g.many end
+local function boardShards(g)
+  local counts, k = G.resonanceCounts(g.hand), g.many and R.MANY or 1
+  local got = g.gained or {}
+  for a = 1, 12 do got[a] = 0 end
+  g.gained = got
+  local sum = 0
+  for i = 1, 4 do
+    local c = g.hand[i]
+    if c >= 0 and G.resonates(c) then
+      local a = c % 12 + 1
+      local each = 2 ^ (counts[a] - 1) * k
+      g.shards[a], got[a], sum = g.shards[a] + each, got[a] + each, sum + each
+    end
+  end
+  emit(g, "shards", g.x, g.y, sum)
 end
 function R.confirmBoard(g) g.keep = nil end
 function R.closeBoard(g)
@@ -788,11 +809,14 @@ function R.closeBoard(g)
   R.refresh(g)
   return true
 end
-function R.rollCost(g) return (g.freeRolls or 0) > 0 and 0 or R.ROLL_COST end
+function R.rollCost(g)
+  if g.many then return R.ROLL_COST * R.MANY end
+  return (g.freeRolls or 0) > 0 and 0 or R.ROLL_COST
+end
 function R.canRoll(g) return g.hand[1] >= 0 and g.luck >= R.rollCost(g) end
 local function payRoll(g)
   if not R.canRoll(g) then return false end
-  if (g.freeRolls or 0) > 0 then g.freeRolls = g.freeRolls - 1 else g.luck = g.luck - R.ROLL_COST end
+  if not g.many and (g.freeRolls or 0) > 0 then g.freeRolls = g.freeRolls - 1 else g.luck = g.luck - R.rollCost(g) end
   return true
 end
 -- 기둥 다시 뽑기: 지금과 천간 오행도, 지지 동물도 다른 60갑자 40개 중에서 고르게(rok 규칙)
@@ -822,24 +846,28 @@ function R.reroll(g, i)                -- 기둥 하나
   if g.hand[i] < 0 or not payRoll(g) then return false end
   g.hand[i] = R.redraw(g.hand[i], g.draw)
   R.refresh(g)
+  boardShards(g)
   return true
 end
 function R.rerollCell(g, i, row)       -- 칸 하나(천명록 규칙: 칸을 누르면 그 칸만). 같은 음양 안 다른 글자로
   if g.hand[i] < 0 or not payRoll(g) then return false end
   g.hand[i] = R.changeCell(g.hand[i], row, g.draw)
   R.refresh(g)
+  boardShards(g)
   return true
 end
 function R.rerollRow(g, row)           -- 행: 0 = 천간 넷, 1 = 지지 넷
   if not payRoll(g) then return false end
   for i = 1, 4 do if g.hand[i] >= 0 then g.hand[i] = R.changeCell(g.hand[i], row, g.draw) end end
   R.refresh(g)
+  boardShards(g)
   return true
 end
 function R.rerollAll(g)                -- 네 기둥 모두
   if not payRoll(g) then return false end
   for i = 1, 4 do if g.hand[i] >= 0 then g.hand[i] = R.redraw(g.hand[i], g.draw) end end
   R.refresh(g)
+  boardShards(g)
   return true
 end
 function R.flip(g, i)                  -- 음양 전환: 비용 없음
@@ -849,35 +877,7 @@ function R.flip(g, i)                  -- 음양 전환: 비용 없음
   return true
 end
 
--- ── 명식판 돌리기·동물 강화·칸 바꾸기 ──
--- 금전을 내고 네 기둥에 새 간지 넷을 뽑는다. 공명(천간과 지지의 오행이 같은 기둥)한 기둥마다 그 띠 동물 조각을 얻는다.
--- 공명 1개 = 1개씩, 2개 = 2개씩, 3개 = 4개씩, 4개 = 8개씩(2026-12-29 사용자 결정). 내 명식(hand)은 그대로 둔다.
--- times = 10이면 금전 10배로 열 번을 한꺼번에(보상도 열 번 몫). g.gained = 이번에 얻은 동물별 조각
-R.SPIN_MANY = 10
-function R.spin(g, times)
-  times = times or 1
-  local cost = R.spinCost(g) * times
-  if g.gold < cost then return false end
-  g.gold, g.spins = g.gold - cost, g.spins + times
-  local got = g.gained or {}
-  for a = 1, 12 do got[a] = 0 end
-  g.gained, g.spinBest = got, 0
-  for _ = 1, times do
-    local n = 0
-    for i = 1, 4 do
-      local c = g.draw(60)
-      g.spun[i] = c
-      if G.resonates(c) then n = n + 1 end
-    end
-    if n > 0 then
-      local each = 2 ^ (n - 1)
-      for i = 1, 4 do local c = g.spun[i]; if G.resonates(c) then local a = G.branch(c) + 1; g.shards[a], got[a] = g.shards[a] + each, got[a] + each end end
-    end
-    g.spinBest = max(g.spinBest, n)
-  end
-  emit(g, "spin", g.x, g.y, times)
-  return true
-end
+-- ── 동물 강화·칸 바꾸기 ──
 function R.canUpgrade(g, a) return g.shards[a + 1] >= R.shardNeed(g.alv[a + 1]) end
 function R.upgrade(g, a)
   if not R.canUpgrade(g, a) then return false end

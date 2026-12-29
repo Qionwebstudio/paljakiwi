@@ -5,7 +5,7 @@ local M = require("src.game.map")
 local S = require("src.saju.saju")
 local Art = require("src.view.art")
 local Board = require("src.view.board")
-local V = { time = 0, shake = 0, noticeTime = 0, bag = false, hint = true, stick = nil, spinT = 0, cardGlow = 0, slotGlow = 0 }
+local V = { time = 0, shake = 0, noticeTime = 0, bag = false, hint = true, stick = nil, cardGlow = 0, slotGlow = 0 }
 
 local lg = love.graphics
 local W, H = 720, 1280
@@ -271,11 +271,11 @@ function V.consume(g, play)
       p.lunge = 1
       rings[#rings + 1] = { line = true, fx = p.x, fy = p.y, x = e.x, y = e.y, c = c, t = 0, life = .25 }
       if e.b > 0 then ring(e.x, e.y - 30, e.b, c, .3) end
-    elseif k == "spin" then                       -- 공명으로 얻은 조각을 알린다(누를 때 한 번만 글자를 만든다)
-      V.spinT = 1; play(g.spinBest > 0 and "evolve" or "level")
+    elseif k == "shards" then                     -- 명식판 리롤로 얻은 조각을 알린다(누를 때 한 번만 글자를 만든다)
+      if e.a > 0 then play("level") end
       local list, sum = {}, 0
       for a = 1, 12 do if g.gained[a] > 0 then sum = sum + g.gained[a]; list[#list + 1] = G.animalNames[a] .. " " .. g.gained[a] end end
-      V.say(sum > 0 and ("조각 +" .. sum .. "  " .. table.concat(list, " · ", 1, min(#list, 4))) or "공명 없음")
+      if sum > 0 then V.say("조각 +" .. sum .. "  " .. table.concat(list, " · ", 1, min(#list, 4))) end
     elseif k == "trade" then V.say(R.HOLY[e.a].name .. " 조각 +" .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("level")
     elseif k == "holyUp" then V.say(R.HOLY[e.a].name .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("evolve")
     elseif k == "upgrade" then V.say(G.animalNames[e.a + 1] .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, e.a; play("evolve")
@@ -322,7 +322,7 @@ function V.update(g, dt)
   for i = 1, #TIMERS do local k = TIMERS[i]; V[k] = max(0, (V[k] or 0) - 6 * dt) end
   V.flash = max(0, (V.flash or 0) - 1.4 * dt)
   for i = 1, 5 do V.glow[i] = max(0, V.glow[i] - 2.5 * dt) end
-  V.spinT = max(0, (V.spinT or 0) - 1.5 * dt); V.cardGlow = max(0, (V.cardGlow or 0) - 1.5 * dt); V.slotGlow = max(0, (V.slotGlow or 0) - .7 * dt)
+  V.cardGlow = max(0, (V.cardGlow or 0) - 1.5 * dt); V.slotGlow = max(0, (V.slotGlow or 0) - .7 * dt)
   if g then
     for i = 1, #g.near do local e = g.near[i]; if e.lunge then e.lunge = e.lunge > 0 and e.lunge - 5 * dt or nil end end
     for i = 1, #g.pals do local p = g.pals[i]; if p.lunge then p.lunge = p.lunge > 0 and p.lunge - 5 * dt or nil end end
@@ -1211,15 +1211,6 @@ local ABILITY = {
   { "주문", function(s) return s.spell end, function(v) return V.number(v) end },
 }
 V.glow = { 0, 0, 0, 0, 0 }
--- 돌리는 화살표(다시 뽑기·돌리기): 하얀 테두리 → 먹색
-local function turnMark(x, y, s)
-  for pass = 1, 2 do
-    if pass == 1 then lg.setColor(1, 1, 1) else color(INK) end
-    lg.setLineWidth(pass == 1 and 6 * s + 8 or 6 * s); lg.arc("line", "open", x, y, 20 * s, .4, 5.3)
-    if pass == 1 then lg.setLineWidth(8); lg.polygon("line", x + 6 * s, y - 28 * s, x + 26 * s, y - 18 * s, x + 9 * s, y - 6 * s) end
-    lg.polygon("fill", x + 6 * s, y - 28 * s, x + 26 * s, y - 18 * s, x + 9 * s, y - 6 * s)
-  end
-end
 -- 부적 그림: 종이 부적에 오행 글자
 local function charm(x, y, s, i, on)
   if on then lg.setColor(1, 1, 1); lg.rectangle("fill", x - 24 * s - 4, y - 34 * s - 4, 48 * s + 8, 68 * s + 8, 5) end
@@ -1268,8 +1259,6 @@ local function fortune(g)
 end
 
 -- ── 동물 칸: 화면 밑 8칸과 십이지 창 ──
-local GANJI = {}
-for c = 0, 59 do GANJI[c + 1] = G.name(c) end
 local function lock(x, y, a)
   color(CREAM, a); lg.rectangle("fill", x - 12, y, 24, 18, 3)
   lg.setLineWidth(4); lg.arc("line", "open", x, y, 8, pi, 2 * pi)
@@ -1292,8 +1281,7 @@ local function slot(g, k, x, y, size, picked)
   end
   if picked then color(GOLD, .7 + .3 * sin(V.time * 6)); lg.setLineWidth(5); lg.rectangle("line", x - 5, y - 5, size + 10, size + 10, 15) end
 end
-local function news(g)          -- 돌리거나 강화할 수 있으면 십이지 단추에 금빛 점
-  if g.gold >= R.spinCost(g) then return true end
+local function news(g)          -- 강화할 수 있으면 십이지 단추에 금빛 점
   for a = 0, 11 do if R.canUpgrade(g, a) then return true end end
   return false
 end
@@ -1460,30 +1448,8 @@ function teamPanel(g)
     end
   end
   for k = n, 11 do color(CARD, .45); prect(slotX(k % 6 + 1) - 4, 460 + floor(k / 6) * CELL_H, CELL_W, CELL_W, 10) end
-  -- 명식판 돌리기: 나온 간지 넷과 그 지지의 띠 동물
-  local sy = 902
-  for i = 1, 4 do
-    local cx, c = 24 + (i - 1) * 86, g.spun[i]
-    color(INK); prect(cx, sy, 78, 92, 8)
-    if c then
-      if G.resonates(c) then color(GOLD); pframe(cx - 2, sy - 2, 82, 96, 8, 4) end      -- 공명 = 조각
-      box(cx + 4, sy + 4, 70, 30, ELEMENT[G.branchElement(c) + 1], 7)
-      text(GANJI[c + 1], cx, sy + 7, 78, "center", 24, INK)
-      lg.setColor(1, 1, 1); Art.center(Art.get(ART[1][G.branch(c) + 1]), cx + 39, sy + 62, 52 * (1 + .2 * V.spinT))
-    end
-  end
-  local cost = R.spinCost(g)
-  for k = 1, 2 do                                  -- 한 번 · 열 번(금전 10배, 보상 10배)
-    local n, bx = k == 1 and 1 or R.SPIN_MANY, k == 1 and 372 or 538
-    local can = g.gold >= cost * n
-    local dy = button("spin", n, bx, sy, 158, 96) and 4 or 0
-    box(bx, sy + dy, 158, 84, can and GOLD or LINE, 12)
-    turnMark(bx + 34, sy + 30 + dy, .6)
-    outlined(k == 1 and "×1" or "×10", bx + 56, sy + 10 + dy, 96, "center", 24, can and CREAM or DIM)
-    coin(bx + 26, sy + 64 + dy, 11); text(num(k == 1 and "spinCost" or "spinCost10", cost * n), bx + 40, sy + 50 + dy, 112, "center", 24, can and INK or DIM)
-  end
   -- 닫기
-  dy = button("team", nil, 634, 28, 86, 86) and 4 or 0
+  local dy = button("team", nil, 634, 28, 86, 86) and 4 or 0
   color({ .5, .14, .14 }); prect(646, 40, 64, 64, 10); color(RED); prect(646, 34 + dy, 64, 64, 10); color(INK); pframe(646, 34 + dy, 64, 64, 10, 2)
   for pass = 1, 2 do
     if pass == 1 then color(INK) else lg.setColor(1, 1, 1) end

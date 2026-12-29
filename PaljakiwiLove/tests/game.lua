@@ -32,22 +32,33 @@ return function(check)
   -- 동물 칸: 1번째 칸은 시작 동물, 칸은 레벨로 열림, 명식판 돌리기 → 조각 → 강화 → 칸에 넣기
   local t = R.new(6, rng(9))
   check("1번째 칸 = 시작 동물", t.team[1], 6); check("시작 동물 LV1", t.alv[7], 1); check("1레벨 열린 칸", R.teamOpen(t), 1)
-  check("정기 없으면 못 돌림", R.spin(t), false)
-  t.gold = 1e6
-  -- 돌리기: 공명한 기둥의 띠 동물 조각만, 공명 1·2·3·4개 → 1·2·4·8개씩
+  -- 명식판 리롤 → 조각: 리롤한 뒤 공명 기둥마다 그 띠 동물 조각, 같은 동물 공명 1·2·3·4개 → 1·2·4·8개씩(×10은 10배)
   local function deal(list) local k = 0; return function() k = k % #list + 1; return list[k] end end
-  local draw0, ws, wc = t.draw, G.index(8, 0), G.index(0, 0)          -- 壬子 공명(수·수), 甲子 공명 아님(목·수)
+  local draw0 = t.draw
   local function shardSum() local n = 0; for i = 1, 12 do n = n + t.shards[i] end; return n end
-  t.draw = deal({ wc, wc, wc, wc }); R.spin(t); check("공명 없으면 조각 없음", shardSum(), 0)
-  t.draw = deal({ ws, wc, wc, wc }); R.spin(t); check("공명 1개 → 1개", t.shards[1], 1)
-  t.draw = deal({ ws, ws, wc, wc }); R.spin(t); check("공명 2개 → 2개씩", t.shards[1], 5)
-  t.draw = deal({ ws, ws, ws, wc }); R.spin(t); check("공명 3개 → 4개씩", t.shards[1], 17)
-  t.draw = deal({ ws, ws, ws, ws }); R.spin(t); check("공명 4개 → 8개씩", t.shards[1], 49)
-  local gold, spins, cost = t.gold, t.spins, R.spinCost(t)
-  R.spin(t, 10); check("열 번: 금전 10배", gold - t.gold, cost * 10); check("열 번: 보상 열 번 몫", t.gained[1], 320); check("열 번 센다", t.spins, spins + 10)
-  t.draw = draw0
-  for _ = 1, 30 do R.spin(t) end
-  check("돌릴수록 비쌈", R.spinCost(t) > 30, true)
+  local ws, wc = G.index(8, 0), G.index(0, 0)                         -- 壬子 공명(수·수), 甲子 공명 아님(목·수)
+  local function board(list) for i = 1, 4 do t.hand[i] = list[i] end; R.refresh(t) end
+  local function rollKeep(list)                  -- 기둥 4를 리롤했는데 그 결과가 list[4]가 되게(나머지는 그대로)
+    board(list); local want = list[4]; t.hand[4] = G.index(2, 2)   -- 丙寅에서 다시 뽑아 want가 나오게
+    for n = 0, 39 do t.draw = deal({ n }); if R.redraw(t.hand[4], t.draw) == want then break end end
+    t.luck = 99; R.reroll(t, 4); t.draw = draw0
+  end
+  local hand0, luck0 = { t.hand[1], t.hand[2], t.hand[3], t.hand[4] }, t.luck
+  R.openBoard(t)
+  board({ ws, wc, wc, wc })
+  local before = shardSum(); R.flip(t, 1); check("음양 전환으로는 조각 없음", shardSum(), before)
+  for _, case in ipairs({ { { wc, wc, wc, ws }, 1, "공명 1개 → 1개" }, { { wc, wc, ws, ws }, 4, "같은 동물 공명 2개 → 2개씩" },
+      { { wc, ws, ws, ws }, 12, "3개 → 4개씩" }, { { ws, ws, ws, ws }, 32, "4개 → 8개씩" } }) do
+    for a = 1, 12 do t.shards[a] = 0 end
+    rollKeep(case[1]); check(case[3], t.shards[1], case[2])
+  end
+  for a = 1, 12 do t.shards[a] = 0 end
+  R.toggleMany(t); t.luck = 10; rollKeep({ wc, wc, ws, ws })
+  check("×10: 다이아 10개, 조각 10배", t.luck * 1000 + t.shards[1], 89 * 1000 + 40)
+  t.luck = 9; check("×10: 다이아 모자라면 못 함", R.reroll(t, 1), false)
+  R.toggleMany(t); R.openBoard(t); check("×1: 무료 2회", R.rollCost(t), 0)
+  R.confirmBoard(t); board(hand0); t.luck = luck0              -- 아래 시험을 위해 명식을 되돌린다
+  t.shards[1] = 6
   check("레벨이 오를수록 조각이 크게 는다", R.shardNeed(20) > R.shardNeed(10) * 3 and R.shardNeed(1) >= 2, true)
   local pick = t.shards[1] >= 2 and 0 or nil
   for a = 0, 11 do if not pick and a ~= 6 and t.shards[a + 1] >= 2 then pick = a end end
@@ -381,7 +392,9 @@ return function(check)
     if s.pending > 0 then R.chooseFortune(s, 1); s.goal = nil end
     if tick % 60 == 0 then
       if tick % 1800 == 0 then                   -- 1분마다: 돌리고, 강화하고, 빈 칸에 넣는다
-        if s.gold > R.spinCost(s) * 30 then R.spin(s, 10) elseif s.gold > R.spinCost(s) * 3 then R.spin(s) end
+        R.openBoard(s); R.rerollAll(s); R.rerollAll(s)   -- 명식판 무료 리롤 2번으로 조각(다이아는 쓰지 않음)
+        while s.luck >= R.ROLL_COST and R.rerollAll(s) do end
+        R.confirmBoard(s)
         for a = 0, 11 do R.upgrade(s, a) end
         for k = 2, R.teamOpen(s) do
           if s.team[k] < 0 then
@@ -397,7 +410,7 @@ return function(check)
     if tick == 9000 or tick == 27000 or tick == 54000 or tick == 108000 then
       local pals = 0
       for k = 2, R.TEAM do if s.team[k] >= 0 then pals = pals + 1 end end
-      log[#log + 1] = ("%d분 Lv%d 돌림%d 동료%d 내동물%d"):format(tick / 1800, s.level, s.spins, pals, s.alv[s.animal + 1])
+      log[#log + 1] = ("%d분 Lv%d 동료%d 내동물%d"):format(tick / 1800, s.level, pals, s.alv[s.animal + 1])
     end
   end
   print("모의 흡수 목화토금수: " .. table.concat(s.absorb, " ") .. (" / 공격 %.0f 체력 %.0f 받는 피해 %.0f%% 보스 %.1f배 속도 %.2f배"):format(s.stats.atk, s.stats.hp, s.stats.guard * 100, s.stats.bossDamage, s.stats.haste))

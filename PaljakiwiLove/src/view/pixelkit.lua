@@ -206,4 +206,16 @@ function PK.panel(w, h, r, face, rim)
   return image(d)
 end
 
+-- 여러 색 픽셀 그림: rows의 글자마다 map[글자] 색, "."은 투명
+function PK.glyph(rows, map)
+  local d = love.image.newImageData(#rows[1], #rows)
+  for y = 1, #rows do for x = 1, #rows[1] do
+    local c = map[rows[y]:sub(x, x)]
+    if c then set(d, x - 1, y - 1, c) end
+  end end
+  return image(d)
+end
+-- 다이아(위 화면 다이아와 같은 모양, 한 칸 = 화면 2px)
+PK.GEM = { "...kkkkkkk...", "..kwwcwccbk..", ".kwwcwwccbbk.", "kwwccwwcccbbk", "kkkkkkkkkkkkk", "kcccbccbbbddk", ".kccbccbbddk.", "..kccccbbdk..", "...kccbbdk...", "....kcbdk....", ".....kdk.....", "......k......" }
+
 return PK

@@ -368,11 +368,27 @@ function B.draw(g)
   -- 리롤 비용 칸(판 바로 밑)
   local r = cCOST
   blit(IMG.cost, r[1], r[2])
-  text("리롤 비용", r[1] + r[3] / 2, r[2] + 8, small, 1, 1, C.muted)
+  -- 위 줄: ×1 · ×10 고르기(비용 칸을 누르면 바뀐다). ×10은 다이아 10개에 조각 10배
+  hit("many", nil, r, 8)
+  local many, mid = g.many, r[1] + floor(r[3] / 2)
+  local px = many and mid + 18 or mid - 18                       -- 고른 쪽에 금테(글자 둘레 4칸 여백)
+  local tw = small:getWidth(many and "×10" or "×1")
+  local fx, fw = floor(px - tw / 2 + .5) - 4, tw + 8
+  lg.setColor(C.gold[1], C.gold[2], C.gold[3], .25); lg.rectangle("fill", fx, r[2] + 2, fw, 14)
+  lg.setColor(C.gold[1], C.gold[2], C.gold[3]); lg.rectangle("line", fx + .5, r[2] + 2.5, fw - 1, 13)
+  text("×1", mid - 18, r[2] + 9, small, 1, 1, many and C.muted or C.gold)
+  text("×10", mid + 18, r[2] + 9, small, 1, 1, many and C.gold or C.muted)
   local vy = r[2] + r[4] - 12
-  local free = R.rollCost(g) == 0                 -- 무료가 남으면 "무료 n", 다 쓰면 다이아 + 1
+  local cost = R.rollCost(g)
+  local free = cost == 0                          -- 무료가 남으면 "무료 n", 다 쓰면 다이아 + 비용
   if free then text(ui.memo("free", g.freeRolls, B.freeText), r[1] + r[3] / 2, vy, big, 1, 1, C.free)
-  else text(ui.memo("cost", R.ROLL_COST, tostring), r[1] + r[3] / 2 + 8, vy, big, 1, 1, g.luck >= R.ROLL_COST and C.paid or C.warn) end
+  else
+    local s = ui.memo("cost", cost, tostring)
+    local w = IMG.gem:getWidth() + 3 + big:getWidth(s)
+    local x = r[1] + floor((r[3] - w) / 2)
+    blit(IMG.gem, x, vy - 6)
+    text(s, x + IMG.gem:getWidth() + 3 + big:getWidth(s) / 2, vy, big, 1, 1, g.luck >= cost and C.paid or C.warn)
+  end
   -- 확정 단추: 누르면 지금 명식을 쓰고 닫는다(확정 없이 판 밖을 누르면 되돌린다)
   local q = cCONFIRM
   local down = hit("confirm", nil, q, 12) and 2 or 0
@@ -380,7 +396,6 @@ function B.draw(g)
   text("확정", q[1] + q[3] / 2, q[2] + down + (q[4] - 3) / 2, big, 1, 1, C.paper)
   lg.pop()                                         -- 캔버스·변환을 되돌리고 2배로 올린다
   lg.setColor(1, 1, 1); lg.draw(canvas, OX, OY, 0, 2, 2)
-  if not free then ui.diamond(OX + (r[1] + r[3] / 2 - 10) * 2, OY + vy * 2) end
   -- 명식 효과(팔자키우기 정보): 오행 글자 수 · 합/충 · 전체 배율
   local b, by = g.bonus, OY + CH * 2 + 12
   ui.panel(20, by, 680, 76, .9)
@@ -439,6 +454,7 @@ function B.init(t)
   local cream, ink = PK.rgb(255, 238, 196), PK.rgb(60, 32, 14)
   IMG.reroll, IMG.swap, IMG.column = PK.icon(PK.REROLL, cream, ink), PK.icon(PK.SWAP, cream, ink), PK.icon(PK.COLUMN, cream, ink)
   IMG.cost = PK.panel(cCOST[3], cCOST[4], 6, PK.rgb(28, 22, 18, 240), PK.rgb(201, 158, 82))
+  IMG.gem = PK.glyph(PK.GEM, { k = PK.rgb(28, 20, 16), w = { .94, 1, 1 }, c = { .55, .88, .98 }, b = { .3, .66, .94 }, d = { .18, .44, .78 } })
   IMG.confirm = PK.wood(cCONFIRM[3], cCONFIRM[4], 3, C.lacquer, C.lacquerEdge)
 end
 

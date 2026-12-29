@@ -112,10 +112,11 @@ local function shots()
   roll("row", nil, 1, function() R.rerollRow(game, 1) end); Board.update(game, .1, true); shoot("pillars-row"); Board.update(game, 3, true)
   set(Gz.index(9, 11), Gz.index(3, 3), Gz.index(7, 7), Gz.index(0, 2))   -- 癸亥 丁卯 辛未 甲寅: 삼합 목(亥卯未), 공명 둘
   Board.update(game, 1, true); shoot("pillars-combo")
+  game.many = true; shoot("pillars-many"); game.many = false
   V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
   game.gold = 9000
-  for _ = 1, 12 do R.spin(game) end
+  for a = 1, 12 do game.shards[a] = (a * 7) % 9 end            -- 조각 몇 개씩(십이지 창 사진용)
   game.alv = { 3, 1, 0, 2, 1, 0, 1, 4, 0, 1, 0, 2 }; game.alv[game.animal + 1] = 25
   local k = 2
   for _, a in ipairs({ 0, 1, 8, 4, 6 }) do game.alv[a + 1] = math.max(1, game.alv[a + 1]); R.place(game, k, a); k = k + 1 end   -- 子丑 육합, 申子辰 삼합, 子午 충
@@ -258,7 +259,7 @@ local function act(id, arg)
   elseif id == "upgrade" then ok = R.upgrade(game, arg); save()
   elseif id == "trade" then ok = R.trade(game, arg); save()
   elseif id == "holyUp" then ok = R.holyUp(game, arg); save()
-  elseif id == "spin" then ok = R.spin(game, arg); save()
+  elseif id == "many" then R.toggleMany(game)
   elseif id == "team" then V.team, V.filter = false, nil
   elseif id == "filter" then V.filter = arg > 0 and arg or nil
   elseif id == "restart" then V.restart = true
