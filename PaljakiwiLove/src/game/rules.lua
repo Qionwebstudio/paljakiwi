@@ -41,7 +41,8 @@ end
 -- 같은 동물을 여러 칸에 넣을 수 있다(자형이 생길 수 있게).
 R.TEAM = 6
 R.TEAM_OPEN = { 1, 5, 10, 15, 20, 25 }
-R.PAL_RADIUS = 150          -- 오각형 반지름(내 발끝 둘레 땅 위)
+R.PAL_RADIUS = 130          -- 오각형 가로 반지름(내 발끝 둘레 땅 위)
+R.PAL_FLAT = .34            -- 세로 납작함: 내 동물 밑 표시 타원(가로 .5·세로 .17)과 같은 비율
 function R.teamOpen(g)
   local n = 0
   for k = 1, R.TEAM do if g.level >= R.TEAM_OPEN[k] then n = k end end
@@ -542,10 +543,10 @@ function R.pals(g)
   R.teamBonus(g)
 end
 -- 오각형 꼭짓점(칸 2~6 → 꼭짓점 0~4, 0은 내 앞(아래), 뒤 꼭짓점이 내 몸에 가리지 않게). 내 동물과 같은 땅 위에 서고 돌지 않는다(2026-12-29 사용자 결정)
--- 돌려주는 자리는 소환 동물 발끝(땅)
+-- 꼭짓점은 내 동물 밑 타원과 같은 각도로 눕힌 타원 위에 놓는다. 돌려주는 자리는 소환 동물 발끝(땅)
 function R.palSpot(g, slot)
   local a = (slot - 2) * 2 * pi / 5 + pi / 2
-  return g.x + cos(a) * R.PAL_RADIUS, g.y + sin(a) * R.PAL_RADIUS
+  return g.x + cos(a) * R.PAL_RADIUS, g.y + sin(a) * R.PAL_RADIUS * R.PAL_FLAT
 end
 R.PAL_COOL, R.PAL_RANGE = 1.8, 340
 local function pals(g, dt, home)
