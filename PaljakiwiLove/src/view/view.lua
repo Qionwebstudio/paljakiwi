@@ -374,7 +374,7 @@ local BIG = {
   { "reed", "willow", "shellrock-s", "coral-s", "bluerock", "lotus", "willow-s", "shellrock", "reed-s", "coral", "bluerock-s", "pond" } }
 local FOREST_TREES = {
   { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "oak" }, { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "deadtree" },
-  { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "ginkgo" }, { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "snowpine" }, { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "willow" } }   -- 숲 나무(2026-12-29 Codex) 위주, 섬 나무 하나 섞음
+  { "maple", "ginkgo", "maple-s", "ginkgo-s" }, { "snowpine", "baretree", "snowpine-s", "baretree-s" }, { "willow", "reed", "willow-s", "reed-s" } }   -- 목·화는 숲 나무(2026-12-29 Codex), 토·금·수는 사용자 결정으로 새 숲 나무를 빼고 원래 나무
 local PROPS, DETAILS, HOUSE_ART = {}, {}, {}
 for i = 1, 5 do
   PROPS[i], DETAILS[i], HOUSE_ART[i] = {}, {}, "field/house-" .. ISLES[i]
