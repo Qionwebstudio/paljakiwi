@@ -7,8 +7,10 @@
 local M = {}
 
 M.HOME = 420                 -- 마을 반지름
-M.RADIUS, M.MIDDLE = 6900, 5650      -- 섬 평균 반지름, 마을에서 섬 가운데까지(2026-12-28 사용자 요청: 길쭉한 섬 → 가로세로 넓은 섬)
-M.START, M.RING = 2000, 1600         -- 첫 사냥터까지 거리, 고리 하나의 폭(마을에서 곧은 거리로 잰다)
+-- 2026-12-29 사용자 요청: 섬 넓이를 4분의 1로(가로·세로 절반). 길 설계도·고리·지형 자리를 M.K배로 줄인다. 바닷길 폭·포탈 사이(1300)는 그대로
+M.K = .5
+M.RADIUS, M.MIDDLE = 6900 * M.K, 5650 * M.K      -- 섬 평균 반지름, 마을에서 섬 가운데까지
+M.START, M.RING = 2000 * M.K, 1600 * M.K         -- 첫 사냥터까지 거리, 고리 하나의 폭(마을에서 곧은 거리로 잰다)
 M.RINGS = 6
 M.REST_RADIUS = 240
 M.PAD = 62                   -- 포탈 반지름
@@ -22,7 +24,8 @@ M.REGIONS = {
 }
 -- 길 설계도 셋(d, l). main: 큰길(마을 → 신수), rest: 쉼터가 놓일 큰길 점 번호, side: 샛길(앞 셋의 끝은 2·4·6번째 고리 우두머리 터)
 -- angle: 오각형 가운데에서 본 섬 방향. 마을은 오각형 안쪽, 신수 터는 바깥쪽 끝이다
-M.GATE, M.APART = 6000, 13300        -- 섬 가운데에서 건너가기 포탈까지, 이웃한 두 섬 가운데 사이
+M.APART = 13300 * M.K                -- 이웃한 두 섬 가운데 사이
+M.GATE = M.APART / 2 - 650           -- 섬 가운데에서 건너가기 포탈까지(물가 400 안쪽, 마주 보는 포탈 사이 1300)
 M.GATE_RADIUS = 70
 local GD, GL = M.MIDDLE - M.GATE * math.cos(math.rad(54)), M.GATE * math.sin(math.rad(54))     -- 포탈 자리(d, ±l). +l이 다음(내가 생하는) 섬 쪽
 local PLANS = {
@@ -36,6 +39,11 @@ local PLANS = {
     side = { { 4100,-2700, 3300,-2900, 2600,-3600 }, { 6300,2400, 6900,2900, 7400,3900 }, { 8500,-1600, 9500,-2000, 10700,-2900 },
       { 5700,500, 6900,900, 8100,400 }, { 1000,-200, 2400,-1300, 4300,-700 }, { 3100,2700, 2300,3600, GD,GL }, { 4100,-2700, 3900,-3900, 3100,-4700, GD,-GL } } },
 }
+for _, plan in ipairs(PLANS) do                 -- 설계도 숫자를 M.K배로(포탈 자리 GD·GL은 이미 줄인 값)
+  local function shrink(list) for k = 1, #list do local v = list[k]; if v ~= GD and v ~= GL and v ~= -GL then list[k] = v * M.K end end end
+  shrink(plan.main)
+  for _, side in ipairs(plan.side) do shrink(side) end
+end
 local sin, cos, floor, abs, min, max, pi, sqrt, atan2 = math.sin, math.cos, math.floor, math.abs, math.min, math.max, math.pi, math.sqrt, math.atan2
 for _, r in ipairs(M.REGIONS) do r.a = math.rad(r.angle); r.cos, r.sin = cos(r.a), sin(r.a) end
 
@@ -273,7 +281,7 @@ for i = 1, 5 do
   M.hills[i], M.lakes[i], M.patches[i] = hills, lakes, patches
   local function put(list, r, blocks, f)
     for _ = 1, 80 do
-      local a, d = rnd(0, 2 * pi), sqrt(rnd(0, 1)) * 7600
+      local a, d = rnd(0, 2 * pi), sqrt(rnd(0, 1)) * 7600 * M.K
       local x, y = M.center[i].x + cos(a) * d, M.center[i].y + sin(a) * d
       if M.inside(i, x, y, r + (blocks and 260 or 60)) then
         local ok = true
@@ -295,13 +303,14 @@ for i = 1, 5 do
       end
     end
   end
-  for _ = 1, t[7] do                              -- 화산: 세 단, 꼭대기는 분화구
+  local function few(n) return n > 0 and max(1, floor(n * .4 + .5)) or 0 end   -- 섬이 4분의 1이 되어 지형 수도 줄인다
+  for _ = 1, few(t[7]) do                         -- 화산: 세 단, 꼭대기는 분화구
     local f = put(hills, rnd(480, 620), true, { tiers = 3, crater = true })
     if f then lakes[#lakes + 1] = { x = f.x, y = f.y, r = f.r * .4, p = f.p, crater = true } end
   end
-  for k = 1, t[1] do put(hills, rnd(260, k % 3 == 0 and 640 or 460), true, { tiers = floor(rnd(t[2], t[3] + .99)) }) end
-  for k = 1, t[4] do put(lakes, rnd(200, k % 3 == 0 and 620 or 400), true, {}) end
-  for k = 1, t[5] + t[6] do put(patches, rnd(420, 1000), false, { kind = k % 2 == 0 and 1 or 2 }) end
+  for k = 1, few(t[1]) do put(hills, rnd(260, k % 3 == 0 and 640 or 460), true, { tiers = floor(rnd(t[2], t[3] + .99)) }) end
+  for k = 1, few(t[4]) do put(lakes, rnd(200, k % 3 == 0 and 620 or 400), true, {}) end
+  for k = 1, few(t[5] + t[6]) do put(patches, rnd(420, 1000), false, { kind = k % 2 == 0 and 1 or 2 }) end
   table.sort(hills, function(a, b) return a.y < b.y end)
 end
 -- 언덕의 몇 단 위인가(평지 0)

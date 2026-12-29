@@ -1146,12 +1146,12 @@ local function frame(x, y, w, h)                  -- 지도 테두리: 안쪽 �
   for k = 0, 3 do lg.setColor(0, 0, 0, .3 - k * .06); lg.setLineWidth(2); lg.rectangle("line", x + 2 + k * 2, y + 2 + k * 2, w - 4 - k * 4, h - 4 - k * 4) end
   color(INK); lg.setLineWidth(6); lg.rectangle("line", x - 2, y - 2, w + 4, h + 4); color(EDGE); lg.setLineWidth(3); lg.rectangle("line", x, y, w, h)
 end
-local MAP = 208                                   -- 오른쪽 위 지도 한 변: 내 둘레 약 5000을 보여 준다
+local MAP = 208                                   -- 오른쪽 위 지도 한 변: 내 둘레 약 3200을 보여 준다
 local function minimap(g)
   local x, y = W - MAP - 8, 104
   button("map", nil, x, y, MAP, MAP)
   lg.setColor(0, 0, 0, .35); lg.rectangle("fill", x + 4, y + 6, MAP, MAP)
-  islandMap(g, g.island, g.x, g.y, x + MAP / 2, y + MAP / 2, MAP / 5000, x, y, MAP, MAP, true)
+  islandMap(g, g.island, g.x, g.y, x + MAP / 2, y + MAP / 2, MAP / 3200, x, y, MAP, MAP, true)
   frame(x, y, MAP, MAP)
 end
 
@@ -1584,7 +1584,7 @@ end
 -- 월드맵: 오각형을 이룬 다섯 섬. 섬을 누르면 그 섬 지도
 local function worldMap(g)
   local bx, by, bw, bh = 14, 220, 692, 760
-  local k, cx, cy = .0172, 360, 636
+  local k, cx, cy = .0172 / M.K, 360, 636
   veil()
   outlined("월드맵", 0, 130, W, "center", 48, GOLD)
   color(LANDS[5][4]); rawRect("fill", bx, by, bw, bh)

@@ -71,13 +71,15 @@ return function(check)
   check("1번째 칸 바꾸면 내 동물", R.place(t, 1, pick) and t.animal, pick); check("같은 동물 두 칸", t.team[2], pick)
   -- 동료가 상대를 문다
   local e2 = t.enemies[1]
+  for _, e in ipairs(t.enemies) do if e.pack then e2 = e; break end end   -- 무리 시계 시험에 쓸 무리 몬스터
+  for i = 1, 5 do t.absorb[i] = 400 end; R.refresh(t); t.hp = t.stats.hp   -- 무리는 짝수 고리(2고리부터)에 있어 넉넉한 힘으로 시험한다
   t.island, t.x, t.y, t.scan = e2.dir, e2.x - 90, e2.y, 0
   local bit = false
   for _ = 1, 300 do R.step(t, 1 / 60, 0, 0); for _, ev in ipairs(t.events) do if ev.kind == "palCast" then bit = true end end; clear(t) end
   check("소환 동물 스킬", bit, true)
   -- 무리마다 시계 하나: 다 잡아야 돈다
   local pk = e2.pack
-  for _, m in ipairs(pk.members) do if m.dead <= 0 then m.hp = 1e-9; t.island, t.x, t.y, t.scan = m.dir, m.x - 60, m.y, 0; R.step(t, 1 / 60, 0, 0); clear(t) end end
+  for _, m in ipairs(pk.members) do if m.dead <= 0 then m.hp = 1e-9; t.island, t.x, t.y, t.scan = m.dir, m.x - 60, m.y, 0; for _ = 1, 120 do if m.dead > 0 then break end; R.step(t, 1 / 60, 0, 0); clear(t) end end end
   check("무리 시계는 다 잡혀야", pk.dead > 0, true)
   t.x, t.y, t.scan = pk.hx, pk.hy, 0; R.step(t, 1 / 60, 0, 0)
   local shown = 0
@@ -126,7 +128,7 @@ return function(check)
   local clear2, theme = true, true
   for i = 1, 5 do
     for t = 0, 1, .005 do local x, y = M.along(i, t); if M.lakeAt(i, x, y, 60) or M.tier(i, x, y) > 0 then clear2 = false end end
-    if #M.hills[i] < 3 or #M.lakes[i] < 1 or #M.patches[i] < 10 then theme = false end
+    if #M.hills[i] < 2 or #M.lakes[i] < 1 or #M.patches[i] < 6 then theme = false end   -- 섬이 4분의 1이 되어 수도 줄었다
     for _, f in ipairs(M.lakes[i]) do local x, y = M.push(i, f.x + 5, f.y); if M.lakeAt(i, x, y) then clear2 = false end end
   end
   local gates = true
@@ -174,10 +176,10 @@ return function(check)
     if e.animal and e.kind ~= "boss" and G.branchElement(e.animal) ~= e.element then match = false end
     if e.kind == "lone" then lone = lone + 1 end
     if not M.inside(e.dir, e.hx, e.hy) or M.lakeAt(e.dir, e.hx, e.hy) then sea = true end
-    if e.hx ^ 2 + e.hy ^ 2 < 1300 ^ 2 then calm = false end
+    if e.hx ^ 2 + e.hy ^ 2 < (M.START - 100) ^ 2 then calm = false end
     if e.kind == "wild" and M.roadGap(e.dir, e.hx, e.hy) < R.sight(e) - 40 then road = false end
   end
-  check("맵 오행과 동물 오행", match, true); check("센 요괴 곳곳에", lone > 40, true)
+  check("맵 오행과 동물 오행", match, true); check("센 요괴 곳곳에(섬마다 고리마다 하나쯤)", lone >= 15, true)
   check("마을 가까이에는 상대 없음", calm, true)
   -- 오행 흡수: 표시된 만큼, 맡은 능력만 오른다
   local w = R.new(0, rng(11))
