@@ -102,8 +102,10 @@ local function shots()
   V.settings = true; shoot("settings"); V.settings = false; V.profile = true; shoot("profile"); V.profile = false
   V.bag = true; shoot("bag"); V.bag = false
   for i = 1, 5 do                                   -- 섬마다 큰 지형물(첫째) 앞에서 한 장
-    local m = V.markSpot(i, 1)
-    if m then game.island, game.x, game.y = i, m[1] + 230, m[2] + 120; run(.1); V.noticeTime = 0; shoot("mark" .. i) else print("지형물 자리 없음", i) end
+    for n = 1, 2 do                               -- 지형물 둘 다
+      local m = V.markSpot(i, n)
+      if m then game.island, game.x, game.y = i, m[1] + 230, m[2] + 120; run(.1); V.noticeTime = 0; shoot("mark" .. i .. (n == 2 and "b" or "")) else print("지형물 자리 없음", i, n) end
+    end
   end
   V.map = true; shoot("map"); V.panX, V.panY = -300, 120; shoot("map-pan"); V.world = true; shoot("world-pan"); V.world, V.panX, V.panY = false, 0, 0; for i = 1, 4 do game.island = i; shoot("map" .. i) end; game.island = 5; V.world = true; shoot("world"); V.map, V.world = false, false
   game.x, game.y = M.safe[5][1].padX, M.safe[5][1].padY; run(.1); V.noticeTime = 0; shoot("portal"); V.portal = false

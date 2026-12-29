@@ -545,13 +545,24 @@ function PROPS.findSpots(i, nearGateF)
           local up = M.tier(i, x, y)
           local flat = up == M.tier(i, x - 260, y) and up == M.tier(i, x + 260, y) and up == M.tier(i, x, y - 120) and up == M.tier(i, x, y + 60)
           local other = spots[1] and ((x - spots[1][1]) ^ 2 + (y - spots[1][2]) ^ 2) < 1400 ^ 2
-          if flat and not other and PROPS.clear(i, x, y, 280) and not M.onRoad(i, x, y - 250) then best, bestD = { x, y, up }, d end
+          if flat and not other and PROPS.clear(i, x, y, 280) and PROPS.footClear(i, x, y, n) then best, bestD = { x, y, up }, d end
         end
       end
     end
     spots[n] = best or false
   end
   PROPS.spots[i] = spots
+end
+-- 그림이 차지하는 네모 전체(+여백 30)에 길·못이 하나도 없어야 한다(2026-12-30 사용자 요청: 큰 지형물은 길 위에 두지 않는다)
+function PROPS.footClear(i, x, y, n)
+  local a = Art.get(PROPS[i].marks[n])
+  local w, h = a.w * Art.PIXEL * PROPS.MARK_SCALE / 2 + 30, a.h * Art.PIXEL * PROPS.MARK_SCALE + 30
+  for py = y + 30, y - h, -40 do
+    for px = x - w, x + w, 40 do
+      if M.onRoad(i, px, py) or M.lakeAt(i, px, py, 0) then return false end
+    end
+  end
+  return true
 end
 function PROPS.nearMark(i, x, y)                 -- 큰 지형물 둘레에는 다른 장식을 두지 않는다
   local sp = PROPS.spots[i]
