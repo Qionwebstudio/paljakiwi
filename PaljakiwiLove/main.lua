@@ -206,7 +206,12 @@ function love.load(args)
   V, Sfx = require("src.view.view"), require("src.view.sfx")
   V.load(); V.sound = true
   fit()
-  if mode == "shot" then readOnly = true; shots(); love.event.quit(); return end
+  if mode == "shot" then
+    readOnly = true; shots()
+    local smooth = require("src.view.art").smooth()
+    print("픽셀 아닌 그림 " .. #smooth .. "개" .. (#smooth > 0 and ": " .. table.concat(smooth, ", ") or ""))
+    love.event.quit(); return
+  end
   Sfx.load()
   if mode == "practice" then practice(); return end
   loadSave()

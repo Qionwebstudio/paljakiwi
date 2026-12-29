@@ -37,3 +37,5 @@
 - `2026-12-29_명식판-천명록그대로/` · Claude · 천명록 Unity 최신 명식판 그대로(배치 `src/view/boardlayout.lua`) 적용 스크린샷: 공명·×2 성체, 휘어 들어오기·뒤집기·밀기 연출 반쯤, 삼합, 유료 비용 · 게임 그림 아님
 - `2026-12-29_명식판-천명록그대로/` 추가 · Claude · 무료 리롤·확정 단추 스크린샷 · 게임 그림 아님
 - `2026-12-29_명식판-픽셀풍/` · Claude(`tools/art/board_pixel.py`) · 천명록 명식판 손그림 부품을 한 칸 = 화면 2px 픽셀로 줄인 부품 모음·스크린샷 · 최종본 `PaljakiwiLove/assets/art/ui/myeongsik-pixel/`(원본 myeongsik·myeongsik-reference는 그대로)
+- `2026-12-29_십이지10마리-아이콘/` 연결 · Codex(합본 3장)·Claude(`tools/art/split_blobs.py` 분리 → `pixel_grid.py --area` 748·1685·3094) · 소·호랑이·토끼·용·뱀·말·양·원숭이·닭·개 새끼·성체·왕 분리·픽셀·확인 그림 · 최종본 `PaljakiwiLove/assets/art/{cubs,adults,kings}/<동물>.png`
+- `2026-12-29_픽셀풍-임시변환/` · Claude(`pixel_grid.py`) · 10마리 영수(손그림 → --area 3274)·신수 5(--size 120) 임시 픽셀 변환, 덮어쓴 손그림 원본(새끼·성체·왕·영수·신수) 보관, 전체 스크린샷 · 최종본 `PaljakiwiLove/assets/art/{spirits,divine}/`(Codex 영수·신수가 오면 바꾼다)
