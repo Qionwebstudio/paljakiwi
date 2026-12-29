@@ -19,7 +19,8 @@ local PK = require("src.view.pixelkit")
 local ELEMENT_NAME = { "wood", "fire", "earth", "metal", "water" }
 local ANIMAL_NAME = { "rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig" }
 local COMBOS = { "삼합 목", "삼합 화", "삼합 금", "삼합 수", "방합 봄", "방합 여름", "방합 가을", "방합 겨울" }
-local TIER_TEXT = { [2] = { "×2", "성체" }, [3] = { "×3", "왕" }, [4] = { "×4", "영수" } }
+-- 같은 지지 공명 2·3·4개 딱지: 글자는 ×2·×4·×8(2026-12-29 사용자 결정, 색·모양은 성체·왕·영수 때 그대로)
+local TIER_TEXT = { [2] = "×2", [3] = "×4", [4] = "×8" }
 local TIER_COLOR = { [2] = C.tierAdult, [3] = C.tierKing, [4] = C.tierSpirit }
 local GOLD, RED = { .97, .77, .34 }, { .9, .33, .3 }
 
@@ -282,12 +283,7 @@ local function resBadge(r)                        -- 공명 딱지: 손으로 �
 end
 local function tierBadge(r, n, c)
   blit(IMG.tier[n], r[1], r[2])
-  local f = small
-  local t = TIER_TEXT[n]
-  local w1, w2, gap = f:getWidth(t[1]), f:getWidth(t[2]), 3
-  local x = r[1] + (r[3] - w1 - w2 - gap) / 2
-  text(t[1], x + w1 / 2, r[2] + r[4] / 2, f, 1, 1, c)
-  text(t[2], x + w1 + gap + w2 / 2, r[2] + r[4] / 2, f, 1, 1, c)
+  text(TIER_TEXT[n], r[1] + r[3] / 2, r[2] + r[4] / 2, small, 1, 1, c)
 end
 local HOVER = { false, false, false, false, false, false, false, false }
 local function inGroup(c, t) local b = c % 12; return c >= 0 and (b == t[1] or b == t[2] or b == t[3]) end
