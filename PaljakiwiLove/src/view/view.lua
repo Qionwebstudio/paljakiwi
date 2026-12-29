@@ -1509,7 +1509,7 @@ local function bigMap(g)
   islandMap(g, i, M.center[i].x, M.center[i].y, 360, 600, 318 / M.extent[i], 20, 220, 680, 760)
   frame(20, 220, 680, 760)
   dot(120, 1004, 3, RED); text("동물", 136, 992, 70, "left", 24); dot(250, 1004, 4, GHOST); text("요괴", 266, 992, 70, "left", 24)
-  spot(382, 1004, 6, GOLD); text("우두머리", 400, 992, 110, "left", 24); spot(546, 1004, 9, RED); text("신수", 566, 992, 70, "left", 24)
+  spot(382, 1004, 6, GOLD); text("우두머리", 400, 992, 140, "left", 24); spot(546, 1004, 9, RED); text("신수", 566, 992, 70, "left", 24)
   pushButton("world", nil, 60, 1030, 280, 84, LINE, "월드맵"); pushButton("map", nil, 380, 1030, 280, 84, GOLD, "닫기")
 end
 -- 월드맵: 오각형을 이룬 다섯 섬. 섬을 누르면 그 섬 지도
@@ -1674,7 +1674,15 @@ function V.draw(g)
 end
 
 function V.load()
-  for _, size in ipairs({ 24, 36, 48, 72 }) do font[size] = lg.newFont("assets/fonts/Galmuri11.ttf", size) end
+  -- 글꼴: Neo둥근모(16px 격자, OFL). 픽셀이 고르게 16의 배수로만 키운다(2026-12-29 사용자 결정).
+  -- 코드의 크기 이름 24·36·48·72는 그대로 두고 실제 크기만 바꾼다. 한자·기호는 Galmuri11(12px 격자)이 같은 픽셀 굵기로 대신 그린다
+  for size, px in pairs({ [24] = 32, [36] = 32, [48] = 48, [72] = 64 }) do
+    local f = lg.newFont("assets/fonts/neodgm.ttf", px, "mono")
+    local back = lg.newFont("assets/fonts/Galmuri11.ttf", px * 12 / 16, "mono")
+    f:setFilter("nearest", "nearest"); back:setFilter("nearest", "nearest")
+    f:setFallbacks(back)
+    font[size] = f
+  end
   buildIslands(); buildRelief()
   canvas = lg.newCanvas(W / Art.PIXEL, H / Art.PIXEL)
   canvas:setFilter("nearest", "nearest")

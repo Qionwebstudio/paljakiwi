@@ -142,8 +142,7 @@ function B.draw(g)
     ui.button("flip", i, px(PILLS[i][1]), py(PILLS[i][2]) - 6, PILLS[i][3] * S, PILLS[i][4] * S + 12)
     part(yang and "pill-yang" or "pill-yin", PILLS[i])
     local pr = PILLS[i]
-    lg.setColor(1, 1, 1); lg.draw(Art.get(DIR .. "icon-taegeuk").img, px(pr[1] + 14), py(pr[2] + 12), 0, 52 * S / 432, 52 * S / 432)
-    ui.text(PILLARS[i], px(pr[1] + 60), py(pr[2] + 18), (pr[3] - 66) * S, "center", 24, yang and INK or CREAM)
+    ui.text(PILLARS[i], px(pr[1]), py(pr[2]) + 2, pr[3] * S, "center", 24, yang and INK or CREAM)   -- 글자가 커서(32px) 태극 없이 알약 색으로 음양을 보인다
     if c >= 0 then
       reelCell(i, 0, c, TOP[i]); reelCell(i, 1, c, BOTTOM[i])
       if G.resonates(c) and not rolling(reel[cellOf(i, 0)]) and not rolling(reel[cellOf(i, 1)]) then

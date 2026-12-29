@@ -3,7 +3,7 @@
 ## 설치·도구
 - LÖVE 11.5: `C:\Program Files\LOVE\` (`love.exe` 창만, `lovec.exe` 콘솔 함께). 다른 컴퓨터에서도 같은 버전을 깐다.
 - VS Code 확장 `sumneko.lua`(추천 목록에 있음). `.luarc.json`이 LuaJIT·`love` 자동완성을 켠다. 처음 열 때 "LÖVE 환경 적용" 물으면 수락.
-- 글꼴: `assets/fonts/Galmuri11.ttf`(SIL OFL 1.1, 상업 사용 가능, 라이선스 `Galmuri-OFL.txt`). 기본 폰트에는 한글이 없다.
+- 글꼴(2026-12-29): 본문은 `assets/fonts/neodgm.ttf`(Neo둥근모 v1.601, 16px 격자, SIL OFL 1.1, `neodgm-OFL.txt`). 픽셀이 고르게 16의 배수(32·48·64)로만 쓴다. 한자·일부 기호는 Neo둥근모에 없어 `Galmuri11.ttf`(OFL, `Galmuri-OFL.txt`)가 같은 픽셀 굵기(12의 배수)로 대신 그린다(`setFallbacks`). 기본 폰트에는 한글이 없다.
 
 ## 실행·시험
 | 할 일 | VS Code (Ctrl+Shift+B / 작업 실행) | 터미널 |
