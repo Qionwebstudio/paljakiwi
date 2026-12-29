@@ -1,7 +1,9 @@
-# HANDOFF
+﻿# HANDOFF
 
 - 날짜: 2026-12-29
 - 작업한 도구: Claude (Codex 다음)
+- 한 일(Codex): 전장 합본 `ArtConcepts/2026-12-29_전장요소/원본-합본-wood.png`(서낭당 나무·대나무 정자·들꽃), `원본-합본-fire.png`(용암 웅덩이·불탄 사당·갈라진 붉은 땅).
+- 한 일(Codex): 같은 폴더 `원본-합본-earth.png`(돌탑·흙 성벽·자갈길), `원본-합본-metal.png`(녹슨 종·부러진 비석·얼음), `원본-합본-water.png`(나무 다리·돌 우물·물웅덩이와 수초).
 - 한 일(Codex): 숲 나무 원본 15장(목화토금수 × 대중소) `ArtConcepts/2026-12-29_전장요소/원본-*숲나무-*.png`.
 - 한 일(Claude): 15장 변환(대 s102·중 s68·소 s41, `tools/art/monster_pixel`). 게임에는 목·화만 씀(`field/wood·fire-forest-l·m·s.png`, view.lua FOREST_TREES, 처음에 미리 읽기).
 - 정함(사용자): 토 단풍·금 눈 덮인·수 파란 숲 나무는 별로 → 게임에서 빼고 변환본을 `ArtConcepts/2026-12-29_전장요소/보관-변환본(게임에서 뺌)/`에 보관(다른 지형에 쓸 수 있음). 토·금·수 숲은 원래 나무로.
