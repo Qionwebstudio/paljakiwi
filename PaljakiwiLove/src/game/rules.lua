@@ -784,6 +784,7 @@ end
 -- ×10(g.many): 리롤 한 번에 다이아 10개(무료 횟수는 쓰지 않음), 조각도 10배. 저장하지 않는다
 R.MANY = 10
 function R.toggleMany(g) g.many = not g.many end
+function R.setMany(g, on) g.many = on and true or false end
 local function boardShards(g)
   local counts, k = G.resonanceCounts(g.hand), g.many and R.MANY or 1
   local got = g.gained or {}

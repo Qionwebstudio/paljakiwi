@@ -82,8 +82,8 @@ for i = 1, 4 do
   cRES[i], cTIER[i], cCOLUMN[i] = cellRect(RES[i]), cellRect(TIER[i]), cellRect(COLUMN[i])
 end
 local cALL, cSTEMS, cBRANCHES, cCOST, cCONFIRM = cellRect(B.ALL), cellRect(B.STEMS), cellRect(B.BRANCHES), cellRect(COST_BOX), cellRect(L.confirm.rect)
-do -- 리롤 비용 칸과 확정 단추는 같은 크기(108×34칸)로 판 가운데 줄에서 좌우 대칭(사이 16칸)
-  local w, h, gap = 108, 34, 16
+do -- 리롤 비용 칸과 확정 단추는 같은 크기(108×40칸)로 판 가운데 줄에서 좌우 대칭(사이 16칸)
+  local w, h, gap = 108, 40, 16
   local y = cCOST[2] + floor((cCOST[4] - h) / 2)
   local mid = floor(BWC / 2)
   cCOST[1], cCOST[2], cCOST[3], cCOST[4] = mid - gap / 2 - w, y, w, h
@@ -285,6 +285,7 @@ local function tierBadge(r, n, c)
   blit(IMG.tier[n], r[1], r[2])
   text(TIER_TEXT[n], r[1] + r[3] / 2, r[2] + r[4] / 2, small, 1, 1, c)
 end
+local MANY_RECT = { {}, {} }
 local HOVER = { false, false, false, false, false, false, false, false }
 local function inGroup(c, t) local b = c % 12; return c >= 0 and (b == t[1] or b == t[2] or b == t[3]) end
 
@@ -369,16 +370,18 @@ function B.draw(g)
   local r = cCOST
   blit(IMG.cost, r[1], r[2])
   -- 위 줄: ×1 · ×10 고르기(비용 칸을 누르면 바뀐다). ×10은 다이아 10개에 조각 10배
-  hit("many", nil, r, 8)
-  local many, mid = g.many, r[1] + floor(r[3] / 2)
-  local px = many and mid + 18 or mid - 18                       -- 고른 쪽에 금테(글자 둘레 4칸 여백)
-  local tw = small:getWidth(many and "×10" or "×1")
-  local fx, fw = floor(px - tw / 2 + .5) - 4, tw + 8
-  lg.setColor(C.gold[1], C.gold[2], C.gold[3], .25); lg.rectangle("fill", fx, r[2] + 2, fw, 14)
-  lg.setColor(C.gold[1], C.gold[2], C.gold[3]); lg.rectangle("line", fx + .5, r[2] + 2.5, fw - 1, 13)
-  text("×1", mid - 18, r[2] + 9, small, 1, 1, many and C.muted or C.gold)
-  text("×10", mid + 18, r[2] + 9, small, 1, 1, many and C.gold or C.muted)
-  local vy = r[2] + r[4] - 12
+  -- 위 줄: ×1 · ×10 단추(공명 딱지와 같은 크기). 고른 쪽은 금테, 누르면 1칸 내려앉는다
+  local bw = IMG.res:getWidth()
+  local bx = r[1] + floor((r[3] - bw * 2 - 6) / 2)
+  for k = 1, 2 do
+    local on = (k == 2) == (g.many == true)
+    local q = MANY_RECT[k]
+    q[1], q[2], q[3], q[4] = bx + (k - 1) * (bw + 6), r[2] + 3, bw, IMG.res:getHeight()
+    local down = hit("many", k == 1 and 1 or 10, q, 8) and 1 or 0
+    blit(on and IMG.res or IMG.resOff, q[1], q[2] + down)
+    text(k == 1 and "×1" or "×10", q[1] + bw / 2, q[2] + down + q[4] / 2, small, 1, 1, on and C.resonance or C.muted)
+  end
+  local vy = r[2] + r[4] - 11
   local cost = R.rollCost(g)
   local free = cost == 0                          -- 무료가 남으면 "무료 n", 다 쓰면 다이아 + 비용
   if free then text(ui.memo("free", g.freeRolls, B.freeText), r[1] + r[3] / 2, vy, big, 1, 1, C.free)
@@ -445,6 +448,7 @@ function B.init(t)
   end
   local shadow = { C.letterShadow[1], C.letterShadow[2], C.letterShadow[3], .7 }
   IMG.res = PK.capsule(cRES[1][3], cRES[1][4], PK.rgb(70, 40, 22), PK.rgb(232, 186, 92))
+  IMG.resOff = PK.capsule(cRES[1][3], cRES[1][4], PK.rgb(40, 30, 24), PK.rgb(120, 100, 76))   -- 안 고른 ×1·×10
   IMG.resText = PK.icon(PK.RESONANCE, C.resonance, shadow)
   IMG.yang = PK.icon(PK.YANG, C.letter, shadow)
   IMG.tier = {}

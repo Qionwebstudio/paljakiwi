@@ -259,7 +259,7 @@ local function act(id, arg)
   elseif id == "upgrade" then ok = R.upgrade(game, arg); save()
   elseif id == "trade" then ok = R.trade(game, arg); save()
   elseif id == "holyUp" then ok = R.holyUp(game, arg); save()
-  elseif id == "many" then R.toggleMany(game)
+  elseif id == "many" then R.setMany(game, arg == 10)
   elseif id == "team" then V.team, V.filter = false, nil
   elseif id == "filter" then V.filter = arg > 0 and arg or nil
   elseif id == "restart" then V.restart = true
