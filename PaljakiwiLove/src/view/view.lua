@@ -1601,7 +1601,9 @@ local function bigMap(g)
   local i = V.mapAt or g.island
   veil()
   outlined(M.REGIONS[i].name, 0, 130, W, "center", 48, GOLD)
-  islandMap(g, i, M.center[i].x, M.center[i].y, 360, 600, 318 / M.extent[i], 20, 220, 680, 760)
+  button("mapDrag", nil, 20, 220, 680, 760)         -- 끌어서 지도 옮기기(main.lua). 아래 단추가 이긴다
+  local k = 318 / M.extent[i]
+  islandMap(g, i, M.center[i].x - (V.panX or 0) / k, M.center[i].y - (V.panY or 0) / k, 360, 600, k, 20, 220, 680, 760)
   frame(20, 220, 680, 760)
   dot(90, 1004, 3, RED); text("동물", 106, 992, 90, "left", 24); dot(230, 1004, 4, GHOST); text("요괴", 246, 992, 90, "left", 24)
   spot(370, 1004, 6, GOLD); text("우두머리", 386, 992, 130, "left", 24); spot(556, 1004, 9, RED); text("신수", 574, 992, 90, "left", 24)
@@ -1610,8 +1612,12 @@ end
 -- 월드맵: 오각형을 이룬 다섯 섬. 섬을 누르면 그 섬 지도
 local function worldMap(g)
   local bx, by, bw, bh = 14, 220, 692, 760
-  local k, cx, cy = .0172 / M.K, 360, 636
+  local k, cx, cy = .0172 / M.K, 360 + (V.panX or 0), 636 + (V.panY or 0)
   veil()
+  button("mapDrag", nil, bx, by, bw, bh)           -- 끌어서 지도 옮기기. 섬 단추가 이긴다
+  local sx, sy, sw, sh = lg.getScissor()            -- 끌어 옮긴 지도가 틀 밖으로 나가지 않게
+  local ax, ay = lg.transformPoint(bx, by); local ex, ey = lg.transformPoint(bx + bw, by + bh)
+  lg.intersectScissor(ax, ay, ex - ax, ey - ay)
   outlined("월드맵", 0, 130, W, "center", 48, GOLD)
   color(LANDS[5][4]); rawRect("fill", bx, by, bw, bh)
   lg.setLineWidth(2)
@@ -1647,6 +1653,7 @@ local function worldMap(g)
       spot(mx, my, 7 + sin(V.time * 5) * 1.5, { .45, 1, .4 })
     end
   end
+  lg.setScissor(); if sx then lg.setScissor(sx, sy, sw, sh) end
   frame(bx, by, bw, bh)
   pushButton("mapIsland", g.island, 60, 1030, 280, 84, LINE, "섬 지도"); pushButton("map", nil, 380, 1030, 280, 84, GOLD, "닫기")
 end

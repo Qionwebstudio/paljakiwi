@@ -153,7 +153,8 @@ function R.refresh(g)
   s.hp = 90 * grow * (1 + .003 * A[1]) * (1 + .06 * L[1]) * (1 + .2 * f[2])
   s.pouch = round(40 * 1.1 ^ (g.level - 1) * 4 ^ (g.era - 1))   -- 호리병 크기: 가득 차면 저절로 담긴다
   s.speed = 280 * (1 + .06 * min(f[6], 5))
-  s.regen = .012 * (1 + .3 * f[5])                              -- 초당 최대 체력 비율(토 배율 전). 3초 동안 안 맞으면 4배
+  -- 초당 최대 체력 비율(토 배율 전). 3초 동안 안 맞으면 2배. 걸으며 다 차는 데 약 2분 47초(2026-12-30 사용자 요청: 8배 느리게), 쉼터는 그대로 빠름
+  s.regen = .003 * (1 + .3 * f[5])
   s.regenSpeed = (1 + 1.5 * A[3] / (A[3] + 600)) * (1 + .1 * L[3])   -- 회복 배율(토)
   local syn = g.synergy or R.teamBonus(g)
   local c = syn.count
@@ -724,7 +725,7 @@ function R.step(g, dt, mx, my)
   if gate then R.cross(g, gate.to) end
   local home = M.safeAt(g.island, g.x, g.y)
   g.calm = g.calm + dt
-  g.hp = min(s.hp, g.hp + s.hp * (home and .3 or (g.calm > 3 and s.regen * 4 or s.regen) * s.regenSpeed) * dt)
+  g.hp = min(s.hp, g.hp + s.hp * (home and .3 or (g.calm > 3 and s.regen * 2 or s.regen) * s.regenSpeed) * dt)
   if home then
     if g.restAt ~= g.island or g.restX ~= home.x or g.restY ~= home.y + 90 then   -- 들른 쉼터에서 다시 깨어난다
       g.restAt, g.restX, g.restY = g.island, home.x, home.y + 90

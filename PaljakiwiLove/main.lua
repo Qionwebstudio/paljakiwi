@@ -99,7 +99,7 @@ local function shots()
   visit("water", 34, 5, 1, 170, .2)
   V.settings = true; shoot("settings"); V.settings = false; V.profile = true; shoot("profile"); V.profile = false
   V.bag = true; shoot("bag"); V.bag = false
-  V.map = true; shoot("map"); for i = 1, 4 do game.island = i; shoot("map" .. i) end; game.island = 5; V.world = true; shoot("world"); V.map, V.world = false, false
+  V.map = true; shoot("map"); V.panX, V.panY = -300, 120; shoot("map-pan"); V.world = true; shoot("world-pan"); V.world, V.panX, V.panY = false, 0, 0; for i = 1, 4 do game.island = i; shoot("map" .. i) end; game.island = 5; V.world = true; shoot("world"); V.map, V.world = false, false
   game.x, game.y = M.safe[5][1].padX, M.safe[5][1].padY; run(.1); V.noticeTime = 0; shoot("portal"); V.portal = false
   -- 명식판: 천명록 참고 그림과 같은 명식(戊辰 己酉 丁亥 戊辰 → 공명 둘·×2 성체), 연출 반쯤 장면, 삼합, 유료 비용
   local Board, Gz = require("src.view.board"), require("src.saju.ganji")
@@ -224,9 +224,9 @@ local function act(id, arg)
     V.portal = false
     ok = R.travel(game, arg); save()
   elseif id == "portal" then V.portal = false
-  elseif id == "map" then V.map, V.world, V.mapAt = not V.map, false, nil
-  elseif id == "world" then V.world = true
-  elseif id == "mapIsland" then V.world, V.mapAt = false, arg
+  elseif id == "map" then V.map, V.world, V.mapAt, V.panX, V.panY = not V.map, false, nil, 0, 0
+  elseif id == "world" then V.world, V.panX, V.panY = true, 0, 0
+  elseif id == "mapIsland" then V.world, V.mapAt, V.panX, V.panY = false, arg, 0, 0
   elseif id == "pillars" then                              -- 명식판 열기 · 확정 없이 닫기(되돌림)
     V.panel = not V.panel
     if V.panel then                         -- 열 때마다 새 명식: 전체 리롤 연출로 보여 준다
@@ -336,10 +336,18 @@ function love.mousepressed(x, y, b)
   if b ~= 1 or not V then return end
   local vx, vy = (x - offsetX) / scale, (y - offsetY) / scale
   local id, arg = V.hit(vx, vy)
-  if id then V.held, V.heldArg, heldTime = id, arg, 0; act(id, arg)
+  if id == "mapDrag" then V.drag = { x = vx, y = vy, px = V.panX or 0, py = V.panY or 0 }   -- 지도를 눌러 끌면 카메라가 옮겨 간다
+  elseif id then V.held, V.heldArg, heldTime = id, arg, 0; act(id, arg)
   elseif not choosing() then V.stick = { x = vx, y = vy, mx = 0, my = 0 } end
 end
 function love.mousemoved(x, y)
+  local d = V and V.drag
+  if d then                                        -- 지도 끌기: 끈 만큼 지도가 따라 움직인다(끝없이 가지 않게 ±500px)
+    local vx, vy = (x - offsetX) / scale, (y - offsetY) / scale
+    V.panX = math.max(-500, math.min(500, d.px + vx - d.x))
+    V.panY = math.max(-500, math.min(500, d.py + vy - d.y))
+    return
+  end
   local s = V and V.stick
   if not s then return end
   local dx, dy = ((x - offsetX) / scale - s.x) / STICK, ((y - offsetY) / scale - s.y) / STICK
@@ -347,7 +355,7 @@ function love.mousemoved(x, y)
   if len > 1 then dx, dy = dx / len, dy / len end
   s.mx, s.my = dx, dy
 end
-local function release() V.held, V.heldArg, V.stick = nil, nil, nil end
+local function release() V.held, V.heldArg, V.stick, V.drag = nil, nil, nil, nil end
 function love.mousereleased() if V then release() end end
 function love.keypressed(key)
   if key == "escape" then love.event.quit() end

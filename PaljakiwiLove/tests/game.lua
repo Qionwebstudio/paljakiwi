@@ -323,7 +323,7 @@ return function(check)
   g.x, g.y = M.world(g.island, 1000, 300); g.scan, g.hp, g.calm = 0, 1, 0
   R.step(g, .5, 0, 0); local slow = g.hp - 1
   g.hp, g.calm = 1, 5; R.step(g, .5, 0, 0)
-  check("싸우는 중 회복", slow > 0, true); check("쉴 때 4배", math.floor((g.hp - 1) / slow + .5), 4)
+  check("싸우는 중 회복", slow > 0, true); check("쉴 때 2배", math.floor((g.hp - 1) / slow + .5), 2)
 
   -- 쓰러지면 들른 쉼터에서 깨어나고, 쏟은 정기는 되찾는다
   local rest = M.safe[2][2]
