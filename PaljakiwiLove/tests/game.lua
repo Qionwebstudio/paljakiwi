@@ -61,6 +61,18 @@ return function(check)
   local atk = t.stats.atk
   t.shards[7] = 100; R.upgrade(t, 6)
   check("내 동물 강화 → 공격", t.stats.atk > atk, true)
+  -- 칸 하나 리롤(천명록 규칙): 그 칸만, 같은 음양 안 다른 글자
+  do
+    local luck, c = t.luck, G.index(4, 4)
+    t.hand[1], t.hand[2], t.freeRolls, t.luck = c, G.index(5, 9), 0, 3
+    check("지지 칸 리롤", R.rerollCell(t, 1, 1), true)
+    local n = t.hand[1]
+    check("천간은 그대로", n % 10, 4); check("지지는 다른 양 지지", n % 12 ~= 4 and n % 2 == 0, true)
+    check("다른 기둥은 그대로", t.hand[2], G.index(5, 9)); check("다이아 1", t.luck, 2)
+    R.rerollCell(t, 2, 0); check("천간 칸 리롤: 지지 그대로", t.hand[2] % 12 == 9 and t.hand[2] % 10 ~= 5, true)
+    t.luck = 0; check("다이아 없으면 못 함", R.rerollCell(t, 1, 0), false)
+    t.luck = luck
+  end
   -- 신수·계절 동물: 세 띠 동물 조각 1개씩 → 조각 1개(청룡 = 亥卯未, 봄 = 寅卯辰)
   for a = 1, 12 do t.shards[a] = 0 end
   t.shards[12], t.shards[4] = 2, 1

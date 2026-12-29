@@ -807,6 +807,12 @@ function R.reroll(g, i)                -- 기둥 하나
   R.refresh(g)
   return true
 end
+function R.rerollCell(g, i, row)       -- 칸 하나(천명록 규칙: 칸을 누르면 그 칸만). 같은 음양 안 다른 글자로
+  if g.hand[i] < 0 or not payRoll(g) then return false end
+  g.hand[i] = R.changeCell(g.hand[i], row, g.draw)
+  R.refresh(g)
+  return true
+end
 function R.rerollRow(g, row)           -- 행: 0 = 천간 넷, 1 = 지지 넷
   if not payRoll(g) then return false end
   for i = 1, 4 do if g.hand[i] >= 0 then g.hand[i] = R.changeCell(g.hand[i], row, g.draw) end end

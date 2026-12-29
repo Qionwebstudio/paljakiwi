@@ -9,6 +9,7 @@ local game                            -- nil이거나 born이 0이면 내 사주
 local scale, offsetX, offsetY = 1, 0, 0
 local saveTimer, heldTime, carry = 0, 0, 0
 local readOnly = false                -- 확인용 실행은 저장하지 않는다
+local oldHand = { -1, -1, -1, -1 }    -- 명식판 연출용: 바꾸기 전 명식(재사용)
 
 -- 난수 주입 규칙(AGENTS.md): 규칙 함수에는 draw(n) → 0..n-1 을 넘긴다
 local function draw(n) return love.math.random(0, n - 1) end
@@ -106,8 +107,17 @@ local function shots()
   V.bag = true; shoot("bag"); V.bag = false
   V.map = true; shoot("map"); for i = 1, 4 do game.island = i; shoot("map" .. i) end; game.island = 5; V.world = true; shoot("world"); V.map, V.world = false, false
   game.x, game.y = M.safe[5][1].padX, M.safe[5][1].padY; run(.1); V.noticeTime = 0; shoot("portal"); V.portal = false
-  V.panel = true; R.openBoard(game); require("src.view.board").update(game, 0, true); shoot("pillars")
-  R.rerollAll(game); require("src.view.board").update(game, 0, true); require("src.view.board").update(game, .5, true); shoot("pillars-roll"); require("src.view.board").update(game, 3, true)
+  -- 명식판: 천명록 참고 그림과 같은 명식(戊辰 己酉 丁亥 戊辰 → 공명 둘·×2 성체), 연출 반쯤 장면, 삼합, 유료 비용
+  local Board, Gz = require("src.view.board"), require("src.saju.ganji")
+  local function set(a, b, c, d) local h = game.hand; h[1], h[2], h[3], h[4] = a, b, c, d; R.refresh(game) end
+  local function roll(what, i, row, f) local h = game.hand; local old = { h[1], h[2], h[3], h[4] }; f(); Board.startFx(what, i, row, old) end
+  V.panel = true; R.openBoard(game); game.luck = math.max(game.luck, 5)
+  set(Gz.index(4, 4), Gz.index(5, 9), Gz.index(3, 11), Gz.index(4, 4)); Board.update(game, 1, true); shoot("pillars")
+  roll("all", nil, nil, function() R.rerollAll(game) end); Board.update(game, .3, true); shoot("pillars-roll"); Board.update(game, 3, true)
+  roll("flip", 2, 0, function() R.flip(game, 2) end); Board.update(game, .19, true); shoot("pillars-flip"); Board.update(game, 3, true)
+  roll("row", nil, 1, function() R.rerollRow(game, 1) end); Board.update(game, .1, true); shoot("pillars-row"); Board.update(game, 3, true)
+  set(Gz.index(9, 11), Gz.index(3, 3), Gz.index(7, 7), Gz.index(0, 2))   -- 癸亥 丁卯 辛未 甲寅: 삼합 목(亥卯未), 공명 둘
+  game.freeRolls = 0; Board.update(game, 1, true); shoot("pillars-combo")
   V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
   game.gold = 9000
@@ -217,10 +227,19 @@ local function act(id, arg)
   elseif id == "world" then V.world = true
   elseif id == "mapIsland" then V.world, V.mapAt = false, arg
   elseif id == "pillars" then V.panel = not V.panel; if V.panel then R.openBoard(game) end
-  elseif id == "reroll" then ok = R.reroll(game, arg); save()
-  elseif id == "rerollRow" then ok = R.rerollRow(game, arg); save()
-  elseif id == "rerollAll" then ok = R.rerollAll(game); save()
-  elseif id == "flip" then ok = R.flip(game, arg); save()
+  elseif id == "reroll" or id == "rerollRow" or id == "rerollAll" or id == "rerollCell" or id == "flip" then
+    -- 명식판: 바꾸기 전 명식을 남겨 두고, 바뀌면 천명록 연출을 건다(board.lua)
+    local h, old = game.hand, oldHand
+    old[1], old[2], old[3], old[4] = h[1], h[2], h[3], h[4]
+    local Board = require("src.view.board")
+    if id == "reroll" then ok = R.reroll(game, arg); if ok then Board.startFx("column", arg, 0, old) end
+    elseif id == "rerollRow" then ok = R.rerollRow(game, arg); if ok then Board.startFx("row", nil, arg, old) end
+    elseif id == "rerollAll" then ok = R.rerollAll(game); if ok then Board.startFx("all", nil, nil, old) end
+    elseif id == "rerollCell" then
+      local i, row = math.floor(arg / 10), arg % 10
+      ok = R.rerollCell(game, i, row); if ok then Board.startFx("cell", i, row, old) end
+    else ok = R.flip(game, arg); if ok then Board.startFx("flip", arg, 0, old) end end
+    save()
   elseif id == "settings" then V.settings = not V.settings
   elseif id == "profile" then V.profile = not V.profile
   elseif id == "mail" or id == "vip" or id == "shop" then V.say("준비 중")
