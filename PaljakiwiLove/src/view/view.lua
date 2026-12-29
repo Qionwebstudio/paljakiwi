@@ -375,11 +375,15 @@ local BIG = {
 local FOREST_TREES = {
   { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "oak" }, { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "deadtree" },
   { "maple", "ginkgo", "maple-s", "ginkgo-s" }, { "snowpine", "baretree", "snowpine-s", "baretree-s" }, { "willow", "reed", "willow-s", "reed-s" } }   -- 목·화는 숲 나무(2026-12-29 Codex), 토·금·수는 사용자 결정으로 새 숲 나무를 빼고 원래 나무
+local MARKS = {   -- 지형물(2026-12-29 Codex 합본): 큰 것 둘 + 바닥 무늬 하나
+  { "shrinetree", "pavilion", "flowers" }, { "lavapool", "burntshrine", "cracked" }, { "cairn", "mudwall", "gravel" },
+  { "bell", "stele", "ice" }, { "bridge", "well", "puddle" } }
 local PROPS, DETAILS, HOUSE_ART = {}, {}, {}
 for i = 1, 5 do
   PROPS[i], DETAILS[i], HOUSE_ART[i] = {}, {}, "field/house-" .. ISLES[i]
   for k = 1, #BIG[i] do PROPS[i][k] = "field/" .. ISLES[i] .. "-" .. BIG[i][k] end
   for k = 1, 6 do DETAILS[i][k] = "field/" .. ISLES[i] .. "-d" .. (i == 5 and k == 3 and 2 or k) end    -- 물결(water-d3)은 점처럼 보여 연잎으로 대신
+  PROPS[i].marks, DETAILS[i].flat = { "field/" .. ISLES[i] .. "-" .. MARKS[i][1], "field/" .. ISLES[i] .. "-" .. MARKS[i][2] }, "field/" .. ISLES[i] .. "-" .. MARKS[i][3]
   PROPS[i].trees = {}                                                       -- 숲에 쓰는 나무만
   for k = 1, #FOREST_TREES[i] do PROPS[i].trees[k] = "field/" .. ISLES[i] .. "-" .. FOREST_TREES[i][k] end
 end
@@ -578,10 +582,12 @@ local function ground(g)
           end
         elseif flat and wood > M.FOREST - .1 and h < .45 and clear(i, x, y, 60) then   -- 숲 가장자리: 작은 나무
           add(Art.get(trees[(cx + cy * 3) % #trees + 1]), x, y, flip, up)
+        elseif flat and h < .012 and clear(i, x, y, 110) then                         -- 지형물: 아주 드물게
+          add(Art.get(PROPS[i].marks[(cx + cy) % 2 + 1]), x, y, flip, up)
         elseif flat and h < .1 and clear(i, x, y, 60) then                           -- 빈터: 바위·나무 드문드문
           add(Art.get(list[(cx + cy * (#list == 11 and 4 or 3)) % #list + 1]), x, y, flip, up)
         elseif flat and h >= .24 and h < .62 and not M.onRoad(i, x - 30, y) and not M.onRoad(i, x + 30, y) and not M.lakeAt(i, x, y, 30) then
-          lg.setColor(1, 1, 1); still(Art.get(DETAILS[i][(cx * 2 + cy * 3) % 6 + 1]), x, y - up * M.LIFT, flip)
+          lg.setColor(1, 1, 1); still(Art.get(h < .27 and DETAILS[i].flat or DETAILS[i][(cx * 2 + cy * 3) % 6 + 1]), x, y - up * M.LIFT, flip)
         end
       end
     end
@@ -1726,6 +1732,7 @@ function V.load()
     for k = 1, #PROPS[i] do Art.get(PROPS[i][k]) end
     for k = 1, #PROPS[i].trees do Art.get(PROPS[i].trees[k]) end
     for k = 1, 6 do Art.get(DETAILS[i][k]) end
+    Art.get(PROPS[i].marks[1]); Art.get(PROPS[i].marks[2]); Art.get(DETAILS[i].flat)
   end
   for k = 1, #MENU do if MENU[k][2] then Art.get(MENU[k][2]) end end
   Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
