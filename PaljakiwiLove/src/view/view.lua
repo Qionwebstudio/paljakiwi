@@ -1096,6 +1096,23 @@ function mobs(g, i, near, fx, fy, cx, cy, k, bx, by, bw, bh)
 end
 end
 -- 섬 i를 중심으로 한 지도. (fx, fy)(섬 좌표)를 화면 (cx, cy)에 두고 k배로 줄인다. 상자 밖은 자르고, 바다 건너 이웃 섬도 제자리에 보인다
+-- 지도도 들판·명식판과 같은 픽셀 크기로(2026-12-30 사용자 요청): 반 크기 캔버스(들판 캔버스 재사용)에 그린 뒤 2배 nearest
+do
+  local sx, sy, sw, sh, target
+  function V.pixelBegin()
+    sx, sy, sw, sh = lg.getScissor()
+    target = lg.getCanvas()
+    lg.setScissor()
+    lg.setCanvas(canvas); lg.clear(0, 0, 0, 0)
+    lg.push(); lg.origin(); lg.scale(1 / Art.PIXEL); lg.setLineStyle("rough")
+  end
+  function V.pixelEnd()
+    lg.pop(); lg.setScissor()
+    lg.setCanvas(target and { target, stencil = true } or nil)
+    if sx then lg.setScissor(sx, sy, sw, sh) end
+    lg.setColor(1, 1, 1); lg.draw(canvas, 0, 0, 0, Art.PIXEL, Art.PIXEL)
+  end
+end
 local function islandMap(g, i, fx, fy, cx, cy, k, bx, by, bw, bh, near)
   local sx, sy, sw, sh = lg.getScissor()
   local ax, ay = lg.transformPoint(bx, by); local ex, ey = lg.transformPoint(bx + bw, by + bh)
@@ -1153,7 +1170,7 @@ local function minimap(g)
   local x, y = W - MAP - 8, 104
   button("map", nil, x, y, MAP, MAP)
   lg.setColor(0, 0, 0, .35); lg.rectangle("fill", x + 4, y + 6, MAP, MAP)
-  islandMap(g, g.island, g.x, g.y, x + MAP / 2, y + MAP / 2, MAP / 3200, x, y, MAP, MAP, true)
+  V.pixelBegin(); islandMap(g, g.island, g.x, g.y, x + MAP / 2, y + MAP / 2, MAP / 3200, x, y, MAP, MAP, true); V.pixelEnd()
   frame(x, y, MAP, MAP)
 end
 
@@ -1603,7 +1620,7 @@ local function bigMap(g)
   outlined(M.REGIONS[i].name, 0, 130, W, "center", 48, GOLD)
   button("mapDrag", nil, 20, 220, 680, 760)         -- 끌어서 지도 옮기기(main.lua). 아래 단추가 이긴다
   local k = 318 / M.extent[i]
-  islandMap(g, i, M.center[i].x - (V.panX or 0) / k, M.center[i].y - (V.panY or 0) / k, 360, 600, k, 20, 220, 680, 760)
+  V.pixelBegin(); islandMap(g, i, M.center[i].x - (V.panX or 0) / k, M.center[i].y - (V.panY or 0) / k, 360, 600, k, 20, 220, 680, 760); V.pixelEnd()
   frame(20, 220, 680, 760)
   dot(90, 1004, 3, RED); text("동물", 106, 992, 90, "left", 24); dot(230, 1004, 4, GHOST); text("요괴", 246, 992, 90, "left", 24)
   spot(370, 1004, 6, GOLD); text("우두머리", 386, 992, 130, "left", 24); spot(556, 1004, 9, RED); text("신수", 574, 992, 90, "left", 24)
@@ -1615,10 +1632,11 @@ local function worldMap(g)
   local k, cx, cy = .0172 / M.K, 360 + (V.panX or 0), 636 + (V.panY or 0)
   veil()
   button("mapDrag", nil, bx, by, bw, bh)           -- 끌어서 지도 옮기기. 섬 단추가 이긴다
-  local sx, sy, sw, sh = lg.getScissor()            -- 끌어 옮긴 지도가 틀 밖으로 나가지 않게
-  local ax, ay = lg.transformPoint(bx, by); local ex, ey = lg.transformPoint(bx + bw, by + bh)
-  lg.intersectScissor(ax, ay, ex - ax, ey - ay)
   outlined("월드맵", 0, 130, W, "center", 48, GOLD)
+  -- 바다·섬·포탈 길은 들판과 같은 픽셀(한 칸 = 화면 2px)로: 반 크기 캔버스에 그려 2배로 올린다. 글자는 원래 해상도
+  V.pixelBegin()
+  local ax, ay = lg.transformPoint(bx, by); local ex, ey = lg.transformPoint(bx + bw, by + bh)
+  lg.intersectScissor(ax, ay, ex - ax, ey - ay)     -- 끌어 옮긴 지도가 틀 밖으로 나가지 않게
   color(LANDS[5][4]); rawRect("fill", bx, by, bw, bh)
   lg.setLineWidth(2)
   for wy = 0, 21 do
@@ -1642,6 +1660,10 @@ local function worldMap(g)
     for d = 0, 8 do lg.setColor(1, 1, 1, .5 + .5 * sin(V.time * 4 - d)); lg.circle("fill", gx + s.dx * 1300 * k * d / 8, gy + s.dy * 1300 * k * d / 8, 2) end
     spot(gx, gy, 5, ELEMENT[s.to]); spot(gx + s.dx * 1300 * k, gy + s.dy * 1300 * k, 5, ELEMENT[i])
   end
+  V.pixelEnd()
+  local sx, sy, sw, sh = lg.getScissor()            -- 섬 이름표도 틀 안에서만
+  ax, ay = lg.transformPoint(bx, by); ex, ey = lg.transformPoint(bx + bw, by + bh)
+  lg.intersectScissor(ax, ay, ex - ax, ey - ay)
   for i = 1, 5 do
     local x, y = cx + M.place[i].x * k, cy + M.place[i].y * k
     box(x - 24, y - 44, 48, 48, INK, 8); box(x - 21, y - 41, 42, 42, ELEMENT[i], 8); text(G.elementHanja[i], x - 21, y - 38, 42, "center", 36, INK)
