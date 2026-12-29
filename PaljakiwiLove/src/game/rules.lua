@@ -221,7 +221,10 @@ local KIND = {
   boss  = { hp = 14, atk = 1.8, gold = 25, exp = 25, size = 250 },
   lone  = { hp = 4, atk = 1.5, gold = 5, exp = 5, size = 140 },   -- 혼자 다니는 센 요괴(천명록 적 그림, 2026-12-28)
 }
-R.MONSTERS = { "boar", "imp", "warden", "wisp" }          -- 요괴 그림: 멧돼지 요괴·도깨비·석상 수문장·도깨비불
+-- 동물 몬스터 그림(천명록 적, 2026-12-29): 십이지 동물마다 18종(monsters/small·large/<동물>-01~18).
+-- 고리마다 3종씩 맡는다: 1고리 01~03 … 6고리 16~18. e.monster = 0..17
+R.MONSTER_KINDS = 18
+function R.monsterLook(ring, draw) return min(R.MONSTER_KINDS - 1, (ring - 1) * 3 + draw(3)) end
 R.HOLD = 1e9                                              -- 무리가 다 잡힐 때까지 쓰러진 채 기다림
 function R.enemyStats(ring, kind, era)
   local d, k, e = ring - 1, KIND[kind], era - 1
@@ -241,6 +244,7 @@ local function place(g, kind, ring, dir, x, y, animal)
   e.element = dir - 1                      -- 맵의 오행 = 그 맵 동물 지지의 오행
   e.tier = min(4, floor((ring - 1) / 2) + (kind == "elite" and 2 or 1) + (g.era - 1))
   e.x, e.y, e.face, e.swing, e.slow, e.dead, e.born, e.cast, e.wait, e.angry = x, y, -1, .5, 0, 0, 1, 0, 3, 0
+  if kind == "wild" or kind == "lone" then e.monster = R.monsterLook(ring, g.draw) end   -- 동물 몬스터 그림 번호
   e.maxHp, e.atk, e.gold, e.exp = R.enemyStats(ring, kind, g.era)
   e.hp = e.maxHp
   e.gain = R.absorbAmount(ring, kind)       -- 먹으면 얻는 오행(e.element)의 양
@@ -261,12 +265,12 @@ end
 function R.populate(g)
   g.enemies, g.bosses, g.near, g.scan, g.timed, g.waiting, g.packs = {}, {}, {}, 0, {}, {}, {}
   local function open(dir, x, y) return M.inside(dir, x, y, 260) and not M.safeAt(dir, x, y, 420) and not M.lakeAt(dir, x, y, 270) end
-  -- 무리 하나: 네댓 마리. 길 바로 옆에는 두지 않아 길 위는 비교적 안전하다
+  -- 무리 하나: 서너 마리. 길 바로 옆에는 두지 않아 길 위는 비교적 안전하다
   -- 무리(p)는 다시 나오기 시계 하나와 땅 표시 자리(가운데)를 가진다
   local function pack(dir, ring, x, y)
     local animals = M.REGIONS[dir].animals
     local p = { kind = "wild", ring = ring, dir = dir, element = dir - 1, dead = 0, hx = 0, hy = 0, members = {} }
-    local n = 4 + g.draw(2)
+    local n = 3 + g.draw(2)                               -- 서너 마리
     for k = 1, n do
       local e = place(g, "wild", ring, dir, x + g.draw(240) - 120, y + g.draw(240) - 120, animals[g.draw(#animals) + 1])
       e.pack, p.members[k] = p, e
@@ -297,13 +301,19 @@ function R.populate(g)
     for k = 1, 2 do spots[#spots + 1] = M.gates[dir][k].x; spots[#spots + 1] = M.gates[dir][k].y end
     for ring = 1, R.RINGS do
       local near = 330 + ring * 25
-      for k = 1, 22 do                                      -- 반은 길가, 반은 길에서 먼 곳
+      -- 2026-12-29 사용자 결정: 몬스터는 웬만하면 혼자, 무리는 가끔. 무리 3개(서너 마리) 먼저 자리 잡고, 나머지는 혼자
+      local animals = M.REGIONS[dir].animals
+      for k = 1, 3 do
         local x, y = spot(dir, ring, near, k % 2 == 0 and near + 260 or 9999, 560, spots)
         if x then pack(dir, ring, x, y) end
       end
-      for _ = 1, 3 do                                       -- 혼자 다니는 센 요괴: 무리 사이사이에 한 마리씩
+      for k = 1, 50 do                                      -- 혼자 있는 동물 몬스터: 반은 길가, 반은 길에서 먼 곳
+        local x, y = spot(dir, ring, near, k % 2 == 0 and near + 260 or 9999, 300, spots)
+        if x then place(g, "wild", ring, dir, x, y, animals[g.draw(#animals) + 1]) end
+      end
+      for _ = 1, 3 do                                       -- 혼자 다니는 센 몬스터(큰 그림)
         local x, y = spot(dir, ring, 500, 1600, 380, spots)
-        if x then place(g, "lone", ring, dir, x, y).monster = g.draw(#R.MONSTERS) end
+        if x then place(g, "lone", ring, dir, x, y, animals[g.draw(#animals) + 1]) end
       end
       if ring % 2 == 0 then
         local at = M.elites[dir][ring / 2]

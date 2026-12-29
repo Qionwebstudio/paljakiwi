@@ -236,10 +236,17 @@ function V.heroSize(g)
   local from, to = R.EVOLVE[t], R.EVOLVE[t + 1] or 15
   return 108 + (t - 1) * 20 + 20 * min(1, (g.alv[g.animal + 1] - from) / (to - from))
 end
-local function enemyArt(e)
+local enemyArt
+do
+local MON = { small = {}, large = {} }               -- 동물 몬스터 그림 경로: MON[크기][동물 + 1][종 + 1]
+for size, list in pairs(MON) do
+  for a = 1, 12 do list[a] = {}; for k = 1, R.MONSTER_KINDS do list[a][k] = ("monsters/%s/%s-%02d"):format(size, G.animalIds[a], k) end end
+end
+function enemyArt(e)
   if e.kind == "boss" then return Art.get("divine/" .. DIVINE[e.dir]) end
-  if e.monster then return Art.get("monsters/" .. R.MONSTERS[e.monster + 1]) end
+  if e.monster then return Art.get(MON[e.kind == "lone" and "large" or "small"][e.animal + 1][e.monster + 1]) end
   return Art.get(R.TIER_DIRS[e.tier] .. "/" .. G.animalIds[e.animal + 1])
+end
 end
 
 -- 규칙이 남긴 일을 연출로 바꾼다. 소리는 play로 넘긴다
@@ -1006,11 +1013,14 @@ local function dot(x, y, r, c)
 end
 local mobs                                    -- 묶음(지역 변수 200개 제한)
 do
-local lones, lonesOf = {}, nil
+local lones, solos, lonesOf = {}, {}, nil
 function mobs(g, i, near, fx, fy, cx, cy, k, bx, by, bw, bh)
   if lonesOf ~= g.enemies then                    -- 상대를 새로 놓았을 때만 요괴를 다시 고른다
-    lonesOf, lones = g.enemies, {}
-    for n = 1, #g.enemies do if g.enemies[n].kind == "lone" then lones[#lones + 1] = g.enemies[n] end end
+    lonesOf, lones, solos = g.enemies, {}, {}
+    for n = 1, #g.enemies do
+      local e = g.enemies[n]
+      if e.kind == "lone" then lones[#lones + 1] = e elseif e.kind == "wild" and not e.pack then solos[#solos + 1] = e end   -- 혼자 있는 몬스터도 점 하나씩
+    end
   end
   for n = 1, #g.packs do
     local p = g.packs[n]
@@ -1032,6 +1042,13 @@ function mobs(g, i, near, fx, fy, cx, cy, k, bx, by, bw, bh)
     if e.dir == i and e.dead <= 0 then
       local x, y = cx + (e.x - fx) * k, cy + (e.y - fy) * k
       if x > bx - 10 and y > by - 10 and x < bx + bw + 10 and y < by + bh + 10 then dot(x, y, 4, GHOST) end
+    end
+  end
+  for n = 1, #solos do
+    local e = solos[n]
+    if e.dir == i and e.dead <= 0 then
+      local x, y = cx + (e.x - fx) * k, cy + (e.y - fy) * k
+      if x > bx - 10 and y > by - 10 and x < bx + bw + 10 and y < by + bh + 10 then dot(x, y, near and 2 or 3, RED) end
     end
   end
 end

@@ -183,6 +183,21 @@ return function(check)
   check("먹은 만큼 흡수", g.absorb[e.element + 1] >= e.gain, true)
   check("돈으로 올리는 기둥 없음", R.raise, nil); check("복 부족", R.reroll(g, 1), false)
   check("부적 칸은 레벨로", R.slots(g), 3)
+  -- 몬스터: 웬만하면 혼자(무리는 가끔), 그림 번호는 고리 몫 3종 안, 그림 파일이 모두 있다
+  do
+    local solo, inPack, okLook, files = 0, 0, true, true
+    for _, e in ipairs(g.enemies) do
+      if e.kind == "wild" then if e.pack then inPack = inPack + 1 else solo = solo + 1 end end
+      if e.monster then
+        okLook = okLook and e.monster >= (e.ring - 1) * 3 and e.monster <= (e.ring - 1) * 3 + 2
+        local size = e.kind == "lone" and "large" or "small"
+        files = files and love.filesystem.getInfo(("assets/art/monsters/%s/%s-%02d.png"):format(size, G.animalIds[e.animal + 1], e.monster + 1)) ~= nil
+      end
+    end
+    check("혼자 있는 몬스터가 대부분", solo > inPack * 3, true)
+    check("무리도 가끔 있음", inPack > 0, true)
+    check("몬스터 그림 번호는 고리 몫", okLook, true); check("몬스터 그림 파일 있음", files, true)
+  end
   -- 명식판 리롤: 열 때마다 무료 2회, 그다음 다이아 1. 기둥은 천간 오행·지지 둘 다 바뀌고, 행은 그 행만 같은 음양 다른 글자로
   do
     local h = { g.hand[1], g.hand[2], g.hand[3], g.hand[4] }

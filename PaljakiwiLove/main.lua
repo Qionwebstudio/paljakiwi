@@ -93,7 +93,7 @@ local function shots()
   game.scan = 0; run(.05); V.noticeTime = 0; shoot("respawn")
   -- 혼자 다니는 센 요괴 옆에서 한 장
   for _, e in ipairs(game.enemies) do
-    if e.kind == "lone" and e.dir == game.island and e.monster == 2 then game.x, game.y, game.hp, game.scan = e.hx + 200, e.hy - 80, game.stats.hp, 0; break end
+    if e.kind == "lone" and e.dir == game.island then game.x, game.y, game.hp, game.scan = e.hx + 200, e.hy - 80, game.stats.hp, 0; break end
   end
   run(.1); V.noticeTime = 0; shoot("monster")
   game.absorb = { 84, 132, 61, 45, 97 }; game.charms = { 3, 1, 1, 9, 1 }; game.equip = { 1, 1, 0, 1, 1 }; game.hand = { 48, 12, 26, 9 }; game.luck = 4
