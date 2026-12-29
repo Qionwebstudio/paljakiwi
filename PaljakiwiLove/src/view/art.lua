@@ -11,7 +11,7 @@ local function scale(a, size, free, fit)
 end
 -- 들판의 픽셀아트는 모든 그림을 같은 배율로 그린다(화면의 픽셀 크기가 같게). 그 배율이 되는 size
 Art.PIXEL = 2
-function Art.fixed(a, size) if a.pixel then return math.max(a.w, a.h) * Art.PIXEL end return size end
+function Art.fixed(a, size) if a.pixel then return math.max(a.w, a.h) * (a.cell or Art.PIXEL) end return size end
 -- 픽셀아트는 1~5% 숨쉬기 같은 작은 늘림을 무시한다(격자가 일렁이지 않게)
 local function tweak(a, k) if a.pixel and abs((k or 1) - 1) < .05 then return 1 end return k or 1 end
 
@@ -135,8 +135,50 @@ end
 -- 발끝을 (x, y)에 두고 긴 변을 size로. flip이면 오른쪽을 본다(원본은 왼쪽 보기)
 function Art.stand(a, x, y, size, flip, sx, sy, angle)
   local s = scale(a, size)
-  if a.pixel then x, y = floor(x / Art.PIXEL + .5) * Art.PIXEL, floor(y / Art.PIXEL + .5) * Art.PIXEL end   -- 픽셀 칸에 맞춘다
+  if a.pixel then local c = a.cell or Art.PIXEL; x, y = floor(x / c + .5) * c, floor(y / c + .5) * c end   -- 픽셀 칸에 맞춘다
   love.graphics.draw(a.img, x, y, angle or 0, s * tweak(a, sx) * (flip and -1 or 1), s * tweak(a, sy), a.cx, a.foot)
+end
+
+-- 들판 장식용 반 해상도 그림(2026-12-30): 2×2칸을 1칸으로(가장 많은 색, 같으면 어두운 색). 한 칸 = 화면 4px(cell)로 그려
+-- 크기는 원래와 같고 픽셀만 굵어진다. ow·oh = 원래 칸 수(그림자·가림 계산은 이것으로)
+local halves = {}
+function Art.half(path)
+  local h = halves[path]
+  if h then return h end
+  local a = Art.get(path)
+  if not a.pixel then halves[path] = a; return a end
+  local src = love.image.newImageData("assets/art/" .. path .. ".png")
+  local w, hh = src:getDimensions()
+  local W, H = math.ceil(w / 2), math.ceil(hh / 2)
+  local d = love.image.newImageData(W, H)
+  local r, g, b, al = {}, {}, {}, {}
+  for y = 0, H - 1 do
+    for x = 0, W - 1 do
+      local n = 0
+      for k = 0, 3 do
+        local px, py = x * 2 + k % 2, y * 2 + floor(k / 2)
+        if px < w and py < hh then
+          local cr, cg, cb, ca = src:getPixel(px, py)
+          if ca > .5 then n = n + 1; r[n], g[n], b[n], al[n] = cr, cg, cb, 1 end
+        end
+      end
+      if n >= 2 then
+        local best, bestN, bestL = 1, 0, 9
+        for i = 1, n do
+          local c = 0
+          for j = 1, n do if abs(r[i] - r[j]) + abs(g[i] - g[j]) + abs(b[i] - b[j]) < .02 then c = c + 1 end end
+          local l = r[i] * .3 + g[i] * .59 + b[i] * .11
+          if c > bestN or c == bestN and l < bestL then best, bestN, bestL = i, c, l end
+        end
+        d:setPixel(x, y, r[best], g[best], b[best], 1)
+      end
+    end
+  end
+  local img = love.graphics.newImage(d)
+  img:setFilter("nearest", "nearest")
+  h = { img = img, pixel = true, cell = Art.PIXEL * 2, cx = floor(a.cx / 2), cy = floor(a.cy / 2), foot = math.ceil(a.foot / 2), w = math.ceil(a.w / 2), h = math.ceil(a.h / 2), ow = a.w, oh = a.h }
+  halves[path] = h
+  return h
 end
 
 -- 그림 파일이 있는지(한 번만 확인)

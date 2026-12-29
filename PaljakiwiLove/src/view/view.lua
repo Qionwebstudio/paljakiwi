@@ -401,13 +401,17 @@ for i = 1, 5 do
   for k = 1, #FOREST_TREES[i] do local n = FOREST_TREES[i][k]; PROPS[i].trees[k] = n:sub(1, 1) == "@" and "field/" .. n:sub(2) or "field/" .. ISLES[i] .. "-" .. n end
 end
 local props, propCount = {}, 0                   -- 이번 화면의 큰 장식(표 재사용)
-local function shadow(a, x, y) lg.setColor(0, 0, 0, .2); lg.ellipse("fill", x, y - 2, a.w * .95, max(6, a.w * .24)) end
+local SHADE_K = .72                               -- 그림자 = 섬 바닥색 × .72(반투명 대신 단색, 2026-12-30)
+local function shadow(a, x, y, k)
+  local c, w = V.shadeColor, (a.ow or a.w) * (k or 1)
+  if c then lg.setColor(c) else lg.setColor(0, 0, 0, .2) end
+  lg.ellipse("fill", x, y - 2, w * .95, max(6, w * .24))
+end
 local function still(a, x, y, flip) Art.stand(a, x, y, Art.fixed(a, 0), flip) end
 -- 내 동물이 뒤에 가려지면 비쳐 보이게
 local function drawProp(g, o)
-  local a, k = o.prop, o.scale or 1
-  if k == 1 then shadow(a, o.x, o.y) else lg.setColor(0, 0, 0, .2); lg.ellipse("fill", o.x, o.y - 2, a.w * .95 * k, a.w * .24 * k) end
-  local hidden = o.y > g.y and o.y - g.y < a.h * 2 * k and abs(o.x - g.x) < a.w * k + 30
+  local a, k = o.prop, o.scale or 1                 -- 그림자는 땅(4px 캔버스)에 PROPS.add 때 칠했다
+  local hidden = o.y > g.y and o.y - g.y < (a.oh or a.h) * 2 * k and abs(o.x - g.x) < (a.ow or a.w) * k + 30
   lg.setColor(1, 1, 1, hidden and .5 or 1)
   if k == 1 then still(a, o.x, o.y, o.flip) else Art.stand(a, o.x, o.y, Art.fixed(a, 0) * k, o.flip) end
 end
@@ -444,7 +448,6 @@ local function seen(g, f, up) return abs(f.x - g.x) < f.r * 1.3 + 380 and f.y - 
 local FLOWERS = { { .97, .8, .35 }, { .95, .55, .65 }, { .93, .93, .97 } }
 local function patch(i, f)
   local c, first = RELIEF[i], f.kind == 1
-  color(first and c.a or c.b, .4); lg.draw(f.mesh, f.x, f.y, 0, 1.05, 1.05)
   color(first and c.a or c.b); lg.draw(f.mesh, f.x, f.y)
   local m = f.marks
   for k = 1, #m, 3 do
@@ -476,7 +479,7 @@ end
 local function lake(i, f, mesh, k, up)
   local c, x, y = RELIEF[i].lake, f.x, f.y - up
   color(c[1]); lg.draw(mesh, x, y, 0, k * 1.07, k * 1.07)
-  lg.setColor(0, 0, 0, .28); lg.draw(mesh, x, y, 0, k, k)
+  lg.setColor(c[1][1] * .6, c[1][2] * .6, c[1][3] * .6); lg.draw(mesh, x, y, 0, k, k)
   color(c[2]); lg.draw(mesh, x, y + 8, 0, k * .97, k * .95)
   local wave = .02 * sin(V.time * 1.6 + f.p)
   color(c[3]); lg.draw(mesh, x, y + 10, 0, k * (.8 + wave), k * (.78 + wave))
@@ -491,10 +494,10 @@ local function lake(i, f, mesh, k, up)
 end
 local function hill(i, f)
   local c = RELIEF[i].hill
-  lg.setColor(0, 0, 0, .18); lg.draw(f.mesh, f.x, f.y + 16, 0, 1.02, 1.02)
+  lg.setColor(V.shadeColor); lg.draw(f.mesh, f.x, f.y + 16, 0, 1.02, 1.02)
   for t = 1, f.tiers do
     local k, base = 1 - (t - 1) * (1 - M.FLOOR), f.y - (t - 1) * M.LIFT
-    if t > 1 then lg.setColor(0, 0, 0, .14); lg.draw(f.mesh, f.x, base + 12, 0, k * 1.03, k * 1.03) end
+    if t > 1 then color(c[2]); lg.draw(f.mesh, f.x, base + 12, 0, k * 1.03, k * 1.03) end
     for up = 0, M.LIFT - 4, 4 do color(c[(up / 4 + t) % 4 < 1 and 2 or up < 10 and 2 or 1]); lg.draw(f.mesh, f.x, base - up, 0, k, k) end      -- 절벽: 흙·바위 켜
     color(c[3]); lg.draw(f.mesh, f.x, base - M.LIFT, 0, k, k)
     local inner, light = k - 12 / f.r, (t - 1) * .035
@@ -524,6 +527,7 @@ function PROPS.add(a, x, y, flip, up)
   local o = props[propCount] or {}
   props[propCount] = o
   o.prop, o.x, o.y, o.flip, o.z, o.scale = a, x, y, flip, up * M.LIFT, 1
+  shadow(a, x, y - o.z)                           -- 땅 캔버스에 그림자(굵은 픽셀)
   return o
 end
 -- 지형물(기와집·무너진 다리 등): 섬마다 두 가지를 하나씩만, 정해진 자리에 3배로 크게(2026-12-30 사용자 결정. 그림이 이미 3배 크기)
@@ -580,7 +584,7 @@ local function ground(g)
   for cy = floor((g.y - 700) / 90), floor((g.y + 740) / 90) do             -- 물결
     for cx = floor((g.x - 420) / 170), floor((g.x + 420) / 170) do
       local x = cx * 170 + cy % 2 * 80 + sin(V.time * .8 + cy) * 16
-      lg.setColor(1, 1, 1, .1); lg.arc("line", "open", x, cy * 90, 22, pi * 1.2, pi * 1.8)
+      local sea = LANDS[i][4]; lg.setColor(sea[1] * .7 + .3, sea[2] * .7 + .3, sea[3] * .7 + .3); lg.arc("line", "open", x, cy * 90, 22, pi * 1.2, pi * 1.8)
     end
   end
   -- 바다 건너 이웃 섬과 그 사이 징검돌
@@ -603,7 +607,7 @@ local function ground(g)
       local h = hash(cx, cy, i)
       if h < .4 then
         local x, y = (cx + hash(cx, cy, 11)) * size, (cy + hash(cx, cy, 12)) * size
-        if M.inside(i, x, y, 70) then color(LANDS[i][2], .55); lg.ellipse("fill", x, y, 20 + h * 80, 8 + h * 18) end
+        if M.inside(i, x, y, 70) then color(LANDS[i][2]); lg.ellipse("fill", x, y, 20 + h * 80, 8 + h * 18) end
       end
     end
   end
@@ -616,7 +620,7 @@ local function ground(g)
       for k = 1, 11 do
         local d = 130 + k * 88
         local x, y = s.x + s.dx * d + sin(k * 2.3) * 12, s.y + s.dy * d + cos(k * 1.7) * 8
-        lg.setColor(0, 0, 0, .3); lg.ellipse("fill", x, y + 10, 36, 22); lg.setColor(.42, .44, .5); lg.ellipse("fill", x, y + 6, 34, 20)
+        lg.setColor(V.seaShade); lg.ellipse("fill", x, y + 10, 36, 22); lg.setColor(.42, .44, .5); lg.ellipse("fill", x, y + 6, 34, 20)
         lg.setColor(.66, .68, .72); lg.ellipse("fill", x, y, 34, 20); color(ELEMENT[s.to], .35 + .3 * sin(V.time * 3 - k * .7)); lg.ellipse("fill", x, y, 20, 11)
       end
     end
@@ -634,23 +638,24 @@ local function ground(g)
         local flat = up == M.tier(i, x - 50, y) and up == M.tier(i, x + 50, y) and up == M.tier(i, x, y + 24) and up == M.tier(i, x, y - 24)
         local wood = M.WOODED[i] and M.forest(i, x, y) or 0
         if flat and wood > M.FOREST and clear(i, x, y, 90) then          -- 숲: 짙은 덤불 바닥 + 큰 나무 둘
-          color(LANDS[i][3], .45); lg.ellipse("fill", x, y - up * M.LIFT, 120, 70)
+          color(LANDS[i][3]); lg.ellipse("fill", x, y - up * M.LIFT, 120, 70)
           local n = #trees
-          add(Art.get(trees[(cx * 3 + cy * 5) % n + 1]), x, y, flip, up)
+          add(Art.half(trees[(cx * 3 + cy * 5) % n + 1]), x, y, flip, up)
           if h < .8 then
             local x2, y2 = x + (hash(cx, cy, 24) - .5) * 120, y + size * .5
-            if clear(i, x2, y2, 80) then add(Art.get(trees[(cx * 7 + cy * 2 + 1) % n + 1]), x2, y2, not flip, up) end
+            if clear(i, x2, y2, 80) then add(Art.half(trees[(cx * 7 + cy * 2 + 1) % n + 1]), x2, y2, not flip, up) end
           end
-        elseif flat and wood > M.FOREST - .1 and h < .45 and clear(i, x, y, 60) then   -- 숲 가장자리: 작은 나무
-          add(Art.get(trees[(cx + cy * 3) % #trees + 1]), x, y, flip, up)
-        elseif flat and h < .1 and clear(i, x, y, 60) then                           -- 빈터: 바위·나무 드문드문
-          add(Art.get(list[(cx + cy * (#list == 11 and 4 or 3)) % #list + 1]), x, y, flip, up)
+        elseif flat and wood > M.FOREST - .15 and h < .7 and clear(i, x, y, 60) then   -- 숲 가장자리: 작은 나무(2026-12-30 더 빽빽하게)
+          add(Art.half(trees[(cx + cy * 3) % #trees + 1]), x, y, flip, up)
+        elseif flat and h < .2 and clear(i, x, y, 60) then                           -- 빈터: 바위·나무(2026-12-30 두 배로)
+          add(Art.half(list[(cx + cy * (#list == 11 and 4 or 3)) % #list + 1]), x, y, flip, up)
         elseif flat and h >= .24 and h < .62 and not M.onRoad(i, x - 30, y) and not M.onRoad(i, x + 30, y) and not M.lakeAt(i, x, y, 30) then
-          lg.setColor(1, 1, 1); still(Art.get(h < .27 and DETAILS[i].flat or DETAILS[i][(cx * 2 + cy * 3) % 6 + 1]), x, y - up * M.LIFT, flip)
+          lg.setColor(1, 1, 1); still(Art.half(h < .27 and DETAILS[i].flat or DETAILS[i][(cx * 2 + cy * 3) % 6 + 1]), x, y - up * M.LIFT, flip)
         end
       end
     end
   end
+  PROPS.marksIn(g)                                 -- 큰 지형물 둘(섬마다 하나씩, 그림자는 땅에)
 end
 
 -- 큰 지형물 둘을 이번 화면 목록에 넣는다(화면 근처일 때만)
@@ -660,14 +665,14 @@ function PROPS.marksIn(g)
   for n = 1, 2 do
     local m = PROPS.spots[i][n]
     if m and abs(m[1] - g.x) < 900 and m[2] - g.y > -620 and m[2] - g.y < 1300 then
-      PROPS.add(Art.get(PROPS[i].marks[n]), m[1], m[2], n == 2, m[3]).scale = PROPS.MARK_SCALE
+      PROPS.add(Art.half(PROPS[i].marks[n]), m[1], m[2], n == 2, m[3])
     end
   end
 end
 function V.markSpot(i, n) if not PROPS.spots[i] then PROPS.findSpots(i, nearGate) end; return PROPS.spots[i][n] end   -- 스크린샷·시험용
 -- 포탈: 돌문 그림 앞에 다섯 기운이 피어오른다
 local function portal(x, y, to)                  -- to: 건너가기 포탈이면 가는 섬(그 오행 빛깔)
-  local a = Art.get("field/portal")
+  local a = Art.half("field/portal")
   if to then
     for k = 1, 3 do color(ELEMENT[to], .16); lg.ellipse("fill", x, y - 70, 60 + k * 14 + sin(V.time * 3) * 4, 74 + k * 14) end
   end
@@ -680,12 +685,12 @@ local function portal(x, y, to)                  -- to: 건너가기 포탈이�
   end
 end
 local function house(x, y, i)
-  local a = Art.get(HOUSE_ART[i])
+  local a = Art.half(HOUSE_ART[i])
   shadow(a, x, y); lg.setColor(1, 1, 1); still(a, x, y)
 end
 -- 장승 한 쌍: 쉼터 표시(하나는 뒤집어 마주 보게)
 local function totem(x, y, flip)
-  local a = Art.get("field/jangseung")
+  local a = Art.half("field/jangseung")
   shadow(a, x, y); lg.setColor(1, 1, 1); still(a, x, y, flip)
 end
 local HOUSES = { { -290, -150, 1 }, { 292, -130, .95 }, { -250, 245, .9 }, { 280, 270, 1 } }
@@ -694,10 +699,10 @@ local function yard(g)
   for k = 1, #M.safe[i] do
     local s = M.safe[i][k]
     if abs(s.x - g.x) < 900 and abs(s.y - g.y) < 1300 then
-      lg.setColor(0, 0, 0, .18); lg.circle("fill", s.x, s.y + 8, s.r + 6, 72)
+      lg.setColor(V.shadeColor); lg.circle("fill", s.x, s.y + 8, s.r + 6, 72)
       lg.setColor(.71, .58, .4); lg.circle("fill", s.x, s.y, s.r, 72)
       lg.setColor(.79, .67, .48); lg.circle("fill", s.x, s.y, s.r - 18, 72)
-      color(ELEMENT[i], .5); lg.setLineWidth(6); lg.circle("line", s.x, s.y, s.r - 34, 72)
+      color(ELEMENT[i]); lg.setLineWidth(8); lg.circle("line", s.x, s.y, s.r - 34, 72)
     end
   end
 end
@@ -893,11 +898,24 @@ local function world(g)
   local sx, sy, sw, sh = lg.getScissor()
   local target = lg.getCanvas()                 -- 스크린샷 등 바깥 화면이 있으면 돌아갈 곳
   lg.setScissor()
-  lg.setCanvas(canvas); lg.clear(0, 0, 0, 1)
-  lg.push(); lg.origin(); lg.scale(1 / P); lg.setLineStyle("rough")
-  lg.translate(camX, camY)
   heroZ = rise(V.heroLook, g.island, g.x, g.y)
+  -- 땅·길·언덕·못·장식 그림자는 4분의 1 캔버스(한 칸 = 화면 4px)에 그려 2배로 얹는다(2026-12-30: 픽셀을 굵게)
+  local Q = P * 2
+  local gx, gy = floor(camX / Q) * Q, floor(camY / Q) * Q
+  local c1 = LANDS[g.island][1]
+  V.shadeColor = V.shadeColor or {}
+  V.shadeColor[1], V.shadeColor[2], V.shadeColor[3], V.shadeColor[4] = c1[1] * SHADE_K, c1[2] * SHADE_K, c1[3] * SHADE_K, 1
+  local sea = LANDS[g.island][4]
+  V.seaShade = V.seaShade or {}
+  V.seaShade[1], V.seaShade[2], V.seaShade[3], V.seaShade[4] = sea[1] * .7, sea[2] * .7, sea[3] * .7, 1
+  lg.setCanvas(V.ground4); lg.clear(0, 0, 0, 1)
+  lg.push(); lg.origin(); lg.scale(1 / Q); lg.setLineStyle("rough"); lg.translate(gx, gy)
   ground(g); yard(g)
+  lg.pop()
+  lg.setCanvas(canvas); lg.clear(0, 0, 0, 1)
+  lg.push(); lg.origin(); lg.setColor(1, 1, 1); lg.draw(V.ground4, (camX - gx) / P, (camY - gy) / P, 0, 2, 2)
+  lg.scale(1 / P); lg.setLineStyle("rough")
+  lg.translate(camX, camY)
   for i = 1, #g.near do
     local e = g.near[i]
     if e.dead <= 0 and e.cast > 0 then           -- 내려치기 예고
@@ -940,7 +958,6 @@ local function world(g)
     order[#order + 1] = pillarSpot
     for k = 1, 4 do order[#order + 1] = HOUSES[k] end
   end
-  PROPS.marksIn(g)                                 -- 큰 지형물 둘(섬마다 하나씩)
   for k = 1, propCount do order[#order + 1] = props[k] end
   for k = 1, #M.safe[g.island] do
     local s, t = M.safe[g.island][k], gates[k]
@@ -1910,6 +1927,7 @@ function V.load()
   end
   buildIslands(); buildRelief()
   canvas = lg.newCanvas(W / Art.PIXEL, H / Art.PIXEL)
+  V.ground4 = lg.newCanvas(W / Art.PIXEL / 2 + 2, H / Art.PIXEL / 2 + 2); V.ground4:setFilter("nearest", "nearest")
   canvas:setFilter("nearest", "nearest")
   -- 들판·단추 그림은 미리 읽어 걷는 중에 끊기지 않게 한다
   for i = 1, 5 do
