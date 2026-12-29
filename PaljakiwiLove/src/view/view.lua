@@ -370,14 +370,14 @@ local BIG = {
   { "pine", "cherry-s", "oak", "mossrock", "pine-s", "bamboo", "cherry", "stump", "oak-s", "mossrock-s" },
   { "rock", "charpine", "basalt-s", "vent", "deadtree", "obsidian", "crystal-s", "deadtree-s", "rock-s", "basalt", "deadtree-s", "crystal" },   -- 화: 잎 있는 나무는 숯 소나무 하나
   { "mound", "boulder-s", "reed", "menhir-s", "dolmen", "boulder", "menhir", "mound", "boulder-s", "dolmen", "menhir-s" },   -- 토: 나무 없음
-  { "menhir", "ore", "crystal-s", "sword", "menhir-s", "ore-s", "crystal", "sword", "menhir", "ore-s", "crystal-s" },   -- 금: 눈 덮인 소나무·서리 나무는 뺌
+  { "menhir", "goldore", "crystal-s", "sword", "menhir-s", "goldore", "crystal", "sword", "menhir", "goldore", "crystal-s" },   -- 금: 눈 덮인 소나무·서리 나무는 뺌
   { "reed", "lotus", "shellrock-s", "coral-s", "bluerock", "lotus", "reed", "shellrock", "reed-s", "coral", "bluerock-s", "pond" } }   -- 수: 나무 없음
 local FOREST_TREES = {
   { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "oak" },
-  { "deadtree", "deadtree-s", "deadtree", "deadtree-s", "deadtree", "deadtree-s", "deadtree", "forest-m" }, {}, {}, {} }   -- 목은 숲 나무, 화는 앙상하게 불탄 나무(잎 있는 건 8그루에 1그루), 토·금·수는 숲 없음(M.WOODED, 2026-12-29 사용자 결정)
+  { "burnt1", "burnt2", "burnt3", "burnt4", "deadtree", "burnt1", "burnt3", "deadtree-s", "burnt2", "burnt4", "burnt1", "forest-m" }, {}, {}, {} }   -- 목은 숲 나무, 화는 앙상하게 불탄 나무(잎 있는 건 12그루에 1그루), 토·금·수는 숲 없음(M.WOODED, 2026-12-29 사용자 결정)
 local MARKS = {   -- 지형물(2026-12-29 Codex 합본): 큰 것 둘 + 바닥 무늬 하나
   { "shrinetree", "pavilion", "flowers" }, { "lavapool", "burntshrine", "cracked" }, { "cairn", "mudwall", "gravel" },
-  { "bell", "stele", "d2" }, { "bridge", "well", "puddle" } }
+  { "goldbell", "stele", "goldsand" }, { "bridge", "well", "puddle" } }
 local PROPS, DETAILS, HOUSE_ART = {}, {}, {}
 for i = 1, 5 do
   PROPS[i], DETAILS[i], HOUSE_ART[i] = {}, {}, "field/house-" .. ISLES[i]
