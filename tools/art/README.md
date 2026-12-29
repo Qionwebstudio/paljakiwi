@@ -31,3 +31,7 @@ GPT 픽셀아트 그림에서 실제 픽셀 간격(색이 바뀌는 자리의 �
 ## prop_variants.py (Python)
 
 있는 섬 장식에서 크기(`-s`)·색이 다른 변형을 만들어 `assets/art/field/`에 넣는다(벚나무·단풍·눈 소나무 등). 저장소 루트에서 `python -I tools/art/prop_variants.py`.
+
+## board_pixel.py (Python)
+
+천명록 명식판 손그림 부품(`ui/myeongsik/`·`myeongsik-reference/`·`myeongsik-glyphs/`)을 한 칸 = 화면 2px(판 1px = .225칸)로 줄이고 반투명을 없애 색 수를 줄인 픽셀 부품을 `ui/myeongsik-pixel/`에 만든다. 알약·딱지·한자 크기는 `boardlayout.lua` L.pixel과 같게 둔다. 저장소 루트에서 `python -I tools/art/board_pixel.py`.

@@ -36,3 +36,4 @@
 - `2026-12-29_신수-계절동물-교환/` · Claude · 십이지 창 신수 칸(신수 4·계절 동물 4 교환·레벨) 스크린샷 · 게임 그림 아님
 - `2026-12-29_명식판-천명록그대로/` · Claude · 천명록 Unity 최신 명식판 그대로(배치 `src/view/boardlayout.lua`) 적용 스크린샷: 공명·×2 성체, 휘어 들어오기·뒤집기·밀기 연출 반쯤, 삼합, 유료 비용 · 게임 그림 아님
 - `2026-12-29_명식판-천명록그대로/` 추가 · Claude · 무료 리롤·확정 단추 스크린샷 · 게임 그림 아님
+- `2026-12-29_명식판-픽셀풍/` · Claude(`tools/art/board_pixel.py`) · 천명록 명식판 손그림 부품을 한 칸 = 화면 2px 픽셀로 줄인 부품 모음·스크린샷 · 최종본 `PaljakiwiLove/assets/art/ui/myeongsik-pixel/`(원본 myeongsik·myeongsik-reference는 그대로)

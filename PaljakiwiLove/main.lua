@@ -242,6 +242,7 @@ local function act(id, arg)
       local i, row = math.floor(arg / 10), arg % 10
       ok = R.rerollCell(game, i, row); if ok then Board.startFx("cell", i, row, old) end
     else ok = R.flip(game, arg); if ok then Board.startFx("flip", arg, 0, old) end end
+    if not ok and id ~= "flip" then V.say("다이아 부족") end   -- 판은 흐리게 하지 않고 누를 때 알린다
     save()
   elseif id == "settings" then V.settings = not V.settings
   elseif id == "profile" then V.profile = not V.profile
