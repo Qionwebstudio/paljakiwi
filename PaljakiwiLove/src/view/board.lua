@@ -1,6 +1,7 @@
--- 명식판 창: 화면 가운데에 금장 명식판(천명록 부품 myeongsik-gold)을 열고 기둥·행·전체 리롤을 한다.
+-- 명식판 창: 화면 가운데에 두루마리 명식판(천명록 Unity 마지막 판 myeongsik)을 열고 음양 뒤집기·기둥·행·전체 리롤을 한다.
 -- 리롤하면 바뀐 칸이 룰렛처럼 글자를 굴리다 왼쪽 기둥부터 차례로 멈춘다(2026-12-29).
--- 배치값은 assets/art/ui/myeongsik-gold/layout.json(1670×942 캔버스, 부품마다 사방 6px 투명 여백)을 옮겨 적었다.
+-- 배치값은 assets/art/ui/myeongsik/layout.json(판 1584×801)을 옮겨 적었다. 연주·월주 이름표는 뺐다(2026-12-29 사용자 결정).
+-- 칸·알약·배지는 myeongsik-reference(오행 × 음양 칸, 양은 밝게·음은 어둡게)를 쓴다.
 local G = require("src.saju.ganji")
 local R = require("src.game.rules")
 local Art = require("src.view.art")
@@ -10,39 +11,41 @@ local floor, min, max, sin = math.floor, math.min, math.max, math.sin
 
 local B = {}
 local ui                                          -- view.lua의 그리기 도움 함수(B.init로 받는다)
-local DIR = "ui/myeongsik-gold/"
-local TILE = { "tile-wood", "tile-fire", "tile-earth", "tile-metal", "tile-water" }
-local PILLARS = { "연주", "월주", "일주", "시주" }
+local DIR, REF = "ui/myeongsik/", "ui/myeongsik-reference/"
+local TILE = {}                                   -- TILE[오행 + 1][양이면 1, 음이면 2]
+for e, n in ipairs({ "wood", "fire", "earth", "metal", "water" }) do TILE[e] = { REF .. "tile-" .. n .. "-yang", REF .. "tile-" .. n .. "-yin" } end
 local COMBOS = { "삼합 목", "삼합 화", "삼합 금", "삼합 수", "방합 봄", "방합 여름", "방합 가을", "방합 겨울" }
 local GLYPHS = { G.stems, G.branches }
 local NAMES = { G.stemNames, G.branchNames }
 local ANIMAL = {}
 for b = 1, 12 do ANIMAL[b] = "animals/animal-" .. (b - 1) end
-local INK, CREAM, GOLD, RED = { .2, .12, .08 }, { .99, .95, .86 }, { .97, .77, .34 }, { .9, .33, .3 }
-local BROWN = { .45, .27, .14 }
+local GOLD, RED, CREAM = { .97, .77, .34 }, { .9, .33, .3 }, { .99, .95, .86 }
+local INK = { { 1, .97, .9 }, { 1, .88, .6 } }        -- 칸 글자: 양 = 흰 크림, 음 = 옅은 금빛
+local PILL_INK = { { .22, .145, .08 }, { 1, .95, .84 } }   -- 알약 글자: 양 알약은 어둡게, 음 알약은 밝게(layout.json polarityStyle)
 
--- 판 원본 좌표 → 화면: 원본 x 45~1500(두루마리 끝)이 화면 너비에 들어오게 줄이고 화면 가운데에 둔다
-local S = .47
-local OX, OY = floor(360 - 772 * S), floor(610 - 470 * S)
+-- 판 원본 좌표 → 화면: 판 너비 1584가 화면 너비에 들어오게 줄이고 화면 가운데에 둔다
+local S = .45
+local OX, OY = floor(360 - 792 * S), 400
 local function px(x) return OX + x * S end
 local function py(y) return OY + y * S end
-local TOP = { { 250, 258, 252, 207 }, { 503, 258, 241, 207 }, { 744, 258, 242, 207 }, { 987, 258, 241, 207 } }
-local BOTTOM = { { 250, 470, 252, 204 }, { 503, 470, 241, 204 }, { 744, 470, 243, 204 }, { 987, 469, 241, 205 } }
-local PILLS = { { 295, 180, 181, 76 }, { 542, 180, 177, 76 }, { 781, 180, 180, 76 }, { 1022, 180, 175, 76 } }
-local COLUMN = { { 329, 680, 110, 77 }, { 567, 680, 110, 77 }, { 808, 680, 110, 77 }, { 1049, 680, 110, 77 } }
-local ROWS = { { 1220, 320, 110, 81 }, { 1220, 530, 110, 81 } }
-local ALL = { 1218, 680, 111, 81 }
+local TOP = { { 187, 220, 281, 178 }, { 468, 220, 281, 178 }, { 746, 220, 281, 178 }, { 1023, 220, 281, 178 } }
+local BOTTOM = { { 187, 421, 281, 188 }, { 468, 421, 281, 188 }, { 746, 421, 281, 188 }, { 1023, 421, 281, 188 } }
+local PILLS = { { 249, 140, 166, 55 }, { 526, 140, 167, 55 }, { 803, 140, 167, 55 }, { 1082, 140, 166, 55 } }   -- 이름표를 빼서 20 위로
+local BADGE = { { 255, 380, 152, 49 }, { 536, 380, 152, 49 }, { 814, 380, 152, 49 }, { 1091, 380, 152, 49 } }
+local COLUMN = { { 249, 646, 170, 63 }, { 526, 646, 170, 63 }, { 803, 646, 170, 63 }, { 1080, 646, 170, 63 } }
+local ALL, ROWS = { 1314, 202, 109, 74 }, { { 1314, 302, 109, 74 }, { 1314, 502, 109, 74 } }
 
--- 부품 하나를 원본 칸 r에 그린다(투명 여백 6px을 빼고 맞춘다)
-local function part(name, r, a, grow)
-  local img = Art.get(DIR .. name).img
+-- 그림 하나를 원본 칸 r에 맞춰 그린다(pad = 그림의 사방 투명 여백 px, grow = 가운데 기준 배율)
+local function part(name, r, a, grow, pad)
+  local img = Art.get(name).img
   local iw, ih = img:getDimensions()
-  local k = grow or 1
+  local k, p = grow or 1, pad or 0
   local w, h = r[3] * S * k, r[4] * S * k
   local x, y = px(r[1] + r[3] / 2) - w / 2, py(r[2] + r[4] / 2) - h / 2
   lg.setColor(1, 1, 1, a or 1)
-  lg.draw(img, x, y, 0, w / (iw - 12), h / (ih - 12), 6, 6)
+  lg.draw(img, x, y, 0, w / (iw - 2 * p), h / (ih - 2 * p), p, p)
 end
+local function inner(r, fx, fy, fw, fh) return { r[1] + r[3] * fx, r[2] + r[4] * fy, r[3] * fw, r[4] * fh } end
 
 -- ── 룰렛: 칸마다(기둥 4 × 행 2) 굴러가는 상태 ──
 local shown = {}                                  -- 마지막으로 본 명식(바뀌면 굴린다)
@@ -88,20 +91,23 @@ function B.update(g, dt, open)
   if land then Sfx.play("land") elseif tick then Sfx.play("tick") end
 end
 
--- 칸 하나(천간이나 지지 글자 v). 굴러가는 중이면 dy만큼 내려 그린다
+-- 칸 하나(천간이나 지지 글자 v). 칸 색 = 오행, 밝기 = 음양. 굴러가는 중이면 dy만큼 내려 그린다
 local function cell(row, v, r, dy, scale)
   local e = row == 0 and floor(v / 2) or G.branchElements[v + 1]
+  local yin = v % 2 + 1                           -- 천간·지지 모두 짝수 번호가 양
   local x, y, w, h = px(r[1]), py(r[2]) + dy, r[3] * S, r[4] * S
   if scale ~= 1 then
     lg.push(); lg.translate(x + w / 2, y + h / 2); lg.scale(scale); lg.translate(-x - w / 2, -y - h / 2)
   end
-  local img = Art.get(DIR .. TILE[e + 1]).img
+  local img = Art.get(TILE[e + 1][yin]).img
   local iw, ih = img:getDimensions()
-  lg.setColor(1, 1, 1); lg.draw(img, x, y, 0, w / (iw - 12), h / (ih - 12), 6, 6)
-  ui.text(GLYPHS[row + 1][v + 1], x + 6, y + h * .1, w * .62, "center", 48, INK)
-  ui.text(NAMES[row + 1][v + 1], x + 6, y + h * .6, w * .62, "center", 24, BROWN)
-  ui.text(G.elementHanja[e + 1], x + w * .66, y + h * .1, w * .3, "center", 24, BROWN)
-  if row == 1 then lg.setColor(1, 1, 1); Art.center(Art.get(ANIMAL[v + 1]), x + w * .79, y + h * .64, w * .38) end
+  lg.setColor(1, 1, 1); lg.draw(img, x, y, 0, w / iw, h / ih)
+  -- 글자는 칸 밝기와 상관없이 읽히도록 크림색 + 먹 테두리(음 칸은 조금 더 밝은 금빛)
+  local ink, left = INK[yin], row == 0 and .62 or .58
+  ui.outlined(GLYPHS[row + 1][v + 1], x + 4, y - 2, w * left, "center", 48, ink)
+  ui.outlined(NAMES[row + 1][v + 1], x + 4, y + h - 36, w * left, "center", 24, ink)
+  ui.outlined(G.elementHanja[e + 1], x + w * .72, y + 4, w * .24, "center", 24, ink)
+  if row == 1 then lg.setColor(1, 1, 1); Art.center(Art.get(ANIMAL[v + 1]), x + w * .78, y + h * .66, w * .38) end
   if scale ~= 1 then lg.pop() end
 end
 local function reelCell(i, row, c, r)
@@ -121,48 +127,63 @@ local function reelCell(i, row, c, r)
   lg.setColor(1, 1, 1, .25); lg.rectangle("fill", px(r[1]), py(r[2]), r[3] * S, r[4] * S * .12)   -- 위쪽 빛
 end
 
--- 리롤 단추: 바탕 + 아이콘(누를 수 없으면 흐리게). hit은 손가락 크기만큼 넓힌다
-local function rollButton(id, arg, r, icon, ok)
-  local held = ui.button(id, arg, px(r[1]) - 10, py(r[2]) - 10, r[3] * S + 20, r[4] * S + 20)
-  local k = held and .92 or 1
-  part(id == "rerollAll" and "button-all" or id == "rerollRow" and "button-row" or "button-column", r, ok and 1 or .45, k)
-  part(icon, { r[1] + r[3] * .25, r[2] + r[4] * .22, r[3] * .5, r[4] * .5 }, ok and 1 or .45, k)
+-- 나무 단추: 바탕 + 아이콘(누를 수 없으면 흐리게). hit은 손가락 크기만큼 넓힌다
+local function woodButton(id, arg, r, icon, ok, square)
+  local held = ui.button(id, arg, px(r[1]) - 12, py(r[2]) - 12, r[3] * S + 24, r[4] * S + 24)
+  local k, a = held and .92 or 1, ok and 1 or .45
+  part(DIR .. (square and "button-wood-square" or "button-wood"), r, a, k)
+  local s = min(r[3], r[4]) * .8                  -- 아이콘은 단추 높이의 80% 정사각형(128px 그림, 여백 12)
+  part(DIR .. icon, { r[1] + r[3] / 2 - s / 2, r[2] + r[4] / 2 - s / 2, s, s }, a, k, 12)
+end
+
+-- 음양 뒤집기 알약: 양은 밝은 갈색에 태극이 오른쪽, 음은 남색에 태극이 왼쪽. 누르면 그 기둥의 음양이 바뀐다
+local function flipPill(i, c, ok)
+  local r = PILLS[i]
+  local held = ui.button("flip", i, px(r[1]) - 14, py(r[2]) - 30, r[3] * S + 28, r[4] * S + 44)
+  local yang = G.isYang(c)
+  local k, a, grow = held and .92 or 1, ok and 1 or .5, 1.25
+  part(REF .. (yang and "pill-yang" or "pill-yin"), r, a, grow * k)
+  local w, h = r[3] * S * grow * k, r[4] * S * grow * k
+  local x, y = px(r[1] + r[3] / 2) - w / 2, py(r[2] + r[4] / 2) - h / 2
+  local s = h * .82
+  local ix = yang and x + w - s - h * .3 or x + h * .3
+  local img = Art.get(DIR .. "icon-taegeuk").img
+  lg.setColor(1, 1, 1, a); lg.draw(img, ix, y + (h - s) / 2, 0, s / 104, s / 104, 12, 12)
+  local tx = yang and x or ix + s
+  ui.text(yang and "양" or "음", tx, y + h / 2 - 16, w - s - h * .3, "center", 24, yang and PILL_INK[1] or PILL_INK[2], a)
 end
 
 function B.draw(g)
   ui.button("pillars", nil, 0, 0, 720, 1280)      -- 판 밖을 누르면 닫는다
-  ui.button("veil", nil, px(60), py(60), 1440 * S, 830 * S)
+  ui.button("veil", nil, px(40), py(20), 1500 * S, 760 * S)
   lg.setColor(1, 1, 1); lg.draw(Art.get(DIR .. "board").img, OX, OY, 0, S, S)
-  ui.outlined("명식", 0, py(70), 720, "center", 36, GOLD)
+  ui.outlined("명식", 0, OY - 56, 720, "center", 48, GOLD)
   local ok = R.canRoll(g)
   for i = 1, 4 do
     local c = g.hand[i]
-    -- 음양 알약: 누르면 음양 바꾸기
-    local yang = c < 0 or G.isYang(c)
-    ui.button("flip", i, px(PILLS[i][1]), py(PILLS[i][2]) - 6, PILLS[i][3] * S, PILLS[i][4] * S + 12)
-    part(yang and "pill-yang" or "pill-yin", PILLS[i])
-    local pr = PILLS[i]
-    ui.text(PILLARS[i], px(pr[1]), py(pr[2]) + 2, pr[3] * S, "center", 24, yang and INK or CREAM)   -- 글자가 커서(32px) 태극 없이 알약 색으로 음양을 보인다
     if c >= 0 then
+      flipPill(i, c, g.luck >= 1)
       reelCell(i, 0, c, TOP[i]); reelCell(i, 1, c, BOTTOM[i])
       if G.resonates(c) and not rolling(reel[cellOf(i, 0)]) and not rolling(reel[cellOf(i, 1)]) then
-        local br = { TOP[i][1] + TOP[i][3] / 2 - 70, 440, 139, 53 }
-        part("badge-resonance", br)
-        ui.text("공명", px(br[1]), py(br[2] + 8), br[3] * S, "center", 24, INK)
+        -- 공명: 두 칸에 금빛 테두리, 사이에 별 배지
+        part(REF .. "tile-glow", TOP[i], 1, 1, 2); part(REF .. "tile-glow", BOTTOM[i], 1, 1, 2)
+        part(REF .. "badge-resonance", BADGE[i], 1, 1.15)
+        part(DIR .. "icon-star", inner(BADGE[i], .5 - 30 / 152, -.1, 60 / 152, 1.2), 1, 1, 12)
       end
     end
-    rollButton("reroll", i, COLUMN[i], "icon-column", ok)
+    woodButton("reroll", i, COLUMN[i], "icon-column", ok)
   end
-  rollButton("rerollRow", 0, ROWS[1], "icon-row", ok)
-  rollButton("rerollRow", 1, ROWS[2], "icon-row", ok)
-  rollButton("rerollAll", nil, ALL, "icon-reroll", ok)
+  woodButton("rerollAll", nil, ALL, "icon-reroll", ok, true)
+  woodButton("rerollRow", 0, ROWS[1], "icon-swap", ok, true)
+  woodButton("rerollRow", 1, ROWS[2], "icon-swap", ok, true)
   -- 비용: 무료가 남았으면 "무료 n", 다 쓰면 다이아 1
-  local y = py(890)
-  ui.panel(200, y, 320, 64, .9)
-  if R.rollCost(g) == 0 then ui.text(ui.memo("free", g.freeRolls, B.freeText), 200, y + 14, 320, "center", 36, GOLD)
-  else ui.diamond(300, y + 32); ui.text(ui.memo("cost", g.luck, B.costText), 330, y + 14, 180, "left", 36, g.luck >= R.ROLL_COST and CREAM or RED) end
+  local y = py(801) + 12
+  local tw, th = 273 * .7, 93 * .7
+  lg.setColor(1, 1, 1); lg.draw(Art.get(DIR .. "tag-free").img, 360 - tw / 2, y, 0, .7, .7)
+  if R.rollCost(g) == 0 then ui.text(ui.memo("free", g.freeRolls, B.freeText), 360 - tw / 2, y + th / 2 - 16, tw, "center", 36, { .62, .93, .4 })
+  else ui.diamond(312, y + th / 2); ui.text(ui.memo("cost", g.luck, B.costText), 336, y + th / 2 - 16, 120, "left", 36, g.luck >= R.ROLL_COST and CREAM or RED) end
   -- 명식 효과: 오행 글자 수 · 합/충 · 전체 배율
-  local b, by = g.bonus, y + 84
+  local b, by = g.bonus, y + th + 12
   ui.panel(20, by, 680, 76, .9)
   for i = 1, 5 do
     local x = 34 + (i - 1) * 58
@@ -180,9 +201,14 @@ function B.allText(v) return ("×%.2f"):format(v) end
 function B.init(t)
   ui = t
   Art.get(DIR .. "board")
-  for e = 1, 5 do Art.get(DIR .. TILE[e]) end
+  for e = 1, 5 do Art.get(TILE[e][1]); Art.get(TILE[e][2]) end
   for b = 1, 12 do Art.get(ANIMAL[b]) end
-  for _, n in ipairs({ "icon-column", "icon-row", "icon-reroll" }) do Art.get(DIR .. n).img:setFilter("linear", "linear") end   -- 작은 손그림도 부드럽게
+  -- 큰 손그림을 많이 줄여 그리므로 부드럽게 거른다
+  for _, n in ipairs({ "board", "button-wood", "button-wood-square", "icon-column", "icon-reroll", "icon-swap", "icon-star", "icon-taegeuk", "tag-free" }) do
+    Art.get(DIR .. n).img:setFilter("linear", "linear")
+  end
+  for _, n in ipairs({ "pill-yang", "pill-yin", "badge-resonance", "tile-glow" }) do Art.get(REF .. n).img:setFilter("linear", "linear") end
+  for e = 1, 5 do Art.get(TILE[e][1]).img:setFilter("linear", "linear"); Art.get(TILE[e][2]).img:setFilter("linear", "linear") end
 end
 
 return B

@@ -32,3 +32,4 @@
 - `2026-12-29_바닥무늬-다시칠/` · Claude(색 다시 칠하기) · 화 갈라진 땅(검은 판 + 용암 틈)·금 금모래(진한 황토 + 반짝이) 비교·스크린샷 · 최종본 `PaljakiwiLove/assets/art/field/fire-cracked2.png`·`metal-goldsand2.png`(원본은 그대로 둠)
 - `2026-12-29_스킬-소환-돌리기/` · Claude · 십이지 창(돌리기 ×1·×10)·관계 효과·스킬 칸 스크린샷 · 게임 그림 아님
 - `2026-12-29_섬축소-몬스터줄임/` · Claude · 넓이 4분의 1로 줄인 섬·듬성듬성한 몬스터 지도·들판 스크린샷 · 게임 그림 아님
+- `2026-12-29_명식판-두루마리/` · Claude · 천명록 Unity 마지막 명식판(두루마리, 오행×음양 칸) 참고본·게임 적용 스크린샷 · 부품 `PaljakiwiLove/assets/art/ui/myeongsik/`·`myeongsik-reference/`(이미 있던 그림 연결)
