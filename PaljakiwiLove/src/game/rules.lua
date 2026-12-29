@@ -36,14 +36,12 @@ function R.elementRate(a, b)
 end
 
 -- ── 동물 칸(사용자 결정 2026-12-28) ──
--- 화면 밑 칸: 1번째 칸 = 내가 움직이는 동물, 2~6번째 칸 = 소환 동물 5마리(내 둘레 오각형으로 돈다).
+-- 화면 밑 칸: 1번째 칸 = 내가 움직이는 동물, 2~6번째 칸 = 소환 동물 5마리(내 둘레 땅 위 오각형 꼭짓점에 선다, 돌지 않음).
 -- 칸은 내 레벨로 하나씩 열린다. 명식판을 돌리면 네 기둥 지지(띠 동물)의 조각을 얻고, 조각으로 동물마다 레벨을 올린다.
 -- 같은 동물을 여러 칸에 넣을 수 있다(자형이 생길 수 있게).
 R.TEAM = 6
 R.TEAM_OPEN = { 1, 5, 10, 15, 20, 25 }
-R.PAL_RADIUS = 150          -- 오각형 반지름
-R.PAL_LIFT = 85             -- 오각형 가운데: 내 발끝에서 이만큼 위(몸 가운데)
-R.PAL_TURN = 1.1            -- 오각형이 도는 빠르기(초당 라디안)
+R.PAL_RADIUS = 150          -- 오각형 반지름(내 발끝 둘레 땅 위)
 function R.teamOpen(g)
   local n = 0
   for k = 1, R.TEAM do if g.level >= R.TEAM_OPEN[k] then n = k end end
@@ -211,7 +209,6 @@ function R.start(g, draw)
     if a < 0 or a > 11 or k > open or g.alv[a + 1] < 1 then a = -1 end
     g.team[k] = a
   end
-  g.orbit = 0
   -- 옛 저장: 돈으로 올리던 기둥 레벨은 없앴다(2026-12-28) → 쓴 정기를 돌려준다. 빈 기둥에는 내 간지를 새긴다
   for i = 1, 4 do
     for lv = 0, g.pillars[i] - 1 do g.gold = g.gold + oldPillarCost(lv) end
@@ -526,7 +523,7 @@ local function charms(g, dt)
   end
 end
 
--- ── 소환 동물: 2~6번째 칸. 내 둘레 오각형 꼭짓점에서 돈다. 물지 않고 스킬로만 친다(2026-12-29 사용자 결정) ──
+-- ── 소환 동물: 2~6번째 칸. 내 둘레 땅 위 오각형 꼭짓점에 선다(돌지 않음, 2026-12-29 사용자 결정). 물지 않고 스킬로만 친다(2026-12-29 사용자 결정) ──
 -- 스킬은 동물의 오행으로: 목(덩굴)·금(칼) 한 상대 세게, 화(불)·토(흙)·수(물) 상대 둘레를 넓게. 피해 = 소환 주문력(수) × 동물 레벨 배율
 -- 칸에 넣은 동물로 소환 목록을 다시 만든다. 같은 칸의 같은 동물은 자리를 이어 받는다
 function R.pals(g)
@@ -544,26 +541,25 @@ function R.pals(g)
   g.pals = list
   R.teamBonus(g)
 end
--- 오각형 꼭짓점(칸 2~6 → 꼭짓점 0~4). 바닥이 아니라 화면을 바라보는 면에서 바퀴처럼 돈다(2026-12-28 사용자 요청)
--- 돌려주는 자리는 소환 동물 몸 가운데
+-- 오각형 꼭짓점(칸 2~6 → 꼭짓점 0~4, 0은 내 앞(아래), 뒤 꼭짓점이 내 몸에 가리지 않게). 내 동물과 같은 땅 위에 서고 돌지 않는다(2026-12-29 사용자 결정)
+-- 돌려주는 자리는 소환 동물 발끝(땅)
 function R.palSpot(g, slot)
-  local a = g.orbit + (slot - 2) * 2 * pi / 5 - pi / 2
-  return g.x + cos(a) * R.PAL_RADIUS, g.y - R.PAL_LIFT + sin(a) * R.PAL_RADIUS
+  local a = (slot - 2) * 2 * pi / 5 + pi / 2
+  return g.x + cos(a) * R.PAL_RADIUS, g.y + sin(a) * R.PAL_RADIUS
 end
 R.PAL_COOL, R.PAL_RANGE = 1.8, 340
 local function pals(g, dt, home)
   local s = g.stats
-  g.orbit = (g.orbit + dt * R.PAL_TURN) % (2 * pi)
   for k = 1, #g.pals do
     local p = g.pals[k]
     local tx, ty = R.palSpot(g, p.slot)
     local dx, dy = tx - p.x, ty - p.y
     if dx * dx + dy * dy > 300 ^ 2 then p.x, p.y = tx, ty            -- 포탈·깨어남: 바로 제자리로
     else local f = min(1, dt * 26); p.x, p.y = p.x + dx * f, p.y + dy * f end
-    if math.abs(dx) > .5 then p.face = dx > 0 and 1 or -1 end
+    if math.abs(dx) > .5 then p.face = dx > 0 and 1 or -1 else p.face = g.face end   -- 서 있으면 나와 같은 쪽을 본다
     p.bite = p.bite - dt * s.haste
     if not home and g.down <= 0 and p.bite <= 0 then
-      local e = nearestTo(g, p.x, p.y + R.PAL_LIFT, R.PAL_RANGE)
+      local e = nearestTo(g, p.x, p.y, R.PAL_RANGE)
       if e then
         local power, wide = R.palMult(g.alv[p.animal + 1]), p.element == 1 or p.element == 2 or p.element == 4
         p.bite = R.PAL_COOL * s.palCool

@@ -755,12 +755,12 @@ local function waitTop(g, e)
   outlined(e.waitText, e.hx - 60, e.hy - 14, 120, "center", 24, CREAM, .9)
 end
 
--- 소환 동물: 새끼 그림으로 작게, 동물만 그린다(둘레 원 없음, 2026-12-28 사용자 요청). (p.x, p.y) = 몸 가운데
+-- 소환 동물: 새끼 그림으로 내 동물보다 조금 작게, 동물만 그린다(둘레 원 없음). (p.x, p.y) = 발끝(땅), 다른 것과 발끝 순서로 그린다
 local function drawPal(g, p)
   local size = 58
   local l = p.lunge and max(0, p.lunge) or 0
   lg.setColor(1, 1, 1)
-  Art.stand(Art.get(ART[1][p.animal + 1]), p.x + l * p.face * 14, p.y + size * .45, size, p.face > 0)
+  Art.stand(Art.get(ART[1][p.animal + 1]), p.x + l * p.face * 14, p.y, size, p.face > 0)
 end
 
 -- 들판은 절반 크기 화면(Art.PIXEL배 작게)에 그린 뒤 nearest로 키운다: 땅·길·원도 캐릭터와 같은 크기의 픽셀이 된다
@@ -859,12 +859,24 @@ local function world(g)
     lg.push(); lg.translate(0, -e.markZ); waitMark(g, e); lg.pop()
   end
   trail(g)
+  if #g.pals > 0 and g.down <= 0 then             -- 소환 관계 줄: 땅 위 발끝끼리(동물 밑에 깔린다)
+    lg.push(); lg.translate(0, -heroZ)
+    local s = g.synergy
+    for i = 1, #s.pairs do
+      local p = s.pairs[i]
+      local x1, y1 = R.palSpot(g, p[1]); local x2, y2 = R.palSpot(g, p[2])
+      color(INK, .6); lg.setLineWidth(9); lg.line(x1, y1, x2, y2)
+      color(SYN_COLOR[p[3]], .75 + .25 * sin(V.time * 4)); lg.setLineWidth(5); lg.line(x1, y1, x2, y2)
+    end
+    lg.pop()
+  end
   for i = #order, 1, -1 do order[i] = nil end
   for i = 1, #g.near do
     local e = g.near[i]
     if e.dead <= 0 and abs(e.x - g.x) < 520 and e.y - g.y > -720 and e.y - g.y < 960 then order[#order + 1] = e end
   end
   order[#order + 1] = g
+  if g.down <= 0 then for i = 1, #g.pals do order[#order + 1] = g.pals[i] end end   -- 소환 동물도 땅 위(발끝 순서)
   if g.x * g.x + g.y * g.y < 2.2e6 then
     order[#order + 1] = pillarSpot
     for k = 1, 4 do order[#order + 1] = HOUSES[k] end
@@ -887,23 +899,13 @@ local function world(g)
   table.sort(order, byFoot)
   for i = 1, #order do
     local o = order[i]
-    lg.push(); lg.translate(0, -(o == g and heroZ or o.prop and o.z or o.kind and rise(o, g.island, o.x, o.y) or 0))
-    if o == g then drawHero(g) elseif o == pillarSpot then for k = 1, 4 do pillar(g, k) end
+    lg.push(); lg.translate(0, -((o == g or o.pal) and heroZ or o.prop and o.z or o.kind and rise(o, g.island, o.x, o.y) or 0))
+    if o == g then drawHero(g) elseif o.pal then drawPal(g, o) elseif o == pillarSpot then for k = 1, 4 do pillar(g, k) end
     elseif o.prop then drawProp(g, o) elseif o.gate then portal(o.x, o.y, o.to)
     elseif o.totem then totem(o.x, o.y, o.flip) elseif o[1] then house(o[1], o[2], g.island) else drawEnemy(g, o) end
     lg.pop()
   end
   lg.push(); lg.translate(0, -heroZ)               -- 소환 동물·부적·효과는 내 높이에 맞춘다
-  if #g.pals > 0 and g.down <= 0 then
-    local s = g.synergy
-    for i = 1, #s.pairs do
-      local p = s.pairs[i]
-      local x1, y1 = R.palSpot(g, p[1]); local x2, y2 = R.palSpot(g, p[2])
-      color(INK, .6); lg.setLineWidth(9); lg.line(x1, y1, x2, y2)
-      color(SYN_COLOR[p[3]], .75 + .25 * sin(V.time * 4)); lg.setLineWidth(5); lg.line(x1, y1, x2, y2)
-    end
-    for i = 1, #g.pals do drawPal(g, g.pals[i]) end
-  end
   for i = 1, #g.shots do
     local s = g.shots[i]
     if s.element == 1 then color(ELEMENT[2]); lg.circle("fill", s.x, s.y, 15); color(GOLD); lg.circle("fill", s.x, s.y, 8)
