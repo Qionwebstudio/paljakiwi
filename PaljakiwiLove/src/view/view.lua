@@ -1222,7 +1222,7 @@ end
 
 local function veil() button("veil", nil, 0, 0, W, H); lg.setColor(.03, .03, .07, .82); lg.rectangle("fill", 0, 0, W, H) end
 
--- 확정 결과: 확정으로 얻은 동물 조각(동물 그림 + "+n"), 4칸씩. 없으면 까닭(리롤 안 함·공명 없음)
+-- 확정 결과: 확정으로 얻은 동물 조각(동물 그림 + "+n"), 4칸씩. 없으면 "공명 없음"
 function V.drawGot(g)
   local list = V.got
   local rows = math.max(1, math.ceil(#list / 4))
@@ -1232,8 +1232,8 @@ function V.drawGot(g)
   panel(40, y0, 640, h)
   outlined("얻은 조각", 0, y0 + 26, W, "center", 36, GOLD)
   if #list == 0 then
-    text(V.gotRolled and "공명 없음" or "리롤하지 않음", 0, y0 + 110, W, "center", 36, CREAM)
-    text(V.gotRolled and "공명한 기둥이 있어야 조각" or "리롤한 뒤 확정하면 조각", 0, y0 + 160, W, "center", 24, DIM)
+    text("공명 없음", 0, y0 + 110, W, "center", 36, CREAM)
+    text("공명한 기둥이 있어야 조각", 0, y0 + 160, W, "center", 24, DIM)
   end
   for k, e in ipairs(list) do
     local col, row = (k - 1) % 4, floor((k - 1) / 4)

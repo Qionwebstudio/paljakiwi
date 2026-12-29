@@ -783,25 +783,27 @@ R.FREE_ROLLS, R.ROLL_COST = 2, 1
 function R.openBoard(g)
   local h = g.hand
   g.keep = { h[1], h[2], h[3], h[4] }
-  g.freeRolls, g.many, g.rolled, g.rolledMany = R.FREE_ROLLS, false, false, false
+  -- 열 때마다 새 명식 네 기둥(2026-12-30 사용자 결정): 잘 나왔으면 리롤 없이 바로 확정해도 된다. 확정 없이 닫으면 남긴 명식으로 되돌린다
+  for i = 1, 4 do h[i] = g.draw(60) end
+  R.refresh(g)
+  g.freeRolls, g.many, g.rolledMany = R.FREE_ROLLS, false, false
   local b = g.boardGot or {}
   for a = 1, 12 do b[a] = 0 end
   g.boardGot = b                                   -- 이번 확정으로 얻은 동물별 조각(확정 결과 창)
 end
--- 동물 조각(2026-12-29 사용자 결정, 옛 '명식판 돌리기'를 없애고 명식판으로 통일): 리롤은 판만 바꾸고,
+-- 동물 조각(2026-12-29 사용자 결정, 옛 '명식판 돌리기'를 없애고 명식판으로 통일): 열면 새 명식, 리롤은 판만 바꾸고,
 -- 확정을 누를 때 그 판의 공명 기둥마다 그 띠 동물 조각을 딱지 배수대로 한 번 얻는다. 같은 동물 공명 1개 = 1개,
 -- 2개 = 2개씩, 3개 = 4개씩, 4개 = 8개씩(명식판 ×2·×4·×8 딱지).
--- 판을 연 뒤 리롤을 한 번도 안 했으면(음양 전환만 했어도) 확정해도 조각이 없다(열고 확정만 되풀이해 얻지 못하게).
 -- ×10(g.many): 리롤 한 번에 다이아 10개(무료 횟수는 쓰지 않음). 이번에 ×10 리롤을 한 번이라도 했고 ×10을 고른 채 확정하면 조각 10배.
 R.MANY = 10
 function R.toggleMany(g) g.many = not g.many end
 function R.setMany(g, on) g.many = on and true or false end
 function R.confirmBoard(g)
+  if not g.keep then return 0 end                -- 판이 열려 있을 때만(확정은 한 번 열 때 한 번)
   g.keep = nil
   local got = g.boardGot or {}
   for a = 1, 12 do got[a] = 0 end
   g.boardGot = got
-  if not g.rolled then return 0 end
   local counts, k = G.resonanceCounts(g.hand), (g.many and g.rolledMany) and R.MANY or 1
   local sum = 0
   for i = 1, 4 do
@@ -812,7 +814,7 @@ function R.confirmBoard(g)
       g.shards[a], got[a], sum = g.shards[a] + each, got[a] + each, sum + each
     end
   end
-  g.rolled, g.rolledMany = false, false
+  g.rolledMany = false
   emit(g, "shards", g.x, g.y, sum)
   return sum
 end
@@ -832,7 +834,6 @@ function R.canRoll(g) return g.hand[1] >= 0 and g.luck >= R.rollCost(g) end
 local function payRoll(g)
   if not R.canRoll(g) then return false end
   if not g.many and (g.freeRolls or 0) > 0 then g.freeRolls = g.freeRolls - 1 else g.luck = g.luck - R.rollCost(g) end
-  g.rolled = true
   if g.many then g.rolledMany = true end
   return true
 end

@@ -33,15 +33,20 @@ return function(check)
   local t = R.new(6, rng(9))
   check("1번째 칸 = 시작 동물", t.team[1], 6); check("시작 동물 LV1", t.alv[7], 1); check("1레벨 열린 칸", R.teamOpen(t), 1)
   -- 명식판 → 조각: 리롤은 판만 바꾸고, 확정할 때 그 판의 공명 기둥마다 띠 동물 조각을 한 번.
-  -- 같은 동물 공명 1·2·3·4개 → 1·2·4·8개씩. 리롤을 안 했으면 없음. ×10 리롤을 했고 ×10으로 확정하면 10배
+  -- 열 때마다 새 명식. 같은 동물 공명 1·2·3·4개 → 1·2·4·8개씩. ×10 리롤을 했고 ×10으로 확정하면 10배
   local ws, wc = G.index(8, 0), G.index(0, 0)                         -- 壬子 공명(수·수), 甲子 공명 아님(목·수)
   local function shardSum() local n = 0; for i = 1, 12 do n = n + t.shards[i] end; return n end
   local function board(list) for i = 1, 4 do t.hand[i] = list[i] end; R.refresh(t) end
   local function zero() for a = 1, 12 do t.shards[a] = 0 end end
   local hand0, luck0 = { t.hand[1], t.hand[2], t.hand[3], t.hand[4] }, t.luck
   t.luck = 99
-  R.openBoard(t); zero(); board({ ws, ws, wc, wc }); R.flip(t, 1); R.confirmBoard(t)
-  check("리롤 안 하고 확정하면 조각 없음", shardSum(), 0)
+  local before = { t.hand[1], t.hand[2], t.hand[3], t.hand[4] }
+  R.openBoard(t); local fresh = 0
+  for i = 1, 4 do if t.hand[i] ~= before[i] then fresh = fresh + 1 end end
+  check("열면 새 명식", fresh > 0 and t.keep[1] == before[1], true)
+  R.closeBoard(t); check("확정 없이 닫으면 되돌림", t.hand[2], before[2])
+  R.openBoard(t); zero(); board({ ws, ws, wc, wc }); R.confirmBoard(t)
+  check("리롤 없이 확정해도 조각(같은 동물 공명 2개 → 2개씩)", t.shards[1], 4)
   R.openBoard(t); zero(); R.reroll(t, 1)
   check("리롤만으로는 조각 없음", shardSum(), 0)
   for _, case in ipairs({ { { wc, wc, wc, ws }, 1, "확정: 공명 1개 → 1개" }, { { wc, wc, ws, ws }, 4, "확정: 같은 동물 공명 2개 → 2개씩" },
@@ -261,8 +266,8 @@ return function(check)
   end
   -- 명식판 리롤: 열 때마다 무료 2회, 그다음 다이아 1. 음양 전환은 비용 없음. 기둥은 천간 오행·지지 둘 다 바뀌고, 행은 그 행만 같은 음양 다른 글자로
   do
+    g.luck = 1; R.openBoard(g)                    -- 열면 새 명식이 나오므로 연 뒤의 명식과 비교
     local h = { g.hand[1], g.hand[2], g.hand[3], g.hand[4] }
-    g.luck = 1; R.openBoard(g)
     check("무료 리롤 비용 0", R.rollCost(g), 0)
     check("기둥 리롤", R.reroll(g, 2), true)
     check("기둥: 다른 오행·다른 동물", G.stemElement(g.hand[2]) ~= G.stemElement(h[2]) and g.hand[2] % 12 ~= h[2] % 12, true)
@@ -284,7 +289,7 @@ return function(check)
     check("음양 전환은 다이아 없이 몇 번이든", many and g.luck == 0, true)
     R.openBoard(g); check("다시 열면 무료 2", R.rerollRow(g, 1) and R.rerollRow(g, 1) and R.rollCost(g), 1)
     -- 확정: 열 때 명식을 남기고, 확정 없이 닫으면 되돌린다
-    R.openBoard(g); local before = table.concat(g.hand, ","); R.rerollAll(g)
+    local before = table.concat(g.hand, ","); R.openBoard(g); R.rerollAll(g)   -- 남기는 것은 열기 전 명식
     check("열린 채 저장하면 확정 전 명식", table.concat(Save.decode(Save.encode(g, 1)).hand, ","), before)
     check("확정 없이 닫으면 되돌림", R.closeBoard(g) and table.concat(g.hand, ","), before)
     g.luck = 5; R.openBoard(g); R.rerollAll(g); local after = table.concat(g.hand, ","); R.confirmBoard(g)
