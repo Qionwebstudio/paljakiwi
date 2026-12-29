@@ -429,7 +429,7 @@ return function(check)
   end
   print("모의 흡수 목화토금수: " .. table.concat(s.absorb, " ") .. (" / 공격 %.0f 체력 %.0f 받는 피해 %.0f%% 보스 %.1f배 속도 %.2f배"):format(s.stats.atk, s.stats.hp, s.stats.guard * 100, s.stats.bossDamage, s.stats.haste))
   print("모의 사냥: " .. table.concat(log, " / ") .. (" / 쓰러짐 %d번, %d번째 운"):format(falls, s.era))
-  check("1시간 안에 신수", bosses > 0, true)
+  check("1시간 안에는 신수를 못 잡음(2026-12-30 신수·우두머리 훨씬 세게)", bosses, 0)
   check("체력 정상", s.hp == s.hp and s.hp <= s.stats.hp, true)
 
   -- 저장 왕복

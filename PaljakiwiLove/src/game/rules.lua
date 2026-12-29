@@ -257,8 +257,8 @@ local function emit(g, kind, x, y, a, b) g.events[#g.events + 1] = { kind = kind
 -- ── 맵 채우기 ──
 local KIND = {
   wild  = { hp = 1, atk = 1, gold = 1, exp = 1, size = 92 },
-  elite = { hp = 5, atk = 1.5, gold = 6, exp = 6, size = 150 },
-  boss  = { hp = 14, atk = 1.8, gold = 25, exp = 25, size = 250 },
+  elite = { hp = 15, atk = 3, gold = 6, exp = 6, size = 150 },   -- 우두머리(중간보스): 2026-12-30 사용자 요청으로 체력 3배·공격 2배(전 5, 1.5)
+  boss  = { hp = 56, atk = 4, gold = 25, exp = 25, size = 250 },  -- 신수: 같은 요청으로 체력 4배·공격 약 2.2배(전 14, 1.8)
   lone  = { hp = 4, atk = 1.5, gold = 5, exp = 5, size = 140 },   -- 혼자 다니는 센 요괴(천명록 적 그림, 2026-12-28)
 }
 -- 동물 몬스터 그림(천명록 적, 2026-12-29): 십이지 동물마다 18종(monsters/small·large/<동물>-01~18).
