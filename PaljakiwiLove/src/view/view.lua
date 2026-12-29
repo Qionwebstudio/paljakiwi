@@ -405,10 +405,11 @@ local function shadow(a, x, y) lg.setColor(0, 0, 0, .2); lg.ellipse("fill", x, y
 local function still(a, x, y, flip) Art.stand(a, x, y, Art.fixed(a, 0), flip) end
 -- 내 동물이 뒤에 가려지면 비쳐 보이게
 local function drawProp(g, o)
-  local a = o.prop
-  shadow(a, o.x, o.y)
-  local hidden = o.y > g.y and o.y - g.y < a.h * 2 and abs(o.x - g.x) < a.w + 30
-  lg.setColor(1, 1, 1, hidden and .5 or 1); still(a, o.x, o.y, o.flip)
+  local a, k = o.prop, o.scale or 1
+  if k == 1 then shadow(a, o.x, o.y) else lg.setColor(0, 0, 0, .2); lg.ellipse("fill", o.x, o.y - 2, a.w * .95 * k, a.w * .24 * k) end
+  local hidden = o.y > g.y and o.y - g.y < a.h * 2 * k and abs(o.x - g.x) < a.w * k + 30
+  lg.setColor(1, 1, 1, hidden and .5 or 1)
+  if k == 1 then still(a, o.x, o.y, o.flip) else Art.stand(a, o.x, o.y, Art.fixed(a, 0) * k, o.flip) end
 end
 -- ── 지형 그리기: 땅 무늬 → 길 → 못 → 언덕 ──
 -- 모양(M.blob)은 메시로 한 번만 만든다. 색은 섬마다: 무늬 a·b 바탕, 언덕 {절벽 밝은 띠, 절벽 어두운 띠, 윗면 가장자리, 윗면}, 못 {둑, 깊은 곳, 겉, 반짝임}
@@ -522,7 +523,41 @@ function PROPS.add(a, x, y, flip, up)
   propCount = propCount + 1
   local o = props[propCount] or {}
   props[propCount] = o
-  o.prop, o.x, o.y, o.flip, o.z = a, x, y, flip, up * M.LIFT
+  o.prop, o.x, o.y, o.flip, o.z, o.scale = a, x, y, flip, up * M.LIFT, 1
+  return o
+end
+-- 지형물(기와집·무너진 다리 등): 섬마다 두 가지를 하나씩만, 정해진 자리에 3배로 크게(2026-12-30 사용자 결정)
+-- 자리는 처음 한 번 찾는다: 평평하고, 길·못·쉼터·건너가기 포탈에서 넉넉히 떨어지고, 둘이 서로 멀리
+PROPS.MARK_SCALE = 3
+PROPS.spots = {}
+function PROPS.findSpots(i, nearGateF)
+  local c, far = M.center[i], M.extent[i]
+  local spots = {}
+  for n = 1, 2 do
+    local ang = .6 + (n - 1) * pi
+    local tx, ty = c.x + cos(ang) * far * .45, c.y + sin(ang) * far * .45
+    local best, bestD
+    for gy = -12, 12 do
+      for gx = -12, 12 do
+        local x, y = floor(tx + gx * 90), floor(ty + gy * 90)
+        local d = (x - tx) ^ 2 + (y - ty) ^ 2
+        if (not bestD or d < bestD) and M.inside(i, x, y, 320) and not M.safeAt(i, x, y, 360) and not nearGateF(i, x, y) then
+          local up = M.tier(i, x, y)
+          local flat = up == M.tier(i, x - 260, y) and up == M.tier(i, x + 260, y) and up == M.tier(i, x, y - 120) and up == M.tier(i, x, y + 60)
+          local other = spots[1] and ((x - spots[1][1]) ^ 2 + (y - spots[1][2]) ^ 2) < 1400 ^ 2
+          if flat and not other and PROPS.clear(i, x, y, 280) and not M.onRoad(i, x, y - 250) then best, bestD = { x, y, up }, d end
+        end
+      end
+    end
+    spots[n] = best or false
+  end
+  PROPS.spots[i] = spots
+end
+function PROPS.nearMark(i, x, y)                 -- 큰 지형물 둘레에는 다른 장식을 두지 않는다
+  local sp = PROPS.spots[i]
+  if not sp then return false end
+  for n = 1, 2 do local m = sp[n]; if m and abs(x - m[1]) < 320 and y > m[2] - 580 and y < m[2] + 60 then return true end end
+  return false
 end
 function PROPS.clear(i, x, y, r) return not M.onRoad(i, x - r, y) and not M.onRoad(i, x + r, y) and not M.onRoad(i, x, y - r * .5) and not M.onRoad(i, x, y + r * .5) and not M.lakeAt(i, x, y, r) end
 local function ground(g)
@@ -580,7 +615,7 @@ local function ground(g)
     for cx = x0, x1 do
       local h = hash(cx, cy, i + 20)
       local x, y = (cx + .15 + .7 * hash(cx, cy, 21)) * size, (cy + .15 + .7 * hash(cx, cy, 22)) * size
-      if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) and not nearGate(i, x, y) then
+      if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) and not nearGate(i, x, y) and not PROPS.nearMark(i, x, y) then
         local up, flip = M.tier(i, x, y), hash(cx, cy, 23) < .5
         local flat = up == M.tier(i, x - 50, y) and up == M.tier(i, x + 50, y) and up == M.tier(i, x, y + 24) and up == M.tier(i, x, y - 24)
         local wood = M.WOODED[i] and M.forest(i, x, y) or 0
@@ -594,8 +629,6 @@ local function ground(g)
           end
         elseif flat and wood > M.FOREST - .1 and h < .45 and clear(i, x, y, 60) then   -- 숲 가장자리: 작은 나무
           add(Art.get(trees[(cx + cy * 3) % #trees + 1]), x, y, flip, up)
-        elseif flat and h < .012 and clear(i, x, y, 110) then                         -- 지형물: 아주 드물게
-          add(Art.get(PROPS[i].marks[(cx + cy) % 2 + 1]), x, y, flip, up)
         elseif flat and h < .1 and clear(i, x, y, 60) then                           -- 빈터: 바위·나무 드문드문
           add(Art.get(list[(cx + cy * (#list == 11 and 4 or 3)) % #list + 1]), x, y, flip, up)
         elseif flat and h >= .24 and h < .62 and not M.onRoad(i, x - 30, y) and not M.onRoad(i, x + 30, y) and not M.lakeAt(i, x, y, 30) then
@@ -606,6 +639,18 @@ local function ground(g)
   end
 end
 
+-- 큰 지형물 둘을 이번 화면 목록에 넣는다(화면 근처일 때만)
+function PROPS.marksIn(g)
+  local i = g.island
+  if not PROPS.spots[i] then PROPS.findSpots(i, nearGate) end
+  for n = 1, 2 do
+    local m = PROPS.spots[i][n]
+    if m and abs(m[1] - g.x) < 900 and m[2] - g.y > -620 and m[2] - g.y < 1300 then
+      PROPS.add(Art.get(PROPS[i].marks[n]), m[1], m[2], n == 2, m[3]).scale = PROPS.MARK_SCALE
+    end
+  end
+end
+function V.markSpot(i, n) if not PROPS.spots[i] then PROPS.findSpots(i, nearGate) end; return PROPS.spots[i][n] end   -- 스크린샷·시험용
 -- 포탈: 돌문 그림 앞에 다섯 기운이 피어오른다
 local function portal(x, y, to)                  -- to: 건너가기 포탈이면 가는 섬(그 오행 빛깔)
   local a = Art.get("field/portal")
@@ -881,6 +926,7 @@ local function world(g)
     order[#order + 1] = pillarSpot
     for k = 1, 4 do order[#order + 1] = HOUSES[k] end
   end
+  PROPS.marksIn(g)                                 -- 큰 지형물 둘(섬마다 하나씩)
   for k = 1, propCount do order[#order + 1] = props[k] end
   for k = 1, #M.safe[g.island] do
     local s, t = M.safe[g.island][k], gates[k]
