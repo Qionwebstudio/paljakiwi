@@ -304,6 +304,7 @@ local HOVER = { false, false, false, false, false, false, false, false }
 
 -- 확정 연출 그리기(캔버스 칸): 터진 기둥은 어둡게, 터지는 순간 빛과 조각 파편, 그 위에 초상화(테두리 = 등급) × 조각 수
 local DIRS = { { 1, 0 }, { .7, -.7 }, { 0, -1 }, { -.7, -.7 }, { -1, 0 }, { -.7, .7 }, { 0, 1 }, { .7, .7 } }
+local RIGHT_BUTTONS = { cALL, cSTEMS, cBRANCHES }
 function B.drawBurst()
   for i = 1, 4 do
     local p, t = burst.got[i], burstAt(i)
@@ -322,6 +323,10 @@ function B.drawBurst()
           lg.rectangle("fill", floor(cx + d[1] * (8 + e * 34)), floor(cy + d[2] * (8 + e * 40)), 3, 3)
         end
       end
+      if i == 4 then                                -- 맨 오른쪽 기둥이 꺼질 때 오른쪽 전체·행 리롤 단추도 함께(2026-12-30 사용자 요청)
+        lg.setColor(.04, .03, .06, .82)
+        for _, q in ipairs(RIGHT_BUTTONS) do lg.rectangle("fill", q[1], q[2], q[3], q[4]) end
+      end
       -- 같은 열의 음양 알약·리롤 단추도 기둥과 함께 꺼진다(2026-12-30 사용자 요청)
       lg.setColor(.04, .03, .06, .82)
       local q = cPILL[i]; lg.rectangle("fill", q[1], q[2], q[3], q[4])
@@ -329,8 +334,8 @@ function B.drawBurst()
       -- 초상화(왼쪽) + ×조각 수(오른쪽). 그림은 네모 안에 꽉 차게(빈 여백을 잘라 긴 변을 맞춘다)
       local s = ui.memo("bn" .. i, p.n, B.timesText)
       local tw = max(small:getWidth(s), small:getWidth("×16"))   -- 네모는 모든 기둥에서 같은 크기
-      local size = min(w - 6 - tw, h - 8)
-      local fx0, fy0 = x + 2, cy - floor(size / 2) + floor((1 - e) * 6)
+      local size = min(w - 10 - tw, h - 8)          -- 양옆 기둥과 헷갈리지 않게 살짝 띄운다(2026-12-30, 전 w - 6 - tw)
+      local fx0, fy0 = x + 4, cy - floor(size / 2) + floor((1 - e) * 6)
       lg.setColor(.1, .07, .05); lg.rectangle("fill", fx0 - 1, fy0 - 1, size + 2, size + 2)
       lg.setColor(frame); lg.rectangle("fill", fx0, fy0, size, size)
       lg.setColor(.16, .13, .2); lg.rectangle("fill", fx0 + 2, fy0 + 2, size - 4, size - 4)
@@ -342,7 +347,7 @@ function B.drawBurst()
       lg.draw(a.img, fx0 + floor(size / 2), fy0 + floor(size / 2), 0, -k, k, a.cx, a.cy)   -- 오른쪽(판 가운데)을 보게
       lg.setScissor()
       if p.grade == 4 then lg.setColor(1, .9, .5, .5 + .4 * sin(now * 8)); lg.rectangle("line", fx0 - 1.5, fy0 - 1.5, size + 3, size + 3) end
-      text(s, fx0 + size + 2 + floor(tw / 2), cy + floor((1 - e) * 6), small, 1, 1, B.timesColor(p.n))
+      text(s, fx0 + size + 3 + floor(tw / 2), cy + floor((1 - e) * 6), small, 1, 1, B.timesColor(p.n))
     end
   end
 end
@@ -456,16 +461,7 @@ function B.draw(g)
   if burst.got then B.drawBurst() end
   lg.pop()                                         -- 캔버스·변환을 되돌리고 2배로 올린다
   lg.setColor(1, 1, 1); lg.draw(canvas, OX, OY, 0, 2, 2)
-  -- 명식 효과(팔자키우기 정보): 오행 글자 수 · 합/충 · 전체 배율
-  local b, by = g.bonus, OY + CH * 2 + 12
-  ui.panel(20, by, 680, 76, .9)
-  for i = 1, 5 do
-    local x = 34 + (i - 1) * 58
-    ui.box(x, by + 14, 52, 48, ui.ELEMENT[i], 8, b.letters[i] > 0 and 1 or .3)
-    ui.text(ui.memo("let" .. i, b.letters[i], tostring), x, by + 20, 52, "center", 36, ui.INK)
-  end
-  -- 가운데 관계 글자(삼합·충·자형·공명)는 지웠다(2026-12-30 사용자 요청). 조합은 판의 딱지로 보인다
-  ui.text(ui.memo("all", b.all, B.allText), 520, by + 20, 166, "right", 36, b.all >= 1 and GOLD or RED)
+  -- 판 아래 명식 효과 칸(오행 글자 수·전체 배율)은 없앴다(2026-12-30 사용자 요청)
   B.drawHelpButton()
   if B.help then B.drawHelp(); ui.button("boardHelp", nil, 0, 0, 720, 1280) end   -- 설명서가 떠 있으면 어디를 눌러도 닫는다
 end
