@@ -186,8 +186,9 @@ local function bar(x, y, w, h, ratio, c)
 end
 -- 체력 막대: 네모, 검은 테두리, 체력 숫자는 막대 안에
 -- 체력 막대: 굵은 검정 테두리 + 채움(입체감은 2026-12-30 사용자 결정으로 없앰). 숫자는 막대 위아래 가운데, 테두리 4px
-V.HP_FONT_TOP = 12                                -- 체력 막대 숫자 글꼴(28px)에서 숫자 그림 가운데까지
-V.GAIN_TOP, V.GAIN_DIGIT = 14, 20                  -- 능력치 숫자(24 글꼴 = 32px): 숫자 가운데·높이(4~24px 줄)
+V.HP_FONT_TOP = 10                                -- 체력 막대 숫자 글꼴(22px)에서 숫자 그림 가운데까지
+V.GAIN_TOP, V.GAIN_DIGIT = 11, 16                  -- 능력치 숫자(26px 글꼴): 숫자 가운데·높이(2026-12-30 체력 막대와 함께 0.8배로 줄임)
+function V.barWidth(shadow) return max(60, floor((shadow * 1.1 - 12) / 4) * 4) end   -- 그림자 폭 → 막대 안쪽 길이(4px 칸, 숫자가 들어가게 60 이상)
 local function hpBar(x, y, w, h, ratio, c, s)
   lg.setColor(0, 0, 0); lg.rectangle("fill", x - 6, y - 6, w + 12, h + 12)
   lg.setColor(.2, .18, .22); lg.rectangle("fill", x, y, w, h)
@@ -197,8 +198,8 @@ local function hpBar(x, y, w, h, ratio, c, s)
 end
 -- 체력 숫자: 먹색 테두리 4px(2px 여덟 방향 + 4px 네 방향)
 local RIM = { -2, -2, 0, -2, 2, -2, -2, 0, 2, 0, -2, 2, 0, 2, 2, 2, -4, 0, 4, 0, 0, -4, 0, 4 }
-function V.boldOutlined(s, x, y, w, align, c, small)   -- small: 체력 막대 안 작은 숫자(테두리 2px)
-  lg.setFont(small and V.hpFont or font[24]); color(INK)
+function V.boldOutlined(s, x, y, w, align, c, small)   -- small: 작은 글꼴(체력 막대 숫자 true, 능력치 숫자는 그 글꼴), 테두리 2px
+  lg.setFont(small == true and V.hpFont or small or font[24]); color(INK)
   for k = 1, small and 16 or #RIM, 2 do lg.printf(s, x + RIM[k], y + RIM[k + 1], w, align) end
   color(c); lg.printf(s, x, y, w, align)
 end
@@ -728,9 +729,11 @@ end
 local function enemyTop(g, e)
   local top = e.y - e.size - 52
   if e.kind ~= "boss" then                       -- 상대 체력은 언제나 빨간색
-    hpBar(e.x - 55, top - 12, 110, 28, e.hp / e.maxHp, RED, hpText(e))
-    V.gainMark(e, e.x - 61, top - 50)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
-    V.matchup(e, e.x + 70, top - 11)                -- 체력 막대 바로 오른쪽(한자 가운데 = 체력 숫자 가운데): 이 상대에게 강한 오행(청록)·약한 오행(빨강)
+    -- 길이: 테두리까지 몸 밑 그림자 원 폭(크기 × .76)보다 살짝 길게(1.1배), 높이 22(2026-12-30 사용자 요청)
+    local w = V.barWidth(e.size * .76)
+    hpBar(e.x - w / 2, top - 9, w, 22, e.hp / e.maxHp, RED, hpText(e))
+    V.gainMark(e, e.x - w / 2 - 6, top - 42)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
+    V.matchup(e, e.x + w / 2 + 15, top - 22)                -- 체력 막대 바로 오른쪽(한자 가운데 = 체력 숫자 가운데): 이 상대에게 강한 오행(청록)·약한 오행(빨강)
   end
   -- 위험 표시: 몇 대 못 버티는 상대
   if e.kind ~= "boss" and g.stats.hp < e.atk * 7 then
@@ -742,9 +745,9 @@ end
 V.GAIN_ICON = { "icons/stat-wood", "icons/stat-fire", "icons/stat-earth", "icons/stat-metal", "icons/stat-water" }
 function V.gainMark(e, x, y)
   if not e.label then e.label = tostring(e.gain) end
-  -- 숫자는 체력 숫자와 같은 24 글꼴(숫자 높이 20px), 아이콘도 높이 20px(16칸 × 1.25): 위아래 길이를 맞추고 바로 붙인다
-  local w = font[24]:getWidth(e.label)
-  V.boldOutlined(e.label, x, y, w + 8, "left", CREAM)
+  -- 숫자는 26px 글꼴(숫자 높이 16px), 아이콘도 높이 16px: 위아래 길이를 맞추고 바로 붙인다
+  local w = V.gainFont:getWidth(e.label)
+  V.boldOutlined(e.label, x, y, w + 8, "left", CREAM, V.gainFont)
   local k = e.element + 1
   local path = V.GAIN_ICON[k]
   if V.gainArt == nil then V.gainArt = love.filesystem.getInfo("assets/art/" .. path .. ".png") and true or false end
@@ -816,7 +819,8 @@ local function drawHero(g)
 end
 local function heroTop(g)
   local ratio = g.hp / g.stats.hp
-  hpBar(g.x - 70, g.y - V.heroSize(g) - 36, 140, 30, ratio, V.heroColor(ratio), hpText(g))
+  local w = V.barWidth(V.heroSize(g) * .8)
+  hpBar(g.x - w / 2, g.y - V.heroSize(g) - 33, w, 24, ratio, V.heroColor(ratio), hpText(g))
 end
 
 -- 다시 나오기까지: 다시 나올 자리 땅에 둥근 시계(찬 만큼 다 됨)와 남은 시간(분:초)
@@ -1981,7 +1985,8 @@ function V.load()
     font[size] = f
   end
   -- 체력 막대 숫자(2026-12-30 사용자 요청으로 조금 작게): Neo둥근모 24px(숫자 높이 16px, 전 20px)
-  V.hpFont = lg.newFont("assets/fonts/neodgm.ttf", 28, "mono"); V.hpFont:setFilter("nearest", "nearest")
+  V.hpFont = lg.newFont("assets/fonts/neodgm.ttf", 22, "mono"); V.hpFont:setFilter("nearest", "nearest")
+  V.gainFont = lg.newFont("assets/fonts/neodgm.ttf", 26, "mono"); V.gainFont:setFilter("nearest", "nearest")
   buildIslands(); buildRelief()
   V.tiles = require("src.view.tiles"); V.tiles.load()
   canvas = lg.newCanvas(W / Art.PIXEL, H / Art.PIXEL)
