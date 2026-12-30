@@ -748,7 +748,7 @@ local function enemyTop(g, e)
     local w = V.barW(e)
     hpBar(e.x - w / 2, top - 10, w, 24, e.hp / e.maxHp, RED, hpText(e), true)
     V.gainMark(e, e.x - w / 2 - 6, top - 42)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
-    V.matchup(e, e.x + w / 2 + 13, top - 10)                -- 체력 막대 바로 오른쪽(한자 가운데 = 체력 숫자 가운데): 이 상대에게 강한 오행(청록)·약한 오행(빨강)
+    if not e.town then V.matchup(e, e.x + w / 2 + 13, top - 10) end   -- 배꽃 마을 상대는 강·약 없음                -- 체력 막대 바로 오른쪽(한자 가운데 = 체력 숫자 가운데): 이 상대에게 강한 오행(청록)·약한 오행(빨강)
   end
   -- 위험 표시: 몇 대 못 버티는 상대
   if e.kind ~= "boss" and g.stats.hp < e.atk * 7 then

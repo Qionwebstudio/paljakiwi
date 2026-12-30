@@ -659,7 +659,8 @@ local function strike(g, e, mult, element, spell)
   if e.dead > 0 then return end
   if e.evade > g.stats.accuracy and g.draw(1000) < (e.evade - g.stats.accuracy) * 1000 then emit(g, "miss", e.x, e.y - e.size * .8); return end
   local crit = g.draw(1000) < g.stats.crit * 1000
-  local damage = (spell and g.stats.spell or g.stats.atk) * mult * g.stats.element[element + 1] * R.elementRate(element, e.element) * (crit and g.stats.critDamage or 1) * ((e.kind == "elite" or e.kind == "boss") and g.stats.bossDamage or 1)
+  local damage = (spell and g.stats.spell or g.stats.atk) * mult * g.stats.element[element + 1] * (e.town and 1 or R.elementRate(element, e.element)) *   -- 배꽃 마을 상대는 상극 없음(2026-12-30 사용자 결정)
+     (crit and g.stats.critDamage or 1) * ((e.kind == "elite" or e.kind == "boss") and g.stats.bossDamage or 1)
   e.hp, e.angry = e.hp - damage, 4
   emit(g, "hit", e.x, e.y - e.size * .8, damage, crit, e)
   if e.hp <= 0 then eat(g, e) end
@@ -857,7 +858,7 @@ local function enemies(g, dt, home)
         if d < reach and e.swing <= 0 then
           e.swing = R.BITE_COOL / g.stats.haste * R.FOE_FASTER
           emit(g, "swing", e.x, e.y, e)
-          hurt(g, e.atk * R.elementRate(e.element, G.branchElement(g.animal)))
+          hurt(g, e.atk * (e.town and 1 or R.elementRate(e.element, G.branchElement(g.animal))))
         end
         if e.kind == "boss" then
           e.wait = e.wait - dt
