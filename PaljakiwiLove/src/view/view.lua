@@ -710,7 +710,7 @@ local function enemyTop(g, e)
     color(CREAM); lg.rectangle("fill", e.x - 2, top - 52, 4, 10); lg.rectangle("fill", e.x - 2, top - 40, 4, 4)
   end
 end
--- 잡으면 얻는 오행 능력치(숫자 + 아이콘). 아이콘(Codex, docs/CODEX-오행아이콘.md)이 오기 전에는 오행 한자를 그 색으로 쓴다
+-- 잡으면 얻는 오행 능력치(숫자 + 아이콘 icons/stat-*.png, Codex 2026-12-30). 아이콘 파일이 없으면 오행 한자를 그 색으로 쓴다
 V.GAIN_ICON = { "icons/stat-wood", "icons/stat-fire", "icons/stat-earth", "icons/stat-metal", "icons/stat-water" }
 function V.gainMark(e, x, y)
   if not e.label then e.label = tostring(e.gain) end
@@ -721,8 +721,7 @@ function V.gainMark(e, x, y)
   local path = V.GAIN_ICON[k]
   if V.gainArt == nil then V.gainArt = love.filesystem.getInfo("assets/art/" .. path .. ".png") and true or false end
   if V.gainArt then
-    lg.setColor(1, 1, 1); local a = Art.get(path)
-    lg.draw(a.img, x + w + 6, y + 2, 0, 28 / a.img:getHeight(), 28 / a.img:getHeight())
+    Art.icon(Art.get(path), x + w + 24, y + 16, 32, 1, 2)   -- 16칸 그림을 한 칸 2px로, 하얀 테두리
   else outlined(G.elementHanja[k], x + w + 6, y, 40, "left", 24, ELEMENT[k]) end
 end
 -- 상극 표시(2026-12-30 사용자 결정): 이 상대를 이기는 오행 공격은 강하고(청록, 피해 ×1.2), 이 상대가 이기는 오행 공격은 약하다(빨강, ×0.8).
