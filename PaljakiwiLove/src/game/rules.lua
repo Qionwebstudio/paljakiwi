@@ -398,7 +398,11 @@ function R.respawn(e)
   return 120 + (e.ring - 1) * 20
 end
 -- 공격 사거리: 내 동물·상대·소환 동물 모두 같다(2026-12-30 사용자 결정). 상대 몸 크기만큼 늘어난다
-function R.reach(e) return 82 + e.size * .42 end
+-- 2026-12-30 사용자 결정: 몸 크기와 상관없이 모두 같은 거리(R.REACH). 부적 스킬·소환 동물 스킬도 이 거리(내 동물에서 잰다)
+R.REACH = 140
+function R.reach() return R.REACH end
+-- 같은 사거리에 들어오면 상대가 아주 살짝 먼저 친다: 상대는 들어온 순간 치고, 나는 R.FIRST_GAP초 뒤부터 문다
+R.FIRST_GAP = .08
 -- 물기 간격(초). 상대는 늘 나보다 아주 살짝 빠르게 친다(R.FOE_FASTER배, 2026-12-30 사용자 결정)
 R.BITE_COOL, R.FOE_FASTER = .55, .92
 -- 쫓아오기 시작하는 거리: 2026-12-30 사용자 요청으로 전(신수 420 · 110 + 고리×25)의 3/4, 다만 사거리보다는 조금 멀게
@@ -698,13 +702,13 @@ local function around(g, x, y, r, mult, element, inner, spell)
     end
   end
 end
-R.BLADE = 135
+R.BLADE = R.REACH - 30
 local function charms(g, dt)
   for i = 1, 5 do
     if g.equip[i] == 1 then
       g.cool[i] = g.cool[i] - dt * g.stats.haste
       if g.cool[i] <= 0 then
-        local power, target = 1.5 ^ (R.charmGrade(g.charms[i]) - 1), nearest(g, 330)
+        local power, target = 1.5 ^ (R.charmGrade(g.charms[i]) - 1), nearest(g, R.REACH)   -- 스킬도 기본 공격 사거리
         g.cool[i] = target and R.CHARM_COOL[i] or .1
         if target then
           if i == 1 then         -- 목 덩굴: 한 상대를 물고 체력 회복
@@ -712,14 +716,14 @@ local function charms(g, dt)
             strike(g, target, 1.1 * power, 0)
             g.hp = min(g.stats.hp, g.hp + g.stats.hp * .03)
           elseif i == 3 then     -- 토 지진: 둘레를 친다
-            emit(g, "quake", g.x, g.y, 190); around(g, g.x, g.y, 190, .9 * power, 2)
+            emit(g, "quake", g.x, g.y, R.REACH); around(g, g.x, g.y, R.REACH, .9 * power, 2)
           elseif i == 4 then     -- 금 칼날: 둘레를 도는 칼
             around(g, g.x, g.y, R.BLADE + 30, .3 * power, 3, R.BLADE - 85)
           else                   -- 화 불씨(터짐)·수 물결(꿰뚫고 느리게)
             local dx, dy = target.x - g.x, target.y - g.y
             local d = max(1, sqrt(dx * dx + dy * dy))
             local v = i == 2 and 560 or 420
-            g.shots[#g.shots + 1] = { element = i - 1, x = g.x, y = g.y - 30, vx = dx / d * v, vy = dy / d * v, life = i == 2 and .8 or 1.1, power = power, seen = {} }
+            g.shots[#g.shots + 1] = { element = i - 1, x = g.x, y = g.y - 30, vx = dx / d * v, vy = dy / d * v, life = (R.REACH + 40) / v, power = power, seen = {} }
           end
         end
       end
@@ -770,7 +774,7 @@ function R.palSpot(g, slot)
   local r = size * R.PAL_SPREAD
   return g.x + cos(a) * r, g.y + size * R.PAL_DROP + sin(a) * r * R.PAL_FLAT
 end
-R.PAL_COOL = 1.8   -- 사거리는 내 동물과 같은 R.reach(2026-12-30 사용자 결정)
+R.PAL_COOL = 1.8   -- 사거리는 내 동물과 같은 R.REACH, 하늘을 돌아도 내 동물에서 잰다(2026-12-30 사용자 결정)
 local function pals(g, dt, home)
   local s = g.stats
   for k = 1, #g.pals do
@@ -782,8 +786,7 @@ local function pals(g, dt, home)
     if math.abs(dx) > .5 then p.face = dx > 0 and 1 or -1 else p.face = g.face end   -- 서 있으면 나와 같은 쪽을 본다
     p.bite = p.bite - dt * s.haste
     if not home and g.down <= 0 and p.bite <= 0 then
-      local e = nearestTo(g, p.x, p.y, 300)
-      if e and (e.x - p.x) ^ 2 + (e.y - p.y) ^ 2 >= R.reach(e) ^ 2 then e = nil end
+      local e = nearest(g, R.REACH)
       if e then
         local power, wide = R.palMult(max(1, R.slotGrade(g, p.slot)), R.slotLevel(g, p.slot)) * s.lvBonus[p.element + 1][5], p.element == 1 or p.element == 2 or p.element == 4
         p.bite = R.PAL_COOL * s.palCool
@@ -835,7 +838,11 @@ local function enemies(g, dt, home)
       local sight = R.sight(e)
       local chase = e.kind ~= "box" and not home and g.down <= 0 and (d2 < sight * sight or e.angry > 0) and far < 620 ^ 2   -- 상자는 쫓지 않는다
       local d = max(1, sqrt(d2))
-      local reach = R.reach(e)
+      local reach = R.REACH
+      if d < reach then
+        if (e.rangeT or 0) == 0 then e.swing = min(e.swing, 0) end   -- 들어온 순간 먼저 친다
+        e.rangeT = (e.rangeT or 0) + dt
+      else e.rangeT = 0 end
       local tx, ty = 0, 0
       if e.cast > 0 then                                  -- 신수의 내려치기: 붉은 원을 피한다
         e.cast = e.cast - dt
@@ -963,8 +970,9 @@ function R.step(g, dt, mx, my)
   -- 물기: 닿는 거리의 가장 가까운 상대를 저절로 문다
   g.bite = g.bite - dt * s.haste
   if g.bite <= 0 and not shelter then
-    local e = nearest(g, 200)
-    if e and (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 < R.reach(e) ^ 2 then
+    local e = nearest(g, R.REACH)
+    if e and e.kind ~= "box" and (e.rangeT or 0) < R.FIRST_GAP then e = nil end   -- 상대가 먼저 친 뒤에 문다
+    if e then
       g.bite = R.BITE_COOL
       g.face = e.x > g.x and 1 or -1
       emit(g, "bite", e.x, e.y)

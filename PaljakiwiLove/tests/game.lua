@@ -525,7 +525,21 @@ return function(check)
   for _ = 1, tries do if Gear.roll(dg, "elite") then drops = drops + 1 end end
   check("우두머리 장신구 확률 약 0.5%", drops > tries * .003 and drops < tries * .008, true)
 
-  -- 자동 사냥꾼: 지금 힘에 맞는 가까운 상대를 찾아다닌다. 다치면 물러나 저절로 낫는다
+  do                                                                  -- 같은 사거리에 들어오면 상대가 살짝 먼저 친다
+    local f = R.new(2, rng(5)); if f.pending > 0 then R.chooseFortune(f, 1) end; R.step(f, 1 / 60, 0, 0)
+    local e
+    for _, o in ipairs(f.enemies) do if o.kind == "wild" and o.dir ~= M.TOWN then e = o; break end end
+    f.island = e.dir; f.x, f.y = e.x + R.REACH - 5, e.y; f.scan = 0; f.bite = 0
+    local order = {}
+    for _ = 1, 30 do
+      clear(f); R.step(f, 1 / 60, 0, 0)
+      for _, ev in ipairs(f.events) do if ev.kind == "swing" or ev.kind == "bite" then order[#order + 1] = ev.kind end end
+    end
+    check("사거리 안: 상대가 먼저(swing) 치고 내가 문다(bite)", (order[1] or "") .. "/" .. tostring(order[2] == "bite" or order[3] == "bite"), "swing/true")
+    check("사거리는 몸 크기와 상관없이 같다", R.reach({ size = 90 }) == R.reach({ size = 250 }), true)
+  end
+  -- 자동 사냥꾼: 지금 힘에 맞는 가까운 상대를 찾아다닌다. 다치면 물러나 저절로 낫는다.
+  -- 마을 몬스터는 고르지 않는다(마을은 돌담 순례길이라 곧장 걸어가면 막힌다)
   local s = R.new(2, rng(20261228))
   local dt, log, falls, back, bosses = 1 / 30, {}, 0, false, 0
   for tick = 1, 60 * 60 * 30 do
@@ -536,7 +550,7 @@ return function(check)
       if tick % 30 == 1 or not s.goal or s.goal.dead > 0 then
         local best, score
         for _, e in ipairs(s.enemies) do
-          if e.dead <= 0 and s.stats.hp / e.atk > (e.kind == "wild" and 14 or 16) and e.maxHp / s.stats.atk < (e.kind == "wild" and 8 or 45) then
+          if e.dead <= 0 and e.dir ~= M.TOWN and s.stats.hp / e.atk > (e.kind == "wild" and 14 or 16) and e.maxHp / s.stats.atk < (e.kind == "wild" and 8 or 45) then
             local way = e.dir == s.island and ((e.x - s.x) ^ 2 + (e.y - s.y) ^ 2) ^ .5 or (e.x ^ 2 + e.y ^ 2) ^ .5 + (s.x ^ 2 + s.y ^ 2) ^ .5 + 600
             local v = e.exp / (way / 280 + e.hp / s.stats.atk * .3 + .5)
             if not score or v > score then best, score = e, v end
