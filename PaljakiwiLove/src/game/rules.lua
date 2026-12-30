@@ -4,7 +4,9 @@
 -- 전통에서 온 것: 오행과 지지, 신수, 상극·삼합·충·자형. 게임이 정한 것: 수치, 호리병, 기둥 효과, 부적, 공명, 대운 카드.
 local G = require("src.saju.ganji")
 local M = require("src.game.map")
+local Gear = require("src.game.gear")      -- 장신구·주문서 강화·의뢰
 local R = {}
+R.Gear = Gear
 
 R.RINGS = M.RINGS           -- 멀수록 센 고리 1..6
 R.ROAD, R.BOOST = 1.5, .4     -- 길 위 걸음 배수, 조이스틱을 끝까지 밀었을 때(부스터) 더해지는 빠르기
@@ -160,8 +162,8 @@ function R.refresh(g)
   local c = syn.count
   s.hp = s.hp * (1 + R.SYNERGY.pair * (c.pair or 0))                                -- 육합
   s.regenSpeed = s.regenSpeed * max(.2, 1 - R.SYNERGY.self * (c.self or 0))        -- 자형
-  s.guard = 1 + R.SYNERGY.punish * (c.punish or 0)              -- 받는 피해 배율(방어는 없앴다). 형
-  s.crit = .15 + R.SYNERGY.clash * (c.clash or 0)               -- 충
+  s.guard0 = 1 + R.SYNERGY.punish * (c.punish or 0)             -- 받는 피해 배율(형). 장신구 옥패가 더 줄인다
+  s.critBase = .15 + R.SYNERGY.clash * (c.clash or 0)           -- 치명타 확률(충). 장신구 가락지가 더한다
   s.palCool = max(.4, 1 - R.SYNERGY.season * (c.season or 0))  -- 방합: 소환 스킬 대기
   s.element = s.element or {}                                   -- 오행 속성 공격력 배율: 삼합 + 같은 오행 소환 동물 수
   for e = 1, 5 do
@@ -171,8 +173,8 @@ function R.refresh(g)
   end
   s.natal = R.natalCounts(g.natal, s.natal)                     -- 타고난 명식 글자: 그 오행 동물 공격력·주문력 ×1.01씩 곱
   for e = 1, 5 do s.element[e] = s.element[e] * R.natalMult(s.natal[e]) end
-  s.critDamage = 2                                              -- 치명타 피해(고정)
   s.bossDamage = (1 + .003 * A[4]) * (1 + .06 * L[4])          -- 금: 신수·우두머리에게 주는 피해 배율(대인은 상대가 생기면 같이 쓴다)
+  Gear.apply(g, s)                                              -- 장신구: 치명타 확률·치명타 피해(기본 2배에 더함)·회피·명중·방어·보스 피해
   s.haste = 1                                                   -- 공격속도(수에서 뺐다. 지금은 고정)
   s.gold, s.exp = 1 + .25 * f[3], 1 + .25 * f[4]
   g.bonus = hb
@@ -223,6 +225,7 @@ end
 -- 저장하지 않는 상태를 붙인다(새 게임·불러오기 공용)
 function R.start(g, draw)
   g.draw, g.stats, g.events, g.shots, g.choices = draw, {}, {}, {}, {}
+  Gear.init(g)                            -- 장신구 칸·주문서·의뢰(옛 저장은 빈 칸)
   g.bite, g.calm, g.face, g.down = 0, 9, 1, 0
   g.cool, g.spin = { .3, .3, .3, .3, .3 }, 0
   -- 동물 칸 다듬기(옛 저장 포함): 1번째 칸은 언제나 내 동물. 없는 동물·겹친 동물·닫힌 칸은 비운다
@@ -256,10 +259,10 @@ local function emit(g, kind, x, y, a, b) g.events[#g.events + 1] = { kind = kind
 
 -- ── 맵 채우기 ──
 local KIND = {
-  wild  = { hp = 1, atk = 1, gold = 1, exp = 1, size = 92 },
-  elite = { hp = 15, atk = 3, gold = 6, exp = 6, size = 150 },   -- 우두머리(중간보스): 2026-12-30 사용자 요청으로 체력 3배·공격 2배(전 5, 1.5)
-  boss  = { hp = 56, atk = 4, gold = 25, exp = 25, size = 250 },  -- 신수: 같은 요청으로 체력 4배·공격 약 2.2배(전 14, 1.8)
-  lone  = { hp = 4, atk = 1.5, gold = 5, exp = 5, size = 140 },   -- 혼자 다니는 센 요괴(천명록 적 그림, 2026-12-28)
+  wild  = { hp = 1, atk = 1, gold = 1, exp = 1, size = 92, evade = 0 },
+  elite = { hp = 15, atk = 3, gold = 6, exp = 6, size = 150, evade = .1 },   -- 우두머리(중간보스): 2026-12-30 사용자 요청으로 체력 3배·공격 2배(전 5, 1.5)
+  boss  = { hp = 56, atk = 4, gold = 25, exp = 25, size = 250, evade = .15 },  -- 신수: 같은 요청으로 체력 4배·공격 약 2.2배(전 14, 1.8)
+  lone  = { hp = 4, atk = 1.5, gold = 5, exp = 5, size = 140, evade = .05 },   -- 혼자 다니는 센 요괴(천명록 적 그림, 2026-12-28)
 }
 -- 동물 몬스터 그림(천명록 적, 2026-12-29): 십이지 동물마다 18종(monsters/small·large/<동물>-01~18).
 -- 고리마다 3종씩 맡는다: 1고리 01~03 … 6고리 16~18. e.monster = 0..17
@@ -287,6 +290,7 @@ local function place(g, kind, ring, dir, x, y, animal)
   if kind == "wild" or kind == "lone" then e.monster = R.monsterLook(ring, g.draw) end   -- 동물 몬스터 그림 번호
   e.maxHp, e.atk, e.gold, e.exp = R.enemyStats(ring, kind, g.era)
   e.hp = e.maxHp
+  e.evade = KIND[kind].evade                -- 회피: 센 상대일수록 내 공격을 피한다(장신구 비녀의 명중이 깎는다)
   e.gain = R.absorbAmount(ring, kind)       -- 먹으면 얻는 오행(e.element)의 양
   g.enemies[#g.enemies + 1] = e
   return e
@@ -428,6 +432,10 @@ local function eat(g, e)
   emit(g, "eat", e.x, e.y, e, gold)
   if g.pouch >= g.stats.pouch then R.bank(g, 1.1) end        -- 가득 차면 그 자리에서 내 것이 된다(덤 10%)
   local grow = e.exp * g.stats.exp
+  local slot, grade, scroll = Gear.roll(g, e.kind)                -- 장신구·주문서: 우두머리·신수만, 아주 낮은 확률
+  if slot then emit(g, "gear", e.x, e.y, slot, grade) elseif scroll and scroll > 0 then emit(g, "scroll", e.x, e.y, scroll) end
+  local reward = Gear.count(g, e.kind)                            -- 의뢰: 다 채우면 주문서
+  if reward then emit(g, "quest", g.x, g.y, reward) end
   if e.kind == "boss" then
     e.dead = R.respawn(e)
     g.luck = g.luck + 3
@@ -463,6 +471,7 @@ end
 -- spell: 소환 동물 스킬이면 주문력(수), 아니면 공격력(화: 내 평타·부적 스킬). 오행 속성 공격력 보너스를 곱한다
 local function strike(g, e, mult, element, spell)
   if e.dead > 0 then return end
+  if e.evade > g.stats.accuracy and g.draw(1000) < (e.evade - g.stats.accuracy) * 1000 then emit(g, "miss", e.x, e.y - e.size * .8); return end
   local crit = g.draw(1000) < g.stats.crit * 1000
   local damage = (spell and g.stats.spell or g.stats.atk) * mult * g.stats.element[element + 1] * R.elementRate(element, e.element) * (crit and g.stats.critDamage or 1) * ((e.kind == "elite" or e.kind == "boss") and g.stats.bossDamage or 1)
   e.hp, e.angry = e.hp - damage, 4
@@ -472,6 +481,7 @@ end
 
 local function hurt(g, damage)
   if g.down > 0 then return end
+  if g.stats.evade > 0 and g.draw(1000) < g.stats.evade * 1000 then emit(g, "dodge", g.x, g.y); return end   -- 장신구 꽃신
   damage = damage * g.stats.guard
   g.hp, g.calm = g.hp - damage, 0
   emit(g, "hurt", g.x, g.y, damage)

@@ -369,6 +369,39 @@ return function(check)
   R.chooseFortune(n, 1); R.step(n, 1 / 60, 0, 0)
   check("새 들판에서 이어짐", n.pending == 0 and n.island == n.home and n.x == 0 and n.bosses[1].dead == 0, true)
 
+  -- 장신구·주문서 강화·의뢰(2026-12-30)
+  local Gear = R.Gear
+  local q = R.new(0, rng(42))
+  check("장신구 빈 칸 6", #q.gearGrade, 6); check("빈 칸이면 기본 치명 15%·피해 2배", math.floor(q.stats.crit * 100 + .5) .. "/" .. q.stats.critDamage, "15/2")
+  check("일반 상대는 장신구 안 떨굼", select(1, Gear.roll(q, "wild")), nil)
+  Gear.take(q, 1, 3); R.refresh(q)
+  check("상품 가락지 → 치명 +5%", math.floor(q.stats.crit * 100 + .5), 20)
+  check("약한 것은 주문서로 나눔", Gear.take(q, 1, 1) == false and q.scrolls == 1, true)
+  check("센 것은 바꿔 끼고 옛것은 주문서", Gear.take(q, 1, 5) and q.gearGrade[1] == 5 and q.scrolls == 2, true)
+  check("강화 확률 100→90→…→10", Gear.rate(0) .. "/" .. Gear.rate(1) .. "/" .. Gear.rate(9) .. "/" .. Gear.rate(12), "1/0.9/0.1/0.1")
+  check("행운 향 +10%", math.floor(Gear.rate(3, true) * 100 + .5), 80)
+  q.scrolls = 100
+  check("+0→+1은 반드시 성공", Gear.upgrade(q, 1), "ok")
+  for _ = 1, 99 do Gear.upgrade(q, 1) end
+  check("실패해도 안 부서지고 한도에서 멈춤", q.gearGrade[1] == 5 and (q.gearLv[1] == Gear.MAX_LV or q.gearFail[1] == Gear.failMax(q, 1)), true)
+  check("한도면 더 못 함", Gear.canUpgrade(q, 1), q.gearLv[1] < Gear.MAX_LV and q.gearFail[1] < Gear.failMax(q, 1))
+  q.gold = 1e12; R.refresh(q)
+  check("금화로 실패 한도 +1", Gear.buy(q, "extra", 1) and q.gearExtra[1] == 1, true)
+  check("금화로 행운 향", Gear.buy(q, "incense") and q.incense == 1, true)
+  Gear.take(q, 3, 5); q.gearLv[3] = 10; R.refresh(q)
+  check("꽃신 회피 한계 60% 이하", q.stats.evade <= .6 and q.stats.evade > 0, true)
+  local qs = R.start(Save.decode(Save.encode(q, 1)), rng(1))
+  check("장신구·주문서 저장", qs.gearGrade[1] .. "/" .. qs.gearLv[1] .. "/" .. qs.gearExtra[1] .. "/" .. qs.scrolls .. "/" .. qs.incense, q.gearGrade[1] .. "/" .. q.gearLv[1] .. "/1/" .. q.scrolls .. "/1")
+  local old = Save.decode("version=5\nanimal=0\nlevel=3\n"); R.start(old, rng(1))
+  check("옛 저장은 빈 장신구·첫 의뢰", old.gearGrade[6] == 0 and old.quest == 1 and old.scrolls == 0, true)
+  local qq = R.new(0, rng(5)); local got = 0
+  for _ = 1, 80 do got = got + (Gear.count(qq, "wild") or 0) end
+  check("의뢰 완료 → 주문서·다음 의뢰", got .. "/" .. qq.scrolls .. "/" .. qq.quest, "1/1/2")
+  local drops, tries = 0, 20000
+  local dg = R.new(0, rng(77))
+  for _ = 1, tries do if Gear.roll(dg, "elite") then drops = drops + 1 end end
+  check("우두머리 장신구 확률 약 0.5%", drops > tries * .003 and drops < tries * .008, true)
+
   -- 자동 사냥꾼: 지금 힘에 맞는 가까운 상대를 찾아다닌다. 다치면 물러나 저절로 낫는다
   local s = R.new(2, rng(20261228))
   local dt, log, falls, back, bosses = 1 / 30, {}, 0, false, 0

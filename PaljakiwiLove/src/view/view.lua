@@ -275,6 +275,11 @@ function V.consume(g, play)
     elseif k == "open" then V.say("새 칸"); V.slotGlow = 1; play("evolve")
     elseif k == "swap" then V.flash = .5; play("level")
     elseif k == "hurt" then float("-" .. V.number(e.a), e.x, e.y - 130, RED, 36); V.heroFlash = 1; V.shake = max(V.shake, 4)
+    elseif k == "miss" then float("빗나감", e.x, e.y, DIM, 36)
+    elseif k == "dodge" then float("회피", e.x, e.y - 130, CREAM, 36)
+    elseif k == "gear" then V.say(R.Gear.GRADES[e.b] .. " " .. R.Gear.SLOTS[e.a].name); V.flash = .6; play("evolve")   -- 장신구
+    elseif k == "scroll" then V.say("주문서 +" .. e.a); play("level")
+    elseif k == "quest" then V.say("의뢰 완료 · 주문서 +" .. e.a); play("level")
     elseif k == "eat" then
       -- 상대가 작아지며 입으로 빨려 든다
       sparks[#sparks + 1] = { art = enemyArt(e.a), size = e.a.size, x = e.x, y = e.y, t = 0, life = .38 }
