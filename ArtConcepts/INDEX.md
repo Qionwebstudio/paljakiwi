@@ -43,3 +43,4 @@
 - `2026-12-30_들판장식-픽셀/` · Claude 변환(`tools/art/prop_pixel.py`) · 색이 수백~수천 개이던 들판 장식 27장을 20색+짙은 외곽선 픽셀로, 지형물 10장은 3배 칸으로 · 최종본 `PaljakiwiLove/assets/art/field/`
 - `2026-12-30_섬타일/` · Codex 원본 6장(목·화·토·금 v2·수·마을) → Claude `tools/art/tile_cut`(칸 찾기·16×16 줄이기, 경계 32칸은 이어지게 다시 합성) · 최종본 `PaljakiwiLove/assets/art/tiles/`
 - `2026-12-30_마을장신구/` · Codex 합본 2장(배꽃 마을 들판 12 · 장신구·강화 아이콘 9) → Claude `tools/art/sheet_split`(여러 줄 지원)·`monster_pixel`(긴 변 맞춤) · 최종본 `PaljakiwiLove/assets/art/field/town-*`, `assets/art/items/`
+- `2026-12-30_명식판-확정연출/` · Claude 스크린샷 · 확정 연출(왼쪽 초상화 꽉 차게, ×2 노랑·×4 초록·×8 파랑·×16 보라, 같은 열 음양·리롤 단추 꺼짐) · 최종본 없음(코드로 그림)

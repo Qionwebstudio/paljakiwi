@@ -319,7 +319,7 @@ function B.drawBurst()
       local x, y, w, h = top[1], top[2], top[3], bot[2] + bot[4] - top[2]
       local cx, cy = x + floor(w / 2), y + floor(h / 2)
       local frame = GRADE_FRAME[p.grade]
-      lg.setColor(.04, .03, .06, .62); lg.rectangle("fill", x, y, w, h)        -- 기둥은 어두워진다
+      lg.setColor(.04, .03, .06, .82); lg.rectangle("fill", x, y, w, h)        -- 기둥은 어두워진다
       local e = min(1, (t - SHAKE) / POP)
       if e < 1 then                                 -- 터지는 빛 + 등급 색 파편
         lg.setColor(1, .96, .85, .8 * (1 - e)); lg.rectangle("fill", x - 1, y - 1, w + 2, h + 2)
@@ -329,23 +329,36 @@ function B.drawBurst()
           lg.rectangle("fill", floor(cx + d[1] * (8 + e * 34)), floor(cy + d[2] * (8 + e * 40)), 3, 3)
         end
       end
-      -- 초상화: 등급 그림을 반 해상도로, 틀 안에서 위쪽(머리)이 보이게
-      local size = w - 4
-      local fx0, fy0 = cx - floor(size / 2), cy - floor(size / 2) - 6 + floor((1 - e) * 6)
+      -- 같은 열의 음양 알약·리롤 단추도 기둥과 함께 꺼진다(2026-12-30 사용자 요청)
+      lg.setColor(.04, .03, .06, .82)
+      local q = cPILL[i]; lg.rectangle("fill", q[1], q[2], q[3], q[4])
+      q = cCOLUMN[i]; lg.rectangle("fill", q[1], q[2], q[3], q[4])
+      -- 초상화(왼쪽) + ×조각 수(오른쪽). 그림은 네모 안에 꽉 차게(빈 여백을 잘라 긴 변을 맞춘다)
+      local s = ui.memo("bn" .. i, p.n, B.timesText)
+      local tw = max(small:getWidth(s), small:getWidth("×16"))   -- 네모는 모든 기둥에서 같은 크기
+      local size = min(w - 6 - tw, h - 8)
+      local fx0, fy0 = x + 2, cy - floor(size / 2) + floor((1 - e) * 6)
       lg.setColor(.1, .07, .05); lg.rectangle("fill", fx0 - 1, fy0 - 1, size + 2, size + 2)
       lg.setColor(frame); lg.rectangle("fill", fx0, fy0, size, size)
       lg.setColor(.16, .13, .2); lg.rectangle("fill", fx0 + 2, fy0 + 2, size - 4, size - 4)
-      local a = Art.half(R.TIER_DIRS[p.grade] .. "/" .. ANIMAL_NAME[p.animal + 1])
-      local im = a.img
-      local k = a.cell == 4 and 1 or (size - 4) / max(im:getWidth(), im:getHeight())
+      local a = Art.get(R.TIER_DIRS[p.grade] .. "/" .. ANIMAL_NAME[p.animal + 1])
+      local inner = size - 6
+      local k = inner / max(a.w, a.h)
       lg.setScissor(fx0 + 2, fy0 + 2, size - 4, size - 4)
       lg.setColor(1, 1, 1)
-      lg.draw(im, floor(cx - im:getWidth() * k / 2), fy0 + 3, 0, -k, k, im:getWidth(), 0)   -- 오른쪽(판 가운데)을 보게
+      lg.draw(a.img, fx0 + floor(size / 2), fy0 + floor(size / 2), 0, -k, k, a.cx, a.cy)   -- 오른쪽(판 가운데)을 보게
       lg.setScissor()
       if p.grade == 4 then lg.setColor(1, .9, .5, .5 + .4 * sin(now * 8)); lg.rectangle("line", fx0 - 1.5, fy0 - 1.5, size + 3, size + 3) end
-      text(ui.memo("bn" .. i, p.n, B.timesText), cx, fy0 + size + 9, big, 1, 1, frame)
+      text(s, fx0 + size + 2 + floor(tw / 2), cy + floor((1 - e) * 6), small, 1, 1, B.timesColor(p.n))
     end
   end
+end
+-- 곱하기 색: ×2 노랑 · ×4 초록 · ×8 파랑 · ×16 보라(×10 확정이면 10으로 나눈 값으로 고른다), ×1은 한지색
+local TIMES_COLOR = { [2] = PK.rgb(255, 214, 64), [4] = PK.rgb(110, 220, 90), [8] = PK.rgb(80, 150, 255), [16] = PK.rgb(190, 110, 255) }
+function B.timesColor(n)
+  local c = TIMES_COLOR[n]
+  if not c and n % 10 == 0 then c = TIMES_COLOR[n / 10] end
+  return c or C.paper
 end
 function B.timesText(n) return "×" .. n end
 
@@ -473,8 +486,7 @@ function B.draw(g)
     ui.box(x, by + 14, 52, 48, ui.ELEMENT[i], 8, b.letters[i] > 0 and 1 or .3)
     ui.text(ui.memo("let" .. i, b.letters[i], tostring), x, by + 20, 52, "center", 36, ui.INK)
   end
-  local mark = b.combo >= 0 and COMBOS[b.combo + 1] or b.bad > 0 and "충·자형" or b.resonance > 0 and "공명" or ""
-  ui.text(mark, 324, by + 28, 200, "center", 24, b.combo < 0 and b.bad > 0 and RED or GOLD)
+  -- 가운데 관계 글자(삼합·충·자형·공명)는 지웠다(2026-12-30 사용자 요청). 조합은 판의 딱지로 보인다
   ui.text(ui.memo("all", b.all, B.allText), 520, by + 20, 166, "right", 36, b.all >= 1 and GOLD or RED)
 end
 function B.freeText(v) return "무료 " .. v end
