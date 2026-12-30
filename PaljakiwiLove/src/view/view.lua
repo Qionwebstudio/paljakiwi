@@ -186,19 +186,20 @@ local function bar(x, y, w, h, ratio, c)
 end
 -- 체력 막대: 네모, 검은 테두리, 체력 숫자는 막대 안에
 -- 체력 막대: 굵은 검정 테두리 + 채움(입체감은 2026-12-30 사용자 결정으로 없앰). 숫자는 막대 위아래 가운데, 테두리 4px
-V.HP_FONT_TOP = 14                                -- 24 글꼴(32px)에서 숫자 그림 가운데까지(숫자는 4~24px 줄)
+V.HP_FONT_TOP = 10                                -- 체력 막대 숫자 글꼴(24px)에서 숫자 그림 가운데까지(숫자는 2~18px 줄)
+V.GAIN_TOP, V.GAIN_DIGIT = 14, 20                  -- 능력치 숫자(24 글꼴 = 32px): 숫자 가운데·높이(4~24px 줄)
 local function hpBar(x, y, w, h, ratio, c, s)
   lg.setColor(0, 0, 0); lg.rectangle("fill", x - 6, y - 6, w + 12, h + 12)
   lg.setColor(.2, .18, .22); lg.rectangle("fill", x, y, w, h)
   ratio = max(0, min(1, ratio))
   if ratio > 0 then lg.setColor(c[1], c[2], c[3]); lg.rectangle("fill", x, y, floor(w * ratio + .5), h) end
-  V.boldOutlined(s, x - 40, y + floor(h / 2) - V.HP_FONT_TOP, w + 80, "center", CREAM)
+  V.boldOutlined(s, x - 40, y + floor(h / 2) - V.HP_FONT_TOP, w + 80, "center", CREAM, true)
 end
 -- 체력 숫자: 먹색 테두리 4px(2px 여덟 방향 + 4px 네 방향)
 local RIM = { -2, -2, 0, -2, 2, -2, -2, 0, 2, 0, -2, 2, 0, 2, 2, 2, -4, 0, 4, 0, 0, -4, 0, 4 }
-function V.boldOutlined(s, x, y, w, align, c)
-  lg.setFont(font[24]); color(INK)
-  for k = 1, #RIM, 2 do lg.printf(s, x + RIM[k], y + RIM[k + 1], w, align) end
+function V.boldOutlined(s, x, y, w, align, c, small)   -- small: 체력 막대 안 작은 숫자(테두리 2px)
+  lg.setFont(small and V.hpFont or font[24]); color(INK)
+  for k = 1, small and 16 or #RIM, 2 do lg.printf(s, x + RIM[k], y + RIM[k + 1], w, align) end
   color(c); lg.printf(s, x, y, w, align)
 end
 local function coin(x, y, r) lg.setColor(1, 1, 1); lg.circle("fill", x, y, r + 4); color(GOLD); lg.circle("fill", x, y, r); color(INK, .5); lg.setLineWidth(2); lg.circle("line", x, y, r * .55) end
@@ -742,8 +743,7 @@ V.GAIN_ICON = { "icons/stat-wood", "icons/stat-fire", "icons/stat-earth", "icons
 function V.gainMark(e, x, y)
   if not e.label then e.label = tostring(e.gain) end
   -- 숫자는 체력 숫자와 같은 24 글꼴(숫자 높이 20px), 아이콘도 높이 20px(16칸 × 1.25): 위아래 길이를 맞추고 바로 붙인다
-  local f = font[24]
-  local w = f:getWidth(e.label)
+  local w = font[24]:getWidth(e.label)
   V.boldOutlined(e.label, x, y, w + 8, "left", CREAM)
   local k = e.element + 1
   local path = V.GAIN_ICON[k]
@@ -751,8 +751,8 @@ function V.gainMark(e, x, y)
   if V.gainArt then
     -- 흰 테두리 없이, 그림의 실제 높이를 숫자 높이(20px)에 맞춰 키운다(2026-12-30 사용자 요청). 가운데 = 숫자 가운데
     local a = Art.get(path)
-    local k = 20 / a.h
-    lg.setColor(1, 1, 1); lg.draw(a.img, x + w + 4 + floor(a.w * k / 2), y + V.HP_FONT_TOP, 0, k, k, a.cx, a.cy)
+    local k = V.GAIN_DIGIT / a.h
+    lg.setColor(1, 1, 1); lg.draw(a.img, x + w + 4 + floor(a.w * k / 2), y + V.GAIN_TOP, 0, k, k, a.cx, a.cy)
   else outlined(G.elementHanja[k], x + w + 4, y, 60, "left", 24, ELEMENT[k]) end
 end
 -- 상극 표시(2026-12-30 사용자 결정): 이 상대를 이기는 오행 공격은 강하고(청록, 피해 ×1.2), 이 상대가 이기는 오행 공격은 약하다(빨강, ×0.8).
@@ -1980,6 +1980,8 @@ function V.load()
     f:setFallbacks(back)
     font[size] = f
   end
+  -- 체력 막대 숫자(2026-12-30 사용자 요청으로 조금 작게): Neo둥근모 24px(숫자 높이 16px, 전 20px)
+  V.hpFont = lg.newFont("assets/fonts/neodgm.ttf", 24, "mono"); V.hpFont:setFilter("nearest", "nearest")
   buildIslands(); buildRelief()
   V.tiles = require("src.view.tiles"); V.tiles.load()
   canvas = lg.newCanvas(W / Art.PIXEL, H / Art.PIXEL)
