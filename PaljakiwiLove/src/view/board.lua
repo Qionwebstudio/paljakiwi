@@ -507,13 +507,13 @@ function B.drawHelp()
   end
   for _, l in ipairs(HELP_TAIL) do ui.text(l[1], HX + 24, y, HW - 48, "left", 24); y = y + 44 end
 end
-local HELP_BTN = { 34, 344, 56, 56 }
+local HELP_BTN = { 316, 280, 88, 88 }           -- 명식판 정가운데 위(2026-12-30 사용자 요청으로 크게)
 function B.drawHelpButton()
   local q = HELP_BTN
   local down = ui.button("boardHelp", nil, q[1] - 8, q[2] - 8, q[3] + 16, q[4] + 16) and 4 or 0
-  ui.box(q[1] - 4, q[2] - 4 + down, q[3] + 8, q[4] + 8, { .97, .93, .83 }, 30)   -- 하얀 테두리
-  ui.box(q[1], q[2] + down, q[3], q[4], { .97, .77, .34 }, 28)
-  ui.text("!", q[1], q[2] + down + 10, q[3], "center", 36, ui.INK)
+  ui.box(q[1] - 4, q[2] - 4 + down, q[3] + 8, q[4] + 8, { .97, .93, .83 }, 46)   -- 하얀 테두리
+  ui.box(q[1], q[2] + down, q[3], q[4], { .97, .77, .34 }, 44)
+  ui.text("!", q[1], q[2] + down + 14, q[3], "center", 72, ui.INK)
 end
 function B.freeText(v) return "무료 " .. v end
 function B.allText(v) return ("×%.2f"):format(v) end

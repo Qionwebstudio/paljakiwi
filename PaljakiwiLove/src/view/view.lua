@@ -186,7 +186,7 @@ local function bar(x, y, w, h, ratio, c)
 end
 -- 체력 막대: 네모, 검은 테두리, 체력 숫자는 막대 안에
 local function hpBar(x, y, w, h, ratio, c, s)
-  lg.setColor(0, 0, 0); lg.rectangle("fill", x - 3, y - 3, w + 6, h + 6)
+  lg.setColor(0, 0, 0); lg.rectangle("fill", x - 6, y - 6, w + 12, h + 12)   -- 굵은 검정 테두리(2026-12-30 사용자 요청, 전 3px)
   lg.setColor(.2, .18, .22); lg.rectangle("fill", x, y, w, h)
   ratio = max(0, min(1, ratio))
   if ratio > 0 then color(c); lg.rectangle("fill", x, y, floor(w * ratio + .5), h) end
@@ -701,16 +701,28 @@ local function enemyTop(g, e)
   local top = e.y - e.size - 52
   if e.kind ~= "boss" then                       -- 상대 체력은 언제나 빨간색
     hpBar(e.x - 55, top - 12, 110, 28, e.hp / e.maxHp, RED, hpText(e))
-    if not e.label then e.label = G.elementHanja[e.element + 1] .. " " .. e.gain end      -- 먹으면 얻는 오행
-    local w = #e.label > 5 and 66 or 54
-    box(e.x - w / 2 - 2, top + 22, w + 4, 30, INK, 7); box(e.x - w / 2, top + 24, w, 26, ELEMENT[e.element + 1], 6)
-    text(e.label, e.x - 50, top + 25, 100, "center", 24, INK)
+    V.gainMark(e, e.x - 55, top - 50)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
   end
   -- 위험 표시: 몇 대 못 버티는 상대
   if e.kind ~= "boss" and g.stats.hp < e.atk * 7 then
     color(INK); lg.circle("fill", e.x, top - 44, 15); color(RED); lg.circle("fill", e.x, top - 44, 12)
     color(CREAM); lg.rectangle("fill", e.x - 2, top - 52, 4, 10); lg.rectangle("fill", e.x - 2, top - 40, 4, 4)
   end
+end
+-- 잡으면 얻는 오행 능력치(숫자 + 아이콘). 아이콘(Codex, docs/CODEX-오행아이콘.md)이 오기 전에는 오행 한자를 그 색으로 쓴다
+V.GAIN_ICON = { "icons/stat-wood", "icons/stat-fire", "icons/stat-earth", "icons/stat-metal", "icons/stat-water" }
+function V.gainMark(e, x, y)
+  if not e.label then e.label = tostring(e.gain) end
+  local f = font[24]
+  local w = f:getWidth(e.label)
+  outlined(e.label, x, y, w + 4, "left", 24, CREAM)
+  local k = e.element + 1
+  local path = V.GAIN_ICON[k]
+  if V.gainArt == nil then V.gainArt = love.filesystem.getInfo("assets/art/" .. path .. ".png") and true or false end
+  if V.gainArt then
+    lg.setColor(1, 1, 1); local a = Art.get(path)
+    lg.draw(a.img, x + w + 6, y + 2, 0, 28 / a.img:getHeight(), 28 / a.img:getHeight())
+  else outlined(G.elementHanja[k], x + w + 6, y, 40, "left", 24, ELEMENT[k]) end
 end
 local function drawHero(g)
   local size = V.heroSize(g)
