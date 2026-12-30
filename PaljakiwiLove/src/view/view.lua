@@ -357,14 +357,14 @@ local function strip(i, grow, c)                  -- grow: 물가에서 바깥�
 end
 function V.landStencil() strip(V.stencilIsle, 0, V.tiles.base[V.stencilIsle]) end
 -- 섬 장식 그림(assets/art/field): 큰 장식 4종은 발 위치 순서로, 작은 무늬 6종은 땅에 깔아 그린다
-local ISLES = { "wood", "fire", "earth", "metal", "water", "wood" }   -- 6: 배꽃 마을(그림은 목 섬 것을 빌림)
+local ISLES = { "wood", "fire", "earth", "metal", "water", "town" }   -- 6: 배꽃 마을(작은 무늬·지형물은 목 섬 것을 빌림)
 local BIG = {
   { "pine", "cherry-s", "oak", "mossrock", "pine-s", "bamboo", "cherry", "stump", "oak-s", "mossrock-s" },
   { "rock", "charpine", "basalt-s", "vent", "deadtree", "obsidian", "crystal-s", "deadtree-s", "rock-s", "basalt", "deadtree-s", "crystal" },   -- 화: 잎 있는 나무는 숯 소나무 하나
   { "mound", "boulder-s", "reed", "menhir-s", "dolmen", "boulder", "menhir", "mound", "boulder-s", "dolmen", "menhir-s" },   -- 토: 나무 없음
   { "menhir", "goldore", "crystal-s", "sword", "menhir-s", "goldore", "crystal", "sword", "menhir", "goldore", "crystal-s" },   -- 금: 눈 덮인 소나무·서리 나무는 뺌
   { "reed", "lotus", "shellrock-s", "coral-s", "bluerock", "lotus", "reed", "shellrock", "reed-s", "coral", "bluerock-s", "pond" },   -- 수: 나무 없음
-  { "cherry", "cherry-s", "mossrock-s", "cherry-s", "pine-s", "cherry" } }   -- 배꽃 마을: 배나무 그림이 올 때까지 꽃나무(벚)
+  { "pear", "pear-s", "pearbush", "pear2", "mossrock", "pear-s", "wall", "pearbush", "well", "pear" } }   -- 배꽃 마을: 배나무·배꽃 덤불·이끼 돌·돌담·우물(2026-12-30 Codex)
 local FOREST_TREES = {
   { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "oak" },
   { "burnt1", "burnt2", "burnt3", "burnt4", "deadtree", "burnt1", "burnt3", "deadtree-s", "burnt2", "burnt4", "burnt1", "forest-m" }, {}, {}, {}, {} }   -- 목은 숲 나무, 화는 앙상하게 불탄 나무(잎 있는 건 12그루에 1그루), 토·금·수는 숲 없음(M.WOODED, 2026-12-29 사용자 결정)
@@ -373,10 +373,11 @@ local MARKS = {   -- 지형물(2026-12-29 Codex 합본): 큰 것 둘 + 바닥 �
   { "goldbell", "stele", "goldsand2" }, { "bridge", "well", "puddle" }, { "shrinetree", "pavilion", "flowers" } }
 local PROPS, DETAILS, HOUSE_ART = {}, {}, {}
 for i = 1, 6 do
-  PROPS[i], DETAILS[i], HOUSE_ART[i] = {}, {}, "field/house-" .. ISLES[i]
+  PROPS[i], DETAILS[i], HOUSE_ART[i] = {}, {}, i == 6 and "field/town-house1" or "field/house-" .. ISLES[i]
   for k = 1, #BIG[i] do PROPS[i][k] = "field/" .. ISLES[i] .. "-" .. BIG[i][k] end
-  for k = 1, 6 do DETAILS[i][k] = "field/" .. ISLES[i] .. "-d" .. (i == 5 and k == 3 and 2 or k) end    -- 물결(water-d3)은 점처럼 보여 연잎으로 대신
-  PROPS[i].marks, DETAILS[i].flat = { "field/" .. ISLES[i] .. "-" .. MARKS[i][1], "field/" .. ISLES[i] .. "-" .. MARKS[i][2] }, "field/" .. ISLES[i] .. "-" .. MARKS[i][3]
+  local d = i == 6 and "wood" or ISLES[i]
+  for k = 1, 6 do DETAILS[i][k] = "field/" .. d .. "-d" .. (i == 5 and k == 3 and 2 or k) end    -- 물결(water-d3)은 점처럼 보여 연잎으로 대신
+  PROPS[i].marks, DETAILS[i].flat = { "field/" .. d .. "-" .. MARKS[i][1], "field/" .. d .. "-" .. MARKS[i][2] }, i == 6 and "field/town-petals" or "field/" .. d .. "-" .. MARKS[i][3]
   PROPS[i].trees = {}                                                       -- 숲에 쓰는 나무만
   for k = 1, #FOREST_TREES[i] do local n = FOREST_TREES[i][k]; PROPS[i].trees[k] = n:sub(1, 1) == "@" and "field/" .. n:sub(2) or "field/" .. ISLES[i] .. "-" .. n end
 end
@@ -632,8 +633,8 @@ local function portal(x, y, to)                  -- to: 건너가기 포탈이�
     color(ELEMENT[to or k], 1 - up); lg.circle("fill", x + cos(t) * 44, y - 6 + sin(t) * 10 - up * 110, 7 * (1 - up * .6))
   end
 end
-local function house(x, y, i)
-  local a = Art.half(HOUSE_ART[i])
+local function house(x, y, i, art)
+  local a = Art.half(art or HOUSE_ART[i])
   shadow(a, x, y); lg.setColor(1, 1, 1); still(a, x, y)
 end
 -- 장승 한 쌍: 쉼터 표시(하나는 뒤집어 마주 보게)
@@ -641,7 +642,7 @@ local function totem(x, y, flip)
   local a = Art.half("field/jangseung")
   shadow(a, x, y); lg.setColor(1, 1, 1); still(a, x, y, flip)
 end
-local HOUSES = { { M.SHOP.x, M.SHOP.y - 40, 1 }, { M.NPC.x, M.NPC.y - 40, 1 }, { -300, 230, .9 }, { 300, 230, .9 } }   -- 가운데 마을: 상점·의뢰 NPC 집과 집 둘
+local HOUSES = { { M.SHOP.x, M.SHOP.y - 40, 1, "field/town-shop" }, { M.NPC.x, M.NPC.y - 40, 1, "field/town-guild" }, { -300, 230, .9, "field/town-house1" }, { 300, 230, .9, "field/town-house2" } }   -- 가운데 마을: 상점·의뢰소·민가 둘
 local function yard(g)
   local i = g.island
   for k = 1, #M.safe[i] do
@@ -922,7 +923,7 @@ local function world(g)
     lg.push(); lg.translate(0, -((o == g or o.pal) and heroZ or o.prop and o.z or o.kind and rise(o, g.island, o.x, o.y) or 0))
     if o == g then drawHero(g) elseif o.pal then drawPal(g, o) elseif o == pillarSpot then for k = 1, 4 do pillar(g, k) end
     elseif o.prop then drawProp(g, o) elseif o.gate then portal(o.x, o.y, o.to)
-    elseif o.totem then totem(o.x, o.y, o.flip) elseif o[1] then house(o[1], o[2], g.island) else drawEnemy(g, o) end
+    elseif o.totem then totem(o.x, o.y, o.flip) elseif o[1] then house(o[1], o[2], g.island, o[4]) else drawEnemy(g, o) end
     lg.pop()
   end
   lg.push(); lg.translate(0, -heroZ)               -- 소환 동물·부적·효과는 내 높이에 맞춘다
@@ -1884,7 +1885,7 @@ function V.load()
   V.ground4 = lg.newCanvas(W / Art.PIXEL / 2 + 2, H / Art.PIXEL / 2 + 2); V.ground4:setFilter("nearest", "nearest")
   canvas:setFilter("nearest", "nearest")
   -- 들판·단추 그림은 미리 읽어 걷는 중에 끊기지 않게 한다
-  for i = 1, 5 do
+  for i = 1, 6 do
     Art.get(HOUSE_ART[i])
     for k = 1, #PROPS[i] do Art.get(PROPS[i][k]) end
     for k = 1, #PROPS[i].trees do Art.get(PROPS[i].trees[k]) end
@@ -1892,6 +1893,7 @@ function V.load()
     Art.get(PROPS[i].marks[1]); Art.get(PROPS[i].marks[2]); Art.get(DETAILS[i].flat)
   end
   for k = 1, #MENU do if MENU[k][2] then Art.get(MENU[k][2]) end end
+  for k = 1, 4 do Art.get(HOUSES[k][4]) end
   Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
   Board.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, diamond = diamond, ELEMENT = ELEMENT, INK = INK })
 end
