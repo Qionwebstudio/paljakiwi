@@ -401,7 +401,7 @@ local BIG = {
   { "mound", "boulder-s", "reed", "menhir-s", "dolmen", "boulder", "menhir", "mound", "boulder-s", "dolmen", "menhir-s" },   -- 토: 나무 없음
   { "menhir", "goldore", "crystal-s", "sword", "menhir-s", "goldore", "crystal", "sword", "menhir", "goldore", "crystal-s" },   -- 금: 눈 덮인 소나무·서리 나무는 뺌
   { "reed", "lotus", "shellrock-s", "coral-s", "bluerock", "lotus", "reed", "shellrock", "reed-s", "coral", "bluerock-s", "pond" },   -- 수: 나무 없음
-  { "pear", "pear-s", "pearbush", "pear2", "mossrock", "pear-s", "pearbush", "pearbush", "well", "pear" } }   -- 배꽃 마을: 배나무·배꽃 덤불·이끼 돌·돌담·우물(2026-12-30 Codex)
+  { "pear", "pear-s", "pearbush", "pear2", "mossrock", "pear-s", "wall", "pearbush", "well", "pear" } }   -- 배꽃 마을: 배나무·배꽃 덤불·이끼 돌·돌담·우물(2026-12-30 Codex)
 local FOREST_TREES = {
   { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "oak" },
   { "burnt1", "burnt2", "burnt3", "burnt4", "deadtree", "burnt1", "burnt3", "deadtree-s", "burnt2", "burnt4", "burnt1", "forest-m" }, {}, {}, {}, { "pear", "pear2", "pear", "pearbush", "pear2", "pear-s" } }   -- 배꽃 마을: 길 둘레 밖을 막는 배나무 숲(2026-12-30)   -- 목은 숲 나무, 화는 앙상하게 불탄 나무(잎 있는 건 12그루에 1그루), 토·금·수는 숲 없음(M.WOODED, 2026-12-29 사용자 결정)
@@ -644,16 +644,13 @@ local function ground(g)
   if i == M.TOWN then PROPS.wallsIn(g) end         -- 마을 돌담
 end
 
--- 마을 돌담(2026-12-30): 걸을 수 있는 곳 가장자리 격자 칸에 Codex 돌담 조각(32×32칸 = 128). 조각 발끝(칸 위에서)·가운데(칸 왼쪽에서)
-PROPS.WALL = { "field/town-wall-h", "field/town-wall-v", "field/town-wall-d1", "field/town-wall-d2", "field/town-wall-post", "field/town-wall-end" }
-PROPS.WALL_FOOT = { 112, 128, 128, 128, 112, 112 }
-PROPS.WALL_MID = { 64, 64, 64, 64, 64, 66 }
+-- 마을 돌담(2026-12-30): 걸을 수 있는 곳 가장자리에 돌담 조각(임시로 town-wall, Codex 돌담 세트가 오면 바꾼다)
 function PROPS.wallsIn(g)
   if not M.townWall then M.buildWalls() end
-  local w = M.townWall
-  for k = 1, #w, 3 do
-    local x, y, n = w[k], w[k + 1], w[k + 2]
-    if abs(x - g.x) < 600 and y - g.y > -800 and y - g.y < 1140 then PROPS.add(Art.half(PROPS.WALL[n]), x + PROPS.WALL_MID[n], y + PROPS.WALL_FOOT[n], false, 0) end
+  local w, a = M.townWall, Art.half("field/town-wall")
+  for k = 1, #w, 2 do
+    local x, y = w[k], w[k + 1]
+    if abs(x - g.x) < 560 and y - g.y > -760 and y - g.y < 1140 then PROPS.add(a, x, y, (k % 4) == 1, 0) end
   end
 end
 -- 큰 지형물 둘을 이번 화면 목록에 넣는다(화면 근처일 때만)
