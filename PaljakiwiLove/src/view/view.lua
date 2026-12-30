@@ -758,7 +758,10 @@ function V.gainMark(e, x, y)
   local path = V.GAIN_ICON[k]
   if V.gainArt == nil then V.gainArt = love.filesystem.getInfo("assets/art/" .. path .. ".png") and true or false end
   if V.gainArt then
-    Art.icon(Art.get(path), x + w + 16, y + V.HP_FONT_TOP, 20, 1, 2, true)   -- 하얀 테두리. 가운데 = 숫자 가운데
+    -- 흰 테두리 없이, 그림의 실제 높이를 숫자 높이(20px)에 맞춰 키운다(2026-12-30 사용자 요청). 가운데 = 숫자 가운데
+    local a = Art.get(path)
+    local k = 20 / a.h
+    lg.setColor(1, 1, 1); lg.draw(a.img, x + w + 4 + floor(a.w * k / 2), y + V.HP_FONT_TOP, 0, k, k, a.cx, a.cy)
   else outlined(G.elementHanja[k], x + w + 4, y, 60, "left", 24, ELEMENT[k]) end
 end
 -- 상극 표시(2026-12-30 사용자 결정): 이 상대를 이기는 오행 공격은 강하고(청록, 피해 ×1.2), 이 상대가 이기는 오행 공격은 약하다(빨강, ×0.8).
