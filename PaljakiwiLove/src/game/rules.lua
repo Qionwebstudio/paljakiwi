@@ -743,10 +743,11 @@ function R.pals(g)
   g.pals = list
   R.teamBonus(g)
 end
--- 오각형 꼭짓점(칸 2~6 → 꼭짓점 0~4, 0은 내 앞(아래), 뒤 꼭짓점이 내 몸에 가리지 않게). 내 동물과 같은 땅 위에 서고 돌지 않는다(2026-12-29 사용자 결정)
--- 꼭짓점은 내 동물 밑 타원과 같은 각도로 눕힌 타원 위에 놓는다. 돌려주는 자리는 소환 동물 발끝(땅)
+-- 오각형 꼭짓점(칸 2~6 → 꼭짓점 0~4). 2026-12-30 사용자 결정으로 하늘에 떠서 내 둘레를 천천히 돈다(전: 땅 위에 서고 돌지 않음)
+-- 꼭짓점은 내 동물 밑 타원과 같은 각도로 눕힌 타원 위에 놓는다. 돌려주는 자리는 소환 동물 밑 땅(그림자 자리, 몸은 화면이 R.PAL_FLY만큼 띄워 그린다)
+R.PAL_ORBIT, R.PAL_FLY = .5, 95   -- 도는 빠르기(라디안/초)·나는 높이
 function R.palSpot(g, slot)
-  local a = (slot - 2) * 2 * pi / 5 + pi / 2
+  local a = (slot - 2) * 2 * pi / 5 + pi / 2 + (g.orbit or 0)
   local size = max(R.heroSize(g), R.PAL_MIN_SIZE)       -- 작은 새끼 때도 소환 동물끼리 겹치지 않게 지금 간격이 가장 좁은 값
   local r = size * R.PAL_SPREAD
   return g.x + cos(a) * r, g.y + size * R.PAL_DROP + sin(a) * r * R.PAL_FLAT
@@ -953,6 +954,7 @@ function R.step(g, dt, mx, my)
     end
   end
   g.spin = (g.spin + dt * 3.4) % (2 * pi)
+  g.orbit = ((g.orbit or 0) + dt * R.PAL_ORBIT) % (2 * pi)
   pals(g, dt, shelter)
   if shelter then g.shots = #g.shots > 0 and {} or g.shots else charms(g, dt) end
   enemies(g, dt, shelter)

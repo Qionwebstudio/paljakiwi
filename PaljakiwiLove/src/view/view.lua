@@ -189,12 +189,13 @@ end
 V.HP_FONT_TOP = 10                                -- 체력 막대 숫자 글꼴(22px)에서 숫자 그림 가운데까지
 V.GAIN_TOP, V.GAIN_DIGIT = 11, 16                  -- 능력치 숫자(26px 글꼴): 숫자 가운데·높이(2026-12-30 체력 막대와 함께 0.8배로 줄임)
 function V.barWidth(shadow) return max(60, floor((shadow * 1.1 - 12) / 4) * 4) end   -- 그림자 폭 → 막대 안쪽 길이(4px 칸, 숫자가 들어가게 60 이상)
-local function hpBar(x, y, w, h, ratio, c, s)
-  lg.setColor(0, 0, 0); lg.rectangle("fill", x - 6, y - 6, w + 12, h + 12)
+local function hpBar(x, y, w, h, ratio, c, s, hero)   -- hero: 내 동물 막대(테두리 4px, 숫자 20px, 2026-12-30 사용자가 준 참고 크기)
+  local b = hero and 4 or 6
+  lg.setColor(0, 0, 0); lg.rectangle("fill", x - b, y - b, w + b * 2, h + b * 2)
   lg.setColor(.2, .18, .22); lg.rectangle("fill", x, y, w, h)
   ratio = max(0, min(1, ratio))
   if ratio > 0 then lg.setColor(c[1], c[2], c[3]); lg.rectangle("fill", x, y, floor(w * ratio + .5), h) end
-  V.boldOutlined(s, x - 40, y + floor(h / 2) - V.HP_FONT_TOP, w + 80, "center", CREAM, true)
+  V.boldOutlined(s, x - 40, y + floor(h / 2) - (hero and 14 or V.HP_FONT_TOP), w + 80, "center", CREAM, hero and font[24] or true)
 end
 -- 체력 숫자: 먹색 테두리 4px(2px 여덟 방향 + 4px 네 방향)
 local RIM = { -2, -2, 0, -2, 2, -2, -2, 0, 2, 0, -2, 2, 0, 2, 2, 2, -4, 0, 4, 0, 0, -4, 0, 4 }
@@ -837,8 +838,9 @@ local function drawHero(g)
 end
 local function heroTop(g)
   local ratio = g.hp / g.stats.hp
-  local w = V.barWidth(V.heroSize(g) * .8)
-  hpBar(g.x - w / 2, g.y - V.heroSize(g) - 33, w, 24, ratio, V.heroColor(ratio), hpText(g))
+  -- 참고 그림(2026-12-30 사용자 첨부) 비율: 테두리까지 길이 = 발밑 표시 원 폭(크기)의 1.25배, 안쪽 높이 24, 숫자 높이 20
+  local w = floor((V.heroSize(g) * 1.25 - 8) / 4 + .5) * 4
+  hpBar(g.x - w / 2, g.y - V.heroSize(g) - 33, w, 24, ratio, V.heroColor(ratio), hpText(g), true)
 end
 
 -- 다시 나오기까지: 다시 나올 자리 땅에 둥근 시계(찬 만큼 다 됨)와 남은 시간(분:초)
@@ -862,11 +864,16 @@ local function waitTop(g, e)
 end
 
 -- 소환 동물: 새끼 그림으로 내 동물보다 조금 작게, 동물만 그린다(둘레 원 없음). (p.x, p.y) = 발끝(땅), 다른 것과 발끝 순서로 그린다
+-- 소환 동물: 하늘에 떠서 내 둘레를 돈다(2026-12-30 사용자 결정). 땅에는 그림자만, 몸은 R.PAL_FLY 위에서 살짝 오르내린다
+function V.palShadow(p) lg.setColor(0, 0, 0, .22); lg.ellipse("fill", p.x, p.y, 22, 7) end
+V.palOrder = {}
+function V.byY(a, b) return a.y < b.y end
 local function drawPal(g, p)
   local size = 58
   local l = p.lunge and max(0, p.lunge) or 0
+  local up = max(R.PAL_FLY, floor(V.heroSize(g) * .95)) + floor(sin(V.time * 2.4 + p.slot * 1.3) * 4 + .5) * 2   -- 내 동물이 커지면 더 높이 난다
   lg.setColor(1, 1, 1)
-  Art.stand(Art.get(ART[max(1, R.slotGrade(g, p.slot))][p.animal + 1]), p.x + l * p.face * 14, p.y, size, p.face > 0)
+  Art.stand(Art.get(ART[max(1, R.slotGrade(g, p.slot))][p.animal + 1]), p.x + l * p.face * 14, p.y - up, size, p.face > 0)
 end
 
 -- 들판은 절반 크기 화면(Art.PIXEL배 작게)에 그린 뒤 nearest로 키운다: 땅·길·원도 캐릭터와 같은 크기의 픽셀이 된다
@@ -996,10 +1003,11 @@ local function world(g)
     if e.dead <= 0 and abs(e.x - g.x) < 520 and e.y - g.y > -720 and e.y - g.y < 960 then order[#order + 1] = e end
   end
   order[#order + 1] = g
-  -- 소환 동물도 땅 위. 내 동물은 늘 소환 동물 위에 그려 가리지 않게 하고(앞 꼭짓점 동물은 내 발 앞이라 머리끝만 숨는다),
-  -- 소환 동물끼리는 발끝 순서를 지킨다(2026-12-30 사용자 요청)
-  if g.down <= 0 then
-    for i = 1, #g.pals do local p = g.pals[i]; p.sortY = g.y - 1 + (p.y - g.y) * .001; order[#order + 1] = p end
+  -- 소환 동물은 하늘에 떠서 다른 것 위에 그린다(아래 그림 차례 뒤). 여기서는 땅 그림자만
+  if g.down <= 0 and #g.pals > 0 then
+    lg.push(); lg.translate(0, -heroZ)
+    for i = 1, #g.pals do V.palShadow(g.pals[i]) end
+    lg.pop()
   end
   if g.island == M.TOWN and g.x * g.x + g.y * g.y < 2.2e6 then   -- 명식 기둥·집은 가운데 마을에만(섬 마을은 포탈 자리만)
     order[#order + 1] = pillarSpot
@@ -1024,6 +1032,13 @@ local function world(g)
     lg.pop()
   end
   lg.push(); lg.translate(0, -heroZ)               -- 소환 동물·부적·효과는 내 높이에 맞춘다
+  if g.down <= 0 then                             -- 하늘의 소환 동물: 뒤(위쪽)에 있는 것부터
+    local n, palOrder = 0, V.palOrder
+    for i = 1, #g.pals do n = n + 1; palOrder[n] = g.pals[i] end
+    for i = n + 1, #palOrder do palOrder[i] = nil end
+    table.sort(palOrder, V.byY)
+    for i = 1, n do drawPal(g, palOrder[i]) end
+  end
   for i = 1, #g.shots do
     local s = g.shots[i]
     if s.element == 1 then color(ELEMENT[2]); lg.circle("fill", s.x, s.y, 15); color(GOLD); lg.circle("fill", s.x, s.y, 8)
