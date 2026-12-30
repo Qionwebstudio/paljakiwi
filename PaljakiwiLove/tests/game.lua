@@ -101,7 +101,7 @@ return function(check)
     t.luck = luck
   end
   -- 신수·계절 동물: 세 띠 동물 조각 1개씩 → 조각 1개(청룡 = 亥卯未, 봄 = 寅卯辰)
-  for a = 1, 12 do t.shards[a] = 0 end
+  for a = 1, 12 do t.shards[a], t.shards2[a], t.shards3[a], t.shards4[a] = 0, 0, 0, 0 end
   t.shards[12], t.shards[4] = 2, 1
   check("세 동물이 다 없으면 교환 못 함", R.trade(t, 1), false)
   t.shards[8] = 3
@@ -112,9 +112,18 @@ return function(check)
   check("봄은 寅卯辰", R.tradeMax(t, 5), 5); check("여름은 아직", R.tradeMax(t, 6), 0)
   R.trade(t, 5, 3); check("봄 세 번", t.holy[5] * 10 + t.shards[3], 32)
   check("조각 모자라면 레벨 못 올림", R.canHolyUp(t, 1), false)
+  -- 등급 무관 신수 교환: 같은 등급 세 동물 조각 1개씩(낮은 등급부터), 영수 조각도 쓴다
+  local h0 = t.holy[1]
+  for a = 1, 12 do t.shards[a] = 0 end
+  t.shards4[12], t.shards4[4], t.shards4[8] = 1, 1, 1
+  check("영수 조각 셋으로 청룡 1", R.trade(t, 1) and t.holy[1] - h0 .. "/" .. t.shards4[4], "1/0")
+  t.shards[1], t.shards2[1] = 25, 0
+  check("새끼 10 → 성체 1", R.exchange(t, 0, 1) and t.shards[1] .. "/" .. t.shards2[1], "15/1")
+  R.exchange(t, 0, 1); check("새끼 5는 못 바꿈", R.exchange(t, 0, 1), false)
+  t.shards4[1] = 99; check("영수는 더 위가 없음", R.exchange(t, 0, 4), false)
   check("봄 얻기", R.holyUp(t, 5), true); check("봄 LV1", t.hlv[5], 1); check("봄 조각 씀", t.holy[5], 3 - R.shardNeed(0))
   local tk = Save.decode(Save.encode(t, 1))
-  check("신수 조각·레벨 저장", tk.holy[1] * 10 + tk.hlv[5], 11)
+  check("신수 조각·레벨 저장", tk.holy[1] * 10 + tk.hlv[5], t.holy[1] * 10 + 1)
   check("옛 저장은 신수 0", Save.decode("version=5\nanimal=1\nlevel=3\n").holy[8], 0)
   -- 단계는 내 사냥 레벨이 아니라 동물 레벨이 정한다
   local lv = t.level

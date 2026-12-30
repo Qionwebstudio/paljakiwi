@@ -305,6 +305,7 @@ function V.consume(g, play)
     elseif k == "shards" then                     -- 확정으로 조각을 얻으면 소리(무엇을 얼마나는 확정 결과 창)
       if e.a > 0 then play("evolve") end
     elseif k == "trade" then V.say(R.HOLY[e.a].name .. " 조각 +" .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("level")
+    elseif k == "exchange" then V.say(G.animalNames[e.a + 1] .. " " .. R.TIER_NAMES[e.b] .. " 조각 +1"); V.cardGlow, V.cardAnimal = 1, e.a; play("level")
     elseif k == "holyUp" then V.say(R.HOLY[e.a].name .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("evolve")
     elseif k == "upgrade" then V.say(R.TIER_NAMES[V.grade or 1] .. " " .. G.animalNames[e.a + 1] .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, e.a; play("evolve")
     elseif k == "open" then V.say("새 칸"); V.slotGlow = 1; play("evolve")
@@ -1506,7 +1507,7 @@ local function card(g, a, x, y)
   local need = R.shardNeed(lv)
   local own, placed = lv > 0, false
   for k = 1, R.TEAM do if g.team[k] == a then placed = true end end
-  button("pick", a, x, y, CELL_W, CELL_H - 8)                 -- 누르면 동물 창(레벨 업·스킬·소환)
+  button(V.swap and "swapPiece" or "pick", a, x, y, CELL_W, CELL_H - 8)   -- 누르면 동물 창(레벨 업·스킬·소환), 조각 교환 중이면 10 → 1 교환
   color(INK); prect(x, y + 4, CELL_W, CELL_W, 10)
   color(own and el or LINE); prect(x, y, CELL_W, CELL_W, 10)
   color(PANEL, own and .62 or .8); prect(x + 4, y + 4, CELL_W - 8, CELL_W - 8, 8)
@@ -1518,8 +1519,14 @@ local function card(g, a, x, y)
   if placed then color(GOLD); pframe(x - 4, y - 4, CELL_W + 8, CELL_W + 8, 12, 4) end     -- 소환 중
   text(G.animalNames[i], x - 6, y + 110, CELL_W + 12, "center", 24, own and CREAM or DIM)
   -- 아래: 고른 등급 조각이 모인 만큼 차오른다. 어느 등급이든 올릴 수 있으면 오른쪽 위 초록 화살표(2026-12-30 사용자 요청)
+  if V.swap then                                   -- 조각 교환: 가진 조각 수와 다음 등급. 10개 넘으면 금빛
+    local can = R.canExchange(g, a, t)
+    box(x - 2, y + 144, CELL_W + 4, 34, can and GOLD or LINE, 8)
+    outlined(memo("sw" .. i, n * 10 + t, function() return t < 4 and n .. "/" .. R.EXCHANGE or "최고" end), x - 6, y + 146, CELL_W + 12, "center", 24, can and CREAM or DIM)
+  else
   color(LINE); prect(x - 2, y + 144, CELL_W + 4, 34, 8); bar(x, y + 146, CELL_W, 30, n / need, GOLD)
     outlined(memo(CARD_KEYS[i][2], n * 1000 + need, function(v) return floor(v / 1000) .. "/" .. v % 1000 end), x, y + 148, CELL_W, "center", 24, CREAM)
+  end
   if R.canUpgradeAny(g, a) then V.av.arrow(x + CELL_W - 14, y + 18 + floor(sin(V.time * 5) * 2 + .5) * 2, 12) end
 end
 -- 신수·계절 동물 카드: 위 그림을 누르면 세 동물 조각 1개씩 → 조각 1개로 교환, 아래 단추는 레벨 올리기
@@ -1537,7 +1544,7 @@ local function holyCard(g, h, x, y)
   -- 세 동물: 조각이 있으면 밝게, 없으면 그림자
   for k = 1, 3 do
     local a = d.set[k] + 1
-    if g.shards[a] > 0 then lg.setColor(1, 1, 1) else lg.setColor(.05, .05, .1, .7) end
+    if g.shards[a] + g.shards2[a] + g.shards3[a] + g.shards4[a] > 0 then lg.setColor(1, 1, 1) else lg.setColor(.05, .05, .1, .7) end   -- 어느 등급이든
     Art.center(Art.get(ART[1][a]), x + 20 + (k - 1) * 32, y + 86 + dy, 30)
   end
   if ways > 0 then color(GOLD); pframe(x - 4, y - 4 + dy, CELL_W + 8, CELL_W + 8, 12, 4) end   -- 바꿀 수 있음
@@ -1569,15 +1576,20 @@ function teamPanel(g)
   outlined("십이지", 230, 36, 260, "center", 48, GOLD)
   stats(g, 28, 100, 664, 276)
   -- 오행 갈래: 고른 오행의 동물만
-  color(INK); prect(24, 384, 486, 56, 10)
-  for e = 0, 6 do                                  -- 전체 · 목화토금수 · 신수(신수·계절 동물)
-    local tx, on = 28 + e * 68, (V.filter or 0) == e
-    button("filter", e, tx, 374, 68, 72)
-    if on then box(tx, 388, 64, 46, GOLD, 8) end
-    if e == 0 or e == 6 then text(e == 0 and "전체" or "신수", tx, 398, 64, "center", 24, on and INK or CREAM)
-    else text(G.elementHanja[e], tx, 390, 64, "center", 36, on and INK or ELEMENT[e]) end
+  -- 2026-12-30 사용자 요청: 목화토금수를 넓게, 금화 표시는 없앰, 신수는 아래 등급 줄 오른쪽으로, 오른쪽에 조각 교환
+  color(INK); prect(18, 384, 500, 56, 10)
+  for e = 0, 5 do                                  -- 전체 · 목화토금수
+    local tx, on = 22 + e * 82, V.filter ~= 6 and (V.filter or 0) == e
+    button("filter", e, tx, 374, 82, 72)
+    if on then box(tx, 388, 78, 46, GOLD, 8) end
+    if e == 0 then text("전체", tx, 398, 78, "center", 24, on and INK or CREAM)
+    else text(G.elementHanja[e], tx, 390, 78, "center", 36, on and INK or ELEMENT[e]) end
   end
-  coin(546, 412, 15); text(num("gold", g.gold), 572, 394, 124, "left", 36, GOLD)
+  if V.filter ~= 6 then
+    local dy = button("swapMode", nil, 526, 378, 176, 68) and 4 or 0
+    box(526, 384 + dy, 176, 56, V.swap and GOLD or LINE, 10)
+    text("조각 교환", 526, 396 + dy, 176, "center", 24, V.swap and INK or CREAM)
+  end
   color(INK); prect(18, 448, 684, 446, 10)
   local n = 0
   if V.filter == 6 then
@@ -1588,13 +1600,16 @@ function teamPanel(g)
     end
   end
   for k = n, 11 do color(CARD, .45); prect(slotX(k % 6 + 1) - 4, 460 + floor(k / 6) * CELL_H, CELL_W, CELL_W, 10) end
-  if V.filter ~= 6 then                           -- 등급 고르기: 새끼·성체·왕·영수는 따로 열고 따로 올린다(2026-12-30)
-    for t = 1, 4 do
-      local tx, on = 40 + (t - 1) * 164, (V.grade or 1) == t
-      local dy = button("grade", t, tx, 900, 152, 70) and 4 or 0
-      box(tx, 904 + dy, 152, 56, on and GOLD or LINE, 10)
-      text(R.TIER_NAMES[t], tx, 916 + dy, 152, "center", 36, on and INK or CREAM)
-    end
+  if V.swap and V.filter ~= 6 then                 -- 조각 교환 규칙 한 줄
+    local t = V.grade or 1
+    outlined(memo("swrule", t, function() return t < 4 and R.TIER_NAMES[t] .. " 조각 " .. R.EXCHANGE .. "개 → " .. R.TIER_NAMES[t + 1] .. " 1개" or "영수 조각은 신수 교환에 씀" end), 18, 852, 684, "center", 24, GOLD)
+  end
+  for t = 1, 5 do                                 -- 등급 고르기: 새끼·성체·왕·영수(따로 열고 따로 올린다) · 신수(신수·계절 동물)
+    local tx = 28 + (t - 1) * 134
+    local on = t == 5 and V.filter == 6 or t < 5 and V.filter ~= 6 and (V.grade or 1) == t
+    local dy = (t == 5 and button("filter", 6, tx, 900, 124, 70) or t < 5 and button("grade", t, tx, 900, 124, 70)) and 4 or 0
+    box(tx, 904 + dy, 124, 56, on and GOLD or LINE, 10)
+    text(t == 5 and "신수" or R.TIER_NAMES[t], tx, 916 + dy, 124, "center", 36, on and INK or CREAM)
   end
   -- 닫기
   local dy = button("team", nil, 634, 28, 86, 86) and 4 or 0

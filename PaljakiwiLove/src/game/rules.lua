@@ -1160,16 +1160,43 @@ R.HOLY = {
   { name = "가을", set = G.seasons[3], element = 3 },                                -- 申酉戌
   { name = "겨울", set = G.seasons[4], element = 4 },                                -- 亥子丑
 }
-function R.tradeMax(g, h)              -- 지금 바꿀 수 있는 횟수(세 동물 조각 중 가장 적은 것)
+-- 신수·계절 동물 조각(2026-12-30 사용자 결정으로 등급 무관): 세 띠 동물의 **같은 등급** 조각 1개씩 → 조각 1개.
+-- 낮은 등급부터 쓴다. 남는 영수 조각도 여기서 쓸 수 있어 버려지는 조각이 없다
+function R.tradeGrade(g, h)            -- 지금 바꿀 수 있는 가장 낮은 등급(없으면 nil)
   local t = R.HOLY[h].set
-  return min(g.shards[t[1] + 1], g.shards[t[2] + 1], g.shards[t[3] + 1])
+  for k = 1, 4 do
+    local s = g[R.SH[k]]
+    if min(s[t[1] + 1], s[t[2] + 1], s[t[3] + 1]) > 0 then return k end
+  end
+end
+function R.tradeMax(g, h)              -- 지금 바꿀 수 있는 횟수(등급마다 세 동물 중 가장 적은 것을 더함)
+  local t, n = R.HOLY[h].set, 0
+  for k = 1, 4 do local s = g[R.SH[k]]; n = n + min(s[t[1] + 1], s[t[2] + 1], s[t[3] + 1]) end
+  return n
 end
 function R.trade(g, h, times)
-  local n = min(times or 1, R.tradeMax(g, h))
+  local n = 0
+  for _ = 1, times or 1 do
+    local k = R.tradeGrade(g, h)
+    if not k then break end
+    local s = g[R.SH[k]]
+    for _, a in ipairs(R.HOLY[h].set) do s[a + 1] = s[a + 1] - 1 end
+    n = n + 1
+  end
   if n < 1 then return false end
-  for _, a in ipairs(R.HOLY[h].set) do g.shards[a + 1] = g.shards[a + 1] - n end
   g.holy[h] = g.holy[h] + n
   emit(g, "trade", g.x, g.y, h, n)
+  return true
+end
+-- 조각 교환(2026-12-30 사용자 결정): 같은 동물의 한 등급 조각 10개 → 다음 등급 조각 1개(새끼 → 성체 → 왕 → 영수)
+R.EXCHANGE = 10
+function R.canExchange(g, a, t) return t >= 1 and t < 4 and g[R.SH[t]][a + 1] >= R.EXCHANGE end
+function R.exchange(g, a, t)
+  if not R.canExchange(g, a, t) then return false end
+  local i = a + 1
+  g[R.SH[t]][i] = g[R.SH[t]][i] - R.EXCHANGE
+  g[R.SH[t + 1]][i] = g[R.SH[t + 1]][i] + 1
+  emit(g, "exchange", g.x, g.y, a, t + 1)
   return true
 end
 function R.canHolyUp(g, h) return g.holy[h] >= R.shardNeed(g.hlv[h]) end

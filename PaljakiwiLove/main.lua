@@ -145,7 +145,7 @@ local function shots()
   V.team, V.slot = true, 5; shoot("team"); V.filter = 3; shoot("team-filter")
   V.filter = nil; game.shards3[game.animal + 1] = 40; game.alv3[game.animal + 1] = 42; R.refresh(game)
   V.animal, V.grade = game.animal, 3; shoot("team-animal"); V.grade = 1; shoot("team-animal-cub"); V.animal = nil
-  for a = 1, 12 do game.shards[a] = 1 end; R.trade(game, 1); game.shards[4] = 0; game.holy[2], game.hlv[3] = 3, 2; V.filter = 6; shoot("team-holy")   -- 신수 칸: 청룡 교환 1번, 주작 레벨 올리기 가능
+  for a = 1, 12 do game.shards[a] = 1 end; R.trade(game, 1); game.shards[4] = 0; game.holy[2], game.hlv[3] = 3, 2; V.filter = 6; shoot("team-holy"); V.filter = nil; V.swap = true; game.shards[1] = 23; shoot("team-swap"); V.swap = false   -- 신수 칸: 청룡 교환 1번, 주작 레벨 올리기 가능
   V.team, V.filter = false, nil
   -- 돼지 픽셀아트 확인: 내 동물을 돼지로 바꿔 새끼·영수 한 장씩(물 섬, 돼지 무리 곁)
   game.animal, game.team[1] = 11, 11; R.pals(game)
@@ -272,7 +272,9 @@ local function act(id, arg)
     Board.endBurst(); R.openBoard(game); Board.startFx("all", nil, nil, old); save()
   elseif id == "boardStop" then                  -- 그만하기: 확정한 명식 그대로 판을 닫는다
     local Board = require("src.view.board"); Board.endBurst(); Board.help = false; V.panel = false; save()
-  elseif id == "grade" then V.grade = arg
+  elseif id == "grade" then V.grade = arg; if V.filter == 6 then V.filter = nil end
+  elseif id == "swapMode" then V.swap = not V.swap          -- 조각 교환: 켜면 동물을 눌러 10 → 1
+  elseif id == "swapPiece" then if R.exchange(game, arg, V.grade or 1) then save() else V.say("조각 " .. R.EXCHANGE .. "개 필요") end
   elseif id == "gotOk" then V.got = nil
   elseif id == "reroll" or id == "rerollRow" or id == "rerollAll" or id == "rerollCell" or id == "flip" then
     -- 명식판: 바꾸기 전 명식을 남겨 두고, 바뀌면 천명록 연출을 건다(board.lua)
@@ -326,7 +328,7 @@ local function act(id, arg)
   elseif id == "holyUp" then ok = R.holyUp(game, arg); save()
   elseif id == "many" then R.setMany(game, arg == 10)
   elseif id == "team" then V.team, V.filter, V.animal = false, nil, nil
-  elseif id == "filter" then V.filter = arg > 0 and arg or nil
+  elseif id == "filter" then V.filter = arg > 0 and arg or nil; if arg == 6 then V.swap = false end
   elseif id == "restart" then V.restart = true
   elseif id == "restartNo" then V.restart = false
   elseif id == "restartYes" then             -- 처음부터: 지금 저장은 따로 남기고(되살리기용) 사주 고르기 화면으로
