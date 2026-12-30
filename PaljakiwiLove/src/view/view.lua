@@ -701,8 +701,8 @@ local function enemyTop(g, e)
   local top = e.y - e.size - 52
   if e.kind ~= "boss" then                       -- 상대 체력은 언제나 빨간색
     hpBar(e.x - 55, top - 12, 110, 28, e.hp / e.maxHp, RED, hpText(e))
-    V.gainMark(e, e.x - 70, top - 50)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
-    V.matchup(e, e.x + 72, top - 50)                -- 체력 막대 위 오른쪽: 이 상대에게 강한 오행(청록)·약한 오행(빨강)
+    V.gainMark(e, e.x - 61, top - 58)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
+    V.matchup(e, e.x + 70, top - 14)                -- 체력 막대 바로 오른쪽: 이 상대에게 강한 오행(청록)·약한 오행(빨강)
   end
   -- 위험 표시: 몇 대 못 버티는 상대
   if e.kind ~= "boss" and g.stats.hp < e.atk * 7 then
@@ -714,15 +714,16 @@ end
 V.GAIN_ICON = { "icons/stat-wood", "icons/stat-fire", "icons/stat-earth", "icons/stat-metal", "icons/stat-water" }
 function V.gainMark(e, x, y)
   if not e.label then e.label = tostring(e.gain) end
-  local f = font[24]
+  -- 숫자는 48 글꼴(숫자 높이 30px), 아이콘은 16칸 × 2px(그림 높이 약 30px): 위아래 길이를 맞추고 바로 붙인다
+  local f = font[48]
   local w = f:getWidth(e.label)
-  outlined(e.label, x, y, w + 4, "left", 24, CREAM)
+  outlined(e.label, x, y, w + 4, "left", 48, CREAM)
   local k = e.element + 1
   local path = V.GAIN_ICON[k]
   if V.gainArt == nil then V.gainArt = love.filesystem.getInfo("assets/art/" .. path .. ".png") and true or false end
   if V.gainArt then
-    Art.icon(Art.get(path), x + w + 24, y + 16, 32, 1, 2)   -- 16칸 그림을 한 칸 2px로, 하얀 테두리
-  else outlined(G.elementHanja[k], x + w + 6, y, 40, "left", 24, ELEMENT[k]) end
+    Art.icon(Art.get(path), x + w + 20, y + 21, 32, 1, 2)   -- 16칸 그림을 한 칸 2px로, 하얀 테두리. 가운데 = 숫자 가운데(y+21)
+  else outlined(G.elementHanja[k], x + w + 4, y, 60, "left", 48, ELEMENT[k]) end
 end
 -- 상극 표시(2026-12-30 사용자 결정): 이 상대를 이기는 오행 공격은 강하고(청록, 피해 ×1.2), 이 상대가 이기는 오행 공격은 약하다(빨강, ×0.8).
 -- 예) 수 몬스터: 토극수라 土 청록, 수극화라 火 빨강. 얇은 한자가 잘 안 보여서 2px 겹쳐 굵게 + 먹색 테두리로 그린다
@@ -732,7 +733,7 @@ function V.boldHanja(s, x, y, c)
   for dx = -2, 4, 2 do for dy = -2, 2, 2 do lg.print(s, x + dx, y + dy) end end
   color(c); lg.print(s, x, y); lg.print(s, x + 2, y)
 end
-function V.matchup(e, right, y)
+function V.matchup(e, left, y)
   if not e.strong then
     for a = 0, 4 do
       if R.beats(a, e.element) then e.strong = a + 1 end
@@ -740,8 +741,8 @@ function V.matchup(e, right, y)
     end
   end
   local w = font[24]:getWidth(G.elementHanja[1]) + 2
-  V.boldHanja(G.elementHanja[e.strong], right - w * 2 - 8, y, V.STRONG)
-  V.boldHanja(G.elementHanja[e.weak], right - w, y, V.WEAK)
+  V.boldHanja(G.elementHanja[e.strong], left, y, V.STRONG)
+  V.boldHanja(G.elementHanja[e.weak], left + w + 6, y, V.WEAK)
 end
 local function drawHero(g)
   local size = V.heroSize(g)
