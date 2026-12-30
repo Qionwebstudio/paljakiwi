@@ -72,7 +72,10 @@ return function(check)
   R.openBoard(t); check("다시 열면 ×1·무료 2회", R.rollCost(t), 0)
   R.confirmBoard(t); board(hand0); t.luck = luck0              -- 아래 시험을 위해 명식을 되돌린다
   t.shards[1] = 6
-  check("레벨이 오를수록 조각이 크게 는다", R.shardNeed(20) > R.shardNeed(10) * 3 and R.shardNeed(1) >= 2, true)
+  check("필요 조각 1·2·3·35·65레벨", table.concat({ R.shardNeed(1), R.shardNeed(2), R.shardNeed(3), R.shardNeed(35), R.shardNeed(65) }, ","), "5,10,15,90,350")
+  local inc = true
+  for lv = 1, 200 do if R.shardNeed(lv + 1) < R.shardNeed(lv) or R.shardNeed(lv) % 5 ~= 0 then inc = false end end
+  check("필요 조각은 5 단위로 줄지 않음", inc, true)
   local pick = t.shards[1] >= 2 and 0 or nil
   for a = 0, 11 do if not pick and a ~= 6 and t.shards[a + 1] >= 2 then pick = a end end
   check("없는 동물은 못 넣음", R.place(t, 1, pick), false)
