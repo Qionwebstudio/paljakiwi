@@ -121,8 +121,41 @@ return function(check)
   t.shards2[7] = 2; clear(t); R.upgrade(t, 6, 2)
   local evolved = false
   for _, ev in ipairs(t.events) do if ev.kind == "evolve" then evolved = true end end
-  check("성체 조각으로 성체 얻기 → 진화", evolved and R.heroTier(t) * 10 + t.alv2[7], 21)
+  check("성체를 얻어도 칸 등급은 그대로", evolved or R.heroTier(t) * 10 + t.alv2[7], 11)
+  clear(t); R.place(t, 1, 6, 2)
+  for _, ev in ipairs(t.events) do if ev.kind == "evolve" then evolved = true end end
+  check("칸을 성체로 바꾸면 진화", evolved and R.heroTier(t), 2)
+  check("없는 등급은 못 넣음", R.place(t, 1, 6, 4), false)
   check("내 동물 레벨은 가장 높은 등급 레벨", R.alevel(t, 6), 1)
+  check("칸 등급 저장", Save.decode(Save.encode(t, 1)).tgrade[1], 2)
+  -- 등급 성장: 같은 레벨이면 높은 등급이 세고, 낮은 등급도 레벨 차이로 앞설 수 있다
+  local up = true
+  for lv = 1, 200, 7 do for k = 1, 3 do if R.gradeMult(k + 1, lv) <= R.gradeMult(k, lv) then up = false end end end
+  check("같은 레벨이면 높은 등급이 셈", up, true)
+  check("새끼 30 > 영수 10", R.gradeMult(1, 30) > R.gradeMult(4, 10), true)
+  check("영수 LV11 배율", math.floor(R.gradeMult(4, 11) * 100 + .5), 416)
+  -- 레벨 보너스: 5 체력 · 15 공격 · 25 회복 · 35 보스 · 45 주문력, 50마다 되풀이
+  check("LV4 체력 보너스 없음", R.levelBonusCount(4, 1), 0)
+  check("LV55 체력 보너스 2번", R.levelBonusCount(55, 1), 2)
+  check("LV64 공격 1번", R.levelBonusCount(64, 2), 1)
+  local nl, nk = R.nextLevelBonus(45); check("LV45 다음은 55 체력", nl * 10 + nk, 551)
+  nl, nk = R.nextLevelBonus(0); check("LV0 다음은 5 체력", nl * 10 + nk, 51)
+  local hp0 = t.stats.hp
+  t.alv2[7] = 5; R.refresh(t)
+  local hp5 = t.stats.hp
+  t.alv2[7] = 1; R.refresh(t)
+  check("LV5 체력 보너스 +1번(새끼 LV40이 이미 1번: 1.10/1.05)", math.floor(hp5 / t.stats.hp / (R.gradeMult(2, 5) / R.gradeMult(2, 1)) * 1000 + .5), 1048)
+  local lb = R.levelBonus({ alv = { 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv2 = { 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv3 = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv4 = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } })
+  check("다른 등급 보너스는 따로 쌓임(목 체력 +10%)", math.floor(lb[1][1] * 100 + .5) * 10 + math.floor(lb[2][1] * 100 + .5) - 100, 1100)
+  -- 스킬: 새끼 0 · 성체 1 · 왕 2 · 영수 3, 10·20·30에 열림, 40부터 10마다 차례로 강화(5단계까지)
+  local sk = R.skills(4, 9); check("영수 LV9 스킬 잠김", sk[1], -1)
+  sk = R.skills(4, 30); check("영수 LV30 스킬 셋 열림", sk[1] + sk[2] + sk[3], 0)
+  sk = R.skills(4, 60); check("영수 LV60 각 1단계", sk[1] * 100 + sk[2] * 10 + sk[3], 111)
+  sk = R.skills(4, 70); check("영수 LV70 첫째 2단계", sk[1], 2)
+  sk = R.skills(2, 60); check("성체 LV60 첫째 3단계, 둘째 없음", sk[1] * 10 + sk[2] + 1, 30)
+  sk = R.skills(3, 500); check("왕 강화는 5단계까지", sk[1] * 10 + sk[2], 55)
+  sk = R.skills(1, 50); check("새끼는 스킬 없음", sk[1], -1)
+  local _ = hp0
   check("1번째 칸 바꾸면 내 동물", R.place(t, 1, pick) and t.animal, pick); check("같은 동물 두 칸", t.team[2], pick)
   -- 동료가 상대를 문다
   local e2 = t.enemies[1]
@@ -267,7 +300,7 @@ return function(check)
   check("먹은 만큼 흡수", g.absorb[e.element + 1] >= e.gain, true)
   check("돈으로 올리는 기둥 없음", R.raise, nil); check("복 부족", R.reroll(g, 1), false)
   check("스킬 수 = 단계(새끼 1)", R.slots(g), 1)
-  g.alv3[g.animal + 1] = 1; R.refresh(g); check("왕은 스킬 셋", R.slots(g), 3)
+  g.alv3[g.animal + 1] = 1; R.place(g, 1, g.animal, 3); check("왕은 스킬 셋", R.slots(g), 3)
   g.equip = { 1, 1, 1, 0, 0 }; g.charms = { 1, 1, 1, 0, 0 }
   g.alv3[g.animal + 1], g.alv2[g.animal + 1] = 0, 0; R.refresh(g); check("새끼로 내려가면 넘친 스킬을 뺌", R.equipped(g), 1)
   -- 몬스터: 웬만하면 혼자(무리는 가끔), 그림 번호는 고리 몫 3종 안, 그림 파일이 모두 있다
@@ -500,12 +533,19 @@ return function(check)
             end
           end
         end
+        for k = 1, R.teamOpen(s) do                -- 칸마다 지금 가장 센 등급으로(사람이 고르듯)
+          local a, best, bt = s.team[k], 0, 0
+          if a >= 0 then
+            for t = 1, 4 do local lv = s[R.LV[t]][a + 1]; if lv > 0 and R.gradeMult(t, lv) > best then best, bt = R.gradeMult(t, lv), t end end
+            if bt > 0 then R.place(s, k, a, bt) end
+          end
+        end
       end
     end
     if tick == 9000 or tick == 27000 or tick == 54000 or tick == 108000 then
       local pals = 0
       for k = 2, R.TEAM do if s.team[k] >= 0 then pals = pals + 1 end end
-      log[#log + 1] = ("%d분 Lv%d 동료%d 내동물%s%d"):format(tick / 1800, s.level, pals, R.TIER_NAMES[R.heroTier(s)], R.alevel(s, s.animal))
+      log[#log + 1] = ("%d분 Lv%d 동료%d 내동물%s%d"):format(tick / 1800, s.level, pals, R.TIER_NAMES[R.heroTier(s)], R.slotLevel(s, 1))
     end
   end
   print("모의 흡수 목화토금수: " .. table.concat(s.absorb, " ") .. (" / 공격 %.0f 체력 %.0f 받는 피해 %.0f%% 보스 %.1f배 속도 %.2f배"):format(s.stats.atk, s.stats.hp, s.stats.guard * 100, s.stats.bossDamage, s.stats.haste))

@@ -7,7 +7,7 @@ local numbers = { "animal", "level", "exp", "gold", "pouch", "luck", "era", "pen
 local defaults = { level = 1, era = 1, restY = 90 }
 -- team·shards·alv·holy·hlv(동물 칸·조각·동물 레벨·신수 조각·신수 레벨)는 옛 저장에 없으면 기본값으로 채우고 R.start가 다듬는다
 local lists = { pillars = { 4, 0 }, hand = { 4, -1 }, absorb = { 5, 0 }, charms = { 5, 0 }, equip = { 5, 0 }, beaten = { 5, 0 }, natal = { 4, -1 }, eaten = { 12, 0 }, fortunes = { 6, 0 },
-  team = { 6, -1 }, shards = { 12, 0 }, alv = { 12, 0 }, wait = { 20, 0 },
+  team = { 6, -1 }, tgrade = { 6, 0 }, shards = { 12, 0 }, alv = { 12, 0 }, wait = { 20, 0 },
   shards2 = { 12, 0 }, alv2 = { 12, 0 }, shards3 = { 12, 0 }, alv3 = { 12, 0 }, shards4 = { 12, 0 }, alv4 = { 12, 0 },   -- 성체·왕·영수 조각·레벨(2026-12-30, gradeV 0 = 옛 저장)
   holy = { 8, 0 }, hlv = { 8, 0 },
   gearGrade = { 6, 0 }, gearLv = { 6, 0 }, gearFail = { 6, 0 }, gearExtra = { 6, 0 } }   -- 장신구 등급·강화·실패·늘린 한도(2026-12-30)   -- 신수·계절 동물 조각·레벨(2026-12-29, 옛 저장은 0)

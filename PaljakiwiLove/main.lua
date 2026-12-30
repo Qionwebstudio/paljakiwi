@@ -129,11 +129,14 @@ local function shots()
   game.gold = 9000
   for a = 1, 12 do game.shards[a] = (a * 7) % 9 end            -- 조각 몇 개씩(십이지 창 사진용)
   game.alv = { 3, 1, 0, 2, 1, 0, 1, 4, 0, 1, 0, 2 }; game.alv3[game.animal + 1] = 1; game.alv2[9], game.shards2[9] = 2, 3   -- 내 동물은 왕, 원숭이는 성체도
+  R.place(game, 1, game.animal, 3)                             -- 내 동물 칸은 왕으로
   local k = 2
   for _, a in ipairs({ 0, 1, 8, 4, 6 }) do game.alv[a + 1] = math.max(1, game.alv[a + 1]); R.place(game, k, a); k = k + 1 end   -- 子丑 육합, 申子辰 삼합, 子午 충
   game.x, game.y = M.along(4, .62); game.y = game.y - 350; game.island = 4; game.hp, game.scan = game.stats.hp, 0
   run(1.5); V.flash, V.noticeTime = 0, 0; shoot("team-field")
   V.team, V.slot = true, 5; shoot("team"); V.filter = 3; shoot("team-filter")
+  V.filter = nil; game.shards3[game.animal + 1] = 40; game.alv3[game.animal + 1] = 42; R.refresh(game)
+  V.animal, V.grade = game.animal, 3; shoot("team-animal"); V.grade = 1; shoot("team-animal-cub"); V.animal = nil
   for a = 1, 12 do game.shards[a] = 1 end; R.trade(game, 1); game.shards[4] = 0; game.holy[2], game.hlv[3] = 3, 2; V.filter = 6; shoot("team-holy")   -- 신수 칸: 청룡 교환 1번, 주작 레벨 올리기 가능
   V.team, V.filter = false, nil
   -- 돼지 픽셀아트 확인: 내 동물을 돼지로 바꿔 새끼·영수 한 장씩(물 섬, 돼지 무리 곁)
@@ -186,7 +189,7 @@ local G = require("src.saju.ganji")
 local function practiceSet(animal, tier)
   game.alv[animal + 1] = math.max(1, game.alv[animal + 1])
   for t = 2, 4 do game[R.LV[t]][animal + 1] = t <= tier and 1 or 0 end
-  R.place(game, 1, animal)
+  R.place(game, 1, animal, tier)
   game.level, game.exp = ({ 1, 10, 22, 36 })[tier], 0
   R.refresh(game); game.hp = game.stats.hp
   V.say(G.animalNames[animal + 1] .. " " .. R.TIER_NAMES[tier])
@@ -293,13 +296,18 @@ local function act(id, arg)
   elseif id == "slot" then                       -- 밑 8칸: 열린 칸이면 십이지 창을 열고 그 칸을 고른다
     if arg <= R.teamOpen(game) then V.team, V.slot = true, arg
     else V.say("LV " .. R.TEAM_OPEN[arg]); ok = false end
-  elseif id == "pick" then ok = R.place(game, V.slot, arg); save()
+  elseif id == "pick" then V.animal = arg       -- 동물 창(레벨 업·스킬·소환)
+  elseif id == "animal" then V.animal = nil
+  elseif id == "summon" then                   -- 고른 칸에 고른 등급으로
+    ok = R.place(game, V.slot, arg, V.grade or 1)
+    if ok then V.animal = nil elseif game[R.LV[V.grade or 1]][arg + 1] < 1 then V.say("아직 없음") end
+    save()
   elseif id == "unslot" then ok = R.place(game, V.slot, -1); save()
   elseif id == "upgrade" then ok = R.upgrade(game, arg, V.grade or 1); save()
   elseif id == "trade" then ok = R.trade(game, arg); save()
   elseif id == "holyUp" then ok = R.holyUp(game, arg); save()
   elseif id == "many" then R.setMany(game, arg == 10)
-  elseif id == "team" then V.team, V.filter = false, nil
+  elseif id == "team" then V.team, V.filter, V.animal = false, nil, nil
   elseif id == "filter" then V.filter = arg > 0 and arg or nil
   elseif id == "restart" then V.restart = true
   elseif id == "restartNo" then V.restart = false

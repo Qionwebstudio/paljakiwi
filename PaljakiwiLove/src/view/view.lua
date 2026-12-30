@@ -772,7 +772,7 @@ local function drawPal(g, p)
   local size = 58
   local l = p.lunge and max(0, p.lunge) or 0
   lg.setColor(1, 1, 1)
-  Art.stand(Art.get(ART[1][p.animal + 1]), p.x + l * p.face * 14, p.y, size, p.face > 0)
+  Art.stand(Art.get(ART[max(1, R.slotGrade(g, p.slot))][p.animal + 1]), p.x + l * p.face * 14, p.y, size, p.face > 0)
 end
 
 -- 들판은 절반 크기 화면(Art.PIXEL배 작게)에 그린 뒤 nearest로 키운다: 땅·길·원도 캐릭터와 같은 크기의 픽셀이 된다
@@ -1343,13 +1343,13 @@ local function slot(g, k, x, y, size, picked)
     color(CREAM, .55); lg.rectangle("fill", x + size / 2 - 4, y + size / 2 - 18, 8, 36); lg.rectangle("fill", x + size / 2 - 18, y + size / 2 - 4, 36, 8)
   else
     color(ELEMENT[G.branchElement(a) + 1]); lg.setLineWidth(4); lg.rectangle("line", x + 2, y + 2, size - 4, size - 4, 10)
-    lg.setColor(1, 1, 1); Art.center(Art.get(ART[k == 1 and R.heroTier(g) or math.max(1, R.grade(g, a))][a + 1]), x + size / 2, y + size / 2 - 6, size * .78)
-    outlined(memo(SLOT_KEYS[k], R.alevel(g, a), level), x, y + size - 28, size, "center", 24, CREAM)
+    lg.setColor(1, 1, 1); Art.center(Art.get(ART[max(1, R.slotGrade(g, k))][a + 1]), x + size / 2, y + size / 2 - 6, size * .78)
+    outlined(memo(SLOT_KEYS[k], R.slotLevel(g, k), level), x, y + size - 28, size, "center", 24, CREAM)
   end
   if picked then color(GOLD, .7 + .3 * sin(V.time * 6)); lg.setLineWidth(5); lg.rectangle("line", x - 5, y - 5, size + 10, size + 10, 15) end
 end
 local function news(g)          -- 강화할 수 있으면 십이지 단추에 금빛 점
-  for a = 0, 11 do if R.canUpgrade(g, a) then return true end end
+  for a = 0, 11 do if R.canUpgradeAny(g, a) then return true end end
   return false
 end
 local function teamBar(g, picked)       -- picked: 십이지 창에서 고른 칸(창에서도 같은 자리에 그린다)
@@ -1423,7 +1423,7 @@ local function card(g, a, x, y)
   local need = R.shardNeed(lv)
   local own, placed = lv > 0, false
   for k = 1, R.TEAM do if g.team[k] == a then placed = true end end
-  button("pick", a, x, y, CELL_W, 134)
+  button("pick", a, x, y, CELL_W, CELL_H - 8)                 -- 누르면 동물 창(레벨 업·스킬·소환)
   color(INK); prect(x, y + 4, CELL_W, CELL_W, 10)
   color(own and el or LINE); prect(x, y, CELL_W, CELL_W, 10)
   color(PANEL, own and .62 or .8); prect(x + 4, y + 4, CELL_W - 8, CELL_W - 8, 8)
@@ -1434,22 +1434,10 @@ local function card(g, a, x, y)
   if own then outlined(memo(CARD_KEYS[i][1], lv, level), x, y + CELL_W - 30, CELL_W - 8, "right", 24, CREAM) end
   if placed then color(GOLD); pframe(x - 4, y - 4, CELL_W + 8, CELL_W + 8, 12, 4) end     -- 소환 중
   text(G.animalNames[i], x - 6, y + 110, CELL_W + 12, "center", 24, own and CREAM or DIM)
-  -- 아래 단추: 조각이 다 모이면 금빛(▲ 강화, + 얻기), 아니면 모은 만큼 차오른다
-  local can = R.canUpgrade(g, a, t)
-  local up = button("upgrade", a, x, y + 136, CELL_W, 80) and 3 or 0
-  if can then
-    box(x, y + 142 + up, CELL_W, 52, GOLD, 10)
-    local mx, my = x + CELL_W / 2, y + 168 + up
-    for pass = 1, 2 do
-      if pass == 1 then lg.setColor(1, 1, 1) else color(INK) end
-      local e = pass == 1 and 4 or 0
-      if own then lg.polygon("fill", mx - 20 - e * 2, my + 13 + e, mx, my - 15 - e * 1.6, mx + 20 + e * 2, my + 13 + e)
-      else prect(mx - 4 - e, my - 16 - e, 8 + 2 * e, 32 + 2 * e, 0); prect(mx - 16 - e, my - 4 - e, 32 + 2 * e, 8 + 2 * e, 0); if pass == 2 then prect(mx - 4, my - 16, 8, 32, 0) end end
-    end
-  else
-    color(LINE); prect(x - 2, y + 144, CELL_W + 4, 34, 8); bar(x, y + 146, CELL_W, 30, n / need, GOLD)
+  -- 아래: 고른 등급 조각이 모인 만큼 차오른다. 어느 등급이든 올릴 수 있으면 오른쪽 위 초록 화살표(2026-12-30 사용자 요청)
+  color(LINE); prect(x - 2, y + 144, CELL_W + 4, 34, 8); bar(x, y + 146, CELL_W, 30, n / need, GOLD)
     outlined(memo(CARD_KEYS[i][2], n * 1000 + need, function(v) return floor(v / 1000) .. "/" .. v % 1000 end), x, y + 148, CELL_W, "center", 24, CREAM)
-  end
+  if R.canUpgradeAny(g, a) then V.av.arrow(x + CELL_W - 14, y + 18 + floor(sin(V.time * 5) * 2 + .5) * 2, 12) end
 end
 -- 신수·계절 동물 카드: 위 그림을 누르면 세 동물 조각 1개씩 → 조각 1개로 교환, 아래 단추는 레벨 올리기
 local function holyCard(g, h, x, y)
@@ -1587,11 +1575,11 @@ end
 -- 프로필: 내 동물·사주 네 기둥·낀 부적(누르면 부적 창)
 local function profile(g)
   veil()
-  box(60, 230, 600, 780, CARD, 18)
-  outlined("프로필", 60, 256, 600, "center", 48, GOLD)
+  box(40, 150, 640, 1090, CARD, 18)
+  outlined("프로필", 60, 176, 600, "center", 48, GOLD)
   lg.setColor(1, 1, 1); Art.center(Art.get(ART[R.heroTier(g)][g.animal + 1]), 200, 430, 200)
   text(G.animalNames[g.animal + 1], 340, 370, 290, "left", 48, CREAM)
-  text(R.TIER_NAMES[R.heroTier(g)], 340, 436, 90, "left", 36, GOLD); text(memo(SLOT_KEYS[1], R.alevel(g, g.animal), level), 440, 436, 170, "left", 36)
+  text(R.TIER_NAMES[R.heroTier(g)], 340, 436, 90, "left", 36, GOLD); text(memo(SLOT_KEYS[1], R.slotLevel(g, 1), level), 440, 436, 170, "left", 36)
   text("타고난 명식", 60, 506, 600, "center", 24, GOLD)
   for i = 1, 4 do
     local x, c = 100 + (i - 1) * 134, g.natal[i]                  -- 처음 시작할 때 고른 명식(2026-12-30 사용자 요청)
@@ -1613,8 +1601,15 @@ local function profile(g)
     color(INK, j < R.slots(g) and .7 or .3); lg.rectangle("fill", 296 + j * 76, 778 + dy, 48, 68, 5)
     if j >= R.slots(g) then lock(320 + j * 76, 808 + dy, .35) end
   end
-  dy = button("profile", nil, 230, 900, 260, 80) and 4 or 0
-  box(230, 904 + dy, 260, 72, GOLD); text("닫기", 230, 920 + dy, 260, "center", 36, INK)
+  -- 내 동물 스킬 · 레벨 보너스(2026-12-30 사용자 요청: 프로필에서 스킬도 본다)
+  local t, lv = R.heroTier(g), R.slotLevel(g, 1)
+  text("스킬", 70, 884, 300, "left", 24, GOLD)
+  if R.SKILL_COUNT[t] == 0 then text("새끼는 스킬 없음", 70, 884, 580, "right", 24, DIM) end
+  V.av.skillRow(g, t, lv, 70, 916, 580)
+  text("레벨 보너스", 70, 1012, 300, "left", 24, GOLD)
+  V.av.bonusRow(lv, 70, 1044, 580)
+  dy = button("profile", nil, 230, 1150, 260, 80) and 4 or 0
+  box(230, 1154 + dy, 260, 72, GOLD); text("닫기", 230, 1166 + dy, 260, "center", 36, INK)
 end
 local function restartMenu()
   veil()
@@ -1879,7 +1874,7 @@ function V.draw(g)
   elseif V.shop then V.gv.shop(g) elseif V.gear then V.gv.gear(g)
   elseif V.portal then portalMenu(g) elseif V.map then (V.world and worldMap or bigMap)(g)
   elseif V.panel then veil(); Board.draw(g)
-  elseif V.team then teamPanel(g) end
+  elseif V.team then teamPanel(g); if V.animal then V.av.draw(g, V.animal) end end
   if V.noticeTime > 0 then outlined(V.notice, 0, 300, W, "center", 48, GOLD, min(1, V.noticeTime * 2)) end
 end
 
@@ -1909,6 +1904,10 @@ function V.load()
   for k = 1, #MENU do if MENU[k][2] then Art.get(MENU[k][2]) end end
   for k = 1, 4 do Art.get(HOUSES[k][4]) end
   Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
+  V.av = require("src.view.animalview")
+  V.av.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
+    grade = function() return V.grade or 1 end, slot = function() return V.slot end,
+    ART = ART, ELEMENT = ELEMENT, EDGE = EDGE, PANEL = PANEL, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD })
   V.gv = require("src.view.gearview")
   V.gv.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, coin = coin, number = V.number, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED })
   Board.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, diamond = diamond, ELEMENT = ELEMENT, INK = INK })
