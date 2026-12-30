@@ -11,6 +11,10 @@ local CELL, CHUNK = 64, 16                       -- 칸 크기(세계 단위), �
 local NAMES = { "wood", "fire", "earth", "metal", "water", "town" }
 local GROUND_ODDS = { 0, 0, 0, 0, 0, 0, 0, 1, 2, 3 }   -- 민바닥이 대부분, 잔풀·돌·무늬는 가끔
 local img, quads, chunks = {}, {}, {}
+-- 배꽃 마을 돌담(2026-12-30, Codex): assets/art/tiles/town-wall.png 16×16칸 8열 × 3줄
+--   1줄: 윗면 4 · 앞면 4(왼쪽 끝·가운데 둘·오른쪽 끝) / 2~3줄: 바닥↔윗면 경계 16(모서리 번호 규칙은 땅 타일과 같다)
+--   앞면은 위 두 모서리가 돌담, 아래 두 모서리가 바닥인 칸(경계 번호 3)에 경계 대신 깐다
+local wallImg, wallQuads, wallChunks = nil, {}, {}
 T.base = {}                                     -- 섬마다 민바닥 평균색(바닥 밑칠·그림자·건너편 섬 색)
 local function hash(a, b, c) local v = math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - floor(v) end
 
@@ -25,6 +29,8 @@ function T.load()
   end
   local w, h = img[1]:getDimensions()
   for k = 0, 39 do quads[k] = lg.newQuad(k % 8 * 16, floor(k / 8) * 16, 16, 16, w, h) end
+  wallImg = lg.newImage("assets/art/tiles/town-wall.png"); wallImg:setFilter("nearest", "nearest")
+  for k = 0, 23 do wallQuads[k] = lg.newQuad(k % 8 * 16, floor(k / 8) * 16, 16, 16, 128, 48) end
 end
 
 -- 모서리 종류: 0 바닥, 1 길, 2 물(못·용암. 분화구는 언덕이 그린다)
@@ -67,6 +73,34 @@ local function build(i, ci, cj)
   return batch
 end
 
+-- 마을 돌담 덩이: 모서리마다 돌담인지 보고 윗면·경계·앞면을 고른다
+local walls = {}
+local function buildWall(ci, cj)
+  local batch = lg.newSpriteBatch(wallImg, CHUNK * CHUNK, "static")
+  local x0, y0, W = ci * CHUNK - 1, cj * CHUNK, CHUNK + 3       -- 앞면 끝을 고르려고 좌우 한 칸씩 더 잰다
+  for v = 0, CHUNK do for u = 0, W - 1 do walls[v * W + u] = M.wallAt((x0 + u) * CELL, (y0 + v) * CELL) end end
+  local function nOf(u, v)                         -- u: 0..W-2
+    local s = v * W + u
+    return (walls[s] and 1 or 0) + (walls[s + 1] and 2 or 0) + (walls[s + W + 1] and 4 or 0) + (walls[s + W] and 8 or 0)
+  end
+  for v = 0, CHUNK - 1 do
+    for u = 1, CHUNK do
+      local n = nOf(u, v)
+      if n > 0 then
+        local cx, cy = x0 + u, y0 + v
+        local q
+        if n == 15 then q = floor(hash(cx, cy, 31) * 4)
+        elseif n == 3 then                            -- 앞면: 옆 칸도 앞면이면 가운데, 아니면 끝
+          local l, r = nOf(u - 1, v) == 3, nOf(u + 1, v) == 3
+          q = (l and r) and (6 + floor(hash(cx, cy, 32) * 2) - 1) or (l and 7 or 4)
+          if not l and not r then q = 4 end
+        else q = 8 + n end
+        batch:add(wallQuads[q], cx * CELL, cy * CELL, 0, 4, 4)
+      end
+    end
+  end
+  return batch
+end
 -- 화면에 걸친 덩이만 그린다(세계 좌표 범위)
 function T.draw(i, x0, y0, x1, y1)
   local size = CELL * CHUNK
@@ -78,6 +112,11 @@ function T.draw(i, x0, y0, x1, y1)
       local b = list[key]
       if not b then b = build(i, ci, cj); list[key] = b end
       lg.draw(b)
+      if i == M.TOWN then
+        local w = wallChunks[key]
+        if not w then w = buildWall(ci, cj); wallChunks[key] = w end
+        lg.draw(w)
+      end
     end
   end
 end

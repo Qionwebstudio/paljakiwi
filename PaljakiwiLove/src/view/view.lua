@@ -618,7 +618,7 @@ local function ground(g)
     for cx = x0, x1 do
       local h = hash(cx, cy, i + 20)
       local x, y = (cx + .15 + .7 * hash(cx, cy, 21)) * size, (cy + .15 + .7 * hash(cx, cy, 22)) * size
-      if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) and not nearGate(i, x, y) and not PROPS.nearMark(i, x, y) then
+      if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) and not nearGate(i, x, y) and not PROPS.nearMark(i, x, y) and not (i == M.TOWN and not M.open(x, y) and not M.townDeep(x, y)) then   -- 마을 돌담 띠 위에는 장식 없음
         local up, flip = M.tier(i, x, y), hash(cx, cy, 23) < .5
         local flat = up == M.tier(i, x - 50, y) and up == M.tier(i, x + 50, y) and up == M.tier(i, x, y + 24) and up == M.tier(i, x, y - 24)
         local wood = i == M.TOWN and (M.townDeep(x, y) and 1 or 0) or M.WOODED[i] and M.forest(i, x, y) or 0   -- 마을: 돌담 바깥 먼 곳은 배나무 숲
@@ -641,18 +641,8 @@ local function ground(g)
     end
   end
   PROPS.marksIn(g)                                 -- 큰 지형물 둘(섬마다 하나씩, 그림자는 땅에)
-  if i == M.TOWN then PROPS.wallsIn(g) end         -- 마을 돌담
 end
 
--- 마을 돌담(2026-12-30): 걸을 수 있는 곳 가장자리에 돌담 조각(임시로 town-wall, Codex 돌담 세트가 오면 바꾼다)
-function PROPS.wallsIn(g)
-  if not M.townWall then M.buildWalls() end
-  local w, a = M.townWall, Art.half("field/town-wall")
-  for k = 1, #w, 2 do
-    local x, y = w[k], w[k + 1]
-    if abs(x - g.x) < 560 and y - g.y > -760 and y - g.y < 1140 then PROPS.add(a, x, y, (k % 4) == 1, 0) end
-  end
-end
 -- 큰 지형물 둘을 이번 화면 목록에 넣는다(화면 근처일 때만)
 function PROPS.marksIn(g)
   local i = g.island
