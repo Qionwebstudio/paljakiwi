@@ -1423,7 +1423,7 @@ end
 local ABILITY = {
   { "체력", function(s) return s.hp end, function(v) return V.number(v) end },
   { "공격", function(s) return s.atk end, function(v) return V.number(v) end },
-  { "회복", function(s) return s.hp * s.regen * s.regenSpeed end, function(v) return V.number(v) .. "/초" end },
+  { "회복", function(s) return s.hp * s.regen * s.regenSpeed + s.regenFlat end, function(v) return V.number(v) .. "/초" end },
   { "보스", function(s) return s.bossDamage end, function(v) return ("%d%%"):format(v * 100 + .5) end },
   { "주문", function(s) return s.spell end, function(v) return V.number(v) end },
 }

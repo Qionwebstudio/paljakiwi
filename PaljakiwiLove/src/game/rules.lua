@@ -220,6 +220,7 @@ end
 -- 쓸 수 있는 스킬(부적) 수 = 내 동물 단계: 새끼 1 · 성체 2 · 왕 3 · 영수 4(2026-12-29 사용자 결정)
 function R.slots(g) return R.heroTier(g) end
 
+R.EARTH_REGEN = .1   -- 토 1 = 초당 체력 회복 +0.1 (토 10 = 초당 +1)
 function R.refresh(g)
   local hb = R.handBonus(g.hand)
   local L, f, s = hb.letters, g.fortunes, g.stats
@@ -228,19 +229,21 @@ function R.refresh(g)
   local lb = R.levelBonus(g, s.lvBonus)                          -- 레벨 보너스: 내 동물 오행 것을 내 능력에, 주문력은 소환 동물 오행 것을 스킬에
   s.lvBonus = lb
   local hl = lb[G.branchElement(g.animal) + 1]
-  -- 흡수한 오행(사용자 결정 2026-12-28): 목 최대 체력, 화 공격력, 토 체력회복 속도, 금 보스 추가 피해, 수 주문력. 명식 글자도 같은 능력을 돕는다
+  -- 흡수한 오행(2026-12-30 사용자 결정: 바로 알아보게 고정 수치로 더한다): 목 1 = 최대 체력 +1, 화 1 = 공격력 +1,
+  -- 토 1 = 초당 회복 +R.EARTH_REGEN, 금 1 = 보스 피해 +1%, 수 1 = 주문력 +1. 명식 글자는 배율로 같은 능력을 돕는다
   -- 공격력 = 물기(나·동료), 주문력 = 부적
-  s.atk = 7 * grow * (1 + .003 * A[2]) * (1 + .06 * L[2]) * (1 + .2 * f[1]) * hl[2]
-  s.spell = 7 * grow * (1 + .003 * A[5]) * (1 + .06 * L[5])
-  s.hp = 90 * grow * (1 + .003 * A[1]) * (1 + .06 * L[1]) * (1 + .2 * f[2]) * hl[1]
+  s.atk = 7 * grow * (1 + .06 * L[2]) * (1 + .2 * f[1]) * hl[2] + A[2]
+  s.spell = 7 * grow * (1 + .06 * L[5]) + A[5]
+  s.hp = 90 * grow * (1 + .06 * L[1]) * (1 + .2 * f[2]) * hl[1]
   s.pouch = round(40 * 1.1 ^ (g.level - 1) * 4 ^ (g.era - 1))   -- 호리병 크기: 가득 차면 저절로 담긴다
   s.speed = 280 * (1 + .06 * min(f[6], 5))
   -- 초당 최대 체력 비율(토 배율 전). 3초 동안 안 맞으면 2배. 걸으며 다 차는 데 약 2분 47초(2026-12-30 사용자 요청: 8배 느리게), 쉼터는 그대로 빠름
   s.regen = .003 * (1 + .3 * f[5])
-  s.regenSpeed = (1 + 1.5 * A[3] / (A[3] + 600)) * (1 + .1 * L[3]) * hl[3]   -- 회복 배율(토)
+  s.regenSpeed = (1 + .1 * L[3]) * hl[3]                        -- 회복 배율(명식 토 글자)
+  s.regenFlat = R.EARTH_REGEN * A[3]                            -- 흡수한 토: 초당 고정 회복
   local syn = g.synergy or R.teamBonus(g)
   local c = syn.count
-  s.hp = s.hp * (1 + R.SYNERGY.pair * (c.pair or 0))                                -- 육합
+  s.hp = s.hp * (1 + R.SYNERGY.pair * (c.pair or 0)) + A[1]                         -- 육합, 흡수한 목은 그대로 더한다
   s.regenSpeed = s.regenSpeed * max(.2, 1 - R.SYNERGY.self * (c.self or 0))        -- 자형
   s.guard0 = 1 + R.SYNERGY.punish * (c.punish or 0)             -- 받는 피해 배율(형). 장신구 옥패가 더 줄인다
   s.critBase = .15 + R.SYNERGY.clash * (c.clash or 0)           -- 치명타 확률(충). 장신구 가락지가 더한다
@@ -253,7 +256,7 @@ function R.refresh(g)
   end
   s.natal = R.natalCounts(g.natal, s.natal)                     -- 타고난 명식 글자: 그 오행 동물 공격력·주문력 ×1.01씩 곱
   for e = 1, 5 do s.element[e] = s.element[e] * R.natalMult(s.natal[e]) end
-  s.bossDamage = (1 + .003 * A[4]) * (1 + .06 * L[4]) * hl[4]          -- 금: 신수·우두머리에게 주는 피해 배율(대인은 상대가 생기면 같이 쓴다)
+  s.bossDamage = (1 + .01 * A[4]) * (1 + .06 * L[4]) * hl[4]          -- 금: 신수·우두머리에게 주는 피해 배율(대인은 상대가 생기면 같이 쓴다)
   Gear.apply(g, s)                                              -- 장신구: 치명타 확률·치명타 피해(기본 2배에 더함)·회피·명중·방어·보스 피해
   s.haste = 1                                                   -- 공격속도(수에서 뺐다. 지금은 고정)
   s.gold, s.exp = 1 + .25 * f[3], 1 + .25 * f[4]
@@ -613,7 +616,8 @@ local function eat(g, e)
   g.pouch = g.pouch + gold
   local a = e.element + 1
   g.absorb[a] = g.absorb[a] + e.gain
-  R.refresh(g)
+  R.refresh(g)                                                  -- 흡수 연출과 상관없이 잡는 순간 능력치가 오른다
+  if a == 1 then g.hp = min(g.stats.hp, g.hp + e.gain) end      -- 목으로 늘어난 최대 체력만큼 지금 체력도 찬다
   emit(g, "eat", e.x, e.y, e, gold)
   if g.pouch >= g.stats.pouch then R.bank(g, 1.1) end        -- 가득 차면 그 자리에서 내 것이 된다(덤 10%)
   local grow = e.exp * g.stats.exp
@@ -947,7 +951,7 @@ function R.step(g, dt, mx, my)
   local home = spot and spot.heal and spot                       -- 회복·부활·정기 담기: 가운데 마을 광장뿐
   local shelter = spot and not spot.open                          -- 섬 포탈 자리: 몬스터가 못 들어오고 싸우지 않는다
   g.calm = g.calm + dt
-  g.hp = min(s.hp, g.hp + s.hp * (home and .3 or (g.calm > 3 and s.regen * 2 or s.regen) * s.regenSpeed) * dt)
+  g.hp = min(s.hp, g.hp + (home and s.hp * .3 or (s.hp * s.regen * s.regenSpeed + s.regenFlat) * (g.calm > 3 and 2 or 1)) * dt)
   if home then
     if g.restAt ~= g.island or g.restX ~= home.x or g.restY ~= home.y + 90 then   -- 들른 마을에서 다시 깨어난다
       g.restAt, g.restX, g.restY = g.island, home.x, home.y + 90

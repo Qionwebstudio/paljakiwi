@@ -182,7 +182,7 @@ return function(check)
   -- 동료가 상대를 문다
   local e2 = t.enemies[1]
   for _, e in ipairs(t.enemies) do if e.pack then e2 = e; break end end   -- 무리 시계 시험에 쓸 무리 몬스터
-  for i = 1, 5 do t.absorb[i] = 400 end; R.refresh(t); t.hp = t.stats.hp   -- 무리는 짝수 고리(2고리부터)에 있어 넉넉한 힘으로 시험한다
+  for i = 1, 5 do t.absorb[i] = 150 end; R.refresh(t); t.hp = t.stats.hp   -- 무리는 짝수 고리(2고리부터)에 있어 넉넉한 힘으로 시험한다
   t.island, t.x, t.y, t.scan = e2.dir, e2.x - 90, e2.y, 0
   local bit = false
   for _ = 1, 300 do R.step(t, 1 / 60, 0, 0); for _, ev in ipairs(t.events) do if ev.kind == "palCast" then bit = true end end; clear(t) end
@@ -315,14 +315,17 @@ return function(check)
   for _, e in ipairs(sg.enemies) do if e.kind == "box" then R.eat(sg, e); check("상자를 부수면 승급석(확률)·다시 나오기 3분", sg.stones .. "/" .. e.dead, "1/" .. R.BOX_RESPAWN); break end end
   -- 오행 흡수: 표시된 만큼, 맡은 능력만 오른다
   local w = R.new(0, rng(11))
-  local names, right = { "hp", "atk", "regenSpeed", "bossDamage", "spell" }, true
+  local names, right = { "hp", "atk", "regenFlat", "bossDamage", "spell" }, true
+  local step = {}
   for i = 1, 5 do
     local before = {}
     for k, name in ipairs(names) do before[k] = w.stats[name] end
     w.absorb[i] = w.absorb[i] + 10; R.refresh(w)
     for k, name in ipairs(names) do if (w.stats[name] > before[k]) ~= (k == i) then right = false end end
+    step[i] = math.floor((i == 4 and w.stats.bossDamage / before[4] or w.stats[names[i]] - before[i]) * 100 + .5)
   end
   check("오행마다 맡은 능력", right, true)
+  check("흡수 10: 체력+10·공격+10·초당 회복+1·보스 피해 1.1배(0→10)·주문+10", table.concat(step, ","), "1000,1000,100,110,1000")
   check("흡수량", R.absorbAmount(1, "wild") .. "," .. R.absorbAmount(2, "elite") .. "," .. R.absorbAmount(6, "boss"), "1,10,150"); check("요괴 흡수량", R.absorbAmount(2, "lone"), 6)
   check("길 한가운데는 안전", road, true); check("바다에 놓인 상대 없음", sea, false)
 

@@ -222,7 +222,7 @@ end
 local function practice()
   readOnly, V.practice = true, true
   game = R.new(11, draw)
-  for i = 1, 5 do game.absorb[i] = 400 end         -- 넉넉한 힘: 어디든 다니며 볼 수 있게
+  for i = 1, 5 do game.absorb[i] = 2000 end         -- 넉넉한 힘: 어디든 다니며 볼 수 있게
   practiceSet(11, 1)
 end
 
