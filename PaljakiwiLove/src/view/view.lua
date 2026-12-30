@@ -187,7 +187,7 @@ end
 -- 체력 막대: 네모, 검은 테두리, 체력 숫자는 막대 안에
 -- 체력 막대: 굵은 검정 테두리 + 채움(입체감은 2026-12-30 사용자 결정으로 없앰). 숫자는 막대 위아래 가운데, 테두리 4px
 V.HP_FONT_TOP = 10                                -- 체력 막대 숫자 글꼴(22px)에서 숫자 그림 가운데까지
-V.GAIN_TOP, V.GAIN_DIGIT = 12, 22                  -- 능력치 숫자(26px 글꼴): 숫자 가운데, 아이콘 높이 = 숫자 + 먹색 테두리 높이(22px, 2026-12-30 사용자 요청)
+V.GAIN_TOP, V.GAIN_DIGIT = 14, 24                  -- 능력치 숫자: 체력 막대 숫자와 같은 글꼴(숫자 20px, 4~24줄), 아이콘 높이 = 숫자 + 먹색 테두리(24px, 2026-12-30 사용자 요청)
 V.BAR_W = 128                                      -- 모든 체력 막대 안쪽 길이(새끼 내 동물 막대 크기, 2026-12-30 사용자 결정)
 function V.barW(e)
   if e.kind == "boss" or e.kind == "elite" then return floor(V.BAR_W * e.size / 108 / 4 + .5) * 4 end   -- 우두머리 약 1.4배 · 신수 약 2.3배
@@ -747,7 +747,7 @@ local function enemyTop(g, e)
     -- 크기(2026-12-30 사용자 결정): 내 동물·몬스터·상자 모두 같은 막대(V.BAR_W × 24, 테두리 4, 숫자 20px). 우두머리·신수만 몸 크기에 맞춰 길게
     local w = V.barW(e)
     hpBar(e.x - w / 2, top - 10, w, 24, e.hp / e.maxHp, RED, hpText(e), true)
-    V.gainMark(e, e.x - w / 2 - 6, top - 42)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
+    V.gainMark(e, e.x - w / 2 - 6, top - 46)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
     if not e.town then V.matchup(e, e.x + w / 2 + 13, top - 10) end   -- 배꽃 마을 상대는 강·약 없음                -- 체력 막대 바로 오른쪽(한자 가운데 = 체력 숫자 가운데): 이 상대에게 강한 오행(청록)·약한 오행(빨강)
   end
   -- 위험 표시: 몇 대 못 버티는 상대
@@ -760,14 +760,14 @@ end
 V.GAIN_ICON = { "icons/stat-wood", "icons/stat-fire", "icons/stat-earth", "icons/stat-metal", "icons/stat-water" }
 function V.gainMark(e, x, y)
   if not e.label then e.label = tostring(e.gain) end
-  -- 숫자는 26px 글꼴(숫자 높이 16px), 아이콘도 높이 16px: 위아래 길이를 맞추고 바로 붙인다
-  local w = V.gainFont:getWidth(e.label)
-  V.boldOutlined(e.label, x, y, w + 8, "left", CREAM, V.gainFont)
+  -- 숫자는 체력 막대 숫자와 같은 글꼴·테두리(숫자 20px), 아이콘은 숫자+테두리 높이(24px)로 미리 줄인 그림을 1배로: 위아래 길이를 맞추고 바로 붙인다
+  local w = font[24]:getWidth(e.label)
+  V.boldOutlined(e.label, x, y, w + 8, "left", CREAM, font[24])
   local k = e.element + 1
   local path = V.GAIN_ICON[k]
   if V.gainArt == nil then V.gainArt = love.filesystem.getInfo("assets/art/" .. path .. ".png") and true or false end
   if V.gainArt then
-    -- 흰 테두리 없이, 그림의 실제 높이를 숫자 높이(20px)에 맞춰 키운다(2026-12-30 사용자 요청). 가운데 = 숫자 가운데
+    -- 흰 테두리 없이, 반투명 없는 진한 그림(2026-12-30 사용자 요청). 가운데 = 숫자 가운데
     local a = Art.get(path)
     local k = V.GAIN_DIGIT / a.h
     lg.setColor(1, 1, 1); lg.draw(a.img, x + w + 4 + floor(a.w * k / 2), y + V.GAIN_TOP, 0, k, k, a.cx, a.cy)
@@ -922,7 +922,7 @@ end
 function V.dmgBase(g, o)
   if o == g then return g.y - V.heroSize(g) - 40, heroZ end
   local z = floor((o.riseZ or 0) / 2 + .5) * 2
-  return o.y - o.size - 52 - 46, z
+  return o.y - o.size - 52 - 50, z
 end
 function V.drawStacks(g)
   for o, list in pairs(V.stacks) do
@@ -2082,7 +2082,6 @@ function V.load()
   end
   -- 체력 막대 숫자·능력치 숫자(2026-12-30 사용자 요청으로 작게)
   V.hpFont = lg.newFont("assets/fonts/neodgm.ttf", 22, "mono"); V.hpFont:setFilter("nearest", "nearest")
-  V.gainFont = lg.newFont("assets/fonts/neodgm.ttf", 26, "mono"); V.gainFont:setFilter("nearest", "nearest")
   V.hanjaArt()   -- 강·약 한자 그림(체력 막대와 함께 0.8배)
   buildIslands(); buildRelief()
   V.tiles = require("src.view.tiles"); V.tiles.load()
