@@ -185,22 +185,13 @@ local function bar(x, y, w, h, ratio, c)
   if ratio > 0 then box(x + 2, y + 2, max(h - 4, (w - 4) * ratio), h - 4, c, h / 2 - 2) end
 end
 -- 체력 막대: 네모, 검은 테두리, 체력 숫자는 막대 안에
--- 체력 막대(2026-12-30 사용자 요청으로 입체감): 바깥 = 아래로 두께 그림자 + 테두리 위쪽 밝은 줄,
--- 안 = 채움 위쪽 밝은 줄·아래쪽 어두운 줄, 빈 칸 위쪽 안쪽 그림자. 숫자는 막대 위아래 가운데, 테두리 4px
+-- 체력 막대: 굵은 검정 테두리 + 채움(입체감은 2026-12-30 사용자 결정으로 없앰). 숫자는 막대 위아래 가운데, 테두리 4px
 V.HP_FONT_TOP = 14                                -- 24 글꼴(32px)에서 숫자 그림 가운데까지(숫자는 4~24px 줄)
 local function hpBar(x, y, w, h, ratio, c, s)
-  lg.setColor(.02, .02, .03); lg.rectangle("fill", x - 6, y - 4, w + 12, h + 12)        -- 바깥 두께(아래로 2px, 2026-12-30 살짝 줄임)
-  lg.setColor(0, 0, 0); lg.rectangle("fill", x - 6, y - 6, w + 12, h + 12)            -- 굵은 검정 테두리
-  lg.setColor(.24, .23, .27); lg.rectangle("fill", x - 4, y - 6, w + 8, 2)             -- 테두리 위쪽 밝은 줄(옅게)
+  lg.setColor(0, 0, 0); lg.rectangle("fill", x - 6, y - 6, w + 12, h + 12)
   lg.setColor(.2, .18, .22); lg.rectangle("fill", x, y, w, h)
-  lg.setColor(.15, .14, .17); lg.rectangle("fill", x, y, w, 2)                         -- 빈 칸 안쪽 그림자(2px)
   ratio = max(0, min(1, ratio))
-  if ratio > 0 then
-    local fw = floor(w * ratio + .5)
-    lg.setColor(c[1], c[2], c[3]); lg.rectangle("fill", x, y, fw, h)
-    lg.setColor(min(1, c[1] * 1.12 + .05), min(1, c[2] * 1.12 + .05), min(1, c[3] * 1.12 + .05)); lg.rectangle("fill", x, y, fw, 2)   -- 위쪽 밝은 줄(2px, 옅게)
-    lg.setColor(c[1] * .82, c[2] * .82, c[3] * .82); lg.rectangle("fill", x, y + h - 2, fw, 2)                                     -- 아래쪽 어두운 줄
-  end
+  if ratio > 0 then lg.setColor(c[1], c[2], c[3]); lg.rectangle("fill", x, y, floor(w * ratio + .5), h) end
   V.boldOutlined(s, x - 40, y + floor(h / 2) - V.HP_FONT_TOP, w + 80, "center", CREAM)
 end
 -- 체력 숫자: 먹색 테두리 4px(2px 여덟 방향 + 4px 네 방향)
