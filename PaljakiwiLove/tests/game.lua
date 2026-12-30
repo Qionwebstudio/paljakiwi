@@ -70,6 +70,16 @@ return function(check)
   zero()
   R.openBoard(t); R.setMany(t, true); t.luck = 9; check("×10: 다이아 모자라면 못 함", R.reroll(t, 1), false)
   R.openBoard(t); check("다시 열면 ×1·무료 2회", R.rollCost(t), 0)
+  do                                                                  -- ×10 뽑기(명식판 앞 뽑기 화면)
+    local u = R.new(6, rng(3)); u.luck = 9
+    check("×10 뽑기: 다이아 9개면 못 열음", R.openBoard(u, true), false)
+    u.luck = 12; R.openBoard(u, true)
+    for i = 1, 4 do u.hand[i] = ({ wc, wc, ws, ws })[i] end; R.refresh(u)
+    local n0 = 0; for k = 1, 4 do n0 = n0 + u[R.SH[k]][1] end
+    R.confirmBoard(u)
+    local n1 = 0; for k = 1, 4 do n1 = n1 + u[R.SH[k]][1] end
+    check("×10 뽑기: 다이아 10개 내고 리롤 없이 확정해도 조각 10배", u.luck * 1000 + n1 - n0, 2100)
+  end
   R.confirmBoard(t); board(hand0); t.luck = luck0              -- 아래 시험을 위해 명식을 되돌린다
   t.shards[1] = 6
   check("필요 조각 1·2·3·35·65레벨", table.concat({ R.shardNeed(1), R.shardNeed(2), R.shardNeed(3), R.shardNeed(35), R.shardNeed(65) }, ","), "5,10,15,90,350")

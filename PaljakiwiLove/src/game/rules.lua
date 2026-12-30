@@ -1024,14 +1024,20 @@ end
 R.FREE_ROLLS, R.ROLL_COST = 2, 1
 -- 확정(2026-12-29 사용자 결정): 명식판을 열 때 지금 명식을 g.keep에 남긴다. 확정을 누르면 새 명식을 쓰고,
 -- 확정 없이 닫으면 남긴 명식으로 되돌린다. 리롤에 쓴 다이아는 돌려주지 않는다
-function R.openBoard(g)
+-- many: ×10 뽑기(2026-12-30 사용자 결정, 명식판 앞 뽑기 화면). 다이아 10개를 먼저 내고, 이 판의 리롤은 한 번에 10개, 확정하면 조각 10배.
+-- 다이아가 모자라면 열지 않고 false
+R.DRAW_TEN = 10
+function R.openBoard(g, many)
+  if many and g.luck < R.DRAW_TEN then return false end
   local h = g.hand
   g.keep = { h[1], h[2], h[3], h[4] }
   -- 열 때마다 새 명식 네 기둥(2026-12-30 사용자 결정): 잘 나왔으면 리롤 없이 바로 확정해도 된다. 확정 없이 닫으면 남긴 명식으로 되돌린다
   for i = 1, 4 do h[i] = g.draw(60) end
   R.refresh(g)
   g.freeRolls, g.many, g.rolledMany = R.FREE_ROLLS, false, false
+  if many then g.luck, g.many, g.rolledMany = g.luck - R.DRAW_TEN, true, true end
   R.clearGot(g)                                    -- 이번 확정으로 기둥마다 얻은 조각(확정 연출)
+  return true
 end
 -- 동물 조각(2026-12-30 사용자 결정): 확정을 누르면 네 기둥마다 그 띠 동물 조각을 받는다.
 --   · 공명 안 한 기둥: 새끼 조각 1개.

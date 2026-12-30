@@ -131,6 +131,7 @@ local function shots()
   local Board, Gz = require("src.view.board"), require("src.saju.ganji")
   local function set(a, b, c, d) local h = game.hand; h[1], h[2], h[3], h[4] = a, b, c, d; R.refresh(game) end
   local function roll(what, i, row, f) local h = game.hand; local old = { h[1], h[2], h[3], h[4] }; f(); Board.startFx(what, i, row, old) end
+  V.pick = true; shoot("pick"); V.pick = false          -- 명식 뽑기 화면
   V.panel = true; R.openBoard(game); game.luck = math.max(game.luck, 5)
   set(Gz.index(4, 4), Gz.index(5, 9), Gz.index(3, 11), Gz.index(4, 4)); Board.update(game, 1, true); shoot("pillars")
   roll("all", nil, nil, function() R.rerollAll(game) end); Board.update(game, .3, true); shoot("pillars-roll"); Board.update(game, 3, true)
@@ -140,7 +141,7 @@ local function shots()
   Board.update(game, 1, true); shoot("pillars-combo")
   game.many = true; shoot("pillars-many"); game.many = false
   game.boardGot = { { animal = 2, grade = 1, n = 1 }, { animal = 4, grade = 2, n = 4 }, { animal = 8, grade = 3, n = 4 }, { animal = 0, grade = 4, n = 16 } }   -- 확정 연출: 기둥마다 새끼·성체·왕·영수
-  Board.burst(game.boardGot); Board.update(game, .3, true); shoot("board-burst-mid"); Board.update(game, 1, true); shoot("board-burst"); Board.endBurst()
+  Board.burst(game.boardGot); Board.update(game, .3, true); shoot("board-burst-mid"); Board.update(game, 1, true); shoot("board-burst"); game.many = true; shoot("board-burst10"); game.many = false; Board.endBurst()
   Board.help = true; shoot("board-help"); Board.help = false
   V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
@@ -261,13 +262,12 @@ local function act(id, arg)
   elseif id == "map" then V.map, V.world, V.mapAt, V.panX, V.panY = not V.map, false, nil, 0, 0
   elseif id == "world" then V.world, V.panX, V.panY = true, 0, 0
   elseif id == "mapIsland" then V.world, V.mapAt, V.panX, V.panY = false, arg, 0, 0
-  elseif id == "pillars" then                              -- 명식판 열기 · 확정 없이 닫기(되돌림)
-    V.panel = not V.panel
-    if V.panel then                         -- 열 때마다 새 명식: 전체 리롤 연출로 보여 준다
-      local h, old = game.hand, oldHand
-      old[1], old[2], old[3], old[4] = h[1], h[2], h[3], h[4]
-      R.openBoard(game); require("src.view.board").startFx("all", nil, nil, old); save()
-    else R.closeBoard(game); require("src.view.board").help = false; save() end
+  elseif id == "pillars" then                              -- 명식 단추: 뽑기 화면 열기 · 뽑기 화면/명식판 닫기(확정 없이 닫으면 되돌림)
+    if V.pick then V.pick = false
+    elseif V.panel then V.panel = false; R.closeBoard(game); require("src.view.board").help = false; save()
+    else V.pick = true end
+  elseif id == "drawPick" then                             -- ×1·×10 뽑기: 새 명식 판을 연출 없이 바로 연다(2026-12-30 사용자 결정)
+    if R.openBoard(game, arg == 10) then V.pick, V.panel = false, true; save() else V.say("다이아 " .. R.DRAW_TEN .. "개 필요") end
   elseif id == "confirm" then              -- 확정: 그 판의 공명대로 조각을 한 번 얻고 바로 보여 준다
     if R.confirmBoard(game) > 0 then require("src.view.board").burst(game.boardGot) end   -- 기둥이 하나씩 터지며 받은 조각을 보인다
     save()
@@ -275,11 +275,9 @@ local function act(id, arg)
     local Board = require("src.view.board")
     if not Board.burstDone() then Board.skipBurst() end
   elseif id == "boardHelp" then local Board = require("src.view.board"); Board.help = not Board.help   -- 명식판 규칙 설명서
-  elseif id == "boardAgain" then                 -- 한번 더: 새 명식으로 판을 다시 연다(열 때와 같다)
+  elseif id == "boardAgain" then                 -- 한번 더: 같은 뽑기(×1·×10)로 새 명식 판을 연출 없이 다시 연다
     local Board = require("src.view.board")
-    local h, old = game.hand, oldHand
-    old[1], old[2], old[3], old[4] = h[1], h[2], h[3], h[4]
-    Board.endBurst(); R.openBoard(game); Board.startFx("all", nil, nil, old); save()
+    if R.openBoard(game, game.many) then Board.endBurst(); save() else V.say("다이아 " .. R.DRAW_TEN .. "개 필요") end
   elseif id == "boardStop" then                  -- 그만하기: 확정한 명식 그대로 판을 닫는다
     local Board = require("src.view.board"); Board.endBurst(); Board.help = false; V.panel = false; save()
   elseif id == "grade" then V.grade = arg; if V.filter == 6 then V.filter = nil end
@@ -348,7 +346,7 @@ local function act(id, arg)
     love.filesystem.remove(SAVE_FILE); love.filesystem.remove(SAVE_FILE .. ".bak")
     game = nil
     V.settings, V.profile = false, false
-    V.restart, V.team, V.panel, V.bag, V.map, V.portal, V.shop, V.gear, V.stick = false, false, false, false, false, false, false, false, nil
+    V.restart, V.team, V.panel, V.pick, V.bag, V.map, V.portal, V.shop, V.gear, V.stick = false, false, false, false, false, false, false, false, false, nil
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
   elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, R.heroTier(game))
   elseif id == "pTier" then practiceSet(game.animal, arg)

@@ -2016,7 +2016,7 @@ local function practicePanel(g)
   lg.pop()
 end
 
-function V.blocked(g) return V.got ~= nil or V.settings or V.profile or V.bag or V.panel or V.team or V.restart or V.portal or V.map or V.shop or V.gear or g.pending > 0 end
+function V.blocked(g) return V.got ~= nil or V.settings or V.profile or V.bag or V.panel or V.pick or V.team or V.restart or V.portal or V.map or V.shop or V.gear or g.pending > 0 end
 function V.draw(g)
   count = 0
   world(g)
@@ -2052,6 +2052,7 @@ function V.draw(g)
   elseif V.shop then V.gv.shop(g) elseif V.gear then V.gv.gear(g) elseif V.quest then V.gv.quest(g)
   elseif V.portal then portalMenu(g) elseif V.map then (V.world and worldMap or bigMap)(g)
   elseif V.panel then veil(); Board.draw(g)
+  elseif V.pick then veil(); Board.drawPick(g)
   elseif V.team then teamPanel(g); if V.animal then V.av.draw(g, V.animal) end end
   if V.noticeTime > 0 then outlined(V.notice, 0, 300, W, "center", 48, GOLD, min(1, V.noticeTime * 2)) end
 end

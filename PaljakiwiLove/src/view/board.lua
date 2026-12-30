@@ -420,7 +420,10 @@ function B.draw(g)
     local q = cCOST
     local down = hit("boardAgain", nil, q, 12) and 2 or 0
     blit(IMG.again, q[1], q[2] + down)
-    text("한번 더", q[1] + q[3] / 2, q[2] + down + (q[4] - 3) / 2, big, 1, 1, C.againText)
+    if g.many then                                 -- ×10 뽑기로 연 판이면 한번 더 위에 ×10(다시 ×10으로 뽑는다)
+      text("×10", q[1] + q[3] / 2, q[2] + down + 9, small, 1, 1, C.againText)
+      text("한번 더", q[1] + q[3] / 2, q[2] + down + (q[4] - 3) / 2 + 6, big, 1, 1, C.againText)
+    else text("한번 더", q[1] + q[3] / 2, q[2] + down + (q[4] - 3) / 2, big, 1, 1, C.againText) end
     q = cCONFIRM
     down = hit("boardStop", nil, q, 12) and 2 or 0
     blit(IMG.confirm, q[1], q[2] + down)
@@ -429,19 +432,8 @@ function B.draw(g)
     -- 리롤 비용 칸(판 바로 밑)
     local r = cCOST
     blit(IMG.cost, r[1], r[2])
-    -- 위 줄: ×1 · ×10 고르기(비용 칸을 누르면 바뀐다). ×10은 다이아 10개에 조각 10배
-    -- 위 줄: ×1 · ×10 단추(공명 딱지와 같은 크기). 고른 쪽은 금테, 누르면 1칸 내려앉는다
-    local bw = IMG.res:getWidth()
-    local bx = r[1] + floor((r[3] - bw * 2 - 6) / 2)
-    for k = 1, 2 do
-      local on = (k == 2) == (g.many == true)
-      local q = MANY_RECT[k]
-      q[1], q[2], q[3], q[4] = bx + (k - 1) * (bw + 6), r[2] + 3, bw, IMG.res:getHeight()
-      local down = hit("many", k == 1 and 1 or 10, q, 8) and 1 or 0
-      blit(on and IMG.res or IMG.resOff, q[1], q[2] + down)
-      text(k == 1 and "×1" or "×10", q[1] + bw / 2, q[2] + down + q[4] / 2, small, 1, 1, on and C.resonance or C.muted)
-    end
-    local vy = r[2] + r[4] - 11
+    -- ×1·×10은 판을 열기 전 뽑기 화면에서 고른다(2026-12-30 사용자 결정). 여기는 리롤 비용만
+    local vy = r[2] + floor(r[4] / 2)
     local cost = R.rollCost(g)
     local free = cost == 0                          -- 무료가 남으면 "무료 n", 다 쓰면 다이아 + 비용
     if free then text(ui.memo("free", g.freeRolls, B.freeText), r[1] + r[3] / 2, vy, big, 1, 1, C.free)
@@ -464,6 +456,38 @@ function B.draw(g)
   -- 판 아래 명식 효과 칸(오행 글자 수·전체 배율)은 없앴다(2026-12-30 사용자 요청)
   B.drawHelpButton()
   if B.help then B.drawHelp(); ui.button("boardHelp", nil, 0, 0, 720, 1280) end   -- 설명서가 떠 있으면 어디를 눌러도 닫는다
+end
+-- 명식 뽑기 화면(2026-12-30 사용자 결정): 명식 단추를 누르면 판 대신 먼저 뜬다. ×1 뽑기(무료) · ×10 뽑기(다이아 10, 조각 10배).
+-- 단추는 확정 단추와 같은 옻칠 나무. 누르면 새 명식 판이 연출 없이 바로 보인다
+local PICK = { {}, {} }
+function B.drawPick(g)
+  ui.button("pillars", nil, 0, 0, 720, 1280)      -- 밖을 누르면 닫는다
+  lg.push("all"); lg.setCanvas(canvas); lg.clear(0, 0, 0, 0); lg.origin()
+  lg.setLineStyle("rough"); lg.setLineWidth(1)
+  local pw, ph = IMG.pickPanel:getWidth(), IMG.pickPanel:getHeight()
+  local px, py = floor((CW - pw) / 2), floor((CH - ph) / 2)
+  ui.button("veil", nil, OX + px * 2, OY + py * 2, pw * 2, ph * 2)
+  blit(IMG.pickPanel, px, py)
+  text("명식 뽑기", px + pw / 2, py + 26, big, 2, 1, C.resonance)
+  local bw, bh = IMG.confirm:getWidth(), IMG.confirm:getHeight()
+  for k = 1, 2 do
+    local q = PICK[k]
+    q[1], q[2], q[3], q[4] = floor(CW / 2) + (k == 1 and -bw - 8 or 8), py + ph - bh - 16, bw, bh
+    local down = hit("drawPick", k == 1 and 1 or 10, q, 12) and 2 or 0
+    blit(IMG.confirm, q[1], q[2] + down)
+    local cx = q[1] + q[3] / 2
+    if k == 1 then text("×1 뽑기", cx, q[2] + down + (q[4] - 3) / 2, big, 1, 1, C.paper)
+    else
+      text("×10 뽑기", cx, q[2] + down + (q[4] - 3) / 2 - 6, big, 1, 1, C.paper)
+      local s = tostring(R.DRAW_TEN)
+      local w = IMG.gem:getWidth() + 3 + small:getWidth(s)
+      local x = floor(cx - w / 2)
+      blit(IMG.gem, x, q[2] + down + q[4] - 17)
+      text(s, x + IMG.gem:getWidth() + 3 + small:getWidth(s) / 2, q[2] + down + q[4] - 11, small, 1, 1, g.luck >= R.DRAW_TEN and C.paid or C.warn)
+    end
+  end
+  lg.pop()
+  lg.setColor(1, 1, 1); lg.draw(canvas, OX, OY, 0, 2, 2)
 end
 -- 규칙 설명서(2026-12-30 사용자 요청): 판 위 느낌표 단추를 누르면 뜨고, 아무 곳이나 누르면 닫힌다
 B.help = false
@@ -566,6 +590,7 @@ function B.init(t)
   IMG.cost = PK.panel(cCOST[3], cCOST[4], 6, PK.rgb(28, 22, 18, 240), PK.rgb(201, 158, 82))
   IMG.gem = PK.glyph(PK.GEM, { k = PK.rgb(28, 20, 16), w = { .94, 1, 1 }, c = { .55, .88, .98 }, b = { .3, .66, .94 }, d = { .18, .44, .78 } })
   IMG.confirm = PK.wood(cCONFIRM[3], cCONFIRM[4], 3, C.lacquer, C.lacquerEdge)
+  IMG.pickPanel = PK.panel(260, 110, 6, PK.rgb(28, 22, 18, 240), PK.rgb(201, 158, 82))   -- 명식 뽑기 판
   IMG.again = PK.wood(cCOST[3], cCOST[4], 3, PK.rgb(250, 204, 48), PK.rgb(170, 120, 18))   -- 한번 더: 노란 바탕
   C.againText = PK.rgb(20, 16, 12)                                                          -- 검정 글씨
 end
