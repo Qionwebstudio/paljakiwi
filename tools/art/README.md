@@ -43,3 +43,7 @@ GPT 픽셀아트 그림에서 실제 픽셀 간격(색이 바뀌는 자리의 �
 
 투명 합본에서 붙은 덩어리를 찾아 한 마리씩 자른다(scipy 없이). 덩어리 수가 이름 수와 다르면 저장하지 않고 멈춘다. 붙은 그림은 `--grow 0`.
 - `python -I tools/art/split_blobs.py 합본.png 저장폴더 ox,tiger,... [--rows 2] [--grow 2]`
+
+## tile_cut (LÖVE, 창 없음)
+섬 땅 타일 합본(8칸×5줄) → 게임용 128×80(칸 16×16). 칸은 투영으로 찾고, 경계 32칸은 이어 붙도록 `compose.lua`가 다시 합성한다(무늬·띠 색은 Codex 그림에서).
+`lovec tools/art/tile_cut <합본.png> <게임용.png> [Codex 칸 그대로.png]` (한글 경로는 영문 임시 경로로 복사해서)

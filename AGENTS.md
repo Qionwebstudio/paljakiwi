@@ -50,10 +50,10 @@
 └─ PaljakiwiLove/          LÖVE 11.5 게임 (LuaJIT = Lua 5.1). 이 폴더가 .love 파일이 된다
    ├─ conf.lua · main.lua   창 설정 · 시작점(입력·저장·시간 진행)
    ├─ src/game/             map.lua(오각형 월드·오행 섬 해안·구불길 설계도·쉼터·포탈·건너가기 포탈 자리·언덕·못·땅 무늬) · rules.lua(사냥·오행 흡수·상극·호리병·명식·부적·신수·대운·동물 칸·소환 오각형·소환 관계·명식판 돌리기) · save.lua(저장 글) — 순수 Lua
-   ├─ src/view/             view.lua(화면) · art.lua(그림 불러오기·발끝 맞춤·아이콘 하얀 테두리) · sfx.lua(코드로 만든 효과음)
+   ├─ src/view/             view.lua(화면) · art.lua(그림 불러오기·발끝 맞춤·아이콘 하얀 테두리) · tiles.lua(섬 땅 타일) · sfx.lua(코드로 만든 효과음)
    ├─ src/saju/             ganji.lua(천간·지지 표·공명·음양 전환·합충형) · saju.lua(생년월일시 → 사주 네 기둥·풀이) — 순수 Lua
    ├─ tests/                run.lua(시험 시작·사주) · game.lua(사냥·저장 시험, 1시간 자동 사냥 모의). .love에는 안 들어감
-   └─ assets/               art/ 그림 (cubs/ adults/ kings/ spirits/ 십이지 4단계, divine/ 신수, monsters/ 센 요괴(천명록 적), field/ 섬 장식·집·포탈·장승, icons/ 단추 아이콘, animals/ 명식판 동물 칸, ui/ 명식판 부품) · fonts/ Neo둥근모 neodgm(본문, OFL) · Galmuri11(한자 대신 그리기, OFL)
+   └─ assets/               art/ 그림 (cubs/ adults/ kings/ spirits/ 십이지 4단계, divine/ 신수, monsters/ 센 요괴(천명록 적), field/ 섬 장식·집·포탈·장승, icons/ 단추 아이콘, tiles/ 섬 땅 타일, animals/ 명식판 동물 칸, ui/ 명식판 부품) · fonts/ Neo둥근모 neodgm(본문, OFL) · Galmuri11(한자 대신 그리기, OFL)
 ```
 
 ## 그림 파일
@@ -79,7 +79,7 @@
 
 ## UI 모양(2026-12-28 결정: 우리만의 형식)
 - 픽셀 UI: 모든 네모·원·선은 2px 칸에 맞추고 모서리는 계단으로(`view.lua` prect·pframe·pcircle·pring).
-- 들판·지도(섬 지도·월드맵·미니맵)는 반 크기 캔버스에 그려 2배 nearest로 올린다(한 칸 = 화면 2px, `V.pixelBegin`·`V.pixelEnd`). 글자만 원래 해상도. **들판 땅과 장식은 한 칸 4px(2026-12-30)**: 땅·길·언덕·못·그림자는 4분의 1 캔버스(`V.ground4`), 장식 그림은 `Art.half`(2×2→1칸)로 그린다. 캐릭터는 알고리즘으로 줄이면 얼굴이 깨져서 Codex가 반 해상도로 다시 그릴 때까지 2px. 들판에 반투명 도형을 쓰지 않는다(그림자는 섬 바닥색 단색). 들판 장식은 20색 + 짙은 외곽선(`tools/art/prop_pixel.py`), 길엔 두 칸 외곽선. 바닥에 점·부스러기 무늬는 넣지 않는다(2026-12-30 사용자 지적). 크게 그릴 그림은 배율을 키우지 말고 칸 수를 늘려 다시 만든다(픽셀 크기 통일).
+- 들판·지도(섬 지도·월드맵·미니맵)는 반 크기 캔버스에 그려 2배 nearest로 올린다(한 칸 = 화면 2px, `V.pixelBegin`·`V.pixelEnd`). 글자만 원래 해상도. **들판 땅과 장식은 한 칸 4px(2026-12-30)**: 땅·길·못은 Codex 섬 타일(`assets/art/tiles/<섬>.png`, 16×16칸, 64단위 칸 모서리 자동 타일, `src/view/tiles.lua`), 언덕·그림자와 함께 4분의 1 캔버스(`V.ground4`)에 그린다, 장식 그림은 `Art.half`(2×2→1칸)로 그린다. 캐릭터는 알고리즘으로 줄이면 얼굴이 깨져서 Codex가 반 해상도로 다시 그릴 때까지 2px. 들판에 반투명 도형을 쓰지 않는다(그림자는 섬 바닥색 단색). 들판 장식은 20색 + 짙은 외곽선(`tools/art/prop_pixel.py`). 바닥에 점·부스러기 무늬는 넣지 않는다(2026-12-30 사용자 지적). 크게 그릴 그림은 배율을 키우지 말고 칸 수를 늘려 다시 만든다(픽셀 크기 통일).
 - 먹색 판 + 금빛 갈색 테두리(`panel`), 카드도 같은 테두리. 누르는 단추(금·한지색)는 아래 4px 두께.
 - 다른 게임의 UI 모양은 따라 하지 않는다. 사주 느낌(부적·한지·오행 색)으로 다듬어 간다.
 - 명식판 창(`src/view/board.lua`)은 천명록 디자인(자리·연출)을 그대로 쓰되 픽셀풍으로 그린다(2026-12-29 사용자 결정): 판 바탕·동물 칸만 `tools/art/board_pixel.py`로 줄인 `ui/myeongsik-pixel/` 그림을 쓰고, 칸·알약·태극·딱지·단추·아이콘은 `src/view/pixelkit.lua`가 코드로 칠한다(줄인 글자·부품은 깨져서 안 씀). 작은 캔버스의 정수 칸에 그려 2배 nearest. 한자는 Galmuri11 2배, 독음·딱지는 Galmuri11, 비용·확정은 Neo둥근모.

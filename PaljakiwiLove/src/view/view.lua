@@ -355,34 +355,7 @@ local function strip(i, grow, c)                  -- grow: 물가에서 바깥�
   local k = 1 + grow / M.RADIUS
   color(c); lg.draw(islands[i], M.center[i].x, M.center[i].y, 0, k, k)
 end
--- 화면에 걸친 길 조각만 잇고, 가장자리는 크기가 다른 동그라미로 풀밭과 섞이게 한다. inset: 테두리 안쪽으로 줄이는 폭
-local path = {}
-local function road(g, i, inset, c)
-  color(c); lg.setLineJoin("bevel")
-  for n = 1, #M.paths[i] do
-    local p = M.paths[i][n]
-    local half = p.half - inset
-    lg.setLineWidth(half * 2)
-    local size = 0
-    for k = 1, #p + 1, 2 do
-      local x, y = p[k], p[k + 1]
-      if x and abs(x - g.x) < 640 and abs(y - g.y) < 1060 then
-        path[size + 1], path[size + 2] = x, y; size = size + 2
-        local px, py = p[k - 2] or p[k + 2], p[k - 1] or p[k + 3]
-        local dx, dy = x - px, y - py
-        local len = max(1, sqrt(dx * dx + dy * dy))
-        local h = (k * 7919 + n * 104729) % 97
-        local e, grow = half - 8, inset < 0 and -inset or 0
-        lg.circle("fill", x - dy / len * e, y + dx / len * e, 14 + h % 5 * 5 + grow); lg.circle("fill", x + dy / len * e, y - dx / len * e, 14 + h % 7 * 4 + grow)
-      elseif size > 0 then
-        for j = #path, size + 1, -1 do path[j] = nil end
-        if size >= 4 then lg.line(path) end
-        size = 0
-      end
-    end
-    if n <= 4 then lg.circle("fill", p[#p - 1], p[#p], n == 1 and 190 - inset or 150 - inset) end    -- 신수·우두머리 터
-  end
-end
+function V.landStencil() strip(V.stencilIsle, 0, V.tiles.base[V.stencilIsle]) end
 -- 섬 장식 그림(assets/art/field): 큰 장식 4종은 발 위치 순서로, 작은 무늬 6종은 땅에 깔아 그린다
 local ISLES = { "wood", "fire", "earth", "metal", "water", "wood" }   -- 6: 배꽃 마을(그림은 목 섬 것을 빌림)
 local BIG = {
@@ -454,35 +427,6 @@ local function buildRelief()
 end
 local function seen(g, f, up) return abs(f.x - g.x) < f.r * 1.3 + 380 and f.y - g.y < f.r + 680 + (up or 0) and g.y - f.y < f.r + 660 end
 local FLOWERS = { { .97, .8, .35 }, { .95, .55, .65 }, { .93, .93, .97 } }
-local function patch(i, f)
-  local c, first = RELIEF[i], f.kind == 1
-  color(first and c.a or c.b); lg.draw(f.mesh, f.x, f.y)
-  local m = f.marks
-  for k = 1, #m, 3 do
-    local x, y, n = f.x + m[k], f.y + m[k + 1], m[k + 2]
-    if i == 1 then
-      if first then color(FLOWERS[n % 3 + 1]); lg.rectangle("fill", x - 4, y - 4, 8, 8); lg.rectangle("fill", x + 12, y + 6, 6, 6); lg.setColor(.3, .48, .3); lg.rectangle("fill", x - 2, y + 4, 4, 6)
-      else lg.setColor(.3, .49, .36); lg.ellipse("fill", x, y, 18 + n * 2, 7 + n % 4) end
-    elseif i == 2 then
-      if first then lg.setColor(.42, .31, .3); lg.ellipse("fill", x, y, 16 + n * 2, 6 + n % 3)
-      else                                        -- 갈라진 틈으로 비치는 용암
-        lg.setLineWidth(8); lg.setColor(.25, .1, .1); lg.line(x - 34, y - n, x - 8, y + 8, x + 12, y - 6, x + 36, y + n)
-        lg.setLineWidth(4); lg.setColor(.95, .45, .15, .65 + .3 * sin(V.time * 2 + k)); lg.line(x - 34, y - n, x - 8, y + 8, x + 12, y - 6, x + 36, y + n)
-      end
-    elseif i == 3 then
-      if first then                               -- 밭이랑과 새싹
-        lg.setColor(.44, .42, .38); lg.rectangle("fill", x - 44, y, 88, 6); lg.setColor(.62, .6, .55); lg.rectangle("fill", x - 44, y - 4, 88, 4)
-        lg.setColor(.5, .62, .28); for j = -1, 1 do lg.rectangle("fill", x + j * 28 - 2, y - 12, 4, 8); lg.rectangle("fill", x + j * 28 - 6, y - 14, 12, 4) end
-      else lg.setLineWidth(4); lg.setColor(.5, .48, .44); lg.line(x - 30, y + n, x - 6, y - 6, x + 8, y + 8, x + 32, y - n); lg.line(x - 6, y - 6, x - 2, y - 24) end
-    elseif i == 4 then
-      if first then                               -- 금모래 둔덕과 반짝임
-        lg.setColor(.8, .66, .32); lg.ellipse("fill", x, y + 4, 26 + n * 2, 8); lg.setColor(.98, .9, .58); lg.ellipse("fill", x, y, 26 + n * 2, 8)
-        local s = sin(V.time * 2.5 + k * 1.7); if s > .75 then lg.setColor(1, .98, .85); lg.rectangle("fill", x + 28, y - 18, 4, 12); lg.rectangle("fill", x + 24, y - 14, 12, 4) end
-      else lg.setColor(.7, .5, .18); lg.polygon("fill", x - 24, y + 8, x - 12, y - 8, x + 20, y - 6, x + 28, y + 8); lg.setColor(.96, .8, .34); lg.polygon("fill", x - 14, y + 2, x - 8, y - 4, x + 12, y - 2, x + 16, y + 4) end   -- 금덩이
-    elseif first then lg.setColor(.3, .54, .6); lg.ellipse("fill", x, y, 20 + n * 3, 8 + n % 3); lg.setColor(.72, .9, .92, .6); lg.rectangle("fill", x - 8, y - 2, 14, 2)
-    else lg.setColor(.86, .88, .76); lg.setLineWidth(4); lg.line(x - 30, y, x - 10, y - 6, x + 10, y, x + 30, y - 6) end
-  end
-end
 -- 못: 둑 → 깊은 곳 → 겉 물결. 용암은 꿈틀거리며 빛난다. up: 분화구가 놓인 높이
 local function lake(i, f, mesh, k, up)
   local c, x, y = RELIEF[i].lake, f.x, f.y - up
@@ -583,8 +527,6 @@ function PROPS.nearMark(i, x, y)                 -- 큰 지형물 둘레에는 �
   return false
 end
 function PROPS.clear(i, x, y, r) return not M.onRoad(i, x - r, y) and not M.onRoad(i, x + r, y) and not M.onRoad(i, x, y - r * .5) and not M.onRoad(i, x, y + r * .5) and not M.lakeAt(i, x, y, r) end
-local LAND_EDGE = {}                              -- 길 외곽선 색(길 가장자리 색보다 짙게)
-for k = 1, 6 do local c = LANDS[k][5]; LAND_EDGE[k] = { c[1] * .62, c[2] * .62, c[3] * .62 } end
 local function ground(g)
   local i = g.island
   color(LANDS[i][4]); lg.rectangle("fill", g.x - 440, g.y - 720, 880, 1520)
@@ -600,7 +542,7 @@ local function ground(g)
     local s = M.gates[i][n]
     if abs(s.x - g.x) < 2600 and abs(s.y - g.y) < 2600 then
       local ox, oy = M.offset(i, s.to)
-      lg.push(); lg.translate(ox, oy); strip(s.to, 62, { .8, .9, .92 }); strip(s.to, 42, { .87, .79, .58 }); strip(s.to, 0, LANDS[s.to][1]); lg.pop()
+      lg.push(); lg.translate(ox, oy); strip(s.to, 62, { .8, .9, .92 }); strip(s.to, 42, { .87, .79, .58 }); strip(s.to, 0, V.tiles.base[s.to]); lg.pop()
     end
   end
   for j = 1, 6 do                                -- 가운데 마을 ↔ 다섯 섬도 바다 건너 보인다
@@ -608,28 +550,17 @@ local function ground(g)
       local ox, oy = M.offset(i, j)
       local c = M.center[j]
       if abs(c.x + ox - g.x) < M.extent[j] + 900 and abs(c.y + oy - g.y) < M.extent[j] + 1200 then
-        lg.push(); lg.translate(ox, oy); strip(j, 62, { .8, .9, .92 }); strip(j, 42, { .87, .79, .58 }); strip(j, 0, LANDS[j][1]); lg.pop()
+        lg.push(); lg.translate(ox, oy); strip(j, 62, { .8, .9, .92 }); strip(j, 42, { .87, .79, .58 }); strip(j, 0, V.tiles.base[j]); lg.pop()
       end
     end
   end
   strip(i, 62 + 8 * sin(V.time * 1.4), { .8, .9, .92 })          -- 물거품
   strip(i, 42, { .87, .79, .58 })                                -- 모래톱
-  strip(i, 0, LANDS[i][1])
+  V.stencilIsle = i; lg.stencil(V.landStencil, "replace", 1); lg.setStencilTest("greater", 0)               -- 땅 타일은 섬 모양 안에만
+  V.tiles.draw(i, g.x - 520, g.y - 780, g.x + 520, g.y + 1120); lg.setStencilTest()
   local size = 150
   propCount = 0
-  for k = 1, #M.patches[i] do local f = M.patches[i][k]; if seen(g, f) then patch(i, f) end end
   local x0, x1, y0, y1 = floor((g.x - 460) / size), floor((g.x + 460) / size), floor((g.y - 720) / size), floor((g.y + 1060) / size)
-  for cy = y0, y1 do                             -- 땅 얼룩
-    for cx = x0, x1 do
-      local h = hash(cx, cy, i)
-      if h < .4 then
-        local x, y = (cx + hash(cx, cy, 11)) * size, (cy + hash(cx, cy, 12)) * size
-        if M.inside(i, x, y, 70) then color(LANDS[i][2]); lg.ellipse("fill", x, y, 20 + h * 80, 8 + h * 18) end
-      end
-    end
-  end
-  road(g, i, -4, LAND_EDGE[i])                   -- 길 외곽선 두 칸(픽셀 계단이 드러나게)
-  road(g, i, 0, LANDS[i][5]); road(g, i, 14, LANDS[i][6])
   for n = 1, #M.gates[i] do                       -- 건너가기 포탈 터와 바다로 이어지는 징검돌
     local s = M.gates[i][n]
     if abs(s.x - g.x) < 1500 and abs(s.y - g.y) < 1800 then
@@ -642,7 +573,6 @@ local function ground(g)
       end
     end
   end
-  for k = 1, #M.lakes[i] do local f = M.lakes[i][k]; if not f.crater and seen(g, f) then lake(i, f, f.mesh, 1, 0) end end
   for k = 1, #M.hills[i] do local f = M.hills[i][k]; if seen(g, f, 100) then hill(i, f) end end
   -- 장식(2026-12-29): 숲 잡음(M.forest)이 큰 곳은 나무가 겹겹이 뭉친 숲, 가장자리는 작은 나무, 빈터는 장식이 드물다
   local list, trees, add, clear = PROPS[i], PROPS[i].trees, PROPS.add, PROPS.clear
@@ -921,13 +851,13 @@ local function world(g)
   -- 땅·길·언덕·못·장식 그림자는 4분의 1 캔버스(한 칸 = 화면 4px)에 그려 2배로 얹는다(2026-12-30: 픽셀을 굵게)
   local Q = P * 2
   local gx, gy = floor(camX / Q) * Q, floor(camY / Q) * Q
-  local c1 = LANDS[g.island][1]
+  local c1 = V.tiles.base[g.island]
   V.shadeColor = V.shadeColor or {}
   V.shadeColor[1], V.shadeColor[2], V.shadeColor[3], V.shadeColor[4] = c1[1] * SHADE_K, c1[2] * SHADE_K, c1[3] * SHADE_K, 1
   local sea = LANDS[g.island][4]
   V.seaShade = V.seaShade or {}
   V.seaShade[1], V.seaShade[2], V.seaShade[3], V.seaShade[4] = sea[1] * .7, sea[2] * .7, sea[3] * .7, 1
-  lg.setCanvas(V.ground4); lg.clear(0, 0, 0, 1)
+  lg.setCanvas({ V.ground4, stencil = true }); lg.clear(0, 0, 0, 1)
   lg.push(); lg.origin(); lg.scale(1 / Q); lg.setLineStyle("rough"); lg.translate(gx, gy)
   ground(g); yard(g)
   lg.pop()
@@ -1949,6 +1879,7 @@ function V.load()
     font[size] = f
   end
   buildIslands(); buildRelief()
+  V.tiles = require("src.view.tiles"); V.tiles.load()
   canvas = lg.newCanvas(W / Art.PIXEL, H / Art.PIXEL)
   V.ground4 = lg.newCanvas(W / Art.PIXEL / 2 + 2, H / Art.PIXEL / 2 + 2); V.ground4:setFilter("nearest", "nearest")
   canvas:setFilter("nearest", "nearest")
