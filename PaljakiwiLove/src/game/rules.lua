@@ -388,7 +388,12 @@ function R.respawn(e)
   if e.kind == "boss" then return 30 * 60 elseif e.kind == "elite" then return 20 * 60 elseif e.kind == "lone" then return 5 * 60 elseif e.kind == "box" then return R.BOX_RESPAWN end
   return 120 + (e.ring - 1) * 20
 end
-function R.sight(e) return e.kind == "boss" and 420 or 110 + e.ring * 25 end   -- 가까운 고리일수록 순하다
+-- 공격 사거리: 내 동물·상대·소환 동물 모두 같다(2026-12-30 사용자 결정). 상대 몸 크기만큼 늘어난다
+function R.reach(e) return 82 + e.size * .42 end
+-- 물기 간격(초). 상대는 늘 나보다 아주 살짝 빠르게 친다(R.FOE_FASTER배, 2026-12-30 사용자 결정)
+R.BITE_COOL, R.FOE_FASTER = .55, .92
+-- 쫓아오기 시작하는 거리: 2026-12-30 사용자 요청으로 전(신수 420 · 110 + 고리×25)의 3/4, 다만 사거리보다는 조금 멀게
+function R.sight(e) return max(R.reach(e) + 15, (e.kind == "boss" and 420 or 110 + e.ring * 25) * .75) end   -- 가까운 고리일수록 순하다
 local function place(g, kind, ring, dir, x, y, animal)
   local e = { kind = kind, ring = ring, dir = dir, hx = x, hy = y, animal = animal, size = KIND[kind].size + ((kind == "wild" or kind == "lone") and ring * 5 or 0) }
   e.element = dir - 1                      -- 맵의 오행 = 그 맵 동물 지지의 오행
@@ -746,7 +751,7 @@ function R.palSpot(g, slot)
   local r = size * R.PAL_SPREAD
   return g.x + cos(a) * r, g.y + size * R.PAL_DROP + sin(a) * r * R.PAL_FLAT
 end
-R.PAL_COOL, R.PAL_RANGE = 1.8, 340
+R.PAL_COOL = 1.8   -- 사거리는 내 동물과 같은 R.reach(2026-12-30 사용자 결정)
 local function pals(g, dt, home)
   local s = g.stats
   for k = 1, #g.pals do
@@ -758,7 +763,8 @@ local function pals(g, dt, home)
     if math.abs(dx) > .5 then p.face = dx > 0 and 1 or -1 else p.face = g.face end   -- 서 있으면 나와 같은 쪽을 본다
     p.bite = p.bite - dt * s.haste
     if not home and g.down <= 0 and p.bite <= 0 then
-      local e = nearestTo(g, p.x, p.y, R.PAL_RANGE)
+      local e = nearestTo(g, p.x, p.y, 300)
+      if e and (e.x - p.x) ^ 2 + (e.y - p.y) ^ 2 >= R.reach(e) ^ 2 then e = nil end
       if e then
         local power, wide = R.palMult(max(1, R.slotGrade(g, p.slot)), R.slotLevel(g, p.slot)) * s.lvBonus[p.element + 1][5], p.element == 1 or p.element == 2 or p.element == 4
         p.bite = R.PAL_COOL * s.palCool
@@ -810,7 +816,7 @@ local function enemies(g, dt, home)
       local sight = R.sight(e)
       local chase = e.kind ~= "box" and not home and g.down <= 0 and (d2 < sight * sight or e.angry > 0) and far < 620 ^ 2   -- 상자는 쫓지 않는다
       local d = max(1, sqrt(d2))
-      local reach = e.size * .42 + 34
+      local reach = R.reach(e)
       local tx, ty = 0, 0
       if e.cast > 0 then                                  -- 신수의 내려치기: 붉은 원을 피한다
         e.cast = e.cast - dt
@@ -820,10 +826,10 @@ local function enemies(g, dt, home)
         end
       elseif chase then
         e.moved = true
-        if d > reach then tx, ty = dx / d, dy / d end
+        if d > reach - 8 then tx, ty = dx / d, dy / d end   -- 사거리 안쪽까지 다가온다
         e.swing = e.swing - dt
-        if d <= reach + 12 and e.swing <= 0 then
-          e.swing = 1
+        if d < reach and e.swing <= 0 then
+          e.swing = R.BITE_COOL / g.stats.haste * R.FOE_FASTER
           emit(g, "swing", e.x, e.y, e)
           hurt(g, e.atk * R.elementRate(e.element, G.branchElement(g.animal)))
         end
@@ -939,8 +945,8 @@ function R.step(g, dt, mx, my)
   g.bite = g.bite - dt * s.haste
   if g.bite <= 0 and not shelter then
     local e = nearest(g, 200)
-    if e and (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 < (82 + e.size * .42) ^ 2 then
-      g.bite = .55
+    if e and (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 < R.reach(e) ^ 2 then
+      g.bite = R.BITE_COOL
       g.face = e.x > g.x and 1 or -1
       emit(g, "bite", e.x, e.y)
       strike(g, e, 1, G.branchElement(g.animal))
