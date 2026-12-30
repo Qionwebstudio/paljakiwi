@@ -184,10 +184,18 @@ for i = 1, 5 do
     end
   end
 end
--- 가운데 마을 길(2026-12-30 사용자 요청: 정직한 오각형·원 대신 곧은 길·꼬불길·샛길을 섞는다).
--- 광장에서 불(위)·금(오른쪽 아래) 섬 쪽은 곧은 큰길, 목·토·수 섬 쪽은 굽은 큰길. 큰길 끝(물가 앞)은 그 섬으로 건너가는 나루 자리.
--- 북쪽 반원 고리길이 굽은 길들을 잇고, 양 끝은 남쪽 결투장(넓은 네모 흙 마당)으로 내려간다. 샛길 둘은 막다른 길
+-- 가운데 마을 길(2026-12-30 사용자 결정: 다섯 갈래 대신 만든 사람이 정한 한 갈래 순례길).
+-- 광장 → 동쪽 들머리(약한 몬스터) → 북쪽 고갯길(중간 몬스터) → 서쪽 골짜기(센 요괴) → 남쪽 결투장. 길 둘레(M.TOWN_WALK)만 걸을 수 있고
+-- 그 밖은 배나무·돌담 숲으로 막힌다(M.walk). 막다른 샛길 둘에는 상자가 있다
 M.ARENA = { x = 0, y = 1450, w = 1000, h = 640 }  -- 결투장 흙 마당(가운데·너비·높이)
+M.TOWN_WALK = 300                                   -- 길 가운데에서 이만큼까지 걸을 수 있다(몬스터는 길 옆에 선다)
+M.TOWN_ROUTE = {                                    -- 순례길 꺾는 점(광장 동쪽 문 → 결투장 서쪽 문)
+  280, 60, 700, 160, 1100, -60, 1480, 220, 1850, -200,          -- 1구간 동쪽 들머리
+  1760, -760, 1250, -1180, 650, -1650, 0, -1450, -620, -1780, -1200, -1380,   -- 2구간 북쪽 고갯길
+  -1700, -820, -1960, -220, -1620, 360, -1900, 900,             -- 3구간 서쪽 골짜기
+  -1400, 1320, -900, 1500, -500, 1450 }                         -- 결투장 앞
+M.TOWN_SIDES = {                                    -- 막다른 샛길(상자 자리)
+  { 1480, 220, 1700, 640, 1500, 1000 }, { 0, -1450, -180, -1150, -60, -950 } }
 local function lane(pts, half, steps)               -- 점들을 Catmull-Rom으로 잇는다
   local p, n = { half = half }, #pts / 2
   local function pt(k) k = max(1, min(n, k)); return pts[k * 2 - 1], pts[k * 2] end
@@ -204,34 +212,9 @@ local function lane(pts, half, steps)               -- 점들을 Catmull-Rom으�
 end
 local function polar(a, r) return cos(math.rad(a)) * r, sin(math.rad(a)) * r end
 do
-  local paths, END = {}, M.TOWN_R - 450
-  local bend = { [1] = { 14, -18, 10 }, [3] = { -16, 12, -8 }, [5] = { 12, 16, -14 } }   -- 굽은 큰길: 거리마다 꺾는 각도
-  for i = 1, 5 do
-    local a, pts = M.REGIONS[i].angle, {}
-    local b = bend[i]
-    for k = 0, 4 do
-      local r = M.PLAZA - 40 + (END - M.PLAZA + 40) * k / 4
-      local x, y = polar(a + (b and k > 0 and b[(k - 1) % 3 + 1] or 0) * (k < 4 and 1 or .3), r)
-      pts[#pts + 1] = x; pts[#pts + 1] = y
-    end
-    paths[#paths + 1] = b and lane(pts, M.ROAD, 8) or lane({ pts[1], pts[2], pts[9], pts[10] }, M.ROAD, 12)   -- 불·금 쪽은 곧게
-  end
-  local ring = {}                                   -- 북쪽 반원 고리길(140° → 400°), 반지름이 들쭉날쭉
-  for k = 0, 13 do
-    local a = 140 + 260 * k / 13
-    local x, y = polar(a, 1080 + 150 * sin(k * 1.7) + 60 * sin(k * 3.1))
-    ring[#ring + 1] = x; ring[#ring + 1] = y
-  end
-  paths[#paths + 1] = lane(ring, M.PATH + 10, 6)
-  local A = M.ARENA                                 -- 고리길 양 끝 → 결투장 옆구리
-  local ex, ey = polar(40, 1080 + 150 * sin(13 * 1.7) + 60 * sin(13 * 3.1))
-  paths[#paths + 1] = lane({ ex, ey, A.x + A.w / 2 + 260, A.y - 380, A.x + A.w / 2 + 120, A.y - 60, A.x + A.w / 2 - 40, A.y }, M.PATH, 8)
-  local wx, wy = polar(140, 1080)
-  paths[#paths + 1] = lane({ wx, wy, A.x - A.w / 2 - 300, A.y - 300, A.x - A.w / 2 - 90, A.y + 60, A.x - A.w / 2 + 40, A.y }, M.PATH, 8)
-  local fx, fy = polar(-90, 1500)                   -- 샛길: 불 쪽 곧은 길에서 오른쪽 위로 꼬불꼬불(막다른 길)
-  paths[#paths + 1] = lane({ fx, fy, fx + 260, fy - 120, fx + 420, fy + 60, fx + 640, fy - 40, fx + 760, fy - 220 }, M.PATH, 8)
-  local mx, my = polar(54, 1350)                    -- 샛길: 금 쪽 곧은 길에서 오른쪽 위로
-  paths[#paths + 1] = lane({ mx, my, mx + 280, my - 160, mx + 360, my - 420, mx + 600, my - 520 }, M.PATH, 8)
+  local paths = { lane(M.TOWN_ROUTE, M.ROAD, 10) }
+  M.townRoute = paths[1]                            -- 순례길 점들(앞에서 뒤로): 몬스터 순서·걸을 수 있는 곳에 쓴다
+  for k = 1, #M.TOWN_SIDES do paths[#paths + 1] = lane(M.TOWN_SIDES[k], M.PATH, 8) end
   M.paths[M.TOWN], cells[M.TOWN], M.elites[M.TOWN] = paths, {}, {}
   for _, p in ipairs(paths) do
     for k = 1, #p - 3, 2 do
@@ -252,6 +235,36 @@ local function segment(x, y, x1, y1, x2, y2)       -- 점과 선분 사이 거�
   local dx, dy = x2 - x1, y2 - y1
   local t = max(0, min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)))
   return (x - x1 - dx * t) ^ 2 + (y - y1 - dy * t) ^ 2
+end
+-- 걸을 수 있는 곳(2026-12-30): 가운데 마을은 광장·결투장·길 둘레(M.TOWN_WALK)만, 다른 섬은 어디든
+M.PLAZA_WALK = 520
+function M.walk(i, x, y)
+  if i ~= M.TOWN then return true end
+  if x * x + y * y < M.PLAZA_WALK * M.PLAZA_WALK then return true end
+  local A = M.ARENA
+  if abs(x - A.x) < A.w / 2 + 120 and abs(y - A.y) < A.h / 2 + 120 then return true end
+  return M.roadNear(x, y, M.TOWN_WALK)
+end
+-- 마을 길(순례길·샛길) 가운데에서 d 안인가
+function M.roadNear(x, y, d)
+  local list = M.paths[M.TOWN]
+  for n = 1, #list do
+    local p = list[n]
+    for k = 1, #p - 3, 2 do
+      local x1, y1, x2, y2 = p[k], p[k + 1], p[k + 2], p[k + 3]
+      if x > min(x1, x2) - d and x < max(x1, x2) + d and y > min(y1, y2) - d and y < max(y1, y2) + d and segment(x, y, x1, y1, x2, y2) < d * d then return true end
+    end
+  end
+  return false
+end
+-- 순례길 위 t(0..1) 자리와 그 점의 진행 방향
+function M.routeAt(t)
+  local p = M.townRoute
+  local n = #p / 2
+  local k = max(1, min(n - 1, floor(t * (n - 1)) + 1))
+  local dx, dy = p[k * 2 + 1] - p[k * 2 - 1], p[k * 2 + 2] - p[k * 2]
+  local d = max(1, sqrt(dx * dx + dy * dy))
+  return p[k * 2 - 1], p[k * 2], dx / d, dy / d
 end
 function M.onRoad(i, x, y)
   if i == M.TOWN then

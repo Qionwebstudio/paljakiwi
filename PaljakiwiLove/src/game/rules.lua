@@ -383,7 +383,16 @@ function R.absorbAmount(ring, kind) return ring * (kind == "boss" and 25 or kind
 -- 보통 동물은 무리마다 시계 하나: 무리를 모두 잡아야 시계가 돌기 시작하고, 다 되면 무리가 함께 나온다
 -- 가운데 마을 몬스터(2026-12-30 사용자 요청으로 더 많이·더 세게): { 종류, 수, 세기·보상 배율, 가운데에서 거리 시작, 끝 }
 -- 광장 가까이는 아주 약하고, 바깥으로 갈수록 세다. 맨 바깥 물가 쪽에는 센 요괴(lone)
-R.TOWN_BANDS = { { "wild", 10, .3, 400, 1300 }, { "wild", 10, .7, 1300, 2050 }, { "lone", 5, 1, 2050, 2350 } }
+-- 가운데 마을 몬스터(2026-12-30 사용자 결정): 순례길 앞(t 0)에서 뒤(t 1)로 약한 것부터. { 종류, 수, 세기 배율, 구간 시작 t, 끝 t }
+R.TOWN_BANDS = { { "wild", 8, .2, .04, .25 }, { "wild", 10, .45, .28, .58 }, { "wild", 6, .8, .6, .75 }, { "lone", 4, 1, .77, .95 } }
+-- 한 걸음: 못이면 밀어내고, 가운데 마을에서 길 둘레 밖이면 막혀서 미끄러진다(가로·세로 따로)
+function R.move(i, x, y, dx, dy)
+  local nx, ny = M.push(i, M.clamp(i, x + dx, y + dy))
+  if M.walk(i, nx, ny) then return nx, ny end
+  if M.walk(i, x + dx, y) then return x + dx, y end
+  if M.walk(i, x, y + dy) then return x, y + dy end
+  return x, y
+end
 function R.respawn(e)
   if e.kind == "boss" then return 30 * 60 elseif e.kind == "elite" then return 20 * 60 elseif e.kind == "lone" then return 5 * 60 elseif e.kind == "box" then return R.BOX_RESPAWN end
   return 120 + (e.ring - 1) * 20
@@ -483,19 +492,21 @@ function R.populate(g)
     g.timed[#g.timed + 1] = boss
     g.bosses[dir] = boss
   end
-  -- 가운데 마을: 띠(거리)마다 목화토금수 몬스터를 골고루. 상점·NPC 둘레는 비운다
+  -- 가운데 마을: 순례길 구간마다 약한 몬스터부터 차례로(2026-12-30 사용자 결정), 길 양옆에 번갈아 선다. 목화토금수 골고루
   local spots, k = { M.SHOP.x, M.SHOP.y, M.NPC.x, M.NPC.y }, 0
   for _, band in ipairs(R.TOWN_BANDS) do
-    local kind, n, mult, r0, r1 = band[1], band[2], band[3], band[4], band[5]
-    for _ = 1, n do
+    local kind, n, mult, t0, t1 = band[1], band[2], band[3], band[4], band[5]
+    for q = 1, n do
       local el = k % 5
       k = k + 1
-      for _ = 1, 60 do
-        local a, r = g.draw(3600) / 3600 * 2 * pi, r0 + g.draw(r1 - r0)
-        local x, y = cos(a) * r, sin(a) * r
+      for try = 1, 60 do
+        local px, py, dx, dy = M.routeAt(t0 + (t1 - t0) * (q - .5 + (g.draw(40) - 20) / 100 * min(3, 1 + try / 10)) / n)   -- 못 놓으면 차츰 넓게 찾는다
+        local side, off = ((q + floor(try / 3)) % 2 == 0) and 1 or -1, 150 + g.draw(90)
+        local x, y = px - dy * side * off, py + dx * side * off
         local A = M.ARENA
-        local ok = M.inside(M.TOWN, x, y, 150) and not (math.abs(x - A.x) < A.w / 2 + 100 and math.abs(y - A.y) < A.h / 2 + 100)   -- 결투장은 비운다
+        local ok = M.walk(M.TOWN, x, y) and not M.onRoad(M.TOWN, x, y) and not (math.abs(x - A.x) < A.w / 2 + 100 and math.abs(y - A.y) < A.h / 2 + 100)   -- 결투장은 비운다
         for q = 1, #spots, 2 do if (x - spots[q]) ^ 2 + (y - spots[q + 1]) ^ 2 < 330 ^ 2 then ok = false; break end end
+        if ok then for w = 1, #spots, 2 do if (x - spots[w]) ^ 2 + (y - spots[w + 1]) ^ 2 < 200 ^ 2 then ok = false; break end end end
         if ok then
           local animals = M.REGIONS[el + 1].animals
           local e = place(g, kind, 1, M.TOWN, x, y, animals[g.draw(#animals) + 1])
@@ -523,11 +534,18 @@ function R.populate(g)
       end
     end
   end
-  for b = 0, R.BOX_TOWN - 1 do
+  for b = 0, R.BOX_TOWN - 1 do                       -- 마을 상자: 막다른 샛길 끝 둘 + 순례길 옆 셋
     for _ = 1, 60 do
-      local a, r = g.draw(3600) / 3600 * 2 * pi, 600 + g.draw(1600)
-      local x, y = cos(a) * r, sin(a) * r
-      if M.inside(M.TOWN, x, y, 150) and not M.onRoad(M.TOWN, x, y) then
+      local x, y
+      if b < #M.TOWN_SIDES then
+        local s = M.TOWN_SIDES[b + 1]
+        x, y = s[#s - 1] + g.draw(160) - 80, s[#s] + g.draw(160) - 80
+      else
+        local px, py, dx, dy = M.routeAt((b - #M.TOWN_SIDES + .5) / (R.BOX_TOWN - #M.TOWN_SIDES) + (g.draw(40) - 20) / 1000)
+        local side = b % 2 == 0 and 1 or -1
+        x, y = px - dy * side * (170 + g.draw(80)), py + dx * side * (170 + g.draw(80))
+      end
+      if M.walk(M.TOWN, x, y) and not M.onRoad(M.TOWN, x, y) then
         local e = place(g, "box", 1, M.TOWN, x, y)
         e.element, e.town = b % 5, true
         break
@@ -844,7 +862,7 @@ local function enemies(g, dt, home)
       end
       if tx ~= 0 or ty ~= 0 then
         local v = (125 + e.ring * 9) * (e.slow > 0 and .5 or 1) * dt
-        e.x, e.y = M.push(e.dir, e.x + tx * v, e.y + ty * v)
+        e.x, e.y = R.move(e.dir, e.x, e.y, tx * v, ty * v)
         if math.abs(tx) > .1 then e.face = tx > 0 and 1 or -1 end
         local s = M.safeAt(e.dir, e.x, e.y, 30)                  -- 섬 포탈 자리에는 못 들어온다(가운데 마을 광장은 들어온다)
         if s and not s.open then
@@ -912,7 +930,7 @@ function R.step(g, dt, mx, my)
   if g.moving then
     g.road = M.onRoad(g.island, g.x, g.y)
     local v = s.speed * (g.road and R.ROAD or 1) * (1 + R.BOOST * g.boost) * dt       -- 길 위에서는 빠르다
-    g.x, g.y = M.push(g.island, M.clamp(g.island, g.x + mx * v, g.y + my * v))
+    g.x, g.y = R.move(g.island, g.x, g.y, mx * v, my * v)
     if math.abs(mx) > .1 then g.face = mx > 0 and 1 or -1 end
   end
   local gate = M.gateAt(g.island, g.x, g.y)

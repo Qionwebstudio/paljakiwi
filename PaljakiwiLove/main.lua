@@ -99,7 +99,7 @@ local function shots()
   visit("earth", 20, 3, .27, 0, .8)
   visit("metal", 26, 4, .62, -350, .45)
   visit("water", 34, 5, 1, 170, .2)
-  for n, at in ipairs({ { 0, 220 }, { -1100, -400 }, { 0, 1450 } }) do   -- 배꽃 마을: 광장 · 굽은 길 · 결투장
+  for n, at in ipairs({ { 0, 220 }, { 1100, -60 }, { 0, 1450 } }) do   -- 배꽃 마을: 광장 · 순례길 들머리 · 결투장
     game.island, game.x, game.y, game.hp, game.scan = M.TOWN, at[1], at[2], game.stats.hp, 0; run(.3); V.portal, V.shop, V.noticeTime = false, false, 0; shoot("town" .. n)
   end
   V.quest = true; shoot("quest"); V.quest = false
