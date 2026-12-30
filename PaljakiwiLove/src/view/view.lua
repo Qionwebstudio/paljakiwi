@@ -701,7 +701,8 @@ local function enemyTop(g, e)
   local top = e.y - e.size - 52
   if e.kind ~= "boss" then                       -- 상대 체력은 언제나 빨간색
     hpBar(e.x - 55, top - 12, 110, 28, e.hp / e.maxHp, RED, hpText(e))
-    V.gainMark(e, e.x - 55, top - 50)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
+    V.gainMark(e, e.x - 70, top - 50)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
+    V.matchup(e, e.x + 72, top - 50)                -- 체력 막대 위 오른쪽: 이 상대에게 강한 오행(청록)·약한 오행(빨강)
   end
   -- 위험 표시: 몇 대 못 버티는 상대
   if e.kind ~= "boss" and g.stats.hp < e.atk * 7 then
@@ -723,6 +724,25 @@ function V.gainMark(e, x, y)
     lg.setColor(1, 1, 1); local a = Art.get(path)
     lg.draw(a.img, x + w + 6, y + 2, 0, 28 / a.img:getHeight(), 28 / a.img:getHeight())
   else outlined(G.elementHanja[k], x + w + 6, y, 40, "left", 24, ELEMENT[k]) end
+end
+-- 상극 표시(2026-12-30 사용자 결정): 이 상대를 이기는 오행 공격은 강하고(청록, 피해 ×1.2), 이 상대가 이기는 오행 공격은 약하다(빨강, ×0.8).
+-- 예) 수 몬스터: 토극수라 土 청록, 수극화라 火 빨강. 얇은 한자가 잘 안 보여서 2px 겹쳐 굵게 + 먹색 테두리로 그린다
+V.STRONG, V.WEAK = { .2, .9, .82 }, { 1, .3, .26 }
+function V.boldHanja(s, x, y, c)
+  lg.setFont(font[24]); color(INK)
+  for dx = -2, 4, 2 do for dy = -2, 2, 2 do lg.print(s, x + dx, y + dy) end end
+  color(c); lg.print(s, x, y); lg.print(s, x + 2, y)
+end
+function V.matchup(e, right, y)
+  if not e.strong then
+    for a = 0, 4 do
+      if R.beats(a, e.element) then e.strong = a + 1 end
+      if R.beats(e.element, a) then e.weak = a + 1 end
+    end
+  end
+  local w = font[24]:getWidth(G.elementHanja[1]) + 2
+  V.boldHanja(G.elementHanja[e.strong], right - w * 2 - 8, y, V.STRONG)
+  V.boldHanja(G.elementHanja[e.weak], right - w, y, V.WEAK)
 end
 local function drawHero(g)
   local size = V.heroSize(g)
