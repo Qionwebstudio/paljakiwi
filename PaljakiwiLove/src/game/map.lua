@@ -23,7 +23,15 @@ M.REGIONS = {
   { name = "잿빛 언덕", animals = { 4, 10, 1, 7 }, angle = -18, plan = 3, flip = 1 },
   { name = "금빛 벌", animals = { 8, 9 }, angle = 54, plan = 1, flip = -1 },
   { name = "깊은 못", animals = { 11, 0 }, angle = 126, plan = 2, flip = -1 },
+  { name = "배꽃 마을", animals = {}, angle = 0, flip = 1, town = true },   -- 6번: 다섯 섬 한가운데 마을(2026-12-30 사용자 결정)
 }
+-- 가운데 마을(6번 섬): 오각형 한가운데의 둥근 섬. 상점·의뢰 NPC·회복·부활 자리·포탈이 있고, 아주 약한 오행 몬스터가 마을 어디든 듬성듬성 다닌다.
+-- 회복·부활·정기 담기는 여기서만 된다(다섯 섬의 쉼터는 없앴고, 섬 마을은 포탈 자리만 남았다).
+M.TOWN, M.TOWN_R = 6, 850                -- 마을 섬 번호, 반지름
+M.PLAZA = 280                            -- 가운데 광장(회복·부활·포탈) 반지름. 몬스터도 들어온다
+M.SHOP, M.NPC = { x = -190, y = -40 }, { x = 190, y = -40 }   -- 상점·의뢰 NPC 자리
+M.TALK = 110                             -- 상점·NPC와 말할 수 있는 거리
+M.PORTAL_SPOT = 220                      -- 섬 마을(포탈 자리) 반지름: 몬스터는 못 들어오지만 회복은 없다
 -- 길 설계도 셋(d, l). main: 큰길(마을 → 신수), rest: 쉼터가 놓일 큰길 점 번호, side: 샛길(앞 셋의 끝은 2·4·6번째 고리 우두머리 터)
 -- angle: 오각형 가운데에서 본 섬 방향. 마을은 오각형 안쪽, 신수 터는 바깥쪽 끝이다
 M.APART = 13300 * M.K                -- 이웃한 두 섬 가운데 사이
@@ -115,10 +123,17 @@ for i = 1, 5 do
   local a, r = M.REGIONS[i].a, M.APART / (2 * sin(pi / 5))
   M.place[i] = { x = cos(a) * r, y = sin(a) * r }
 end
+M.place[M.TOWN] = { x = 0, y = 0 }               -- 가운데 마을: 섬 가운데가 곧 마을 가운데(0,0)
+-- 섬 j 좌표의 (0,0)이 월드 어디인가
+local function origin(j)
+  if j == M.TOWN then return 0, 0 end
+  local bx, by = M.world(j, M.MIDDLE, 0)
+  return M.place[j].x - bx, M.place[j].y - by
+end
 -- 섬 i의 좌표계에서 본 섬 j의 원점(j 섬 좌표에 더하면 i 섬 좌표가 된다)
 function M.offset(i, j)
-  local ax, ay = M.world(i, M.MIDDLE, 0); local bx, by = M.world(j, M.MIDDLE, 0)
-  return M.place[j].x - bx - M.place[i].x + ax, M.place[j].y - by - M.place[i].y + ay
+  local jx, jy = origin(j); local ix, iy = origin(i)
+  return jx - ix, jy - iy
 end
 function M.neighbors(i) return i % 5 + 1, (i + 3) % 5 + 1 end        -- 다음(상생) 섬, 앞 섬
 M.gates = {}
@@ -133,8 +148,9 @@ for i = 1, 5 do
   end
 end
 -- 발밑의 건너가기 포탈
+M.gates[M.TOWN] = {}                             -- 가운데 마을에는 건너가기 포탈이 없다(광장 포탈만)
 function M.gateAt(i, x, y)
-  for k = 1, 2 do local s = M.gates[i][k]; if (x - s.x) ^ 2 + (y - s.y) ^ 2 < M.GATE_RADIUS ^ 2 then return s end end
+  for k = 1, #M.gates[i] do local s = M.gates[i][k]; if (x - s.x) ^ 2 + (y - s.y) ^ 2 < M.GATE_RADIUS ^ 2 then return s end end
 end
 -- 섬 to에 내리는 자리: i 섬 쪽 포탈의 조금 안쪽
 function M.landing(i, to)
@@ -167,12 +183,14 @@ for i = 1, 5 do
     end
   end
 end
+M.paths[M.TOWN], cells[M.TOWN], M.elites[M.TOWN] = {}, {}, {}   -- 가운데 마을: 길·우두머리·신수 없음(광장이 곧 길)
 local function segment(x, y, x1, y1, x2, y2)       -- 점과 선분 사이 거리의 제곱
   local dx, dy = x2 - x1, y2 - y1
   local t = max(0, min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)))
   return (x - x1 - dx * t) ^ 2 + (y - y1 - dy * t) ^ 2
 end
 function M.onRoad(i, x, y)
+  if i == M.TOWN then return x * x + y * y < M.PLAZA * M.PLAZA end
   if x * x + y * y < M.HOME * M.HOME then return true end
   local c = cells[i][floor(x / CELL) * 1000 + floor(y / CELL)]
   if not c then return false end
@@ -214,6 +232,12 @@ for i = 1, 5 do
       local c = cos(a - at)
       if c > .45 then r = min(r, (M.APART / 2 - 250) / c) end
     end
+    -- 가운데 마을 쪽도 바닷길(폭 450)을 남기고 자른다
+    local tx, ty = M.offset(i, M.TOWN)
+    local vx, vy = tx - cx, ty - cy
+    local t = vx * cos(a) + vy * sin(a)
+    local d2, D = vx * vx + vy * vy - t * t, M.TOWN_R + 450
+    if t > 0 and d2 < D * D then r = min(r, t - sqrt(D * D - d2)) end
     s[k + 1] = r
     far = max(far, abs(r * cos(a)), abs(r * sin(a)))
   end
@@ -225,6 +249,15 @@ for i = 1, 5 do
   s[M.SHORE + 1] = s[1]
   M.shore[i], M.extent[i] = s, far
 end
+do                                                -- 가운데 마을: 살짝 일그러진 둥근 섬
+  local s = {}
+  for k = 0, M.SHORE - 1 do
+    local a = k / M.SHORE * 2 * pi
+    s[k + 1] = M.TOWN_R * (1 + .05 * sin(3 * a + 1) + .03 * sin(5 * a + 2) + .015 * sin(11 * a))
+  end
+  s[M.SHORE + 1] = s[1]
+  M.center[M.TOWN], M.shore[M.TOWN], M.extent[M.TOWN] = { x = 0, y = 0 }, s, M.TOWN_R * 1.1
+end
 -- 큰길을 따라 마을에서 신수 터까지 t(0..1)만큼 간 자리
 function M.along(i, t)
   local p = M.paths[i][1]
@@ -232,17 +265,13 @@ function M.along(i, t)
   return p[k * 2 + 1], p[k * 2 + 2]
 end
 
--- 섬마다 안전한 곳: 마을과 장승 쉼터. 상대가 못 들어오고 빨리 낫는다. pad: 포탈 자리
+-- 특별한 자리. pad: 포탈 자리. heal: 빨리 낫고 정기를 담고 쓰러지면 여기서 깬다. open: 몬스터도 들어온다
+-- 2026-12-30 사용자 결정: 다섯 섬에는 회복할 곳이 없다(장승 쉼터 없앰). 섬 마을은 포탈 자리만(몬스터는 못 들어옴, 회복 없음)
 M.safe = {}
 for i = 1, 5 do
-  M.safe[i] = { { x = 0, y = 0, r = M.HOME, padX = 0, padY = 270, village = true } }
-  local main = M.paths[i][1]
-  for _, n in ipairs(PLANS[M.REGIONS[i].plan].rest) do
-    local k = main.knots[n]
-    local x, y = main[k * 2 - 1], main[k * 2]
-    table.insert(M.safe[i], { x = x, y = y, r = M.REST_RADIUS, padX = x - 150, padY = y })
-  end
+  M.safe[i] = { { x = 0, y = 0, r = M.PORTAL_SPOT, padX = 0, padY = -120, village = true } }
 end
+M.safe[M.TOWN] = { { x = 0, y = 0, r = M.PLAZA, padX = 0, padY = 200, village = true, heal = true, open = true, town = true } }
 function M.safeAt(i, x, y, margin)
   for k = 1, #M.safe[i] do
     local s = M.safe[i][k]
@@ -282,7 +311,7 @@ for i = 1, 5 do
   local hills, lakes, patches, solid = {}, {}, {}, {}
   M.hills[i], M.lakes[i], M.patches[i] = hills, lakes, patches
   local function put(list, r, blocks, f)
-    for _ = 1, 80 do
+    for _ = 1, 200 do                              -- 가운데 마을 쪽 물가를 깎아 자리가 줄어 더 여러 번 찾는다
       local a, d = rnd(0, 2 * pi), sqrt(rnd(0, 1)) * 7600 * M.K
       local x, y = M.center[i].x + cos(a) * d, M.center[i].y + sin(a) * d
       if M.inside(i, x, y, r + (blocks and 260 * M.S or 60)) then
@@ -315,6 +344,7 @@ for i = 1, 5 do
   for k = 1, few(t[5] + t[6]) do put(patches, rnd(420, 1000) * M.S, false, { kind = k % 2 == 0 and 1 or 2 }) end
   table.sort(hills, function(a, b) return a.y < b.y end)
 end
+M.hills[M.TOWN], M.lakes[M.TOWN], M.patches[M.TOWN] = {}, {}, {}   -- 가운데 마을: 평지
 -- 언덕의 몇 단 위인가(평지 0)
 function M.tier(i, x, y)
   local list = M.hills[i]
@@ -355,7 +385,7 @@ end
 -- ── 숲 덩어리(2026-12-29): 큰 나무는 고르게 흩지 않고 숲으로 뭉치고, 사이에 빈터가 생긴다 ──
 -- 값 잡음(격자 FOREST_CELL마다 난수, 그 사이는 부드럽게 이음). 0..1, 클수록 빽빽한 숲. 마을·쉼터 둘레는 옅게(길 위는 화면에서 비운다)
 M.FOREST_CELL, M.FOREST = 1100, .64         -- 잡음 격자 크기, 이 값을 넘으면 숲
-M.WOODED = { true, true, false, false, false }   -- 숲이 있는 섬: 목·화만(2026-12-29 사용자 결정, 토·금·수는 나무 없음), 잡음은 상대 자리 고르기에 그대로 씀
+M.WOODED = { true, true, false, false, false, false }   -- 숲이 있는 섬: 목·화만(2026-12-29 사용자 결정, 토·금·수는 나무 없음), 잡음은 상대 자리 고르기에 그대로 씀
 local function noise(i, gx, gy)
   local n = math.sin(gx * 127.1 + gy * 311.7 + i * 74.7) * 43758.5453
   return n - math.floor(n)

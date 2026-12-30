@@ -117,7 +117,7 @@ function Gear.buy(g, what, slot)
   return true
 end
 
--- 의뢰(퀘스트): 하나씩 차례로 나온다. 다 채우면 주문서를 주고 다음 의뢰
+-- 의뢰(퀘스트): 가운데 마을 의뢰 NPC가 하나씩 차례로 준다. 다 채우고 NPC에게 가면 주문서를 받고 다음 의뢰
 Gear.QUESTS = {
   { kind = "wild",  need = 80, reward = 1, text = "동물 잡기" },
   { kind = "lone",  need = 6,  reward = 1, text = "센 요괴 잡기" },
@@ -128,15 +128,21 @@ function Gear.nextQuest(g)
   g.questNo = g.questNo + 1
   g.quest, g.questHave = (g.questNo - 1) % #Gear.QUESTS + 1, 0
 end
--- 잡을 때마다 부른다. 의뢰를 마쳤으면 받은 주문서 수를 돌려준다
+function Gear.questDone(g) local q = Gear.QUESTS[g.quest]; return q ~= nil and g.questHave >= q.need end
+-- 잡을 때마다 부른다. 방금 다 채웠으면 true(NPC에게 가면 받는다)
 function Gear.count(g, kind)
   local q = Gear.QUESTS[g.quest]
-  if not q or q.kind ~= kind then return nil end
+  if not q or q.kind ~= kind or g.questHave >= q.need then return nil end
   g.questHave = g.questHave + 1
-  if g.questHave < q.need then return nil end
-  g.scrolls = g.scrolls + q.reward
+  return g.questHave >= q.need or nil
+end
+-- 의뢰 NPC에게 보고: 받은 주문서 수(못 받으면 nil)
+function Gear.claim(g)
+  if not Gear.questDone(g) then return nil end
+  local n = Gear.QUESTS[g.quest].reward
+  g.scrolls = g.scrolls + n
   Gear.nextQuest(g)
-  return q.reward
+  return n
 end
 
 return Gear

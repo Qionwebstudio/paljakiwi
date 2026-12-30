@@ -107,7 +107,7 @@ local function shots()
       if m then game.island, game.x, game.y = i, m[1] + 230, m[2] + 120; run(.1); V.noticeTime = 0; shoot("mark" .. i .. (n == 2 and "b" or "")) else print("지형물 자리 없음", i, n) end
     end
   end
-  V.map = true; shoot("map"); V.panX, V.panY = -300, 120; shoot("map-pan"); V.world = true; shoot("world-pan"); V.world, V.panX, V.panY = false, 0, 0; for i = 1, 4 do game.island = i; shoot("map" .. i) end; game.island = 5; V.world = true; shoot("world"); V.map, V.world = false, false
+  V.map = true; shoot("map"); V.panX, V.panY = -300, 120; shoot("map-pan"); V.world = true; shoot("world-pan"); V.world, V.panX, V.panY = false, 0, 0; for i = 1, 4 do game.island = i; shoot("map" .. i) end; game.island = M.TOWN; shoot("map-town"); game.island = 5; V.world = true; shoot("world"); V.map, V.world = false, false
   game.x, game.y = M.safe[5][1].padX, M.safe[5][1].padY; run(.1); V.noticeTime = 0; shoot("portal"); V.portal = false
   -- 명식판: 천명록 참고 그림과 같은 명식(戊辰 己酉 丁亥 戊辰 → 공명 둘·×2 성체), 연출 반쯤 장면, 삼합, 유료 비용
   local Board, Gz = require("src.view.board"), require("src.saju.ganji")

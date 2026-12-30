@@ -206,7 +206,7 @@ return function(check)
 
   -- 내 사주로 시작: 2000-01-01 午시 = 己卯년 丙子월 戊午일 → 토끼띠, 일간 戊(토) → 잿빛 언덕 마을
   local me = R.new(R.birth(S.pillars(2000, 1, 1, 6)), rng(5))
-  check("띠 동물", me.animal, 3); check("시작 섬", M.REGIONS[me.island].name, "잿빛 언덕"); check("첫 부적", me.equip[3], 1)
+  check("띠 동물", me.animal, 3); check("시작은 가운데 마을, 고향 섬은 일간 오행", M.REGIONS[me.island].name .. "/" .. M.REGIONS[me.home].name, "배꽃 마을/잿빛 언덕"); check("첫 부적", me.equip[3], 1)
   check("일주에 내 간지", G.name(me.hand[3]), "戊午"); check("네 기둥 모두 새김", me.hand[1] >= 0 and me.hand[4] >= 0, true)
   -- 타고난 명식 오행: 己卯 丙子 戊午 + 시주 → 8글자, 토·화 둘 이상. 글자 하나마다 그 오행 공격력 ×1.01
   local nc = R.natalCounts(me.natal)
@@ -217,7 +217,7 @@ return function(check)
   me.natal = keepNatal; R.refresh(me)
   check("모르는 기둥은 안 셈", R.natalCounts({ -1, -1, me.natal[3], -1 })[3] + R.natalCounts({ -1, -1, me.natal[3], -1 })[2], 2)
   check("포탈 밖에서는 이동 불가", R.travel(me, 1), false)
-  me.x, me.y = M.safe[3][1].padX, M.safe[3][1].padY
+  me.x, me.y = M.safe[me.island][1].padX, M.safe[me.island][1].padY
   check("포탈 이동", R.travel(me, 1), true); check("도착 섬", me.island, 1)
   R.step(me, 1 / 60, 0, 0); check("도착하자마자 다시 열리지 않음", me.pad, false)
 
@@ -227,8 +227,8 @@ return function(check)
     if e.animal and e.kind ~= "boss" and G.branchElement(e.animal) ~= e.element then match = false end
     if e.kind == "lone" then lone = lone + 1 end
     if not M.inside(e.dir, e.hx, e.hy) or M.lakeAt(e.dir, e.hx, e.hy) then sea = true end
-    if e.hx ^ 2 + e.hy ^ 2 < (M.START - 100) ^ 2 then calm = false end
-    if e.kind == "wild" and M.roadGap(e.dir, e.hx, e.hy) < R.sight(e) - 40 then road = false end
+    if not e.town and e.hx ^ 2 + e.hy ^ 2 < (M.START - 100) ^ 2 then calm = false end
+    if e.kind == "wild" and not e.town and M.roadGap(e.dir, e.hx, e.hy) < R.sight(e) - 40 then road = false end
   end
   check("맵 오행과 동물 오행", match, true); check("센 요괴 곳곳에(섬마다 고리마다 하나쯤)", lone >= 15, true)
   check("마을 가까이에는 상대 없음", calm, true)
@@ -335,19 +335,42 @@ return function(check)
   check("싸우는 중 회복", slow > 0, true); check("쉴 때 2배", math.floor((g.hp - 1) / slow + .5), 2)
   g.enemies, g.near = en, ne
 
-  -- 쓰러지면 들른 쉼터에서 깨어나고, 쏟은 정기는 되찾는다
-  local rest = M.safe[2][2]
-  g.island = 2
-  g.x, g.y, g.pouch = rest.x, rest.y, 0; R.step(g, 1 / 60, 0, 0)
+  -- 다섯 섬에는 회복할 곳이 없고(섬 마을은 포탈 자리만), 쓰러지면 가운데 마을에서 깨어난다. 쏟은 정기는 되찾는다
+  local heal = true
+  for i = 1, 5 do for k = 1, #M.safe[i] do if M.safe[i][k].heal then heal = false end end end
+  check("다섯 섬에는 회복 자리 없음", heal and #M.safe[2] == 1, true)
+  g.island, g.x, g.y, g.hp, g.calm = 2, 0, 0, 1, 0; g.scan = 0; R.step(g, 1, 0, 0)
+  check("섬 포탈 자리에서는 빨리 안 낫는다", g.hp < 1 + g.stats.hp * .05, true)
   local b = g.bosses[2]
   g.x, g.y, g.pouch, g.hp, g.scan, g.level = b.x, b.y, 3, .1, 0, 1
   for _ = 1, 600 do R.step(g, 1 / 60, 0, 0); if g.down > 0 then break end end
   check("쏟음", g.spill, 3); check("호리병 0", g.pouch, 0)
   for _ = 1, 120 do R.step(g, 1 / 60, 0, 0) end
-  check("쉼터에서 깨어남", M.safeAt(g.island, g.x, g.y), rest)
+  local plaza = M.safeAt(g.island, g.x, g.y)
+  check("가운데 마을에서 깨어남", g.island == M.TOWN and plaza ~= nil and plaza.heal, true)
+  g.island, g.spillAt = 2, 2
   local gold = g.gold
   g.spillX, g.spillY = g.x, g.y; R.step(g, 1 / 60, 0, 0)
   check("되찾음", g.gold - gold, 3)
+  -- 가운데 마을: 오행 다섯 몬스터가 하나씩, 아주 약하다. 상점·NPC는 곁에서만
+  local town, els = 0, {}
+  for _, e in ipairs(g.enemies) do if e.town then town = town + 1; els[e.element + 1] = true; if e.maxHp > R.enemyStats(1, "wild", 1) * .5 then town = -99 end end end
+  check("가운데 마을 몬스터 다섯·오행 골고루·약함", town == R.TOWN_MOBS and els[1] and els[2] and els[3] and els[4] and els[5], true)
+  local tg = R.new(0, rng(8)); tg.gold = 1e12; R.refresh(tg)
+  check("새 게임은 가운데 마을 광장에서", tg.island == M.TOWN and M.safeAt(M.TOWN, tg.x, tg.y).heal, true)
+  check("상점 밖에선 못 삼", R.buy(tg, "incense"), false)
+  tg.x, tg.y = M.SHOP.x, M.SHOP.y
+  check("상점 곁에선 삼", R.buy(tg, "incense") and tg.incense == 1, true)
+  tg.questHave = 999
+  check("의뢰는 NPC 곁에서 받음", R.claimQuest(tg), nil)
+  tg.x, tg.y = M.NPC.x, M.NPC.y
+  check("NPC에게 보고 → 주문서", R.claimQuest(tg) == 1 and tg.scrolls == 1 and tg.quest == 2, true)
+  check("가운데 마을 포탈 → 섬, 섬 포탈 → 마을", (function()
+    local p = R.new(0, rng(2)); p.x, p.y = M.safe[M.TOWN][1].padX, M.safe[M.TOWN][1].padY
+    if not R.travel(p, 3) or p.island ~= 3 then return false end
+    p.x, p.y = M.safe[3][1].padX, M.safe[3][1].padY
+    return R.travel(p, M.TOWN) and p.island == M.TOWN
+  end)(), true)
 
   -- 잡은 뒤 다시 나오기: 보통 2분(멀수록 길게), 우두머리 20분, 신수 30분. 우두머리·신수 시간은 저장된다
   check("다시 나오기", R.respawn({ kind = "wild", ring = 1 }) .. "," .. R.respawn({ kind = "wild", ring = 6 }) .. "," .. R.respawn({ kind = "lone" }) .. "," .. R.respawn({ kind = "elite" }) .. "," .. R.respawn({ kind = "boss" }), "120,220,300,1200,1800")
@@ -367,7 +390,7 @@ return function(check)
   end
   check("다음 운", n.era, 2); check("대운 카드", #n.choices, 3)
   R.chooseFortune(n, 1); R.step(n, 1 / 60, 0, 0)
-  check("새 들판에서 이어짐", n.pending == 0 and n.island == n.home and n.x == 0 and n.bosses[1].dead == 0, true)
+  check("새 들판에서 이어짐(가운데 마을)", n.pending == 0 and n.island == M.TOWN and n.x == 0 and n.bosses[1].dead == 0, true)
 
   -- 장신구·주문서 강화·의뢰(2026-12-30)
   local Gear = R.Gear
@@ -395,8 +418,8 @@ return function(check)
   local old = Save.decode("version=5\nanimal=0\nlevel=3\n"); R.start(old, rng(1))
   check("옛 저장은 빈 장신구·첫 의뢰", old.gearGrade[6] == 0 and old.quest == 1 and old.scrolls == 0, true)
   local qq = R.new(0, rng(5)); local got = 0
-  for _ = 1, 80 do got = got + (Gear.count(qq, "wild") or 0) end
-  check("의뢰 완료 → 주문서·다음 의뢰", got .. "/" .. qq.scrolls .. "/" .. qq.quest, "1/1/2")
+  for _ = 1, 90 do if Gear.count(qq, "wild") then got = got + 1 end end
+  check("의뢰 다 채움 한 번, NPC 보고 전엔 주문서 없음", got .. "/" .. qq.scrolls .. "/" .. qq.questHave, "1/0/80")
   local drops, tries = 0, 20000
   local dg = R.new(0, rng(77))
   for _ = 1, tries do if Gear.roll(dg, "elite") then drops = drops + 1 end end
@@ -408,7 +431,7 @@ return function(check)
   for tick = 1, 60 * 60 * 30 do
     local tx, ty, at = s.x, s.y, s.island
     if s.hp < s.stats.hp * .35 then back = true elseif s.hp > s.stats.hp * .9 then back = false end
-    if back then tx, ty = s.restX, s.restY; if s.restAt ~= s.island then tx, ty = 0, 0 end
+    if back then tx, ty, at = s.restX, s.restY, s.restAt   -- 회복은 가운데 마을에서만(섬에서는 포탈로 돌아간다)
     else
       if tick % 30 == 1 or not s.goal or s.goal.dead > 0 then
         local best, score

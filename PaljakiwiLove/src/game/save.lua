@@ -51,7 +51,7 @@ function Save.decode(text)
     g.x, g.y, g.restX, g.restY = 0, 90, 0, 90
   end
   for _, k in ipairs({ "home", "island", "restAt", "spillAt" }) do
-    if g[k] < 1 or g[k] > 5 then g[k] = k == "home" and G.branchElement(g.animal) + 1 or g.home end
+    if g[k] < 1 or g[k] > (k == "home" and 5 or 6) then g[k] = k == "home" and G.branchElement(g.animal) + 1 or g.home end   -- 6 = 가운데 마을
   end
   return g, tonumber(raw.time) or 0
 end

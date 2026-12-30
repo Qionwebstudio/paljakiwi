@@ -207,7 +207,7 @@ function R.new(start, draw)
   if type(start) == "number" then start = { animal = start, home = G.branchElement(start) + 1 } end
   local home = start.home
   local g = {
-    animal = start.animal, home = home, island = home, restAt = home, spillAt = home,
+    animal = start.animal, home = home, island = M.TOWN, restAt = M.TOWN, spillAt = home,   -- 가운데 마을에서 시작(2026-12-30)
     born = start.natal and 1 or 0, natal = start.natal or { -1, -1, -1, -1 }, level = 1, exp = 0, gold = 0, pouch = 0, luck = 0, era = 1, pending = 0,
     x = 0, y = 90, spill = 0, spillX = 0, spillY = 0, restX = 0, restY = 90,
     pillars = { 0, 0, 0, 0 }, hand = { -1, -1, -1, -1 },
@@ -231,6 +231,7 @@ function R.start(g, draw)
   -- 동물 칸 다듬기(옛 저장 포함): 1번째 칸은 언제나 내 동물. 없는 동물·겹친 동물·닫힌 칸은 비운다
   g.spins = g.spins or 0
   g.holy, g.hlv = g.holy or { 0, 0, 0, 0, 0, 0, 0, 0 }, g.hlv or { 0, 0, 0, 0, 0, 0, 0, 0 }   -- 신수·계절 동물 조각·레벨
+  if g.restAt ~= M.TOWN then g.restAt, g.restX, g.restY = M.TOWN, 0, 90 end   -- 옛 저장: 쓰러지면 가운데 마을에서 깬다(섬 쉼터는 없앴다)
   g.team[1] = g.animal
   if g.alv[g.animal + 1] < 1 then g.alv[g.animal + 1] = 1 end
   local open = R.teamOpen(g)
@@ -277,6 +278,7 @@ end
 function R.absorbAmount(ring, kind) return ring * (kind == "boss" and 25 or kind == "elite" and 5 or kind == "lone" and 3 or 1) end
 -- 잡은 뒤 다시 나오기까지(사용자 결정 2026-12-28): 보통 무리 2분(먼 고리일수록 길게), 요괴 5분, 우두머리 20분, 신수 30분
 -- 보통 동물은 무리마다 시계 하나: 무리를 모두 잡아야 시계가 돌기 시작하고, 다 되면 무리가 함께 나온다
+R.TOWN_MOBS, R.TOWN_WEAK = 5, .3                -- 가운데 마을 몬스터 수(오행마다 하나)·세기와 보상 배율
 function R.respawn(e)
   if e.kind == "boss" then return 30 * 60 elseif e.kind == "elite" then return 20 * 60 elseif e.kind == "lone" then return 5 * 60 end
   return 120 + (e.ring - 1) * 20
@@ -371,6 +373,26 @@ function R.populate(g)
     g.timed[#g.timed + 1] = boss
     g.bosses[dir] = boss
   end
+  -- 가운데 마을(2026-12-30 사용자 결정): 목화토금수 몬스터가 한 마리씩 골고루, 마을 어디든 듬성듬성. 아주 약하고 보상도 적다
+  local spots = { M.SHOP.x, M.SHOP.y, M.NPC.x, M.NPC.y }
+  for k = 0, R.TOWN_MOBS - 1 do
+    local el = k % 5
+    for _ = 1, 60 do
+      local a, r = g.draw(3600) / 3600 * 2 * pi, 140 + g.draw(M.TOWN_R - 300)
+      local x, y = cos(a) * r, sin(a) * r
+      local ok = M.inside(M.TOWN, x, y, 120)
+      for n = 1, #spots, 2 do if (x - spots[n]) ^ 2 + (y - spots[n + 1]) ^ 2 < 330 ^ 2 then ok = false; break end end
+      if ok then
+        local animals = M.REGIONS[el + 1].animals
+        local e = place(g, "wild", 1, M.TOWN, x, y, animals[g.draw(#animals) + 1])
+        e.element, e.town = el, true
+        e.maxHp, e.atk, e.gold, e.exp, e.gain = e.maxHp * R.TOWN_WEAK, e.atk * R.TOWN_WEAK, e.gold * R.TOWN_WEAK, e.exp * R.TOWN_WEAK, max(1, floor(e.gain * R.TOWN_WEAK + .5))
+        e.hp = e.maxHp
+        spots[#spots + 1] = x; spots[#spots + 1] = y
+        break
+      end
+    end
+  end
   harden(g)
   -- 저장해 둔 우두머리·신수 다시 나오기까지 남은 시간(우두머리 15 + 신수 5)
   if g.wait then
@@ -434,8 +456,7 @@ local function eat(g, e)
   local grow = e.exp * g.stats.exp
   local slot, grade, scroll = Gear.roll(g, e.kind)                -- 장신구·주문서: 우두머리·신수만, 아주 낮은 확률
   if slot then emit(g, "gear", e.x, e.y, slot, grade) elseif scroll and scroll > 0 then emit(g, "scroll", e.x, e.y, scroll) end
-  local reward = Gear.count(g, e.kind)                            -- 의뢰: 다 채우면 주문서
-  if reward then emit(g, "quest", g.x, g.y, reward) end
+  if Gear.count(g, e.kind) then emit(g, "questDone", g.x, g.y) end   -- 의뢰를 다 채움: 가운데 마을 NPC에게 가면 주문서
   if e.kind == "boss" then
     e.dead = R.respawn(e)
     g.luck = g.luck + 3
@@ -680,8 +701,8 @@ local function enemies(g, dt, home)
         local v = (125 + e.ring * 9) * (e.slow > 0 and .5 or 1) * dt
         e.x, e.y = M.push(e.dir, e.x + tx * v, e.y + ty * v)
         if math.abs(tx) > .1 then e.face = tx > 0 and 1 or -1 end
-        local s = M.safeAt(e.dir, e.x, e.y, 30)                  -- 마을과 쉼터에는 못 들어온다
-        if s then
+        local s = M.safeAt(e.dir, e.x, e.y, 30)                  -- 섬 포탈 자리에는 못 들어온다(가운데 마을 광장은 들어온다)
+        if s and not s.open then
           local ox, oy = e.x - s.x, e.y - s.y
           local r = max(1, sqrt(ox * ox + oy * oy))
           e.x, e.y = s.x + ox / r * (s.r + 30), s.y + oy / r * (s.r + 30)
@@ -726,7 +747,7 @@ function R.step(g, dt, mx, my)
   if g.pending > 0 then return end
   if g.reset then
     g.reset = nil
-    g.island, g.restAt = g.home, g.home
+    g.island, g.restAt = M.TOWN, M.TOWN                -- 새 운은 가운데 마을에서
     g.x, g.y, g.restX, g.restY, g.spill, g.shots = 0, 90, 0, 90, 0, {}
     R.refresh(g); g.hp = g.stats.hp; R.populate(g)
   end
@@ -751,16 +772,19 @@ function R.step(g, dt, mx, my)
   end
   local gate = M.gateAt(g.island, g.x, g.y)
   if gate then R.cross(g, gate.to) end
-  local home = M.safeAt(g.island, g.x, g.y)
+  local spot = M.safeAt(g.island, g.x, g.y)
+  local home = spot and spot.heal and spot                       -- 회복·부활·정기 담기: 가운데 마을 광장뿐
+  local shelter = spot and not spot.open                          -- 섬 포탈 자리: 몬스터가 못 들어오고 싸우지 않는다
   g.calm = g.calm + dt
   g.hp = min(s.hp, g.hp + s.hp * (home and .3 or (g.calm > 3 and s.regen * 2 or s.regen) * s.regenSpeed) * dt)
   if home then
-    if g.restAt ~= g.island or g.restX ~= home.x or g.restY ~= home.y + 90 then   -- 들른 쉼터에서 다시 깨어난다
+    if g.restAt ~= g.island or g.restX ~= home.x or g.restY ~= home.y + 90 then   -- 들른 마을에서 다시 깨어난다
       g.restAt, g.restX, g.restY = g.island, home.x, home.y + 90
       emit(g, "rest", g.x, g.y, home.village)
     end
     R.bank(g)
   end
+  if g.island == M.TOWN and Gear.questDone(g) then R.claimQuest(g) end   -- 의뢰 NPC 곁에 가면 저절로 보고
   -- 포탈에 올라서면 한 번만 알린다(내려왔다가 다시 올라서야 또 열린다)
   local pad = M.onPad(g.island, g.x, g.y)
   if pad and not g.pad then emit(g, "portal", g.x, g.y) end
@@ -772,7 +796,7 @@ function R.step(g, dt, mx, my)
   end
   -- 물기: 닿는 거리의 가장 가까운 상대를 저절로 문다
   g.bite = g.bite - dt * s.haste
-  if g.bite <= 0 and not home then
+  if g.bite <= 0 and not shelter then
     local e = nearest(g, 200)
     if e and (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 < (82 + e.size * .42) ^ 2 then
       g.bite = .55
@@ -782,15 +806,30 @@ function R.step(g, dt, mx, my)
     end
   end
   g.spin = (g.spin + dt * 3.4) % (2 * pi)
-  pals(g, dt, home)
-  if home then g.shots = #g.shots > 0 and {} or g.shots else charms(g, dt) end
-  enemies(g, dt, home)
+  pals(g, dt, shelter)
+  if shelter then g.shots = #g.shots > 0 and {} or g.shots else charms(g, dt) end
+  enemies(g, dt, shelter)
+end
+
+-- 가운데 마을 상점·의뢰 NPC 곁인가
+function R.near(g, at) return g.island == M.TOWN and (g.x - at.x) ^ 2 + (g.y - at.y) ^ 2 < M.TALK * M.TALK end
+-- 상점에서 금화로 산다(행운 향 · 장신구 실패 한도 +1)
+function R.buy(g, what, slot)
+  if not R.near(g, M.SHOP) then return false end
+  return Gear.buy(g, what, slot)
+end
+-- 의뢰 NPC에게 보고하고 주문서를 받는다
+function R.claimQuest(g)
+  if not R.near(g, M.NPC) then return nil end
+  local n = Gear.claim(g)
+  if n then emit(g, "quest", g.x, g.y, n) end
+  return n
 end
 
 -- 옛 저장에 사주를 붙인다: 자란 것은 그대로 두고 시작 섬과 새길 간지만 정한다
 function R.setBirth(g, start)
   g.home, g.natal, g.born = start.home, start.natal, 1
-  g.island, g.x, g.y, g.restAt, g.restX, g.restY = g.home, 0, 90, g.home, 0, 90
+  g.island, g.x, g.y, g.restAt, g.restX, g.restY = M.TOWN, 0, 90, M.TOWN, 0, 90
   g.scan, g.shots, g.pad = 0, {}, false
   R.carve(g); R.refresh(g)
 end
