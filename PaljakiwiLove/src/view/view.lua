@@ -744,6 +744,16 @@ function V.matchup(e, left, y)
   V.boldHanja(G.elementHanja[e.strong], left, y, V.STRONG)
   V.boldHanja(G.elementHanja[e.weak], left + w + 6, y, V.WEAK)
 end
+-- 의뢰 NPC 밑 글자: 지금 의뢰와 진행 수(바뀔 때만 새 글자를 만든다)
+local questKey, questStr = -1, ""
+function V.questLabel(g)
+  local key = g.questNo * 10000 + g.questHave
+  if key ~= questKey then
+    local q = R.Gear.current(g)
+    questKey, questStr = key, q and (q.text .. " " .. math.min(g.questHave, q.need) .. "/" .. q.need) or ""
+  end
+  return questStr
+end
 local function drawHero(g)
   local size = V.heroSize(g)
   local x, y, tilt = g.x, g.y, 0
@@ -1013,7 +1023,7 @@ local function world(g)
     local s = M.gates[g.island][k]
     if abs(s.x - g.x) < 520 and abs(s.y - g.y) < 1000 then outlined(M.REGIONS[s.to].name, s.x - 150, s.y + 18, 300, "center", 36, ELEMENT[s.to]) end
   end
-  if g.island == M.TOWN then outlined("상점", M.SHOP.x - 150, M.SHOP.y + 10, 300, "center", 36, GOLD); outlined(R.Gear.questDone(g) and "의뢰 완료" or "의뢰", M.NPC.x - 150, M.NPC.y + 10, 300, "center", 36, GOLD) end   -- 가운데 마을 상점·의뢰 NPC
+  if g.island == M.TOWN then outlined("상점", M.SHOP.x - 150, M.SHOP.y + 10, 300, "center", 36, GOLD); outlined(R.Gear.questDone(g) and "의뢰 완료" or "의뢰", M.NPC.x - 150, M.NPC.y + 10, 300, "center", 36, GOLD); outlined(V.questLabel(g), M.NPC.x - 220, M.NPC.y + 52, 440, "center", 24, CREAM) end   -- 가운데 마을 상점·의뢰 NPC
   for i = 1, #floats do
     local f = floats[i]
     outlined(f.s, f.x - 150, f.y - heroZ - 60 * f.t, 300, "center", f.f, f.c, min(1, (.8 - f.t) * 4))

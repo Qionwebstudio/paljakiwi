@@ -377,7 +377,9 @@ end
 function R.absorbAmount(ring, kind) return ring * (kind == "boss" and 25 or kind == "elite" and 5 or kind == "lone" and 3 or 1) end
 -- 잡은 뒤 다시 나오기까지(사용자 결정 2026-12-28): 보통 무리 2분(먼 고리일수록 길게), 요괴 5분, 우두머리 20분, 신수 30분
 -- 보통 동물은 무리마다 시계 하나: 무리를 모두 잡아야 시계가 돌기 시작하고, 다 되면 무리가 함께 나온다
-R.TOWN_MOBS, R.TOWN_WEAK = 5, .3                -- 가운데 마을 몬스터 수(오행마다 하나)·세기와 보상 배율
+-- 가운데 마을 몬스터(2026-12-30 사용자 요청으로 더 많이·더 세게): { 종류, 수, 세기·보상 배율, 가운데에서 거리 시작, 끝 }
+-- 광장 가까이는 아주 약하고, 바깥으로 갈수록 세다. 맨 바깥 물가 쪽에는 센 요괴(lone)
+R.TOWN_BANDS = { { "wild", 10, .3, 400, 1300 }, { "wild", 10, .7, 1300, 2050 }, { "lone", 5, 1, 2050, 2350 } }
 function R.respawn(e)
   if e.kind == "boss" then return 30 * 60 elseif e.kind == "elite" then return 20 * 60 elseif e.kind == "lone" then return 5 * 60 end
   return 120 + (e.ring - 1) * 20
@@ -472,23 +474,27 @@ function R.populate(g)
     g.timed[#g.timed + 1] = boss
     g.bosses[dir] = boss
   end
-  -- 가운데 마을(2026-12-30 사용자 결정): 목화토금수 몬스터가 한 마리씩 골고루, 마을 어디든 듬성듬성. 아주 약하고 보상도 적다
-  local spots = { M.SHOP.x, M.SHOP.y, M.NPC.x, M.NPC.y }
-  for k = 0, R.TOWN_MOBS - 1 do
-    local el = k % 5
-    for _ = 1, 60 do
-      local a, r = g.draw(3600) / 3600 * 2 * pi, 140 + g.draw(M.TOWN_R - 300)
-      local x, y = cos(a) * r, sin(a) * r
-      local ok = M.inside(M.TOWN, x, y, 120)
-      for n = 1, #spots, 2 do if (x - spots[n]) ^ 2 + (y - spots[n + 1]) ^ 2 < 330 ^ 2 then ok = false; break end end
-      if ok then
-        local animals = M.REGIONS[el + 1].animals
-        local e = place(g, "wild", 1, M.TOWN, x, y, animals[g.draw(#animals) + 1])
-        e.element, e.town = el, true
-        e.maxHp, e.atk, e.gold, e.exp, e.gain = e.maxHp * R.TOWN_WEAK, e.atk * R.TOWN_WEAK, e.gold * R.TOWN_WEAK, e.exp * R.TOWN_WEAK, max(1, floor(e.gain * R.TOWN_WEAK + .5))
-        e.hp = e.maxHp
-        spots[#spots + 1] = x; spots[#spots + 1] = y
-        break
+  -- 가운데 마을: 띠(거리)마다 목화토금수 몬스터를 골고루. 상점·NPC 둘레는 비운다
+  local spots, k = { M.SHOP.x, M.SHOP.y, M.NPC.x, M.NPC.y }, 0
+  for _, band in ipairs(R.TOWN_BANDS) do
+    local kind, n, mult, r0, r1 = band[1], band[2], band[3], band[4], band[5]
+    for _ = 1, n do
+      local el = k % 5
+      k = k + 1
+      for _ = 1, 60 do
+        local a, r = g.draw(3600) / 3600 * 2 * pi, r0 + g.draw(r1 - r0)
+        local x, y = cos(a) * r, sin(a) * r
+        local ok = M.inside(M.TOWN, x, y, 150)
+        for q = 1, #spots, 2 do if (x - spots[q]) ^ 2 + (y - spots[q + 1]) ^ 2 < 330 ^ 2 then ok = false; break end end
+        if ok then
+          local animals = M.REGIONS[el + 1].animals
+          local e = place(g, kind, 1, M.TOWN, x, y, animals[g.draw(#animals) + 1])
+          e.element, e.town = el, true
+          e.maxHp, e.atk, e.gold, e.exp, e.gain = e.maxHp * mult, e.atk * mult, e.gold * mult, e.exp * mult, max(1, floor(e.gain * mult + .5))
+          e.hp = e.maxHp
+          spots[#spots + 1] = x; spots[#spots + 1] = y
+          break
+        end
       end
     end
   end
@@ -555,7 +561,7 @@ local function eat(g, e)
   local grow = e.exp * g.stats.exp
   local slot, grade, scroll = Gear.roll(g, e.kind)                -- 장신구·주문서: 우두머리·신수만, 아주 낮은 확률
   if slot then emit(g, "gear", e.x, e.y, slot, grade) elseif scroll and scroll > 0 then emit(g, "scroll", e.x, e.y, scroll) end
-  if Gear.count(g, e.kind) then emit(g, "questDone", g.x, g.y) end   -- 의뢰를 다 채움: 가운데 마을 NPC에게 가면 주문서
+  if Gear.count(g, e.kind, e.dir) then emit(g, "questDone", g.x, g.y) end   -- 의뢰를 다 채움: 가운데 마을 NPC에게 가면 주문서
   if e.kind == "boss" then
     e.dead = R.respawn(e)
     g.luck = g.luck + 3

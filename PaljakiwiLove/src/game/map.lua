@@ -27,7 +27,7 @@ M.REGIONS = {
 }
 -- 가운데 마을(6번 섬): 오각형 한가운데의 둥근 섬. 상점·의뢰 NPC·회복·부활 자리·포탈이 있고, 아주 약한 오행 몬스터가 마을 어디든 듬성듬성 다닌다.
 -- 회복·부활·정기 담기는 여기서만 된다(다섯 섬의 쉼터는 없앴고, 섬 마을은 포탈 자리만 남았다).
-M.TOWN, M.TOWN_R = 6, 1472               -- 마을 섬 번호, 반지름. 2026-12-30 사용자 요청으로 면적 3배(850 × √3)
+M.TOWN, M.TOWN_R = 6, 2600               -- 마을 섬 번호, 반지름. 2026-12-30 사용자 요청: 시작 마을이라 다섯 섬(평균 반지름 2415)보다 크게(전 1472)
 M.TOWN_PUSH = M.TOWN_R - 850              -- 마을이 커진 만큼 다섯 섬을 바깥으로 민다(섬 안쪽 마을 자리가 바닷길에 잘리지 않게)
 M.PLAZA = 280                            -- 가운데 광장(회복·부활·포탈) 반지름. 몬스터도 들어온다
 M.SHOP, M.NPC = { x = -190, y = -40 }, { x = 190, y = -40 }   -- 상점·의뢰 NPC 자리
@@ -184,15 +184,55 @@ for i = 1, 5 do
     end
   end
 end
-M.paths[M.TOWN], cells[M.TOWN], M.elites[M.TOWN] = {}, {}, {}   -- 가운데 마을: 길·우두머리·신수 없음(광장이 곧 길)
+-- 가운데 마을 길(2026-12-30 사용자 요청): 광장에서 다섯 섬 쪽으로 뻗는 큰길 5줄 + 둥근 길 둘(안쪽 1000, 바깥 1750).
+-- 큰길 끝(물가 앞)은 그 섬으로 건너가는 나루 자리. 우두머리·신수는 없다
+M.TOWN_RINGS = { 1000, 1750 }
+do
+  local paths = {}
+  for i = 1, 5 do                                   -- 큰길: 섬 방향으로, 살짝 굽게
+    local a = M.REGIONS[i].a
+    local p = { half = M.ROAD }
+    for k = 0, 12 do
+      local r = M.PLAZA - 40 + (M.TOWN_R - 450 - M.PLAZA + 40) * k / 12
+      local b = a + .06 * sin(k / 12 * pi * 2 + i)
+      p[#p + 1] = cos(b) * r; p[#p + 1] = sin(b) * r
+    end
+    paths[#paths + 1] = p
+  end
+  for n, R0 in ipairs(M.TOWN_RINGS) do              -- 둥근 길: 잔물결처럼 조금 들쭉날쭉
+    local p = { half = n == 1 and M.ROAD or M.PATH }
+    for k = 0, 60 do
+      local a = k / 60 * 2 * pi
+      local r = R0 * (1 + .04 * sin(5 * a + n))
+      p[#p + 1] = cos(a) * r; p[#p + 1] = sin(a) * r
+    end
+    paths[#paths + 1] = p
+  end
+  M.paths[M.TOWN], cells[M.TOWN], M.elites[M.TOWN] = paths, {}, {}
+  for _, p in ipairs(paths) do
+    for k = 1, #p - 3, 2 do
+      local x1, y1, x2, y2, h = p[k], p[k + 1], p[k + 2], p[k + 3], p.half
+      for cx = floor((min(x1, x2) - h) / CELL), floor((max(x1, x2) + h) / CELL) do
+        for cy = floor((min(y1, y2) - h) / CELL), floor((max(y1, y2) + h) / CELL) do
+          local key = cx * 1000 + cy
+          local c = cells[M.TOWN][key] or {}
+          cells[M.TOWN][key] = c
+          local n = #c
+          c[n + 1], c[n + 2], c[n + 3], c[n + 4], c[n + 5] = x1, y1, x2, y2, h
+        end
+      end
+    end
+  end
+end
 local function segment(x, y, x1, y1, x2, y2)       -- 점과 선분 사이 거리의 제곱
   local dx, dy = x2 - x1, y2 - y1
   local t = max(0, min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)))
   return (x - x1 - dx * t) ^ 2 + (y - y1 - dy * t) ^ 2
 end
 function M.onRoad(i, x, y)
-  if i == M.TOWN then return x * x + y * y < M.PLAZA * M.PLAZA end
-  if x * x + y * y < M.HOME * M.HOME then return true end
+  if i == M.TOWN then
+    if x * x + y * y < M.PLAZA * M.PLAZA then return true end
+  elseif x * x + y * y < M.HOME * M.HOME then return true end
   local c = cells[i][floor(x / CELL) * 1000 + floor(y / CELL)]
   if not c then return false end
   for k = 1, #c, 5 do if segment(x, y, c[k], c[k + 1], c[k + 2], c[k + 3]) < c[k + 4] ^ 2 then return true end end

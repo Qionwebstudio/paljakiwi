@@ -50,6 +50,7 @@ function Gear.init(g)
   end
   g.scrolls, g.incense = g.scrolls or 0, g.incense or 0
   g.quest, g.questHave, g.questNo = g.quest or 0, g.questHave or 0, g.questNo or 0
+  if (g.questV or 0) < 2 then g.quest, g.questHave, g.questNo, g.questV = 0, 0, 0, 2 end   -- 옛 저장: 섬 순서 이야기 처음부터(2026-12-30)
   if g.quest < 1 then Gear.nextQuest(g) end
 end
 
@@ -118,21 +119,41 @@ function Gear.buy(g, what, slot)
 end
 
 -- 의뢰(퀘스트): 가운데 마을 의뢰 NPC가 하나씩 차례로 준다. 다 채우고 NPC에게 가면 주문서를 받고 다음 의뢰
-Gear.QUESTS = {
+-- 2026-12-30 사용자 결정: 먼저 섬 순서 이야기(목 → 화 → 토 → 금 → 수 섬마다 동물 → 센 요괴 → 우두머리 → 신수),
+-- 다섯 신수를 다 잡으면 그다음부터는 어느 섬에서나 채우는 곁가지 의뢰를 돌아가며 준다
+local ISLE_NAMES = { "푸른 숲", "불타는 들", "잿빛 언덕", "금빛 벌", "깊은 못" }   -- map.lua M.REGIONS 이름과 같다
+Gear.STORY_STEPS = {
+  { kind = "wild",  need = 30, reward = 1, text = "동물 잡기" },
+  { kind = "lone",  need = 3,  reward = 1, text = "센 요괴 잡기" },
+  { kind = "elite", need = 2,  reward = 2, text = "우두머리 잡기" },
+  { kind = "boss",  need = 1,  reward = 3, text = "신수 잡기" },
+}
+Gear.QUESTS = {}
+for i = 1, 5 do
+  for _, q in ipairs(Gear.STORY_STEPS) do
+    Gear.QUESTS[#Gear.QUESTS + 1] = { kind = q.kind, need = q.need, reward = q.reward, isle = i, text = ISLE_NAMES[i] .. " " .. q.text }
+  end
+end
+Gear.STORY = #Gear.QUESTS                         -- 이야기 의뢰 수(20)
+for _, q in ipairs({
   { kind = "wild",  need = 80, reward = 1, text = "동물 잡기" },
   { kind = "lone",  need = 6,  reward = 1, text = "센 요괴 잡기" },
   { kind = "elite", need = 2,  reward = 2, text = "우두머리 잡기" },
   { kind = "boss",  need = 1,  reward = 3, text = "신수 잡기" },
-}
+}) do Gear.QUESTS[#Gear.QUESTS + 1] = q end
 function Gear.nextQuest(g)
   g.questNo = g.questNo + 1
-  g.quest, g.questHave = (g.questNo - 1) % #Gear.QUESTS + 1, 0
+  local n, side = g.questNo, #Gear.QUESTS - Gear.STORY
+  g.quest = n <= Gear.STORY and n or Gear.STORY + (n - Gear.STORY - 1) % side + 1
+  g.questHave = 0
 end
+function Gear.current(g) return Gear.QUESTS[g.quest] end
 function Gear.questDone(g) local q = Gear.QUESTS[g.quest]; return q ~= nil and g.questHave >= q.need end
 -- 잡을 때마다 부른다. 방금 다 채웠으면 true(NPC에게 가면 받는다)
-function Gear.count(g, kind)
+function Gear.count(g, kind, isle)
   local q = Gear.QUESTS[g.quest]
   if not q or q.kind ~= kind or g.questHave >= q.need then return nil end
+  if q.isle and q.isle ~= isle then return nil end   -- 이야기 의뢰는 그 섬 상대만 센다
   g.questHave = g.questHave + 1
   return g.questHave >= q.need or nil
 end

@@ -403,8 +403,10 @@ return function(check)
   check("되찾음", g.gold - gold, 3)
   -- 가운데 마을: 오행 다섯 몬스터가 하나씩, 아주 약하다. 상점·NPC는 곁에서만
   local town, els = 0, {}
-  for _, e in ipairs(g.enemies) do if e.town then town = town + 1; els[e.element + 1] = true; if e.maxHp > R.enemyStats(1, "wild", 1) * .5 then town = -99 end end end
-  check("가운데 마을 몬스터 다섯·오행 골고루·약함", town == R.TOWN_MOBS and els[1] and els[2] and els[3] and els[4] and els[5], true)
+  for _, e in ipairs(g.enemies) do if e.town then town = town + 1; els[e.element + 1] = true end end
+  local want = 0; for _, b in ipairs(R.TOWN_BANDS) do want = want + b[2] end
+  for _, e in ipairs(g.enemies) do if e.town and e.kind == "wild" and (e.hx * e.hx + e.hy * e.hy) ^ .5 < 1300 and e.maxHp > R.enemyStats(1, "wild", 1) * .5 then town = -99 end end
+  check("가운데 마을 몬스터 수·오행 골고루·광장 가까이는 약함", town == want and els[1] and els[2] and els[3] and els[4] and els[5], true)
   local tg = R.new(0, rng(8)); tg.gold = 1e12; R.refresh(tg)
   check("새 게임은 가운데 마을 광장에서", tg.island == M.TOWN and M.safeAt(M.TOWN, tg.x, tg.y).heal, true)
   check("상점 밖에선 못 삼", R.buy(tg, "incense"), false)
@@ -479,8 +481,13 @@ return function(check)
   local old = Save.decode("version=5\nanimal=0\nlevel=3\n"); R.start(old, rng(1))
   check("옛 저장은 빈 장신구·첫 의뢰", old.gearGrade[6] == 0 and old.quest == 1 and old.scrolls == 0, true)
   local qq = R.new(0, rng(5)); local got = 0
-  for _ = 1, 90 do if Gear.count(qq, "wild") then got = got + 1 end end
-  check("의뢰 다 채움 한 번, NPC 보고 전엔 주문서 없음", got .. "/" .. qq.scrolls .. "/" .. qq.questHave, "1/0/80")
+  for _ = 1, 90 do if Gear.count(qq, "wild", 2) then got = got + 1 end end
+  check("이야기 의뢰는 그 섬 상대만 셈", got .. "/" .. qq.questHave, "0/0")
+  for _ = 1, 90 do if Gear.count(qq, "wild", 1) then got = got + 1 end end
+  check("의뢰 다 채움 한 번, NPC 보고 전엔 주문서 없음", got .. "/" .. qq.scrolls .. "/" .. qq.questHave, "1/0/30")
+  check("이야기 의뢰: 첫째 푸른 숲 동물, 스무째 깊은 못 신수, 다음은 곁가지", Gear.QUESTS[1].text .. "/" .. Gear.QUESTS[20].text .. "/" .. tostring(Gear.QUESTS[21].isle), "푸른 숲 동물 잡기/깊은 못 신수 잡기/nil")
+  local qn = R.new(0, rng(6)); qn.questNo = 20; Gear.nextQuest(qn)
+  check("이야기 다 끝나면 곁가지 의뢰를 돌아가며", qn.quest .. "/" .. (function() qn.questNo = 24; Gear.nextQuest(qn); return qn.quest end)(), "21/21")
   local drops, tries = 0, 20000
   local dg = R.new(0, rng(77))
   for _ = 1, tries do if Gear.roll(dg, "elite") then drops = drops + 1 end end

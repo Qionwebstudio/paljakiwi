@@ -3,7 +3,7 @@ local G = require("src.saju.ganji")
 local Save = {}
 Save.VERSION = 5
 
-local numbers = { "animal", "level", "exp", "gold", "pouch", "luck", "era", "pending", "x", "y", "spill", "spillX", "spillY", "restX", "restY", "home", "island", "restAt", "spillAt", "born", "spins", "scrolls", "incense", "quest", "questHave", "questNo", "gradeV" }   -- 주문서·행운 향·의뢰(2026-12-30)
+local numbers = { "animal", "level", "exp", "gold", "pouch", "luck", "era", "pending", "x", "y", "spill", "spillX", "spillY", "restX", "restY", "home", "island", "restAt", "spillAt", "born", "spins", "scrolls", "incense", "quest", "questHave", "questNo", "questV", "gradeV" }   -- 주문서·행운 향·의뢰(2026-12-30)
 local defaults = { level = 1, era = 1, restY = 90 }
 -- team·shards·alv·holy·hlv(동물 칸·조각·동물 레벨·신수 조각·신수 레벨)는 옛 저장에 없으면 기본값으로 채우고 R.start가 다듬는다
 local lists = { pillars = { 4, 0 }, hand = { 4, -1 }, absorb = { 5, 0 }, charms = { 5, 0 }, equip = { 5, 0 }, beaten = { 5, 0 }, natal = { 4, -1 }, eaten = { 12, 0 }, fortunes = { 6, 0 },

@@ -99,6 +99,9 @@ local function shots()
   visit("earth", 20, 3, .27, 0, .8)
   visit("metal", 26, 4, .62, -350, .45)
   visit("water", 34, 5, 1, 170, .2)
+  for n, at in ipairs({ { 0, 220 }, { 760, -560 }, { 1300, 980 } }) do   -- 배꽃 마을: 광장 · 큰길 · 둥근 길
+    game.island, game.x, game.y, game.hp, game.scan = M.TOWN, at[1], at[2], game.stats.hp, 0; run(.3); V.portal, V.shop, V.noticeTime = false, false, 0; shoot("town" .. n)
+  end
   V.settings = true; shoot("settings"); V.settings = false; V.profile = true; shoot("profile"); V.profile = false
   V.bag = true; shoot("bag"); V.bag = false
   R.Gear.take(game, 1, 3); game.gearLv[1], game.gearFail[1], game.scrolls, game.incense = 4, 1, 5, 2; V.gear = true; shoot("gear"); V.gv.slot = 2; shoot("gear-empty"); V.gv.slot, V.gear = nil, false; V.shop = true; shoot("shop"); V.shop = false
