@@ -186,7 +186,7 @@ local function bar(x, y, w, h, ratio, c)
 end
 -- 체력 막대: 네모, 검은 테두리, 체력 숫자는 막대 안에
 -- 체력 막대: 굵은 검정 테두리 + 채움(입체감은 2026-12-30 사용자 결정으로 없앰). 숫자는 막대 위아래 가운데, 테두리 4px
-V.HP_FONT_TOP = 10                                -- 체력 막대 숫자 글꼴(24px)에서 숫자 그림 가운데까지(숫자는 2~18px 줄)
+V.HP_FONT_TOP = 12                                -- 체력 막대 숫자 글꼴(28px)에서 숫자 그림 가운데까지
 V.GAIN_TOP, V.GAIN_DIGIT = 14, 20                  -- 능력치 숫자(24 글꼴 = 32px): 숫자 가운데·높이(4~24px 줄)
 local function hpBar(x, y, w, h, ratio, c, s)
   lg.setColor(0, 0, 0); lg.rectangle("fill", x - 6, y - 6, w + 12, h + 12)
@@ -1981,7 +1981,7 @@ function V.load()
     font[size] = f
   end
   -- 체력 막대 숫자(2026-12-30 사용자 요청으로 조금 작게): Neo둥근모 24px(숫자 높이 16px, 전 20px)
-  V.hpFont = lg.newFont("assets/fonts/neodgm.ttf", 24, "mono"); V.hpFont:setFilter("nearest", "nearest")
+  V.hpFont = lg.newFont("assets/fonts/neodgm.ttf", 28, "mono"); V.hpFont:setFilter("nearest", "nearest")
   buildIslands(); buildRelief()
   V.tiles = require("src.view.tiles"); V.tiles.load()
   canvas = lg.newCanvas(W / Art.PIXEL, H / Art.PIXEL)
