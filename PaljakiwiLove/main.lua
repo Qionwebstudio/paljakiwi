@@ -71,7 +71,7 @@ local function shots()
   V.hint = false
   -- 확인용으로 힘을 올려 섬마다 한 장
   local function visit(name, level, i, t, side, hp)     -- t: 큰길의 어디쯤(0..1)
-    game.level, game.island = level, i; game.alv[game.animal + 1] = level >= 22 and 25 or level >= 10 and 15 or 1; R.refresh(game)
+    game.level, game.island = level, i; game[R.LV[level >= 22 and 3 or level >= 10 and 2 or 1]][game.animal + 1] = 1; R.refresh(game)
     game.x, game.y = M.along(i, t); game.y = game.y + side; game.hp, game.scan = game.stats.hp, 0
     run(1.2); game.hp = game.stats.hp * hp; V.flash, V.noticeTime = 0, 0; shoot(name)
   end
@@ -122,12 +122,13 @@ local function shots()
   set(Gz.index(9, 11), Gz.index(3, 3), Gz.index(7, 7), Gz.index(0, 2))   -- 癸亥 丁卯 辛未 甲寅: 삼합 목(亥卯未), 공명 둘
   Board.update(game, 1, true); shoot("pillars-combo")
   game.many = true; shoot("pillars-many"); game.many = false
-  V.panel = false; V.got = { { 4, 12, "+12" }, { 0, 3, "+3" }, { 11, 1, "+1" }, { 6, 8, "+8" }, { 2, 2, "+2" } }; shoot("board-got"); V.got = {}; shoot("board-got-none"); V.got = nil; V.panel = true
+  game.boardGot = { { animal = 2, grade = 1, n = 1 }, { animal = 4, grade = 2, n = 4 }, { animal = 8, grade = 3, n = 4 }, { animal = 0, grade = 4, n = 16 } }   -- 확정 연출: 기둥마다 새끼·성체·왕·영수
+  Board.burst(game.boardGot); Board.update(game, .3, true); shoot("board-burst-mid"); Board.update(game, 1, true); shoot("board-burst"); Board.endBurst()
   V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
   game.gold = 9000
   for a = 1, 12 do game.shards[a] = (a * 7) % 9 end            -- 조각 몇 개씩(십이지 창 사진용)
-  game.alv = { 3, 1, 0, 2, 1, 0, 1, 4, 0, 1, 0, 2 }; game.alv[game.animal + 1] = 25
+  game.alv = { 3, 1, 0, 2, 1, 0, 1, 4, 0, 1, 0, 2 }; game.alv3[game.animal + 1] = 1; game.alv2[9], game.shards2[9] = 2, 3   -- 내 동물은 왕, 원숭이는 성체도
   local k = 2
   for _, a in ipairs({ 0, 1, 8, 4, 6 }) do game.alv[a + 1] = math.max(1, game.alv[a + 1]); R.place(game, k, a); k = k + 1 end   -- 子丑 육합, 申子辰 삼합, 子午 충
   game.x, game.y = M.along(4, .62); game.y = game.y - 350; game.island = 4; game.hp, game.scan = game.stats.hp, 0
@@ -138,12 +139,12 @@ local function shots()
   -- 돼지 픽셀아트 확인: 내 동물을 돼지로 바꿔 새끼·영수 한 장씩(물 섬, 돼지 무리 곁)
   game.animal, game.team[1] = 11, 11; R.pals(game)
   for _, lv in ipairs({ 5, 36 }) do
-    game.level = lv; game.alv[12] = lv > 30 and 35 or 1; R.refresh(game)
+    game.level = lv; game.alv3[12], game.alv4[12] = 0, lv > 30 and 1 or 0; R.refresh(game)
     game.island = 5; game.x, game.y = M.along(5, .15); game.y = game.y + 500; game.hp, game.scan = game.stats.hp, 0
     run(.6); V.flash, V.noticeTime = 0, 0; shoot("pig-" .. lv)
   end
   -- 지형 확인: 섬마다 가장 큰 언덕과 못 곁에서 한 장씩, 부스터로 달리는 모습
-  game.near, game.enemies, game.packs, game.waiting = {}, {}, {}, {}; game.level = 24; game.alv[12] = 25; R.refresh(game)
+  game.near, game.enemies, game.packs, game.waiting = {}, {}, {}, {}; game.level = 24; game.alv3[12], game.alv4[12] = 1, 0; R.refresh(game)
   for i = 1, 5 do
     game.island = i
     for name, list in pairs({ hill = M.hills[i], lake = M.lakes[i] }) do
@@ -159,7 +160,7 @@ local function shots()
   game.island = 1; game.x, game.y = M.along(1, .06); V.stick = { x = 360, y = 960, mx = .8, my = .6 }; run(1.2, .8, .6); shoot("boost"); V.stick = nil
   V.practice = true; shoot("practice"); V.practice = false
   -- 4방향 확인: 아래로 걷기(앞모습이 있으면 앞모습)
-  game.level = 5; game.alv[12] = 1; R.refresh(game); run(.4, 0, 1); shoot("look-down"); run(.4, 1, 0); shoot("look-side")
+  game.level = 5; game.alv3[12], game.alv4[12] = 0, 0; R.refresh(game); run(.4, 0, 1); shoot("look-down"); run(.4, 1, 0); shoot("look-side")
   -- 걷기 프레임 확인: 돼지·쥐 새끼·성체·왕의 서기·앞·뒤를 4배로
   local Art = require("src.view.art")
   love.graphics.setCanvas({ canvas, stencil = true }); love.graphics.clear(.31, .47, .35, 1)
@@ -183,7 +184,8 @@ end
 local G = require("src.saju.ganji")
 -- ── 연습 모드(--practice): 저장하지 않고, 동물·단계를 바로 바꿔 그림·움직임을 본다 ──
 local function practiceSet(animal, tier)
-  game.alv[animal + 1] = R.EVOLVE[tier]
+  game.alv[animal + 1] = math.max(1, game.alv[animal + 1])
+  for t = 2, 4 do game[R.LV[t]][animal + 1] = t <= tier and 1 or 0 end
   R.place(game, 1, animal)
   game.level, game.exp = ({ 1, 10, 22, 36 })[tier], 0
   R.refresh(game); game.hp = game.stats.hp
@@ -246,10 +248,12 @@ local function act(id, arg)
       R.openBoard(game); require("src.view.board").startFx("all", nil, nil, old); save()
     else R.closeBoard(game); save() end
   elseif id == "confirm" then              -- 확정: 그 판의 공명대로 조각을 한 번 얻고 바로 보여 준다
-    R.confirmBoard(game)
-    local list = {}
-    for a = 1, 12 do local n = game.boardGot[a]; if n > 0 then list[#list + 1] = { a - 1, n, "+" .. n } end end
-    V.panel, V.got = false, list; save()
+    if R.confirmBoard(game) > 0 then require("src.view.board").burst(game.boardGot) end   -- 기둥이 하나씩 터지며 받은 조각을 보인다
+    save()
+  elseif id == "burstOk" then                    -- 연출 중에 누르면 끝까지 넘기고, 끝났으면 판을 닫는다
+    local Board = require("src.view.board")
+    if Board.burstDone() then Board.endBurst(); V.panel = false else Board.skipBurst() end
+  elseif id == "grade" then V.grade = arg
   elseif id == "gotOk" then V.got = nil
   elseif id == "reroll" or id == "rerollRow" or id == "rerollAll" or id == "rerollCell" or id == "flip" then
     -- 명식판: 바꾸기 전 명식을 남겨 두고, 바뀌면 천명록 연출을 건다(board.lua)
@@ -291,7 +295,7 @@ local function act(id, arg)
     else V.say("LV " .. R.TEAM_OPEN[arg]); ok = false end
   elseif id == "pick" then ok = R.place(game, V.slot, arg); save()
   elseif id == "unslot" then ok = R.place(game, V.slot, -1); save()
-  elseif id == "upgrade" then ok = R.upgrade(game, arg); save()
+  elseif id == "upgrade" then ok = R.upgrade(game, arg, V.grade or 1); save()
   elseif id == "trade" then ok = R.trade(game, arg); save()
   elseif id == "holyUp" then ok = R.holyUp(game, arg); save()
   elseif id == "many" then R.setMany(game, arg == 10)

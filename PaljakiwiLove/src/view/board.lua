@@ -19,9 +19,9 @@ local PK = require("src.view.pixelkit")
 local ELEMENT_NAME = { "wood", "fire", "earth", "metal", "water" }
 local ANIMAL_NAME = { "rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig" }
 local COMBOS = { "삼합 목", "삼합 화", "삼합 금", "삼합 수", "방합 봄", "방합 여름", "방합 가을", "방합 겨울" }
--- 같은 지지 공명 2·3·4개 딱지: 글자는 ×2·×4·×8(2026-12-29 사용자 결정, 색·모양은 성체·왕·영수 때 그대로)
-local TIER_TEXT = { [2] = "×2", [3] = "×4", [4] = "×8" }
-local TIER_COLOR = { [2] = C.tierAdult, [3] = C.tierKing, [4] = C.tierSpirit }
+-- 같은 동물 공명 1·2·3·4개 딱지: 기둥마다 조각 ×2·×4·×8·×16(2026-12-30 사용자 결정)
+local TIER_TEXT = { "×2", "×4", "×8", "×16" }
+local TIER_COLOR = { C.resonance, C.tierAdult, C.tierKing, C.tierSpirit }
 local GOLD, RED = { .97, .77, .34 }, { .9, .33, .3 }
 
 -- 판 배율과 자리: 판(801)과 밑 리롤 비용 줄(틈 25 + 203)을 한 덩어리로 화면 세로 가운데에
@@ -152,9 +152,21 @@ function B.startFx(what, i, row, old)
   elseif what == "row" then for k = 1, 4 do setFx(k, row, "swipe", 0, old[k]) end
   elseif what == "column" then setFx(i, 0, "rise", 0, old[i]); setFx(i, 1, "rise", 0, old[i])
   elseif what == "all" then
+    B.endBurst()                                 -- 판을 새로 열면 확정 연출을 지운다
     for k = 1, 4 do for r = 0, 1 do setFx(k, r, "swap", (4 - k) * .06 + r * .03, old[k]) end end
   elseif what == "flip" then setFx(i, 0, "flip", 0, old[i]); setFx(i, 1, "flip", .05, old[i]) end
 end
+-- ── 확정 연출(2026-12-30 사용자 요청): 왼쪽 기둥부터 하나씩 제자리에서 흔들리다 터지고, 기둥은 어두워지며
+--    그 위에 초상화(테두리 색 = 등급) × 조각 수가 뜬다. 빠르게(네 기둥 1초 안쪽) ──
+local burst = { got = nil, start = 0, played = 0 }
+local GAP, SHAKE, POP = .16, .14, .12             -- 기둥 사이 · 흔들림 · 터져 나오는 시간(초)
+local GRADE_FRAME = { PK.rgb(238, 226, 196), C.tierAdult, C.tierKing, C.tierSpirit }   -- 새끼·성체·왕·영수
+function B.burst(got) burst.got, burst.start, burst.played = got, now, 0 end
+function B.bursting() return burst.got ~= nil end
+function B.burstDone() return burst.got ~= nil and now - burst.start >= GAP * 3 + SHAKE + POP end
+function B.skipBurst() burst.start = now - 10 end
+function B.endBurst() burst.got = nil end
+local function burstAt(i) return burst.got and now - burst.start - (i - 1) * GAP or -1 end
 function B.busy() for k = 1, 8 do if active(fx[k]) then return true end end return false end
 local function pillarBusy(i) return active(fx[cellOf(i, 0)]) or active(fx[cellOf(i, 1)]) end
 
@@ -170,6 +182,14 @@ function B.update(g, dt, open)
     end
   end
   if land then Sfx.play("land") elseif tick then Sfx.play("tick") end
+  if burst.got then                               -- 기둥이 터질 때마다 소리(왕 이상은 진화 소리)
+    for i = burst.played + 1, 4 do
+      if burstAt(i) < SHAKE then break end
+      burst.played = i
+      local p = burst.got[i]
+      if p and p.n > 0 then Sfx.play(p.grade >= 3 and "evolve" or p.grade == 2 and "level" or "chomp") end
+    end
+  end
 end
 
 -- 판 안만 보이게 자르기(캔버스 칸)
@@ -289,6 +309,46 @@ local MANY_RECT = { {}, {} }
 local HOVER = { false, false, false, false, false, false, false, false }
 local function inGroup(c, t) local b = c % 12; return c >= 0 and (b == t[1] or b == t[2] or b == t[3]) end
 
+-- 확정 연출 그리기(캔버스 칸): 터진 기둥은 어둡게, 터지는 순간 빛과 조각 파편, 그 위에 초상화(테두리 = 등급) × 조각 수
+local DIRS = { { 1, 0 }, { .7, -.7 }, { 0, -1 }, { -.7, -.7 }, { -1, 0 }, { -.7, .7 }, { 0, 1 }, { .7, .7 } }
+function B.drawBurst()
+  for i = 1, 4 do
+    local p, t = burst.got[i], burstAt(i)
+    if p and p.n > 0 and t >= SHAKE then
+      local top, bot = cTOP[i], cBOTTOM[i]
+      local x, y, w, h = top[1], top[2], top[3], bot[2] + bot[4] - top[2]
+      local cx, cy = x + floor(w / 2), y + floor(h / 2)
+      local frame = GRADE_FRAME[p.grade]
+      lg.setColor(.04, .03, .06, .62); lg.rectangle("fill", x, y, w, h)        -- 기둥은 어두워진다
+      local e = min(1, (t - SHAKE) / POP)
+      if e < 1 then                                 -- 터지는 빛 + 등급 색 파편
+        lg.setColor(1, .96, .85, .8 * (1 - e)); lg.rectangle("fill", x - 1, y - 1, w + 2, h + 2)
+        lg.setColor(frame[1], frame[2], frame[3], 1 - e)
+        for k = 1, 8 do
+          local d = DIRS[k]
+          lg.rectangle("fill", floor(cx + d[1] * (8 + e * 34)), floor(cy + d[2] * (8 + e * 40)), 3, 3)
+        end
+      end
+      -- 초상화: 등급 그림을 반 해상도로, 틀 안에서 위쪽(머리)이 보이게
+      local size = w - 4
+      local fx0, fy0 = cx - floor(size / 2), cy - floor(size / 2) - 6 + floor((1 - e) * 6)
+      lg.setColor(.1, .07, .05); lg.rectangle("fill", fx0 - 1, fy0 - 1, size + 2, size + 2)
+      lg.setColor(frame); lg.rectangle("fill", fx0, fy0, size, size)
+      lg.setColor(.16, .13, .2); lg.rectangle("fill", fx0 + 2, fy0 + 2, size - 4, size - 4)
+      local a = Art.half(R.TIER_DIRS[p.grade] .. "/" .. ANIMAL_NAME[p.animal + 1])
+      local im = a.img
+      local k = a.cell == 4 and 1 or (size - 4) / max(im:getWidth(), im:getHeight())
+      lg.setScissor(fx0 + 2, fy0 + 2, size - 4, size - 4)
+      lg.setColor(1, 1, 1)
+      lg.draw(im, floor(cx - im:getWidth() * k / 2), fy0 + 3, 0, -k, k, im:getWidth(), 0)   -- 오른쪽(판 가운데)을 보게
+      lg.setScissor()
+      if p.grade == 4 then lg.setColor(1, .9, .5, .5 + .4 * sin(now * 8)); lg.rectangle("line", fx0 - 1.5, fy0 - 1.5, size + 3, size + 3) end
+      text(ui.memo("bn" .. i, p.n, B.timesText), cx, fy0 + size + 9, big, 1, 1, frame)
+    end
+  end
+end
+function B.timesText(n) return "×" .. n end
+
 function B.draw(g)
   ui.button("pillars", nil, 0, 0, 720, 1280)      -- 판 밖을 누르면 닫는다
   ui.button("veil", nil, OX + 18, OY + 10, CW * 2 - 36, CH * 2 - 10)
@@ -303,14 +363,18 @@ function B.draw(g)
     if c >= 0 then
       local h0 = hit("rerollCell", i * 10, cTOP[i], 0, 1)
       local h1 = hit("rerollCell", i * 10 + 1, cBOTTOM[i], 0, 1)
+      local bt = burstAt(i)
+      local shake = bt >= 0 and bt < SHAKE and floor(sin(bt * 90) * 2 + .5) or 0   -- 터지기 전 제자리 흔들림(칸 단위)
+      if shake ~= 0 then lg.push(); lg.translate(shake, 0) end
       tile(i, 0, c, cTOP[i]); tile(i, 1, c, cBOTTOM[i])
+      if shake ~= 0 then lg.pop() end
       HOVER[i * 2 - 1], HOVER[i * 2] = h0, h1
     end
   end
   -- 빛 테는 칸을 모두 깐 뒤에 그린다(다음 기둥 칸이 오른쪽 테를 덮지 않게)
   for i = 1, 4 do
     local c = g.hand[i]
-    if c >= 0 then
+    if c >= 0 and not burst.got then
       local h0, h1 = HOVER[i * 2 - 1], HOVER[i * 2]
       if not pillarBusy(i) then
         if G.resonates(c) then glow(cTOP[i], true); glow(cBOTTOM[i], true)
@@ -348,12 +412,12 @@ function B.draw(g)
   -- 공명·등급·조합 딱지(그 기둥이 연출 중이면 그리지 않는다)
   for i = 1, 4 do
     local c = g.hand[i]
-    if c >= 0 and not pillarBusy(i) then
+    if c >= 0 and not pillarBusy(i) and not burst.got then
       local up = 0
       if G.resonates(c) then
         resBadge(cRES[i])
         local n = min(counts[c % 12 + 1], 4)
-        if n >= 2 then tierBadge(cMULT[i], n, C.paper); up = cMULT[i][4] + 1 end
+        if n >= 1 then tierBadge(cMULT[i], n, C.paper); up = cMULT[i][4] + 1 end
       end
       if comboMid == i then badge(IMG.combo, cTIER[i], COMBOS[combo + 1], C.paper, up) end
     end
@@ -397,8 +461,10 @@ function B.draw(g)
   local down = hit("confirm", nil, q, 12) and 2 or 0
   blit(IMG.confirm, q[1], q[2] + down)
   text("확정", q[1] + q[3] / 2, q[2] + down + (q[4] - 3) / 2, big, 1, 1, C.paper)
+  if burst.got then B.drawBurst() end
   lg.pop()                                         -- 캔버스·변환을 되돌리고 2배로 올린다
   lg.setColor(1, 1, 1); lg.draw(canvas, OX, OY, 0, 2, 2)
+  if burst.got then ui.button("burstOk", nil, 0, 0, 720, 1280) end   -- 연출 중·뒤에는 어디를 눌러도 넘기기·닫기
   -- 명식 효과(팔자키우기 정보): 오행 글자 수 · 합/충 · 전체 배율
   local b, by = g.bonus, OY + CH * 2 + 12
   ui.panel(20, by, 680, 76, .9)
@@ -455,7 +521,7 @@ function B.init(t)
   IMG.resText = PK.icon(PK.RESONANCE, C.resonance, shadow)
   IMG.yang = PK.icon(PK.YANG, C.letter, shadow)
   IMG.tier = {}
-  for n = 2, 4 do IMG.tier[n] = PK.capsule(cMULT[1][3], cMULT[1][4], PK.shade(TIER_COLOR[n], .4), TIER_COLOR[n]) end
+  for n = 1, 4 do IMG.tier[n] = PK.capsule(cMULT[1][3], cMULT[1][4], PK.shade(TIER_COLOR[n], .4), TIER_COLOR[n]) end
   IMG.combo = PK.capsule(cTIER[1][3], 15, PK.shade(teal, .35), teal)
   IMG.wood = { column = PK.wood(cCOLUMN[1][3], cCOLUMN[1][4], 2), all = PK.wood(cALL[3], cALL[4], 2), row = PK.wood(cSTEMS[3], cSTEMS[4], 2) }
   local cream, ink = PK.rgb(255, 238, 196), PK.rgb(60, 32, 14)

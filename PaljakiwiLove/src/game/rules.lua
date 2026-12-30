@@ -99,16 +99,27 @@ function R.animalMult(lv) return 1 + .1 * (lv - 1) end      -- 1번째 칸 동�
 function R.palMult(lv) return .3 * (1 + .15 * (lv - 1)) end -- 소환 동물 스킬 한 번 = 소환 주문력(수) × 이 값
 -- 소환 동물 오행 보너스: 같은 오행 소환 동물이 n마리면 그 오행 속성 공격력 +10%×n(n+1)/2 (1 → 10%, 3 → 60%, 5 → 150%)
 function R.elementBonus(n) return .1 * n * (n + 1) / 2 end
-function R.tier(level)       -- level: 동물 레벨
+-- 등급(2026-12-30 사용자 결정): 새끼·성체·왕·영수는 따로 열고 따로 레벨을 올리는 별개의 동물. 조각도 등급마다 따로.
+-- g.shards·g.alv = 새끼, shards2·alv2 = 성체, shards3·alv3 = 왕, shards4·alv4 = 영수(동물 12칸씩)
+R.SH = { "shards", "shards2", "shards3", "shards4" }
+R.LV = { "alv", "alv2", "alv3", "alv4" }
+function R.grade(g, a)       -- 동물 a(0~11)의 가진 가장 높은 등급(없으면 0)
+  for t = 4, 1, -1 do if g[R.LV[t]][a + 1] > 0 then return t end end
+  return 0
+end
+function R.alevel(g, a)      -- 그 동물의 가장 높은 등급 레벨(능력·크기는 이것으로)
+  local t = R.grade(g, a)
+  return t > 0 and g[R.LV[t]][a + 1] or 0
+end
+function R.tier(level)       -- 옛 저장 옮기기용: 옛 동물 레벨 → 등급
   for t = 4, 1, -1 do if level >= R.EVOLVE[t] then return t end end
   return 1
 end
-function R.heroTier(g) return R.tier(g.alv[g.animal + 1]) end   -- 내 동물의 단계
+function R.heroTier(g) return math.max(1, R.grade(g, g.animal)) end   -- 내 동물의 등급
 -- 내 동물 크기(화면 px 기준값): 단계마다 20씩, 단계 안에서도 레벨 따라 조금씩 큰다. 밑 표시 타원·소환 오각형도 이 크기를 따른다
 function R.heroSize(g)
   local t = R.heroTier(g)
-  local from, to = R.EVOLVE[t], R.EVOLVE[t + 1] or 45
-  return 108 + (t - 1) * 20 + 20 * min(1, (g.alv[g.animal + 1] - from) / (to - from))
+  return 108 + (t - 1) * 20 + 20 * min(1, (R.alevel(g, g.animal) - 1) / 30)
 end
 function R.expNeed(level) return round(14 * 1.2 ^ (level - 1)) end
 local function oldPillarCost(level) return round(25 * 1.6 ^ level) end   -- 옛 저장 돌려주기용
@@ -147,7 +158,7 @@ function R.refresh(g)
   local hb = R.handBonus(g.hand)
   local L, f, s = hb.letters, g.fortunes, g.stats
   local A = g.absorb
-  local grow = 1.088 ^ (g.level - 1) * R.TIER_MULT[R.heroTier(g)] * hb.all * R.animalMult(g.alv[g.animal + 1])
+  local grow = 1.088 ^ (g.level - 1) * R.TIER_MULT[R.heroTier(g)] * hb.all * R.animalMult(R.alevel(g, g.animal))
   -- 흡수한 오행(사용자 결정 2026-12-28): 목 최대 체력, 화 공격력, 토 체력회복 속도, 금 보스 추가 피해, 수 주문력. 명식 글자도 같은 능력을 돕는다
   -- 공격력 = 물기(나·동료), 주문력 = 부적
   s.atk = 7 * grow * (1 + .003 * A[2]) * (1 + .06 * L[2]) * (1 + .2 * f[1])
@@ -214,7 +225,7 @@ function R.new(start, draw)
     absorb = { 0, 0, 0, 0, 0 }, charms = { 0, 0, 0, 0, 0 }, equip = { 0, 0, 0, 0, 0 }, beaten = { 0, 0, 0, 0, 0 },
     eaten = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, fortunes = { 0, 0, 0, 0, 0, 0 },
     team = { -1, -1, -1, -1, -1, -1 }, spins = 0,
-    shards = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    shards = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, gradeV = 1,
     holy = { 0, 0, 0, 0, 0, 0, 0, 0 }, hlv = { 0, 0, 0, 0, 0, 0, 0, 0 },
   }
   local e = home
@@ -232,13 +243,29 @@ function R.start(g, draw)
   g.spins = g.spins or 0
   g.holy, g.hlv = g.holy or { 0, 0, 0, 0, 0, 0, 0, 0 }, g.hlv or { 0, 0, 0, 0, 0, 0, 0, 0 }   -- 신수·계절 동물 조각·레벨
   if g.restAt ~= M.TOWN then g.restAt, g.restX, g.restY = M.TOWN, 0, 90 end   -- 옛 저장: 쓰러지면 가운데 마을에서 깬다(섬 쉼터는 없앴다)
+  for t = 2, 4 do
+    local k, s = R.LV[t], R.SH[t]
+    g[k], g[s] = g[k] or {}, g[s] or {}
+    for a = 1, 12 do g[k][a], g[s][a] = g[k][a] or 0, g[s][a] or 0 end
+  end
+  if (g.gradeV or 0) < 1 then             -- 옛 저장: 동물 레벨 하나(레벨로 진화) → 등급마다 따로. 지난 등급은 다 채운 레벨, 지금 등급은 남은 레벨
+    for a = 1, 12 do
+      local old = g.alv[a]
+      if old >= R.EVOLVE[2] then
+        local top = R.tier(old)
+        for t = 2, top do g[R.LV[t]][a] = t < top and R.EVOLVE[t + 1] - R.EVOLVE[t] or old - R.EVOLVE[top] + 1 end
+        g.alv[a] = R.EVOLVE[2] - 1
+      end
+    end
+    g.gradeV = 1
+  end
   g.team[1] = g.animal
-  if g.alv[g.animal + 1] < 1 then g.alv[g.animal + 1] = 1 end
+  if R.grade(g, g.animal) < 1 then g.alv[g.animal + 1] = 1 end
   local open = R.teamOpen(g)
   for k = R.TEAM + 1, #g.team do g.team[k] = nil end        -- 옛 저장(8칸) → 6칸
   for k = 2, R.TEAM do
     local a = g.team[k] or -1
-    if a < 0 or a > 11 or k > open or g.alv[a + 1] < 1 then a = -1 end
+    if a < 0 or a > 11 or k > open or R.grade(g, a) < 1 then a = -1 end
     g.team[k] = a
   end
   -- 옛 저장: 돈으로 올리던 기둥 레벨은 없앴다(2026-12-28) → 쓴 정기를 돌려준다. 빈 기둥에는 내 간지를 새긴다
@@ -622,7 +649,7 @@ local function pals(g, dt, home)
     if not home and g.down <= 0 and p.bite <= 0 then
       local e = nearestTo(g, p.x, p.y, R.PAL_RANGE)
       if e then
-        local power, wide = R.palMult(g.alv[p.animal + 1]), p.element == 1 or p.element == 2 or p.element == 4
+        local power, wide = R.palMult(R.alevel(g, p.animal)) * R.TIER_MULT[math.max(1, R.grade(g, p.animal))], p.element == 1 or p.element == 2 or p.element == 4
         p.bite = R.PAL_COOL * s.palCool
         emit(g, "palCast", e.x, e.y, p, wide and 100 or 0)
         if wide then around(g, e.x, e.y, 100, power * .8, p.element, nil, true) else strike(g, e, power * 1.3, p.element, true) end
@@ -865,31 +892,48 @@ function R.openBoard(g)
   for i = 1, 4 do h[i] = g.draw(60) end
   R.refresh(g)
   g.freeRolls, g.many, g.rolledMany = R.FREE_ROLLS, false, false
-  local b = g.boardGot or {}
-  for a = 1, 12 do b[a] = 0 end
-  g.boardGot = b                                   -- 이번 확정으로 얻은 동물별 조각(확정 결과 창)
+  R.clearGot(g)                                    -- 이번 확정으로 기둥마다 얻은 조각(확정 연출)
 end
--- 동물 조각(2026-12-29 사용자 결정, 옛 '명식판 돌리기'를 없애고 명식판으로 통일): 열면 새 명식, 리롤은 판만 바꾸고,
--- 확정을 누를 때 그 판의 공명 기둥마다 그 띠 동물 조각을 딱지 배수대로 한 번 얻는다. 같은 동물 공명 1개 = 1개,
--- 2개 = 2개씩, 3개 = 4개씩, 4개 = 8개씩(명식판 ×2·×4·×8 딱지).
+-- 동물 조각(2026-12-30 사용자 결정): 확정을 누르면 네 기둥마다 그 띠 동물 조각을 받는다.
+--   · 공명 안 한 기둥: 새끼 조각 1개.
+--   · 공명한 기둥: 같은 동물 공명 수 n개면 조각 2^n개(1 → ×2, 2 → ×4, 3 → ×8, 4 → ×16), 기둥마다 따로.
+--     등급은 기둥마다 한 번 뽑고 그 기둥 조각은 모두 같은 등급. 판 전체 공명 수가 많을수록 높은 등급이 잘 나온다(R.GRADE_ODDS).
 -- ×10(g.many): 리롤 한 번에 다이아 10개(무료 횟수는 쓰지 않음). 이번에 ×10 리롤을 한 번이라도 했고 ×10을 고른 채 확정하면 조각 10배.
 R.MANY = 10
+R.GRADE_ODDS = {                -- 1000분율(새끼·성체·왕·영수), 판 전체 공명 수 1~4개
+  { 850, 130, 19, 1 }, { 750, 200, 45, 5 }, { 600, 280, 100, 20 }, { 400, 350, 190, 60 },
+}
 function R.toggleMany(g) g.many = not g.many end
 function R.setMany(g, on) g.many = on and true or false end
+function R.clearGot(g)
+  local got = g.boardGot or {}
+  for i = 1, 4 do got[i] = got[i] or {}; got[i].animal, got[i].grade, got[i].n = -1, 0, 0 end
+  g.boardGot = got
+end
+function R.rollGrade(total, r)  -- r: 0..999
+  local odds = R.GRADE_ODDS[total]
+  for t = 1, 4 do if r < odds[t] then return t end r = r - odds[t] end
+  return 1
+end
 function R.confirmBoard(g)
   if not g.keep then return 0 end                -- 판이 열려 있을 때만(확정은 한 번 열 때 한 번)
   g.keep = nil
-  local got = g.boardGot or {}
-  for a = 1, 12 do got[a] = 0 end
-  g.boardGot = got
+  R.clearGot(g)
   local counts, k = G.resonanceCounts(g.hand), (g.many and g.rolledMany) and R.MANY or 1
+  local total = 0
+  for i = 1, 4 do total = total + counts[i] + counts[i + 4] + counts[i + 8] end
   local sum = 0
   for i = 1, 4 do
     local c = g.hand[i]
-    if c >= 0 and G.resonates(c) then
-      local a = c % 12 + 1
-      local each = 2 ^ (counts[a] - 1) * k
-      g.shards[a], got[a], sum = g.shards[a] + each, got[a] + each, sum + each
+    if c >= 0 then
+      local a, n, t = c % 12, 1, 1
+      if G.resonates(c) then n, t = 2 ^ counts[c % 12 + 1], R.rollGrade(total, g.draw(1000)) end
+      n = n * k
+      local s = g[R.SH[t]]
+      s[a + 1] = s[a + 1] + n
+      local p = g.boardGot[i]
+      p.animal, p.grade, p.n = a, t, n
+      sum = sum + n
     end
   end
   g.rolledMany = false
@@ -970,14 +1014,20 @@ function R.flip(g, i)                  -- 음양 전환: 비용 없음
 end
 
 -- ── 동물 강화·칸 바꾸기 ──
-function R.canUpgrade(g, a) return g.shards[a + 1] >= R.shardNeed(g.alv[a + 1]) end
-function R.upgrade(g, a)
-  if not R.canUpgrade(g, a) then return false end
-  local i = a + 1
-  g.shards[i], g.alv[i] = g.shards[i] - R.shardNeed(g.alv[i]), g.alv[i] + 1
+-- t: 등급(1 새끼 ~ 4 영수). 그 등급 조각으로 그 등급 레벨을 올린다(0 → 1이 얻기)
+function R.canUpgrade(g, a, t)
+  local s, l = g[R.SH[t or 1]], g[R.LV[t or 1]]
+  return s[a + 1] >= R.shardNeed(l[a + 1])
+end
+function R.upgrade(g, a, t)
+  t = t or 1
+  if not R.canUpgrade(g, a, t) then return false end
+  local i, s, l = a + 1, g[R.SH[t]], g[R.LV[t]]
+  local before = R.heroTier(g)
+  s[i], l[i] = s[i] - R.shardNeed(l[i]), l[i] + 1
   R.refresh(g)
-  emit(g, "upgrade", g.x, g.y, a, g.alv[i])
-  if a == g.animal and R.heroTier(g) > R.tier(g.alv[i] - 1) then emit(g, "evolve", g.x, g.y) end
+  emit(g, "upgrade", g.x, g.y, a, l[i], t)
+  if a == g.animal and R.heroTier(g) > before then emit(g, "evolve", g.x, g.y) end
   return true
 end
 -- ── 신수·계절 동물 조각(2026-12-29 사용자 결정) ──
@@ -1022,7 +1072,7 @@ function R.place(g, slot, a)
     if slot == 1 or t[slot] < 0 then return false end
     t[slot] = -1
   else
-    if g.alv[a + 1] < 1 or t[slot] == a then return false end
+    if R.grade(g, a) < 1 or t[slot] == a then return false end
     t[slot] = a                                               -- 같은 동물을 여러 칸에 넣어도 된다
   end
   if g.animal ~= t[1] then g.animal = t[1]; emit(g, "swap", g.x, g.y, t[1]) end

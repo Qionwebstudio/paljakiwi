@@ -32,12 +32,13 @@ return function(check)
   -- 동물 칸: 1번째 칸은 시작 동물, 칸은 레벨로 열림, 명식판 돌리기 → 조각 → 강화 → 칸에 넣기
   local t = R.new(6, rng(9))
   check("1번째 칸 = 시작 동물", t.team[1], 6); check("시작 동물 LV1", t.alv[7], 1); check("1레벨 열린 칸", R.teamOpen(t), 1)
-  -- 명식판 → 조각: 리롤은 판만 바꾸고, 확정할 때 그 판의 공명 기둥마다 띠 동물 조각을 한 번.
-  -- 열 때마다 새 명식. 같은 동물 공명 1·2·3·4개 → 1·2·4·8개씩. ×10 리롤을 했고 ×10으로 확정하면 10배
-  local ws, wc = G.index(8, 0), G.index(0, 0)                         -- 壬子 공명(수·수), 甲子 공명 아님(목·수)
-  local function shardSum() local n = 0; for i = 1, 12 do n = n + t.shards[i] end; return n end
+  -- 명식판 → 조각(2026-12-30): 확정하면 네 기둥마다 그 띠 동물 조각. 공명 안 한 기둥은 새끼 1개,
+  -- 공명한 기둥은 같은 동물 공명 n개면 2^n개(등급은 기둥마다 뽑기). ×10 리롤을 했고 ×10으로 확정하면 10배
+  local ws, wc = G.index(8, 0), G.index(0, 0)                         -- 壬子 공명(수·수), 甲子 공명 아님(목·수) — 둘 다 쥐
+  local function total(a) local n = 0; for k = 1, 4 do n = n + t[R.SH[k]][a] end; return n end
+  local function shardSum() local n = 0; for i = 1, 12 do n = n + total(i) end; return n end
   local function board(list) for i = 1, 4 do t.hand[i] = list[i] end; R.refresh(t) end
-  local function zero() for a = 1, 12 do t.shards[a] = 0 end end
+  local function zero() for k = 1, 4 do for a = 1, 12 do t[R.SH[k]][a] = 0 end end end
   local hand0, luck0 = { t.hand[1], t.hand[2], t.hand[3], t.hand[4] }, t.luck
   t.luck = 99
   local before = { t.hand[1], t.hand[2], t.hand[3], t.hand[4] }
@@ -45,20 +46,28 @@ return function(check)
   for i = 1, 4 do if t.hand[i] ~= before[i] then fresh = fresh + 1 end end
   check("열면 새 명식", fresh > 0 and t.keep[1] == before[1], true)
   R.closeBoard(t); check("확정 없이 닫으면 되돌림", t.hand[2], before[2])
-  R.openBoard(t); zero(); board({ ws, ws, wc, wc }); R.confirmBoard(t)
-  check("리롤 없이 확정해도 조각(같은 동물 공명 2개 → 2개씩)", t.shards[1], 4)
+  R.openBoard(t); zero(); board({ wc, wc, wc, wc }); R.confirmBoard(t)
+  check("공명 없으면 기둥마다 새끼 1개", t.shards[1] * 10 + total(1), 44)
   R.openBoard(t); zero(); R.reroll(t, 1)
   check("리롤만으로는 조각 없음", shardSum(), 0)
-  for _, case in ipairs({ { { wc, wc, wc, ws }, 1, "확정: 공명 1개 → 1개" }, { { wc, wc, ws, ws }, 4, "확정: 같은 동물 공명 2개 → 2개씩" },
-      { { wc, ws, ws, ws }, 12, "확정: 3개 → 4개씩" }, { { ws, ws, ws, ws }, 32, "확정: 4개 → 8개씩" } }) do
+  for _, case in ipairs({ { { wc, wc, wc, ws }, 5, 2, "확정: 공명 1개 → ×2, 나머지 새끼 1개씩" }, { { wc, wc, ws, ws }, 10, 4, "같은 동물 공명 2개 → 기둥마다 ×4" },
+      { { wc, ws, ws, ws }, 25, 8, "3개 → ×8" }, { { ws, ws, ws, ws }, 64, 16, "4개 → ×16" } }) do
     R.openBoard(t); zero(); R.reroll(t, 1); board(case[1]); R.confirmBoard(t)
-    check(case[3], t.shards[1] * 100 + t.boardGot[1], case[2] * 101)
+    check(case[4], total(1) * 100 + t.boardGot[4].n, case[2] * 100 + case[3])
   end
-  R.confirmBoard(t); check("한 번만(다시 확정해도 더 없음)", t.shards[1], 32)
+  R.confirmBoard(t); check("한 번만(다시 확정해도 더 없음)", total(1), 64)
   R.openBoard(t); zero(); R.setMany(t, true); t.luck = 10; R.reroll(t, 1); board({ wc, wc, ws, ws }); R.confirmBoard(t)
-  check("×10: 다이아 10개, 확정 조각 10배", t.luck * 1000 + t.shards[1], 40)
+  check("×10: 다이아 10개, 확정 조각 10배", t.luck * 1000 + total(1), 100)
   R.openBoard(t); zero(); R.reroll(t, 1); R.setMany(t, true); board({ wc, wc, ws, ws }); R.confirmBoard(t)
-  check("×10 리롤 없이 ×10만 고르고 확정하면 1배", t.shards[1], 4)
+  check("×10 리롤 없이 ×10만 고르고 확정하면 1배", total(1), 10)
+  check("등급 뽑기: 공명 1개 처음은 새끼, 공명 4개 끝은 영수", R.rollGrade(1, 0) * 10 + R.rollGrade(4, 999), 14)
+  check("등급 뽑기: 공명이 많을수록 영수 확률이 크다", R.GRADE_ODDS[4][4] > R.GRADE_ODDS[1][4] * 10, true)
+  do                                                                  -- 같은 판을 많이 확정하면 높은 등급도 나온다
+    local seen = { 0, 0, 0, 0 }
+    for _ = 1, 300 do R.openBoard(t); board({ ws, ws, ws, ws }); R.confirmBoard(t); for i = 1, 4 do local p = t.boardGot[i]; seen[p.grade] = seen[p.grade] + 1 end end
+    check("공명 4개 판: 네 등급이 다 나옴", seen[1] > 0 and seen[2] > 0 and seen[3] > 0 and seen[4] > 0, true)
+  end
+  zero()
   R.openBoard(t); R.setMany(t, true); t.luck = 9; check("×10: 다이아 모자라면 못 함", R.reroll(t, 1), false)
   R.openBoard(t); check("다시 열면 ×1·무료 2회", R.rollCost(t), 0)
   R.confirmBoard(t); board(hand0); t.luck = luck0              -- 아래 시험을 위해 명식을 되돌린다
@@ -107,10 +116,13 @@ return function(check)
   -- 단계는 내 사냥 레벨이 아니라 동물 레벨이 정한다
   local lv = t.level
   t.level = 60; check("사냥 레벨이 높아도 새끼", R.heroTier(t), 1); t.level = lv
-  t.alv[7], t.shards[7] = 14, 100; clear(t); R.upgrade(t, 6)
+  t.alv[7], t.shards[7] = 40, 100; R.refresh(t); check("새끼 레벨이 높아도 새끼(등급은 따로)", R.heroTier(t), 1)
+  check("성체 조각 없으면 성체 못 얻음", R.upgrade(t, 6, 2), false)
+  t.shards2[7] = 2; clear(t); R.upgrade(t, 6, 2)
   local evolved = false
   for _, ev in ipairs(t.events) do if ev.kind == "evolve" then evolved = true end end
-  check("동물 15레벨 → 성체 진화", evolved and R.heroTier(t), 2)
+  check("성체 조각으로 성체 얻기 → 진화", evolved and R.heroTier(t) * 10 + t.alv2[7], 21)
+  check("내 동물 레벨은 가장 높은 등급 레벨", R.alevel(t, 6), 1)
   check("1번째 칸 바꾸면 내 동물", R.place(t, 1, pick) and t.animal, pick); check("같은 동물 두 칸", t.team[2], pick)
   -- 동료가 상대를 문다
   local e2 = t.enemies[1]
@@ -152,7 +164,8 @@ return function(check)
   check("소환 다섯", R.TEAM - 1, 5)
   local tb = Save.decode(Save.encode(t, 1))
   check("저장 칸", table.concat(tb.team, ","), table.concat(t.team, ",")); check("저장 조각", table.concat(tb.shards, ","), table.concat(t.shards, ","))
-  check("저장 동물 레벨", table.concat(tb.alv, ","), table.concat(t.alv, ",")); check("저장 돌린 수", tb.spins, t.spins)
+  check("저장 동물 레벨", table.concat(tb.alv, ","), table.concat(t.alv, ",")); check("저장 성체 레벨", table.concat(tb.alv2, ","), table.concat(t.alv2, ",")); check("저장 돌린 수", tb.spins, t.spins)
+  check("옛 저장: 동물 레벨 27 → 새끼 14·성체 10·왕 3", (function() local o = Save.decode("version=5\nanimal=1\nlevel=3\nalv=0,27\n"); R.start(o, rng(1)); return o.alv[2] * 10000 + o.alv2[2] * 100 + o.alv3[2] end)(), 141003)
   local legacy = R.start(Save.decode("version=2\nanimal=4\nlevel=12\n"), rng(2))
   check("옛 저장 1번째 칸", legacy.team[1], 4); check("옛 저장 동물 LV1", legacy.alv[5], 1)
 
@@ -254,9 +267,9 @@ return function(check)
   check("먹은 만큼 흡수", g.absorb[e.element + 1] >= e.gain, true)
   check("돈으로 올리는 기둥 없음", R.raise, nil); check("복 부족", R.reroll(g, 1), false)
   check("스킬 수 = 단계(새끼 1)", R.slots(g), 1)
-  g.alv[g.animal + 1] = 25; R.refresh(g); check("왕은 스킬 셋", R.slots(g), 3)
+  g.alv3[g.animal + 1] = 1; R.refresh(g); check("왕은 스킬 셋", R.slots(g), 3)
   g.equip = { 1, 1, 1, 0, 0 }; g.charms = { 1, 1, 1, 0, 0 }
-  g.alv[g.animal + 1] = 1; R.refresh(g); check("새끼로 내려가면 넘친 스킬을 뺌", R.equipped(g), 1)
+  g.alv3[g.animal + 1], g.alv2[g.animal + 1] = 0, 0; R.refresh(g); check("새끼로 내려가면 넘친 스킬을 뺌", R.equipped(g), 1)
   -- 몬스터: 웬만하면 혼자(무리는 가끔), 그림 번호는 고리 몫 3종 안, 그림 파일이 모두 있다
   do
     local solo, inPack, okLook, files = 0, 0, true, true
@@ -477,13 +490,13 @@ return function(check)
         R.openBoard(s); R.rerollAll(s); R.rerollAll(s)   -- 명식판 무료 리롤 2번(+다이아)을 하고 확정해 조각
         while s.luck >= R.ROLL_COST and R.rerollAll(s) do end
         R.confirmBoard(s)
-        for a = 0, 11 do R.upgrade(s, a) end
+        for a = 0, 11 do for k = 1, 4 do R.upgrade(s, a, k) end end
         for k = 2, R.teamOpen(s) do
           if s.team[k] < 0 then
             for a = 0, 11 do
               local used = false
               for j = 1, R.TEAM do if s.team[j] == a then used = true end end
-              if s.alv[a + 1] > 0 and s.team[k] < 0 and not used then R.place(s, k, a) end
+              if R.grade(s, a) > 0 and s.team[k] < 0 and not used then R.place(s, k, a) end
             end
           end
         end
@@ -492,7 +505,7 @@ return function(check)
     if tick == 9000 or tick == 27000 or tick == 54000 or tick == 108000 then
       local pals = 0
       for k = 2, R.TEAM do if s.team[k] >= 0 then pals = pals + 1 end end
-      log[#log + 1] = ("%d분 Lv%d 동료%d 내동물%d"):format(tick / 1800, s.level, pals, s.alv[s.animal + 1])
+      log[#log + 1] = ("%d분 Lv%d 동료%d 내동물%s%d"):format(tick / 1800, s.level, pals, R.TIER_NAMES[R.heroTier(s)], R.alevel(s, s.animal))
     end
   end
   print("모의 흡수 목화토금수: " .. table.concat(s.absorb, " ") .. (" / 공격 %.0f 체력 %.0f 받는 피해 %.0f%% 보스 %.1f배 속도 %.2f배"):format(s.stats.atk, s.stats.hp, s.stats.guard * 100, s.stats.bossDamage, s.stats.haste))

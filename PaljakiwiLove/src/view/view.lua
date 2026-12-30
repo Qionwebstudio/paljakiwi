@@ -272,7 +272,7 @@ function V.consume(g, play)
       if e.a > 0 then play("evolve") end
     elseif k == "trade" then V.say(R.HOLY[e.a].name .. " 조각 +" .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("level")
     elseif k == "holyUp" then V.say(R.HOLY[e.a].name .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("evolve")
-    elseif k == "upgrade" then V.say(G.animalNames[e.a + 1] .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, e.a; play("evolve")
+    elseif k == "upgrade" then V.say(R.TIER_NAMES[V.grade or 1] .. " " .. G.animalNames[e.a + 1] .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, e.a; play("evolve")
     elseif k == "open" then V.say("새 칸"); V.slotGlow = 1; play("evolve")
     elseif k == "swap" then V.flash = .5; play("level")
     elseif k == "hurt" then float("-" .. V.number(e.a), e.x, e.y - 130, RED, 36); V.heroFlash = 1; V.shake = max(V.shake, 4)
@@ -1343,8 +1343,8 @@ local function slot(g, k, x, y, size, picked)
     color(CREAM, .55); lg.rectangle("fill", x + size / 2 - 4, y + size / 2 - 18, 8, 36); lg.rectangle("fill", x + size / 2 - 18, y + size / 2 - 4, 36, 8)
   else
     color(ELEMENT[G.branchElement(a) + 1]); lg.setLineWidth(4); lg.rectangle("line", x + 2, y + 2, size - 4, size - 4, 10)
-    lg.setColor(1, 1, 1); Art.center(Art.get(ART[k == 1 and R.heroTier(g) or 1][a + 1]), x + size / 2, y + size / 2 - 6, size * .78)
-    outlined(memo(SLOT_KEYS[k], g.alv[a + 1], level), x, y + size - 28, size, "center", 24, CREAM)
+    lg.setColor(1, 1, 1); Art.center(Art.get(ART[k == 1 and R.heroTier(g) or math.max(1, R.grade(g, a))][a + 1]), x + size / 2, y + size / 2 - 6, size * .78)
+    outlined(memo(SLOT_KEYS[k], R.alevel(g, a), level), x, y + size - 28, size, "center", 24, CREAM)
   end
   if picked then color(GOLD, .7 + .3 * sin(V.time * 6)); lg.setLineWidth(5); lg.rectangle("line", x - 5, y - 5, size + 10, size + 10, 15) end
 end
@@ -1418,7 +1418,9 @@ end
 local CELL_W, CELL_H = 104, 216
 local function card(g, a, x, y)
   local i, el = a + 1, ELEMENT[G.branchElement(a) + 1]
-  local lv, n, need = g.alv[i], g.shards[i], R.shardNeed(g.alv[i])
+  local t = V.grade or 1                             -- 고른 등급(새끼·성체·왕·영수)의 레벨·조각
+  local lv, n = g[R.LV[t]][i], g[R.SH[t]][i]
+  local need = R.shardNeed(lv)
   local own, placed = lv > 0, false
   for k = 1, R.TEAM do if g.team[k] == a then placed = true end end
   button("pick", a, x, y, CELL_W, 134)
@@ -1426,14 +1428,14 @@ local function card(g, a, x, y)
   color(own and el or LINE); prect(x, y, CELL_W, CELL_W, 10)
   color(PANEL, own and .62 or .8); prect(x + 4, y + 4, CELL_W - 8, CELL_W - 8, 8)
   if own then lg.setColor(1, 1, 1) else lg.setColor(.05, .05, .1, .85) end          -- 아직 없는 동물은 그림자
-  Art.center(Art.get(ART[a == g.animal and R.heroTier(g) or 1][i]), x + CELL_W / 2, y + CELL_W / 2 + 2, 82)
+  Art.center(Art.get(ART[t][i]), x + CELL_W / 2, y + CELL_W / 2 + 2, 82)
   if V.cardGlow > 0 and V.cardAnimal == a then color(GOLD, .5 * V.cardGlow); prect(x, y, CELL_W, CELL_W, 10) end
   outlined(G.branches[i], x + 8, y + 6, 40, "left", 24, own and el or DIM)
   if own then outlined(memo(CARD_KEYS[i][1], lv, level), x, y + CELL_W - 30, CELL_W - 8, "right", 24, CREAM) end
   if placed then color(GOLD); pframe(x - 4, y - 4, CELL_W + 8, CELL_W + 8, 12, 4) end     -- 소환 중
   text(G.animalNames[i], x - 6, y + 110, CELL_W + 12, "center", 24, own and CREAM or DIM)
   -- 아래 단추: 조각이 다 모이면 금빛(▲ 강화, + 얻기), 아니면 모은 만큼 차오른다
-  local can = R.canUpgrade(g, a)
+  local can = R.canUpgrade(g, a, t)
   local up = button("upgrade", a, x, y + 136, CELL_W, 80) and 3 or 0
   if can then
     box(x, y + 142 + up, CELL_W, 52, GOLD, 10)
@@ -1515,6 +1517,14 @@ function teamPanel(g)
     end
   end
   for k = n, 11 do color(CARD, .45); prect(slotX(k % 6 + 1) - 4, 460 + floor(k / 6) * CELL_H, CELL_W, CELL_W, 10) end
+  if V.filter ~= 6 then                           -- 등급 고르기: 새끼·성체·왕·영수는 따로 열고 따로 올린다(2026-12-30)
+    for t = 1, 4 do
+      local tx, on = 40 + (t - 1) * 164, (V.grade or 1) == t
+      local dy = button("grade", t, tx, 900, 152, 70) and 4 or 0
+      box(tx, 904 + dy, 152, 56, on and GOLD or LINE, 10)
+      text(R.TIER_NAMES[t], tx, 916 + dy, 152, "center", 36, on and INK or CREAM)
+    end
+  end
   -- 닫기
   local dy = button("team", nil, 634, 28, 86, 86) and 4 or 0
   color({ .5, .14, .14 }); prect(646, 40, 64, 64, 10); color(RED); prect(646, 34 + dy, 64, 64, 10); color(INK); pframe(646, 34 + dy, 64, 64, 10, 2)
@@ -1581,7 +1591,7 @@ local function profile(g)
   outlined("프로필", 60, 256, 600, "center", 48, GOLD)
   lg.setColor(1, 1, 1); Art.center(Art.get(ART[R.heroTier(g)][g.animal + 1]), 200, 430, 200)
   text(G.animalNames[g.animal + 1], 340, 370, 290, "left", 48, CREAM)
-  text(R.TIER_NAMES[R.heroTier(g)], 340, 436, 90, "left", 36, GOLD); text(memo(SLOT_KEYS[1], g.alv[g.animal + 1], level), 440, 436, 170, "left", 36)
+  text(R.TIER_NAMES[R.heroTier(g)], 340, 436, 90, "left", 36, GOLD); text(memo(SLOT_KEYS[1], R.alevel(g, g.animal), level), 440, 436, 170, "left", 36)
   text("타고난 명식", 60, 506, 600, "center", 24, GOLD)
   for i = 1, 4 do
     local x, c = 100 + (i - 1) * 134, g.natal[i]                  -- 처음 시작할 때 고른 명식(2026-12-30 사용자 요청)
