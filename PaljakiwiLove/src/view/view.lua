@@ -266,7 +266,23 @@ local MON = { small = {}, large = {} }               -- 동물 몬스터 그림 
 for size, list in pairs(MON) do
   for a = 1, 12 do list[a] = {}; for k = 1, R.MONSTER_KINDS do list[a][k] = ("monsters/%s/%s-%02d"):format(size, G.animalIds[a], k) end end
 end
+-- 아이템 상자·승급석 임시 그림(코드 픽셀, Codex 그림 `docs/CODEX-상자승급석.md`가 오면 바꾼다). 상자는 한 칸 4px
+local BOX_ROWS = { "..kkkkkkkkkkkk..", ".kwwwwwwwwwwwwk.", "kwbbbbbbbbbbbbwk", "kbbbbbbbbbbbbbbk", "kggggggkkggggggk", "kdddddkyykdddddk",
+  "kbbbbbkggkbbbbbk", "kbwbbbbkkbbbbwbk", "kbbbbbbbbbbbbbbk", "kgbbbbbbbbbbbbgk", "kgddddddddddddgk", "kkkkkkkkkkkkkkkk" }
+local STONE_ROWS = { "...kkkk...", "..kwwppk..", ".kwppppdk.", "kwppppppdk", "kpppppppdk", "kppppppddk", ".kppppddk.", "..kpdddk..", "...kkkk..." }
+function V.boxArt()
+  if not V.boxImg then
+    V.boxImg = Art.glyph(BOX_ROWS, { k = { .15, .1, .12 }, w = { .78, .56, .34 }, b = { .6, .4, .22 }, d = { .42, .27, .15 }, g = { .93, .74, .3 }, y = { 1, .93, .6 } })
+    V.boxImg.cell = 4
+  end
+  return V.boxImg
+end
+function V.stoneArt()
+  if not V.stoneImg then V.stoneImg = Art.glyph(STONE_ROWS, { k = { .15, .1, .2 }, w = { .95, .9, 1 }, p = { .68, .45, .95 }, d = { .42, .24, .7 } }) end
+  return V.stoneImg
+end
 function enemyArt(e)
+  if e.kind == "box" then return V.boxArt() end
   if e.kind == "boss" then return Art.get("divine/" .. DIVINE[e.dir]) end
   if e.monster then return Art.get(MON[e.kind == "lone" and "large" or "small"][e.animal + 1][e.monster + 1]) end
   return Art.get(R.TIER_DIRS[e.tier] .. "/" .. G.animalIds[e.animal + 1])
@@ -298,6 +314,7 @@ function V.consume(g, play)
     elseif k == "dodge" then float("회피", e.x, e.y - 130, CREAM, 36)
     elseif k == "gear" then V.say(R.Gear.GRADES[e.b] .. " " .. R.Gear.SLOTS[e.a].name); V.flash = .6; play("evolve")   -- 장신구
     elseif k == "scroll" then V.say("주문서 +" .. e.a); play("level")
+    elseif k == "stone" then V.say("승급석 +" .. e.a); play("level")
     elseif k == "quest" then V.say("의뢰 완료 · 주문서 +" .. e.a); play("level")
     elseif k == "gearUp" then V.say(R.Gear.SLOTS[e.a].name .. " +" .. e.b .. " 성공"); play("evolve")
     elseif k == "gearFail" then V.say("강화 실패"); play("down")
@@ -704,7 +721,7 @@ local function drawEnemy(g, e)
   elseif e.kind == "lone" then color(RED, .75); lg.setLineWidth(4); lg.ellipse("line", e.x, e.y, e.size * .5, e.size * .17) end   -- 센 요괴
   local l = e.lunge and max(0, e.lunge) or 0
   local art, turned = enemyArt(e), false
-  if e.kind ~= "boss" and not e.monster then art, turned = lookArt(e.tier, e.animal + 1, lookOf(e, e.x, e.y)) end
+  if e.kind ~= "boss" and e.kind ~= "box" and not e.monster then art, turned = lookArt(e.tier, e.animal + 1, lookOf(e, e.x, e.y)) end
   local bob = e.moved and abs(sin(V.time * 9 + e.hx)) * 7 or 0
   if e.moved and art.walk then                   -- 다리가 있는 픽셀 동물: 걷기 프레임 + 1칸 들썩임
     local t = V.time * (e.slow > 0 and .5 or 1) + e.hx % 7
@@ -1041,7 +1058,10 @@ local function world(g)
     local s = M.gates[g.island][k]
     if abs(s.x - g.x) < 520 and abs(s.y - g.y) < 1000 then outlined(M.REGIONS[s.to].name, s.x - 150, s.y + 18, 300, "center", 36, ELEMENT[s.to]) end
   end
-  if g.island == M.TOWN then outlined("상점", M.SHOP.x - 150, M.SHOP.y + 10, 300, "center", 36, GOLD); outlined(R.Gear.questDone(g) and "의뢰 완료" or "의뢰", M.NPC.x - 150, M.NPC.y + 10, 300, "center", 36, GOLD); outlined(V.questLabel(g), M.NPC.x - 220, M.NPC.y + 52, 440, "center", 24, CREAM) end   -- 가운데 마을 상점·의뢰 NPC
+  if g.island == M.TOWN then outlined("상점", M.SHOP.x - 150, M.SHOP.y + 10, 300, "center", 36, GOLD); outlined(R.Gear.questDone(g) and "의뢰 완료" or "의뢰", M.NPC.x - 150, M.NPC.y + 10, 300, "center", 36, GOLD); outlined(V.questLabel(g), M.NPC.x - 220, M.NPC.y + 52, 440, "center", 24, CREAM)   -- 가운데 마을 상점·의뢰 NPC
+    button("shop", nil, M.SHOP.x + camX - 110, M.SHOP.y + camY - 290, 220, 350)          -- 건물을 누르면 창이 열린다(2026-12-30 사용자 요청)
+    button("townQuest", nil, M.NPC.x + camX - 110, M.NPC.y + camY - 290, 220, 350)
+  end
   for i = 1, #floats do
     local f = floats[i]
     outlined(f.s, f.x - 150, f.y - heroZ - 60 * f.t, 300, "center", f.f, f.c, min(1, (.8 - f.t) * 4))
@@ -1113,6 +1133,7 @@ local function mapLand(i, k, detail)
       local p = M.paths[i][n]
       lg.setLineWidth(max(p.half * 2, (n == 1 and 3 or 2) * wide / k) + (pass == 1 and 2 / k or 0)); lg.line(p)
     end
+    if i == M.TOWN then local A, e = M.ARENA, pass == 1 and 2 / k or 0; lg.rectangle("fill", A.x - A.w / 2 - e, A.y - A.h / 2 - e, A.w + 2 * e, A.h + 2 * e) end   -- 결투장 흙 마당
     lg.pop()
   end
   for n = 1, #M.hills[i] do                       -- 언덕: 오른쪽 아래 그림자, 층마다 절벽과 윗면
@@ -1369,7 +1390,9 @@ local function bag(g)
       if on then color(INK); lg.setLineWidth(6); lg.line(613, y + 57, 621, y + 66, 636, y + 47) end
     end
   end
-  button("bag", nil, 230, 1020, 260, 90); box(230, 1024, 260, 80, GOLD); text("닫기", 230, 1044, 260, "center", 36, INK)
+  lg.setColor(1, 1, 1); Art.icon(V.stoneArt(), 84, 1066, 36)                            -- 승급석(아이템 상자에서)
+  text(memo("stones", g.stones or 0, function(n) return "승급석 " .. n end), 112, 1048, 200, "left", 24, CREAM)
+  button("bag", nil, 380, 1020, 260, 90); box(380, 1024, 260, 80, GOLD); text("닫기", 380, 1044, 260, "center", 36, INK)
 end
 
 local function fortune(g)
@@ -1931,7 +1954,7 @@ function V.draw(g)
   if V.flash > 0 then lg.setColor(1, 1, .9, V.flash * .8); lg.rectangle("fill", 0, 0, W, H) end
   if V.got then V.drawGot(g) elseif g.pending > 0 then fortune(g) elseif V.bag then bag(g)
   elseif V.restart then restartMenu() elseif V.settings then settingsMenu() elseif V.profile then profile(g)
-  elseif V.shop then V.gv.shop(g) elseif V.gear then V.gv.gear(g)
+  elseif V.shop then V.gv.shop(g) elseif V.gear then V.gv.gear(g) elseif V.quest then V.gv.quest(g)
   elseif V.portal then portalMenu(g) elseif V.map then (V.world and worldMap or bigMap)(g)
   elseif V.panel then veil(); Board.draw(g)
   elseif V.team then teamPanel(g); if V.animal then V.av.draw(g, V.animal) end end
@@ -1969,7 +1992,7 @@ function V.load()
     grade = function() return V.grade or 1 end, slot = function() return V.slot end,
     ART = ART, ELEMENT = ELEMENT, EDGE = EDGE, PANEL = PANEL, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD })
   V.gv = require("src.view.gearview")
-  V.gv.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, coin = coin, number = V.number, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED })
+  V.gv.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, coin = coin, number = V.number, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED, GREEN = ELEMENT[1] })
   Board.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, diamond = diamond, ELEMENT = ELEMENT, INK = INK })
 end
 

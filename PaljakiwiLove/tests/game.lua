@@ -281,6 +281,19 @@ return function(check)
   end
   check("맵 오행과 동물 오행", match, true); check("센 요괴 곳곳에(섬마다 고리마다 하나쯤)", lone >= 15, true)
   check("마을 가까이에는 상대 없음", calm, true)
+  local boxes, still = 0, true
+  for _, e in ipairs(g.enemies) do if e.kind == "box" then boxes = boxes + 1; if M.onRoad(e.dir, e.hx, e.hy) then still = false end end end
+  check("아이템 상자: 섬마다 6 + 마을 5, 길 위에는 없음", boxes .. "/" .. tostring(still), (5 * R.BOX_PER_ISLE + R.BOX_TOWN) .. "/true")
+  local bg = R.new(0, rng(42)); local stones = 0
+  for _, e in ipairs(bg.enemies) do if e.kind == "box" then
+    bg.island, bg.x, bg.y = e.dir, e.x + 60, e.y; local x, y = e.x, e.y
+    for _ = 1, 60 do R.step(bg, 1 / 60, 0, 0) end
+    if e.x ~= x or e.y ~= y then still = false end
+  end end
+  check("상자는 움직이지 않음", still, true)
+  local sg = R.new(0, rng(43)); sg.stones = 0
+  sg.draw = function() return 0 end                 -- 확률 뽑기가 늘 맞게
+  for _, e in ipairs(sg.enemies) do if e.kind == "box" then R.eat(sg, e); check("상자를 부수면 승급석(확률)·다시 나오기 3분", sg.stones .. "/" .. e.dead, "1/" .. R.BOX_RESPAWN); break end end
   -- 오행 흡수: 표시된 만큼, 맡은 능력만 오른다
   local w = R.new(0, rng(11))
   local names, right = { "hp", "atk", "regenSpeed", "bossDamage", "spell" }, true
@@ -403,17 +416,17 @@ return function(check)
   check("되찾음", g.gold - gold, 3)
   -- 가운데 마을: 오행 다섯 몬스터가 하나씩, 아주 약하다. 상점·NPC는 곁에서만
   local town, els = 0, {}
-  for _, e in ipairs(g.enemies) do if e.town then town = town + 1; els[e.element + 1] = true end end
+  for _, e in ipairs(g.enemies) do if e.town and e.kind ~= "box" then town = town + 1; els[e.element + 1] = true end end
   local want = 0; for _, b in ipairs(R.TOWN_BANDS) do want = want + b[2] end
   for _, e in ipairs(g.enemies) do if e.town and e.kind == "wild" and (e.hx * e.hx + e.hy * e.hy) ^ .5 < 1300 and e.maxHp > R.enemyStats(1, "wild", 1) * .5 then town = -99 end end
   check("가운데 마을 몬스터 수·오행 골고루·광장 가까이는 약함", town == want and els[1] and els[2] and els[3] and els[4] and els[5], true)
   local tg = R.new(0, rng(8)); tg.gold = 1e12; R.refresh(tg)
   check("새 게임은 가운데 마을 광장에서", tg.island == M.TOWN and M.safeAt(M.TOWN, tg.x, tg.y).heal, true)
-  check("상점 밖에선 못 삼", R.buy(tg, "incense"), false)
-  tg.x, tg.y = M.SHOP.x, M.SHOP.y
-  check("상점 곁에선 삼", R.buy(tg, "incense") and tg.incense == 1, true)
+  tg.island = 1; check("마을 밖에선 못 삼", R.buy(tg, "incense"), false); tg.island = M.TOWN
+  check("마을 안에선 어디서나 삼(상점 건물을 눌러 연 창)", R.buy(tg, "incense") and tg.incense == 1, true)
   tg.questHave = 999
   check("의뢰는 NPC 곁에서 받음", R.claimQuest(tg), nil)
+  tg.island = 1; check("마을 밖에선 의뢰 창 보고 안 됨", R.claimQuest(tg, true), nil); tg.island = M.TOWN
   tg.x, tg.y = M.NPC.x, M.NPC.y
   check("NPC에게 보고 → 주문서", R.claimQuest(tg) == 1 and tg.scrolls == 1 and tg.quest == 2, true)
   check("상점 앞에 서면 상점 창 알림 한 번", (function()

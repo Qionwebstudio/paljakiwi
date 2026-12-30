@@ -99,8 +99,12 @@ local function shots()
   visit("earth", 20, 3, .27, 0, .8)
   visit("metal", 26, 4, .62, -350, .45)
   visit("water", 34, 5, 1, 170, .2)
-  for n, at in ipairs({ { 0, 220 }, { 760, -560 }, { 1300, 980 } }) do   -- 배꽃 마을: 광장 · 큰길 · 둥근 길
+  for n, at in ipairs({ { 0, 220 }, { -1100, -400 }, { 0, 1450 } }) do   -- 배꽃 마을: 광장 · 굽은 길 · 결투장
     game.island, game.x, game.y, game.hp, game.scan = M.TOWN, at[1], at[2], game.stats.hp, 0; run(.3); V.portal, V.shop, V.noticeTime = false, false, 0; shoot("town" .. n)
+  end
+  V.quest = true; shoot("quest"); V.quest = false
+  for _, e in ipairs(game.enemies) do                -- 아이템 상자 옆에서 한 장
+    if e.kind == "box" and e.dir == 1 then game.island, game.x, game.y, game.scan = 1, e.hx + 180, e.hy + 40, 0; run(.1); V.noticeTime = 0; shoot("box"); break end
   end
   V.settings = true; shoot("settings"); V.settings = false; V.profile = true; shoot("profile"); V.profile = false
   V.bag = true; shoot("bag"); V.bag = false
@@ -287,7 +291,9 @@ local function act(id, arg)
   elseif id == "settings" then V.settings = not V.settings
   elseif id == "profile" then V.profile = not V.profile
   elseif id == "mail" or id == "vip" then V.say("준비 중")
-  elseif id == "shop" then V.shop, V.gear = not V.shop, false
+  elseif id == "shop" then V.shop, V.gear, V.quest = not V.shop, false, false
+  elseif id == "townQuest" then V.quest, V.shop = not V.quest, false            -- 의뢰소를 누르면 의뢰 창
+  elseif id == "questClaim" then if R.claimQuest(game, true) then save() end
   elseif id == "gear" or id == "shopGear" then V.gear, V.shop = id == "shopGear" or not V.gear, false
   elseif id == "gearSlot" then V.gv.slot = arg
   elseif id == "incenseUse" then V.gv.incense = not V.gv.incense
@@ -299,7 +305,7 @@ local function act(id, arg)
     save()
   elseif id == "buy" then
     ok = R.buy(game, arg == "incense" and "incense" or "extra", arg ~= "incense" and arg or nil)
-    if ok then V.say(arg == "incense" and "행운 향 +1" or R.Gear.SLOTS[arg].name .. " 실패 한도 +1") elseif not R.near(game, M.SHOP) then V.say("마을 상점에서만") elseif arg ~= "incense" and game.gearGrade[arg] < 1 then V.say("장신구 없음") else V.say("금화 부족") end
+    if ok then V.say(arg == "incense" and "행운 향 +1" or R.Gear.SLOTS[arg].name .. " 실패 한도 +1") elseif not R.inTown(game) then V.say("배꽃 마을에서만") elseif arg ~= "incense" and game.gearGrade[arg] < 1 then V.say("장신구 없음") else V.say("금화 부족") end
     save()
   elseif id == "book" then V.team, V.slot = true, R.teamOpen(game) >= 2 and 2 or 1
   elseif id == "bag" then V.bag = not V.bag

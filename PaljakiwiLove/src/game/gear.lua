@@ -48,7 +48,7 @@ function Gear.init(g)
     g[k] = g[k] or {}
     for i = 1, Gear.N do g[k][i] = g[k][i] or 0 end
   end
-  g.scrolls, g.incense = g.scrolls or 0, g.incense or 0
+  g.scrolls, g.incense, g.stones = g.scrolls or 0, g.incense or 0, g.stones or 0   -- 승급석(아이템 상자, 2026-12-30)
   g.quest, g.questHave, g.questNo = g.quest or 0, g.questHave or 0, g.questNo or 0
   if (g.questV or 0) < 2 then g.quest, g.questHave, g.questNo, g.questV = 0, 0, 0, 2 end   -- 옛 저장: 섬 순서 이야기 처음부터(2026-12-30)
   if g.quest < 1 then Gear.nextQuest(g) end

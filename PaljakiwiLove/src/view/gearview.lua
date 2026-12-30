@@ -1,4 +1,5 @@
 -- 장신구 강화 창 · 상점 창(2026-12-30). 규칙은 src/game/gear.lua·rules.lua, 여기서는 그리기만 한다.
+-- 의뢰 창(2026-12-30): townQuest(창 열고 닫기) · questClaim(보고하고 주문서 받기)
 -- 단추 id(main.lua가 받는다): gear(창 열고 닫기) · gearSlot(칸 고르기) · gearUp(강화) · incenseUse(향 쓰기 켜고 끄기)
 --                            shop(창 열고 닫기) · buy(arg: "incense" 또는 칸 번호 = 실패 한도 +1) · shopGear(상점 → 장신구 창)
 local R = require("src.game.rules")
@@ -92,13 +93,36 @@ function GV.gear(g)
 end
 
 -- ── 상점: 행운 향 · 실패 한도 +1(칸마다) ──
+-- 의뢰 창: 의뢰소를 누르면 열린다. 이야기 의뢰(섬 순서)면 몇 번째인지, 다 채웠으면 보고 단추
+function GV.quest(g)
+  local q = Gear.current(g)
+  K.veil()
+  K.outlined("의뢰", 0, 300, W, "center", 48, K.GOLD)
+  K.panel(40, 390, 640, 400)
+  if q then
+    local story = g.quest <= Gear.STORY
+    K.text(story and K.memo("gvqs", g.quest, function(n) return "이야기 " .. n .. "/" .. Gear.STORY end) or "곁가지 의뢰", 40, 420, 640, "center", 24, K.DIM)
+    K.text(q.text, 40, 470, 640, "center", 36, K.CREAM)
+    local have = math.min(g.questHave, q.need)
+    K.box(100, 540, 520, 40, K.INK, 8)
+    if have > 0 then K.box(104, 544, math.max(16, 512 * have / q.need), 32, Gear.questDone(g) and K.GOLD or K.GREEN, 6) end
+    K.text(K.memo("gvqh", have * 1000 + q.need, function() return have .. " / " .. q.need end), 100, 544, 520, "center", 24, K.CREAM)
+    love.graphics.setColor(1, 1, 1); Art.icon(art.scroll, 290, 640, 52)
+    K.text(K.memo("gvqr", q.reward, function(n) return "주문서 " .. n end), 324, 622, 200, "left", 36, K.CREAM)
+    if Gear.questDone(g) then
+      local dy = K.button("questClaim", nil, 230, 690, 260, 88) and 4 or 0
+      K.box(230, 694 + dy, 260, 76, K.GREEN); K.text("보고", 230, 714 + dy, 260, "center", 36, K.INK)
+    end
+  end
+  closeButton("townQuest", 830)
+end
 function GV.shop(g)
   local lg = love.graphics
-  local here = R.near(g, require("src.game.map").SHOP)
+  local here = R.inTown(g)
   K.veil()
   K.outlined("상점", 0, 110, W, "center", 48, K.GOLD)
   K.coin(560, 150, 16); K.outlined(K.memo("gvgold", floor(g.gold), K.number), 586, 132, 130, "left", 24, K.CREAM)
-  K.text(here and "배꽃 마을 상점" or "배꽃 마을 상점 앞에서만 살 수 있음", 0, 196, W, "center", 24, here and K.CREAM or K.RED)
+  K.text(here and "배꽃 마을 상점" or "배꽃 마을에서만 살 수 있음", 0, 196, W, "center", 24, here and K.CREAM or K.RED)
   -- 행운 향
   local y = 250
   K.panel(30, y, 660, 170)

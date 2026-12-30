@@ -184,30 +184,54 @@ for i = 1, 5 do
     end
   end
 end
--- 가운데 마을 길(2026-12-30 사용자 요청): 광장에서 다섯 섬 쪽으로 뻗는 큰길 5줄 + 둥근 길 둘(안쪽 1000, 바깥 1750).
--- 큰길 끝(물가 앞)은 그 섬으로 건너가는 나루 자리. 우두머리·신수는 없다
-M.TOWN_RINGS = { 1000, 1750 }
+-- 가운데 마을 길(2026-12-30 사용자 요청: 정직한 오각형·원 대신 곧은 길·꼬불길·샛길을 섞는다).
+-- 광장에서 불(위)·금(오른쪽 아래) 섬 쪽은 곧은 큰길, 목·토·수 섬 쪽은 굽은 큰길. 큰길 끝(물가 앞)은 그 섬으로 건너가는 나루 자리.
+-- 북쪽 반원 고리길이 굽은 길들을 잇고, 양 끝은 남쪽 결투장(넓은 네모 흙 마당)으로 내려간다. 샛길 둘은 막다른 길
+M.ARENA = { x = 0, y = 1450, w = 1000, h = 640 }  -- 결투장 흙 마당(가운데·너비·높이)
+local function lane(pts, half, steps)               -- 점들을 Catmull-Rom으로 잇는다
+  local p, n = { half = half }, #pts / 2
+  local function pt(k) k = max(1, min(n, k)); return pts[k * 2 - 1], pts[k * 2] end
+  for k = 1, n - 1 do
+    local ax, ay = pt(k - 1); local bx, by = pt(k); local cx, cy = pt(k + 1); local dx, dy = pt(k + 2)
+    for j = (k == 1 and 0 or 1), steps do
+      local t = j / steps
+      local t2, t3 = t * t, t * t * t
+      p[#p + 1] = .5 * (2 * bx + (cx - ax) * t + (2 * ax - 5 * bx + 4 * cx - dx) * t2 + (3 * bx - ax - 3 * cx + dx) * t3)
+      p[#p + 1] = .5 * (2 * by + (cy - ay) * t + (2 * ay - 5 * by + 4 * cy - dy) * t2 + (3 * by - ay - 3 * cy + dy) * t3)
+    end
+  end
+  return p
+end
+local function polar(a, r) return cos(math.rad(a)) * r, sin(math.rad(a)) * r end
 do
-  local paths = {}
-  for i = 1, 5 do                                   -- 큰길: 섬 방향으로, 살짝 굽게
-    local a = M.REGIONS[i].a
-    local p = { half = M.ROAD }
-    for k = 0, 12 do
-      local r = M.PLAZA - 40 + (M.TOWN_R - 450 - M.PLAZA + 40) * k / 12
-      local b = a + .06 * sin(k / 12 * pi * 2 + i)
-      p[#p + 1] = cos(b) * r; p[#p + 1] = sin(b) * r
+  local paths, END = {}, M.TOWN_R - 450
+  local bend = { [1] = { 14, -18, 10 }, [3] = { -16, 12, -8 }, [5] = { 12, 16, -14 } }   -- 굽은 큰길: 거리마다 꺾는 각도
+  for i = 1, 5 do
+    local a, pts = M.REGIONS[i].angle, {}
+    local b = bend[i]
+    for k = 0, 4 do
+      local r = M.PLAZA - 40 + (END - M.PLAZA + 40) * k / 4
+      local x, y = polar(a + (b and k > 0 and b[(k - 1) % 3 + 1] or 0) * (k < 4 and 1 or .3), r)
+      pts[#pts + 1] = x; pts[#pts + 1] = y
     end
-    paths[#paths + 1] = p
+    paths[#paths + 1] = b and lane(pts, M.ROAD, 8) or lane({ pts[1], pts[2], pts[9], pts[10] }, M.ROAD, 12)   -- 불·금 쪽은 곧게
   end
-  for n, R0 in ipairs(M.TOWN_RINGS) do              -- 둥근 길: 잔물결처럼 조금 들쭉날쭉
-    local p = { half = n == 1 and M.ROAD or M.PATH }
-    for k = 0, 60 do
-      local a = k / 60 * 2 * pi
-      local r = R0 * (1 + .04 * sin(5 * a + n))
-      p[#p + 1] = cos(a) * r; p[#p + 1] = sin(a) * r
-    end
-    paths[#paths + 1] = p
+  local ring = {}                                   -- 북쪽 반원 고리길(140° → 400°), 반지름이 들쭉날쭉
+  for k = 0, 13 do
+    local a = 140 + 260 * k / 13
+    local x, y = polar(a, 1080 + 150 * sin(k * 1.7) + 60 * sin(k * 3.1))
+    ring[#ring + 1] = x; ring[#ring + 1] = y
   end
+  paths[#paths + 1] = lane(ring, M.PATH + 10, 6)
+  local A = M.ARENA                                 -- 고리길 양 끝 → 결투장 옆구리
+  local ex, ey = polar(40, 1080 + 150 * sin(13 * 1.7) + 60 * sin(13 * 3.1))
+  paths[#paths + 1] = lane({ ex, ey, A.x + A.w / 2 + 260, A.y - 380, A.x + A.w / 2 + 120, A.y - 60, A.x + A.w / 2 - 40, A.y }, M.PATH, 8)
+  local wx, wy = polar(140, 1080)
+  paths[#paths + 1] = lane({ wx, wy, A.x - A.w / 2 - 300, A.y - 300, A.x - A.w / 2 - 90, A.y + 60, A.x - A.w / 2 + 40, A.y }, M.PATH, 8)
+  local fx, fy = polar(-90, 1500)                   -- 샛길: 불 쪽 곧은 길에서 오른쪽 위로 꼬불꼬불(막다른 길)
+  paths[#paths + 1] = lane({ fx, fy, fx + 260, fy - 120, fx + 420, fy + 60, fx + 640, fy - 40, fx + 760, fy - 220 }, M.PATH, 8)
+  local mx, my = polar(54, 1350)                    -- 샛길: 금 쪽 곧은 길에서 오른쪽 위로
+  paths[#paths + 1] = lane({ mx, my, mx + 280, my - 160, mx + 360, my - 420, mx + 600, my - 520 }, M.PATH, 8)
   M.paths[M.TOWN], cells[M.TOWN], M.elites[M.TOWN] = paths, {}, {}
   for _, p in ipairs(paths) do
     for k = 1, #p - 3, 2 do
@@ -232,6 +256,8 @@ end
 function M.onRoad(i, x, y)
   if i == M.TOWN then
     if x * x + y * y < M.PLAZA * M.PLAZA then return true end
+    local A = M.ARENA
+    if abs(x - A.x) < A.w / 2 and abs(y - A.y) < A.h / 2 then return true end   -- 결투장 흙 마당
   elseif x * x + y * y < M.HOME * M.HOME then return true end
   local c = cells[i][floor(x / CELL) * 1000 + floor(y / CELL)]
   if not c then return false end

@@ -363,7 +363,11 @@ local KIND = {
   elite = { hp = 15, atk = 3, gold = 6, exp = 6, size = 150, evade = .1 },   -- 우두머리(중간보스): 2026-12-30 사용자 요청으로 체력 3배·공격 2배(전 5, 1.5)
   boss  = { hp = 56, atk = 4, gold = 25, exp = 25, size = 250, evade = .15 },  -- 신수: 같은 요청으로 체력 4배·공격 약 2.2배(전 14, 1.8)
   lone  = { hp = 4, atk = 1.5, gold = 5, exp = 5, size = 140, evade = .05 },   -- 혼자 다니는 센 요괴(천명록 적 그림, 2026-12-28)
+  box   = { hp = 3, atk = 0, gold = 3, exp = 2, size = 90, evade = 0 },       -- 아이템 상자(2026-12-30): 움직이지·때리지 않음, 부수면 승급석 확률
 }
+-- 아이템 상자(2026-12-30 사용자 결정): 몬스터처럼 체력·오행(강약)·잡으면 오르는 능력치가 있고, 부수면 일정 확률로 승급석.
+-- 섬마다 큰길을 따라 R.BOX_PER_ISLE개(멀수록 센 고리), 가운데 마을에 R.BOX_TOWN개. 3분 뒤 다시 나온다
+R.BOX_PER_ISLE, R.BOX_TOWN, R.BOX_STONE, R.BOX_RESPAWN = 6, 5, .15, 180
 -- 동물 몬스터 그림(천명록 적, 2026-12-29): 십이지 동물마다 18종(monsters/small·large/<동물>-01~18).
 -- 고리마다 3종씩 맡는다: 1고리 01~03 … 6고리 16~18. e.monster = 0..17
 R.MONSTER_KINDS = 18
@@ -374,14 +378,14 @@ function R.enemyStats(ring, kind, era)
   return 18 * 2.6 ^ d * k.hp * 14 ^ e, 3.4 * 2.35 ^ d * k.atk * 9 ^ e, 4 * 1.8 ^ d * k.gold * 4 ^ e, 4 * 1.9 ^ d * k.exp * 5 ^ e
 end
 -- 흡수량: 보통은 고리 번호(1~6), 요괴 3배, 우두머리 5배, 신수 25배
-function R.absorbAmount(ring, kind) return ring * (kind == "boss" and 25 or kind == "elite" and 5 or kind == "lone" and 3 or 1) end
+function R.absorbAmount(ring, kind) return ring * (kind == "boss" and 25 or kind == "elite" and 5 or kind == "lone" and 3 or kind == "box" and 2 or 1) end
 -- 잡은 뒤 다시 나오기까지(사용자 결정 2026-12-28): 보통 무리 2분(먼 고리일수록 길게), 요괴 5분, 우두머리 20분, 신수 30분
 -- 보통 동물은 무리마다 시계 하나: 무리를 모두 잡아야 시계가 돌기 시작하고, 다 되면 무리가 함께 나온다
 -- 가운데 마을 몬스터(2026-12-30 사용자 요청으로 더 많이·더 세게): { 종류, 수, 세기·보상 배율, 가운데에서 거리 시작, 끝 }
 -- 광장 가까이는 아주 약하고, 바깥으로 갈수록 세다. 맨 바깥 물가 쪽에는 센 요괴(lone)
 R.TOWN_BANDS = { { "wild", 10, .3, 400, 1300 }, { "wild", 10, .7, 1300, 2050 }, { "lone", 5, 1, 2050, 2350 } }
 function R.respawn(e)
-  if e.kind == "boss" then return 30 * 60 elseif e.kind == "elite" then return 20 * 60 elseif e.kind == "lone" then return 5 * 60 end
+  if e.kind == "boss" then return 30 * 60 elseif e.kind == "elite" then return 20 * 60 elseif e.kind == "lone" then return 5 * 60 elseif e.kind == "box" then return R.BOX_RESPAWN end
   return 120 + (e.ring - 1) * 20
 end
 function R.sight(e) return e.kind == "boss" and 420 or 110 + e.ring * 25 end   -- 가까운 고리일수록 순하다
@@ -484,7 +488,8 @@ function R.populate(g)
       for _ = 1, 60 do
         local a, r = g.draw(3600) / 3600 * 2 * pi, r0 + g.draw(r1 - r0)
         local x, y = cos(a) * r, sin(a) * r
-        local ok = M.inside(M.TOWN, x, y, 150)
+        local A = M.ARENA
+        local ok = M.inside(M.TOWN, x, y, 150) and not (math.abs(x - A.x) < A.w / 2 + 100 and math.abs(y - A.y) < A.h / 2 + 100)   -- 결투장은 비운다
         for q = 1, #spots, 2 do if (x - spots[q]) ^ 2 + (y - spots[q + 1]) ^ 2 < 330 ^ 2 then ok = false; break end end
         if ok then
           local animals = M.REGIONS[el + 1].animals
@@ -495,6 +500,32 @@ function R.populate(g)
           spots[#spots + 1] = x; spots[#spots + 1] = y
           break
         end
+      end
+    end
+  end
+  -- 아이템 상자: 섬마다 큰길 옆(길에서 조금 비켜), 가운데 마을은 아무 데나. 길 위·못 안에는 놓지 않는다
+  for i = 1, 5 do
+    for b = 1, R.BOX_PER_ISLE do
+      local t = (b - .5) / R.BOX_PER_ISLE
+      for _ = 1, 30 do
+        local x, y = M.along(i, t + (g.draw(40) - 20) / 1000)
+        local a = g.draw(3600) / 3600 * 2 * pi
+        x, y = x + cos(a) * (220 + g.draw(160)), y + sin(a) * (220 + g.draw(160))
+        if x * x + y * y > M.START * M.START and M.inside(i, x, y, 150) and not M.onRoad(i, x, y) and not M.lakeAt(i, x, y, 60) and not M.safeAt(i, x, y, 80) then   -- 섬 마을 가까이는 비운다
+          place(g, "box", max(1, min(R.RINGS, math.ceil(t * R.RINGS))), i, x, y)
+          break
+        end
+      end
+    end
+  end
+  for b = 0, R.BOX_TOWN - 1 do
+    for _ = 1, 60 do
+      local a, r = g.draw(3600) / 3600 * 2 * pi, 600 + g.draw(1600)
+      local x, y = cos(a) * r, sin(a) * r
+      if M.inside(M.TOWN, x, y, 150) and not M.onRoad(M.TOWN, x, y) then
+        local e = place(g, "box", 1, M.TOWN, x, y)
+        e.element, e.town = b % 5, true
+        break
       end
     end
   end
@@ -590,10 +621,12 @@ local function eat(g, e)
       if not left then p.dead = R.respawn(p) end
     else e.dead = R.respawn(e) end
     if e.kind == "elite" then R.gainCharm(g, e.element, 1) end
+    if e.kind == "box" and g.draw(1000) < R.BOX_STONE * 1000 then g.stones = (g.stones or 0) + 1; emit(g, "stone", e.x, e.y, 1) end   -- 승급석
   end
   R.gainExp(g, grow)
 end
 
+R.eat = eat                                       -- 시험용
 -- spell: 소환 동물 스킬이면 주문력(수), 아니면 공격력(화: 내 평타·부적 스킬). 오행 속성 공격력 보너스를 곱한다
 local function strike(g, e, mult, element, spell)
   if e.dead > 0 then return end
@@ -775,7 +808,7 @@ local function enemies(g, dt, home)
       e.angry, e.slow = max(0, e.angry - dt), max(0, e.slow - dt)
       local far = (e.x - e.hx) ^ 2 + (e.y - e.hy) ^ 2
       local sight = R.sight(e)
-      local chase = not home and g.down <= 0 and (d2 < sight * sight or e.angry > 0) and far < 620 ^ 2
+      local chase = e.kind ~= "box" and not home and g.down <= 0 and (d2 < sight * sight or e.angry > 0) and far < 620 ^ 2   -- 상자는 쫓지 않는다
       local d = max(1, sqrt(d2))
       local reach = e.size * .42 + 34
       local tx, ty = 0, 0
@@ -800,7 +833,7 @@ local function enemies(g, dt, home)
         end
       else
         if far > 100 then local b = sqrt(far); tx, ty = (e.hx - e.x) / b, (e.hy - e.y) / b else e.moved = false end
-        e.hp = min(e.maxHp, e.hp + e.maxHp * .15 * dt)
+        if e.kind ~= "box" then e.hp = min(e.maxHp, e.hp + e.maxHp * .15 * dt) end   -- 상자는 저절로 안 낫는다
       end
       if tx ~= 0 or ty ~= 0 then
         local v = (125 + e.ring * 9) * (e.slow > 0 and .5 or 1) * dt
@@ -922,8 +955,10 @@ end
 -- 가운데 마을 상점·의뢰 NPC 곁인가
 function R.near(g, at) return g.island == M.TOWN and (g.x - at.x) ^ 2 + (g.y - at.y) ^ 2 < M.TALK * M.TALK end
 -- 상점에서 금화로 산다(행운 향 · 장신구 실패 한도 +1)
+-- 가운데 마을 안인가: 상점·의뢰 건물을 눌러 연 창에서는 마을 어디서나 사고 보고한다(2026-12-30 사용자 요청)
+function R.inTown(g) return g.island == M.TOWN end
 function R.buy(g, what, slot)
-  if not R.near(g, M.SHOP) then return false end
+  if not R.inTown(g) then return false end
   return Gear.buy(g, what, slot)
 end
 -- 장신구를 주문서로 강화(어디서나). useIncense: 행운 향을 쓴다. 돌려주는 값: "ok" · "fail" · nil(못 함)
@@ -934,8 +969,8 @@ function R.upgradeGear(g, slot, useIncense)
   return r
 end
 -- 의뢰 NPC에게 보고하고 주문서를 받는다
-function R.claimQuest(g)
-  if not R.near(g, M.NPC) then return nil end
+function R.claimQuest(g, tapped)
+  if not (R.near(g, M.NPC) or tapped and R.inTown(g)) then return nil end   -- 곁에 가거나, 의뢰 창에서 보고
   local n = Gear.claim(g)
   if n then emit(g, "quest", g.x, g.y, n) end
   return n
