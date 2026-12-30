@@ -124,6 +124,7 @@ local function shots()
   game.many = true; shoot("pillars-many"); game.many = false
   game.boardGot = { { animal = 2, grade = 1, n = 1 }, { animal = 4, grade = 2, n = 4 }, { animal = 8, grade = 3, n = 4 }, { animal = 0, grade = 4, n = 16 } }   -- 확정 연출: 기둥마다 새끼·성체·왕·영수
   Board.burst(game.boardGot); Board.update(game, .3, true); shoot("board-burst-mid"); Board.update(game, 1, true); shoot("board-burst"); Board.endBurst()
+  Board.help = true; shoot("board-help"); Board.help = false
   V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
   game.gold = 9000
@@ -249,20 +250,21 @@ local function act(id, arg)
       local h, old = game.hand, oldHand
       old[1], old[2], old[3], old[4] = h[1], h[2], h[3], h[4]
       R.openBoard(game); require("src.view.board").startFx("all", nil, nil, old); save()
-    else R.closeBoard(game); save() end
+    else R.closeBoard(game); require("src.view.board").help = false; save() end
   elseif id == "confirm" then              -- 확정: 그 판의 공명대로 조각을 한 번 얻고 바로 보여 준다
     if R.confirmBoard(game) > 0 then require("src.view.board").burst(game.boardGot) end   -- 기둥이 하나씩 터지며 받은 조각을 보인다
     save()
   elseif id == "burstOk" then                    -- 연출 중에 누르면 끝까지 넘긴다. 끝나면 한번 더·그만하기로 고른다
     local Board = require("src.view.board")
     if not Board.burstDone() then Board.skipBurst() end
+  elseif id == "boardHelp" then local Board = require("src.view.board"); Board.help = not Board.help   -- 명식판 규칙 설명서
   elseif id == "boardAgain" then                 -- 한번 더: 새 명식으로 판을 다시 연다(열 때와 같다)
     local Board = require("src.view.board")
     local h, old = game.hand, oldHand
     old[1], old[2], old[3], old[4] = h[1], h[2], h[3], h[4]
     Board.endBurst(); R.openBoard(game); Board.startFx("all", nil, nil, old); save()
   elseif id == "boardStop" then                  -- 그만하기: 확정한 명식 그대로 판을 닫는다
-    require("src.view.board").endBurst(); V.panel = false; save()
+    local Board = require("src.view.board"); Board.endBurst(); Board.help = false; V.panel = false; save()
   elseif id == "grade" then V.grade = arg
   elseif id == "gotOk" then V.got = nil
   elseif id == "reroll" or id == "rerollRow" or id == "rerollAll" or id == "rerollCell" or id == "flip" then

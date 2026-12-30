@@ -466,12 +466,64 @@ function B.draw(g)
   end
   -- 가운데 관계 글자(삼합·충·자형·공명)는 지웠다(2026-12-30 사용자 요청). 조합은 판의 딱지로 보인다
   ui.text(ui.memo("all", b.all, B.allText), 520, by + 20, 166, "right", 36, b.all >= 1 and GOLD or RED)
+  B.drawHelpButton()
+  if B.help then B.drawHelp(); ui.button("boardHelp", nil, 0, 0, 720, 1280) end   -- 설명서가 떠 있으면 어디를 눌러도 닫는다
+end
+-- 규칙 설명서(2026-12-30 사용자 요청): 판 위 느낌표 단추를 누르면 뜨고, 아무 곳이나 누르면 닫힌다
+B.help = false
+local HELP_LINES = {                              -- { 글자, 색 이름 } 색: g 금 · c 한지 · d 흐림
+  { "명식판 규칙", "g" },
+  { "확정하면 기둥마다 띠 동물 조각", "c" },
+  { "공명 = 천간·지지 오행이 같은 기둥", "d" },
+  { "공명 아님: 새끼 조각 1개", "c" },
+  { "공명: 같은 동물 공명 수만큼 늘어남", "c" },
+  { "1개 ×2 · 2개 ×4 · 3개 ×8 · 4개 ×16", "g" },
+  { "공명 기둥 등급 확률(판 전체 공명 수)", "c" },
+}
+local HELP_TAIL = {
+  { "리롤: 무료 2번, 그다음 다이아 1", "c" },
+  { "음양 뒤집기: 무료", "c" },
+  { "×10: 리롤 다이아 10, 조각 10배", "c" },
+}
+local HELP_HEAD = { "공명", "새끼", "성체", "왕", "영수" }
+local HELP_ODDS = {}                              -- B.init에서 R.GRADE_ODDS로 한 번 만든다
+local function pct(v) return v % 10 == 0 and (v / 10) .. "%" or ("%.1f%%"):format(v / 10) end
+local HX, HY, HW = 20, 300, 680
+function B.drawHelp()
+  local GOLDC, DIMC = { .97, .77, .34 }, { .62, .61, .68 }
+  local n = #HELP_LINES + #HELP_TAIL + 5
+  ui.panel(HX, HY, HW, n * 44 + 36, 1)
+  local y = HY + 22
+  for _, l in ipairs(HELP_LINES) do
+    ui.text(l[1], HX + 24, y, HW - 48, l[2] == "g" and "center" or "left", 24, l[2] == "g" and GOLDC or l[2] == "d" and DIMC or nil)
+    y = y + 44
+  end
+  for r = 0, 4 do                                 -- 표: 첫 줄 머리, 그다음 공명 1~4개
+    for k = 1, 5 do
+      local s = r == 0 and HELP_HEAD[k] or HELP_ODDS[r][k]
+      ui.text(s, HX + 24 + (k - 1) * 126, y, 120, "center", 24, r == 0 and GOLDC or k == 1 and DIMC or nil)
+    end
+    y = y + 44
+  end
+  for _, l in ipairs(HELP_TAIL) do ui.text(l[1], HX + 24, y, HW - 48, "left", 24); y = y + 44 end
+end
+local HELP_BTN = { 34, 344, 56, 56 }
+function B.drawHelpButton()
+  local q = HELP_BTN
+  local down = ui.button("boardHelp", nil, q[1] - 8, q[2] - 8, q[3] + 16, q[4] + 16) and 4 or 0
+  ui.box(q[1] - 4, q[2] - 4 + down, q[3] + 8, q[4] + 8, { .97, .93, .83 }, 30)   -- 하얀 테두리
+  ui.box(q[1], q[2] + down, q[3], q[4], { .97, .77, .34 }, 28)
+  ui.text("!", q[1], q[2] + down + 10, q[3], "center", 36, ui.INK)
 end
 function B.freeText(v) return "무료 " .. v end
 function B.allText(v) return ("×%.2f"):format(v) end
 
 function B.init(t)
   ui = t
+  for r = 1, 4 do
+    local o = R.GRADE_ODDS[r]
+    HELP_ODDS[r] = { r .. "개", pct(o[1]), pct(o[2]), pct(o[3]), pct(o[4]) }
+  end
   small = lg.newFont("assets/fonts/Galmuri11.ttf", 12, "mono"); small:setFilter("nearest", "nearest")
   big = lg.newFont("assets/fonts/neodgm.ttf", 16, "mono"); big:setFilter("nearest", "nearest")
   big:setFallbacks(small)
