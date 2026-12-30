@@ -253,9 +253,16 @@ local function act(id, arg)
   elseif id == "confirm" then              -- 확정: 그 판의 공명대로 조각을 한 번 얻고 바로 보여 준다
     if R.confirmBoard(game) > 0 then require("src.view.board").burst(game.boardGot) end   -- 기둥이 하나씩 터지며 받은 조각을 보인다
     save()
-  elseif id == "burstOk" then                    -- 연출 중에 누르면 끝까지 넘기고, 끝났으면 판을 닫는다
+  elseif id == "burstOk" then                    -- 연출 중에 누르면 끝까지 넘긴다. 끝나면 한번 더·그만하기로 고른다
     local Board = require("src.view.board")
-    if Board.burstDone() then Board.endBurst(); V.panel = false else Board.skipBurst() end
+    if not Board.burstDone() then Board.skipBurst() end
+  elseif id == "boardAgain" then                 -- 한번 더: 새 명식으로 판을 다시 연다(열 때와 같다)
+    local Board = require("src.view.board")
+    local h, old = game.hand, oldHand
+    old[1], old[2], old[3], old[4] = h[1], h[2], h[3], h[4]
+    Board.endBurst(); R.openBoard(game); Board.startFx("all", nil, nil, old); save()
+  elseif id == "boardStop" then                  -- 그만하기: 확정한 명식 그대로 판을 닫는다
+    require("src.view.board").endBurst(); V.panel = false; save()
   elseif id == "grade" then V.grade = arg
   elseif id == "gotOk" then V.got = nil
   elseif id == "reroll" or id == "rerollRow" or id == "rerollAll" or id == "rerollCell" or id == "flip" then

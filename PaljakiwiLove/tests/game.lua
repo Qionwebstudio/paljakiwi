@@ -19,7 +19,7 @@ return function(check)
   check("수극화", R.beats(4, 1), true); check("화극금", R.beats(1, 3), true); check("금극목", R.beats(3, 0), true)
   check("동물 14레벨 새끼", R.tier(14), 1); check("동물 15레벨 성체", R.tier(15), 2); check("동물 25레벨 왕", R.tier(25), 3); check("동물 35레벨 영수", R.tier(35), 4)
   check("부적 없음", R.charmGrade(0), 0); check("부적 셋", R.charmGrade(3), 2); check("부적 81", R.charmGrade(81), 5)
-  check("삼합", R.handBonus({ G.index(4, 8), G.index(0, 0), G.index(0, 4), -1 }).combo, 3)
+  check("삼합이어도 명식 보너스 없음", R.handBonus({ G.index(4, 8), G.index(0, 0), G.index(0, 4), -1 }).combo, -1)
   check("충", R.handBonus({ G.index(0, 0), -1, -1, G.index(0, 6) }).bad, 1)
   check("빈 명식", R.handBonus({ -1, -1, -1, -1 }).all, 1)
   local sum = 0

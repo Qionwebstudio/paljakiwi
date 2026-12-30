@@ -206,10 +206,9 @@ function R.handBonus(hand)
       built[#built + 1] = c
     end
   end
-  local combo = G.combo(built)
+  -- 삼합·방합 보너스는 없앴다(2026-12-30 사용자 결정). 전통 개념 표는 ganji.lua G.combo에 남겨 둔다
   local all = 1 + .1 * resonance - .05 * bad
-  if combo >= 4 then all = all + .2 elseif combo >= 0 then all = all + .25 end
-  return { letters = letters, resonance = resonance, bad = bad, combo = combo, all = all }
+  return { letters = letters, resonance = resonance, bad = bad, combo = -1, all = all }
 end
 
 -- 부적: 같은 것 셋이 모이면 저절로 한 등급 오른다(1·3·9·27·81개 → 1~5등급)

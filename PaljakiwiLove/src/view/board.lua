@@ -18,7 +18,6 @@ local PIX = "ui/myeongsik-pixel/"
 local PK = require("src.view.pixelkit")
 local ELEMENT_NAME = { "wood", "fire", "earth", "metal", "water" }
 local ANIMAL_NAME = { "rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig" }
-local COMBOS = { "삼합 목", "삼합 화", "삼합 금", "삼합 수", "방합 봄", "방합 여름", "방합 가을", "방합 겨울" }
 -- 같은 동물 공명 1·2·3·4개 딱지: 기둥마다 조각 ×2·×4·×8·×16(2026-12-30 사용자 결정)
 local TIER_TEXT = { "×2", "×4", "×8", "×16" }
 local TIER_COLOR = { C.resonance, C.tierAdult, C.tierKing, C.tierSpirit }
@@ -291,11 +290,6 @@ local function pill(i, c)
   else text("음", cx - d, cy, small, 1, 1, C.letter) end
 end
 
--- 딱지(공명·등급·조합): 코드로 칠한 알약 + 글자
-local function badge(im, r, s, c, dy)
-  blit(im, r[1], r[2] - (dy or 0))
-  text(s, r[1] + r[3] / 2, r[2] - (dy or 0) + r[4] / 2, small, 1, 1, c)
-end
 local function resBadge(r)                        -- 공명 딱지: 손으로 찍은 작은 "★ 공명"(9칸)
   blit(IMG.res, r[1], r[2])
   local t = IMG.resText
@@ -307,7 +301,6 @@ local function tierBadge(r, n, c)
 end
 local MANY_RECT = { {}, {} }
 local HOVER = { false, false, false, false, false, false, false, false }
-local function inGroup(c, t) local b = c % 12; return c >= 0 and (b == t[1] or b == t[2] or b == t[3]) end
 
 -- 확정 연출 그리기(캔버스 칸): 터진 기둥은 어둡게, 터지는 순간 빛과 조각 파편, 그 위에 초상화(테두리 = 등급) × 조각 수
 local DIRS = { { 1, 0 }, { .7, -.7 }, { 0, -1 }, { -.7, -.7 }, { -1, 0 }, { -.7, .7 }, { 0, 1 }, { .7, .7 } }
@@ -365,6 +358,7 @@ function B.timesText(n) return "×" .. n end
 function B.draw(g)
   ui.button("pillars", nil, 0, 0, 720, 1280)      -- 판 밖을 누르면 닫는다
   ui.button("veil", nil, OX + 18, OY + 10, CW * 2 - 36, CH * 2 - 10)
+  if burst.got then ui.button("burstOk", nil, 0, 0, 720, 1280) end   -- 연출 중에 누르면 끝까지 넘긴다(한번 더·그만하기 단추가 이 위에서 이긴다)
   -- 리롤을 다 써도 판을 흐리게 하지 않는다(2026-12-29 사용자 결정). 다이아가 모자라면 누를 때 알린다(main.lua)
   local counts = G.resonanceCounts(g.hand)
   lg.push("all"); lg.setCanvas(canvas); lg.clear(0, 0, 0, 0); lg.origin()
@@ -398,41 +392,15 @@ function B.draw(g)
       end
     end
   end
-  -- 삼합·방합: 세 기둥 중 공명이 하나라도 있으면 지지 칸에 청록 빛(숨 쉬듯), 가운데 기둥에 조합 딱지
-  local combo, comboMid = g.bonus and g.bonus.combo or -1, nil
-  if combo >= 0 then
-    local group = combo < 4 and G.trios[combo + 1] or G.seasons[combo - 3]
-    local n, any, quiet = 0, false, true
-    for i = 1, 4 do
-      local c = g.hand[i]
-      if inGroup(c, group) then
-        n = n + 1
-        if G.resonates(c) then any = true end
-        if pillarBusy(i) then quiet = false end
-      end
-    end
-    if any and quiet then
-      local breath, k = .65 + .35 * sin(now * 3.2), 0
-      for i = 1, 4 do
-        if inGroup(g.hand[i], group) then
-          glow(cBOTTOM[i], false, breath)
-          k = k + 1
-          if k == floor((n + 1) / 2) then comboMid = i end
-        end
-      end
-    end
-  end
-  -- 공명·등급·조합 딱지(그 기둥이 연출 중이면 그리지 않는다)
+  -- 공명·등급 딱지(그 기둥이 연출 중이면 그리지 않는다). 삼합·방합 딱지·빛은 없앴다(2026-12-30)
   for i = 1, 4 do
     local c = g.hand[i]
     if c >= 0 and not pillarBusy(i) and not burst.got then
-      local up = 0
       if G.resonates(c) then
         resBadge(cRES[i])
         local n = min(counts[c % 12 + 1], 4)
-        if n >= 1 then tierBadge(cMULT[i], n, C.paper); up = cMULT[i][4] + 1 end
+        if n >= 1 then tierBadge(cMULT[i], n, C.paper) end
       end
-      if comboMid == i then badge(IMG.combo, cTIER[i], COMBOS[combo + 1], C.paper, up) end
     end
   end
   -- 알약·단추
@@ -443,41 +411,51 @@ function B.draw(g)
   woodButton("rerollAll", nil, cALL, "reroll", "all")
   woodButton("rerollRow", 0, cSTEMS, "swap", "row")
   woodButton("rerollRow", 1, cBRANCHES, "swap", "row")
-  -- 리롤 비용 칸(판 바로 밑)
-  local r = cCOST
-  blit(IMG.cost, r[1], r[2])
-  -- 위 줄: ×1 · ×10 고르기(비용 칸을 누르면 바뀐다). ×10은 다이아 10개에 조각 10배
-  -- 위 줄: ×1 · ×10 단추(공명 딱지와 같은 크기). 고른 쪽은 금테, 누르면 1칸 내려앉는다
-  local bw = IMG.res:getWidth()
-  local bx = r[1] + floor((r[3] - bw * 2 - 6) / 2)
-  for k = 1, 2 do
-    local on = (k == 2) == (g.many == true)
-    local q = MANY_RECT[k]
-    q[1], q[2], q[3], q[4] = bx + (k - 1) * (bw + 6), r[2] + 3, bw, IMG.res:getHeight()
-    local down = hit("many", k == 1 and 1 or 10, q, 8) and 1 or 0
-    blit(on and IMG.res or IMG.resOff, q[1], q[2] + down)
-    text(k == 1 and "×1" or "×10", q[1] + bw / 2, q[2] + down + q[4] / 2, small, 1, 1, on and C.resonance or C.muted)
-  end
-  local vy = r[2] + r[4] - 11
-  local cost = R.rollCost(g)
-  local free = cost == 0                          -- 무료가 남으면 "무료 n", 다 쓰면 다이아 + 비용
-  if free then text(ui.memo("free", g.freeRolls, B.freeText), r[1] + r[3] / 2, vy, big, 1, 1, C.free)
+  if burst.got then                               -- 확정 뒤(2026-12-30 사용자 결정): 비용·확정 자리에 왼쪽 한번 더 · 오른쪽 그만하기
+    local q = cCOST
+    local down = hit("boardAgain", nil, q, 12) and 2 or 0
+    blit(IMG.again, q[1], q[2] + down)
+    text("한번 더", q[1] + q[3] / 2, q[2] + down + (q[4] - 3) / 2, big, 1, 1, C.againText)
+    q = cCONFIRM
+    down = hit("boardStop", nil, q, 12) and 2 or 0
+    blit(IMG.confirm, q[1], q[2] + down)
+    text("그만하기", q[1] + q[3] / 2, q[2] + down + (q[4] - 3) / 2, big, 1, 1, C.paper)
   else
-    local s = ui.memo("cost", cost, tostring)
-    local w = IMG.gem:getWidth() + 3 + big:getWidth(s)
-    local x = r[1] + floor((r[3] - w) / 2)
-    blit(IMG.gem, x, vy - 6)
-    text(s, x + IMG.gem:getWidth() + 3 + big:getWidth(s) / 2, vy, big, 1, 1, g.luck >= cost and C.paid or C.warn)
+    -- 리롤 비용 칸(판 바로 밑)
+    local r = cCOST
+    blit(IMG.cost, r[1], r[2])
+    -- 위 줄: ×1 · ×10 고르기(비용 칸을 누르면 바뀐다). ×10은 다이아 10개에 조각 10배
+    -- 위 줄: ×1 · ×10 단추(공명 딱지와 같은 크기). 고른 쪽은 금테, 누르면 1칸 내려앉는다
+    local bw = IMG.res:getWidth()
+    local bx = r[1] + floor((r[3] - bw * 2 - 6) / 2)
+    for k = 1, 2 do
+      local on = (k == 2) == (g.many == true)
+      local q = MANY_RECT[k]
+      q[1], q[2], q[3], q[4] = bx + (k - 1) * (bw + 6), r[2] + 3, bw, IMG.res:getHeight()
+      local down = hit("many", k == 1 and 1 or 10, q, 8) and 1 or 0
+      blit(on and IMG.res or IMG.resOff, q[1], q[2] + down)
+      text(k == 1 and "×1" or "×10", q[1] + bw / 2, q[2] + down + q[4] / 2, small, 1, 1, on and C.resonance or C.muted)
+    end
+    local vy = r[2] + r[4] - 11
+    local cost = R.rollCost(g)
+    local free = cost == 0                          -- 무료가 남으면 "무료 n", 다 쓰면 다이아 + 비용
+    if free then text(ui.memo("free", g.freeRolls, B.freeText), r[1] + r[3] / 2, vy, big, 1, 1, C.free)
+    else
+      local s = ui.memo("cost", cost, tostring)
+      local w = IMG.gem:getWidth() + 3 + big:getWidth(s)
+      local x = r[1] + floor((r[3] - w) / 2)
+      blit(IMG.gem, x, vy - 6)
+      text(s, x + IMG.gem:getWidth() + 3 + big:getWidth(s) / 2, vy, big, 1, 1, g.luck >= cost and C.paid or C.warn)
+    end
+    -- 확정 단추: 누르면 지금 명식을 쓰고 닫는다(확정 없이 판 밖을 누르면 되돌린다)
+    local q = cCONFIRM
+    local down = hit("confirm", nil, q, 12) and 2 or 0
+    blit(IMG.confirm, q[1], q[2] + down)
+    text("확정", q[1] + q[3] / 2, q[2] + down + (q[4] - 3) / 2, big, 1, 1, C.paper)
   end
-  -- 확정 단추: 누르면 지금 명식을 쓰고 닫는다(확정 없이 판 밖을 누르면 되돌린다)
-  local q = cCONFIRM
-  local down = hit("confirm", nil, q, 12) and 2 or 0
-  blit(IMG.confirm, q[1], q[2] + down)
-  text("확정", q[1] + q[3] / 2, q[2] + down + (q[4] - 3) / 2, big, 1, 1, C.paper)
   if burst.got then B.drawBurst() end
   lg.pop()                                         -- 캔버스·변환을 되돌리고 2배로 올린다
   lg.setColor(1, 1, 1); lg.draw(canvas, OX, OY, 0, 2, 2)
-  if burst.got then ui.button("burstOk", nil, 0, 0, 720, 1280) end   -- 연출 중·뒤에는 어디를 눌러도 넘기기·닫기
   -- 명식 효과(팔자키우기 정보): 오행 글자 수 · 합/충 · 전체 배율
   local b, by = g.bonus, OY + CH * 2 + 12
   ui.panel(20, by, 680, 76, .9)
@@ -534,13 +512,14 @@ function B.init(t)
   IMG.yang = PK.icon(PK.YANG, C.letter, shadow)
   IMG.tier = {}
   for n = 1, 4 do IMG.tier[n] = PK.capsule(cMULT[1][3], cMULT[1][4], PK.shade(TIER_COLOR[n], .4), TIER_COLOR[n]) end
-  IMG.combo = PK.capsule(cTIER[1][3], 15, PK.shade(teal, .35), teal)
   IMG.wood = { column = PK.wood(cCOLUMN[1][3], cCOLUMN[1][4], 2), all = PK.wood(cALL[3], cALL[4], 2), row = PK.wood(cSTEMS[3], cSTEMS[4], 2) }
   local cream, ink = PK.rgb(255, 238, 196), PK.rgb(60, 32, 14)
   IMG.reroll, IMG.swap, IMG.column = PK.icon(PK.REROLL, cream, ink), PK.icon(PK.SWAP, cream, ink), PK.icon(PK.COLUMN, cream, ink)
   IMG.cost = PK.panel(cCOST[3], cCOST[4], 6, PK.rgb(28, 22, 18, 240), PK.rgb(201, 158, 82))
   IMG.gem = PK.glyph(PK.GEM, { k = PK.rgb(28, 20, 16), w = { .94, 1, 1 }, c = { .55, .88, .98 }, b = { .3, .66, .94 }, d = { .18, .44, .78 } })
   IMG.confirm = PK.wood(cCONFIRM[3], cCONFIRM[4], 3, C.lacquer, C.lacquerEdge)
+  IMG.again = PK.wood(cCOST[3], cCOST[4], 3, PK.rgb(250, 204, 48), PK.rgb(170, 120, 18))   -- 한번 더: 노란 바탕
+  C.againText = PK.rgb(20, 16, 12)                                                          -- 검정 글씨
 end
 
 return B
