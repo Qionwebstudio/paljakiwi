@@ -188,7 +188,11 @@ end
 -- 체력 막대: 굵은 검정 테두리 + 채움(입체감은 2026-12-30 사용자 결정으로 없앰). 숫자는 막대 위아래 가운데, 테두리 4px
 V.HP_FONT_TOP = 10                                -- 체력 막대 숫자 글꼴(22px)에서 숫자 그림 가운데까지
 V.GAIN_TOP, V.GAIN_DIGIT = 11, 16                  -- 능력치 숫자(26px 글꼴): 숫자 가운데·높이(2026-12-30 체력 막대와 함께 0.8배로 줄임)
-function V.barWidth(shadow) return max(60, floor((shadow * 1.1 - 12) / 4) * 4) end   -- 그림자 폭 → 막대 안쪽 길이(4px 칸, 숫자가 들어가게 60 이상)
+V.BAR_W = 128                                      -- 모든 체력 막대 안쪽 길이(새끼 내 동물 막대 크기, 2026-12-30 사용자 결정)
+function V.barW(e)
+  if e.kind == "boss" or e.kind == "elite" then return floor(V.BAR_W * e.size / 108 / 4 + .5) * 4 end   -- 우두머리 약 1.4배 · 신수 약 2.3배
+  return V.BAR_W
+end
 local function hpBar(x, y, w, h, ratio, c, s, hero)   -- hero: 내 동물 막대(테두리 4px, 숫자 20px, 2026-12-30 사용자가 준 참고 크기)
   local b = hero and 4 or 6
   lg.setColor(0, 0, 0); lg.rectangle("fill", x - b, y - b, w + b * 2, h + b * 2)
@@ -739,10 +743,10 @@ end
 -- 체력 막대·글자는 픽셀 화면 위에 원래 해상도로 얹는다
 local function enemyTop(g, e)
   local top = e.y - e.size - 52
-  if e.kind ~= "boss" then                       -- 상대 체력은 언제나 빨간색
-    -- 길이: 테두리까지 몸 밑 그림자 원 폭(크기 × .76)보다 살짝 길게(1.1배), 높이 22(2026-12-30 사용자 요청)
-    local w = V.barWidth(e.size * .76)
-    hpBar(e.x - w / 2, top - 9, w, 22, e.hp / e.maxHp, RED, hpText(e))
+  do                                             -- 상대 체력은 언제나 빨간색
+    -- 크기(2026-12-30 사용자 결정): 내 동물·몬스터·상자 모두 같은 막대(V.BAR_W × 24, 테두리 4, 숫자 20px). 우두머리·신수만 몸 크기에 맞춰 길게
+    local w = V.barW(e)
+    hpBar(e.x - w / 2, top - 10, w, 24, e.hp / e.maxHp, RED, hpText(e), true)
     V.gainMark(e, e.x - w / 2 - 6, top - 42)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
     V.matchup(e, e.x + w / 2 + 13, top - 10)                -- 체력 막대 바로 오른쪽(한자 가운데 = 체력 숫자 가운데): 이 상대에게 강한 오행(청록)·약한 오행(빨강)
   end
@@ -849,7 +853,7 @@ end
 local function heroTop(g)
   local ratio = g.hp / g.stats.hp
   -- 참고 그림(2026-12-30 사용자 첨부) 비율: 테두리까지 길이 = 발밑 표시 원 폭(크기)의 1.25배, 안쪽 높이 24, 숫자 높이 20
-  local w = floor((V.heroSize(g) * 1.25 - 8) / 4 + .5) * 4
+  local w = V.BAR_W
   hpBar(g.x - w / 2, g.y - V.heroSize(g) - 33, w, 24, ratio, V.heroColor(ratio), hpText(g), true)
 end
 
@@ -918,7 +922,6 @@ end
 function V.dmgBase(g, o)
   if o == g then return g.y - V.heroSize(g) - 40, heroZ end
   local z = floor((o.riseZ or 0) / 2 + .5) * 2
-  if o.kind == "boss" then return o.y - o.size * .9, z end
   return o.y - o.size - 52 - 46, z
 end
 function V.drawStacks(g)

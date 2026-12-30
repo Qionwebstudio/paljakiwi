@@ -103,6 +103,12 @@ local function shots()
   end
   V.pushDmg(game, "-52", V.RED_DMG); V.dmgUpdate(.2); V.pushDmg(game, "-48", V.RED_DMG); V.dmgUpdate(.3)
   shoot("damage")
+  for _, kind in ipairs({ "boss", "elite" }) do       -- 신수·우두머리 체력 막대(몸 크기에 맞춰 길다)
+    for _, e in ipairs(game.enemies) do
+      if e.kind == kind and e.dir ~= M.TOWN then game.island, game.x, game.y, game.hp, game.scan = e.dir, e.x + 200, e.y + 140, game.stats.hp, 0; break end
+    end
+    run(.05); V.noticeTime = 0; shoot("bar-" .. kind)
+  end
   game.absorb = { 84, 132, 61, 45, 97 }; game.charms = { 3, 1, 1, 9, 1 }; game.equip = { 1, 1, 0, 1, 1 }; game.hand = { 48, 12, 26, 9 }; game.luck = 4
   game.gold, game.pouch = 5000, 20; R.refresh(game)
   visit("fire", 16, 2, .4, 300, .6)
