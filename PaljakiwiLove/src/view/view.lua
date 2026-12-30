@@ -288,7 +288,7 @@ function V.consume(g, play)
   for i = 1, #g.events do
     local e = g.events[i]
     local k = e.kind
-    if k == "hit" then float(V.number(e.a), e.x + rnd(-24, 24), e.y, e.b and GOLD or CREAM, e.b and 48 or 36); play("hit")
+    if k == "hit" then V.pushDmg(e.c or g, V.number(e.a), e.b and GOLD or CREAM, e.b); play("hit")
     elseif k == "bite" then V.lunge, V.lungeX, V.lungeY = 1, e.x - g.x, e.y - g.y
     elseif k == "swing" then e.a.lunge = 1
     elseif k == "palCast" then                    -- 소환 동물 스킬: 그 오행 빛줄기(+ 넓으면 고리)
@@ -304,7 +304,7 @@ function V.consume(g, play)
     elseif k == "upgrade" then V.say(R.TIER_NAMES[V.grade or 1] .. " " .. G.animalNames[e.a + 1] .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, e.a; play("evolve")
     elseif k == "open" then V.say("새 칸"); V.slotGlow = 1; play("evolve")
     elseif k == "swap" then V.flash = .5; play("level")
-    elseif k == "hurt" then float("-" .. V.number(e.a), e.x, e.y - 130, RED, 36); V.heroFlash = 1; V.shake = max(V.shake, 4)
+    elseif k == "hurt" then V.pushDmg(g, "-" .. V.number(e.a), RED); V.heroFlash = 1; V.shake = max(V.shake, 4)
     elseif k == "miss" then float("빗나감", e.x, e.y, DIM, 36)
     elseif k == "dodge" then float("회피", e.x, e.y - 130, CREAM, 36)
     elseif k == "gear" then V.say(R.Gear.GRADES[e.b] .. " " .. R.Gear.SLOTS[e.a].name); V.flash = .6; play("evolve")   -- 장신구
@@ -348,7 +348,7 @@ local TIMERS = { "lunge", "heroFlash", "gulp", "gourd" }
 function V.update(g, dt)
   V.time, V.dt = V.time + dt, dt
   if g then Board.update(g, dt, V.panel) end
-  fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt)
+  fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt); V.dmgUpdate(dt)
   V.shake = max(0, V.shake - 30 * dt)
   V.noticeTime = max(0, V.noticeTime - dt)
   for i = 1, #TIMERS do local k = TIMERS[i]; V[k] = max(0, (V[k] or 0) - 6 * dt) end
@@ -880,6 +880,54 @@ end
 local canvas
 local camX, camY = 0, 0
 local heroZ = 0
+-- ── 피해 숫자(2026-12-30 사용자 결정): 맞은 몬스터·내 동물의 체력 막대 바로 위에 쌓인다. 새 숫자가 맨 아래에 터지듯 커졌다 줄고,
+-- 먼저 뜬 숫자는 한 줄씩 위로 밀려 올라간다. 5줄까지 보이고 그 위는 지운다. 치명타는 크게(금색), 내가 받은 피해는 빨강
+V.stacks = setmetatable({}, { __mode = "k" })     -- 맞은 대상 → 숫자 목록(새것이 1번)
+V.DMG_LINES, V.DMG_LIFE = 5, 1.1
+V.GOLD_DMG, V.CREAM_DMG, V.RED_DMG = GOLD, CREAM, RED   -- 스크린샷용
+function V.pushDmg(owner, s, c, crit)
+  local list = V.stacks[owner]
+  if not list then list = {}; V.stacks[owner] = list end
+  table.insert(list, 1, { s = s, c = c, f = crit and 48 or 24, h = crit and 40 or 28, t = 0, at = -(crit and 40 or 28) * .5 })
+  for k = #list, V.DMG_LINES + 1, -1 do list[k] = nil end
+end
+function V.dmgUpdate(dt)
+  local f = min(1, dt * 20)
+  for owner, list in pairs(V.stacks) do
+    local y = 0
+    for k = #list, 1, -1 do
+      local d = list[k]
+      d.t = d.t + dt
+      if d.t >= V.DMG_LIFE then table.remove(list, k) end
+    end
+    for k = 1, #list do local d = list[k]; d.at = d.at + (y - d.at) * f; y = y + d.h end   -- 위로 밀려 올라간다
+    if #list == 0 then V.stacks[owner] = nil end
+  end
+end
+-- 대상의 체력 막대 위쪽 가장자리(월드 좌표). 몬스터는 막대 위 능력치 표시 줄 위, 신수는 몸 위
+function V.dmgBase(g, o)
+  if o == g then return g.y - V.heroSize(g) - 40, heroZ end
+  local z = floor((o.riseZ or 0) / 2 + .5) * 2
+  if o.kind == "boss" then return o.y - o.size * .9, z end
+  return o.y - o.size - 52 - 46, z
+end
+function V.drawStacks(g)
+  for o, list in pairs(V.stacks) do
+    if o == g or (o.dir == g.island and abs(o.x - g.x) < 520) then
+      local base, z = V.dmgBase(g, o)
+      for k = #list, 1, -1 do
+        local d = list[k]
+        local pop = max(0, 1 - d.t / .14)
+        local sc = 1 + (d.f == 48 and 1.1 or .7) * pop * pop           -- 처음 0.14초 크게 터졌다 줄어든다
+        local a = min(1, (V.DMG_LIFE - d.t) * 5)
+        local cy = base - z - d.at - d.h * .5
+        lg.push(); lg.translate(o.x + floor(sin(d.t * 90) * 5 * pop + .5), cy); lg.scale(sc, sc)   -- 터질 때 좌우로 떨린다
+        outlined(d.s, -200, -(d.f == 48 and 24 or 16), 400, "center", d.f, pop > .6 and CREAM or d.c, a)
+        lg.pop()
+      end
+    end
+  end
+end
 -- ── 달리기 효과: 길에서는 흙먼지, 부스터가 붙으면 잔상·바람 줄·발밑 불꽃 ──
 local ghosts, dust = {}, {}
 local ghostTime, dustTime = 0, 0
@@ -1086,6 +1134,7 @@ local function world(g)
       lg.pop()
     end
   end
+  V.drawStacks(g)
   for k = 1, #M.gates[g.island] do                -- 건너가기 포탈 아래에 가는 섬 이름
     local s = M.gates[g.island][k]
     if abs(s.x - g.x) < 520 and abs(s.y - g.y) < 1000 then outlined(M.REGIONS[s.to].name, s.x - 150, s.y + 18, 300, "center", 36, ELEMENT[s.to]) end

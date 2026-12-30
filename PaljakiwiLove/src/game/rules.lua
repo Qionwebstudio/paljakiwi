@@ -355,7 +355,7 @@ function R.start(g, draw)
   return g
 end
 
-local function emit(g, kind, x, y, a, b) g.events[#g.events + 1] = { kind = kind, x = x, y = y, a = a, b = b } end
+local function emit(g, kind, x, y, a, b, c) g.events[#g.events + 1] = { kind = kind, x = x, y = y, a = a, b = b, c = c } end   -- c: 맞은 상대(피해 숫자를 그 머리 위에 쌓는다)
 
 -- ── 맵 채우기 ──
 local KIND = {
@@ -657,7 +657,7 @@ local function strike(g, e, mult, element, spell)
   local crit = g.draw(1000) < g.stats.crit * 1000
   local damage = (spell and g.stats.spell or g.stats.atk) * mult * g.stats.element[element + 1] * R.elementRate(element, e.element) * (crit and g.stats.critDamage or 1) * ((e.kind == "elite" or e.kind == "boss") and g.stats.bossDamage or 1)
   e.hp, e.angry = e.hp - damage, 4
-  emit(g, "hit", e.x, e.y - e.size * .8, damage, crit)
+  emit(g, "hit", e.x, e.y - e.size * .8, damage, crit, e)
   if e.hp <= 0 then eat(g, e) end
 end
 

@@ -93,6 +93,16 @@ local function shots()
     if e.kind == "lone" and e.dir == game.island then game.x, game.y, game.hp, game.scan = e.hx + 200, e.hy - 80, game.stats.hp, 0; break end
   end
   run(.1); V.noticeTime = 0; shoot("monster")
+  local near, nd = nil, nil                          -- 피해 숫자 쌓임: 가장 가까운 상대 하나에 6번(5줄만 보임) + 내 동물 둘
+  for _, e in ipairs(game.near) do local d = (e.x - game.x) ^ 2 + (e.y - game.y) ^ 2; if e.dead <= 0 and e.kind ~= "box" and (not nd or d < nd) then near, nd = e, d end end
+  for _, e in ipairs({ near }) do
+    if e then
+      for n = 1, 6 do V.pushDmg(e, V.number(n * 1234), n == 4 and V.GOLD_DMG or V.CREAM_DMG, n == 4); for _ = 1, 3 do V.dmgUpdate(.04) end end
+      break
+    end
+  end
+  V.pushDmg(game, "-52", V.RED_DMG); V.dmgUpdate(.2); V.pushDmg(game, "-48", V.RED_DMG); V.dmgUpdate(.3)
+  shoot("damage")
   game.absorb = { 84, 132, 61, 45, 97 }; game.charms = { 3, 1, 1, 9, 1 }; game.equip = { 1, 1, 0, 1, 1 }; game.hand = { 48, 12, 26, 9 }; game.luck = 4
   game.gold, game.pouch = 5000, 20; R.refresh(game)
   visit("fire", 16, 2, .4, 300, .6)
