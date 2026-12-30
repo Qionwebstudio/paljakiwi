@@ -185,12 +185,30 @@ local function bar(x, y, w, h, ratio, c)
   if ratio > 0 then box(x + 2, y + 2, max(h - 4, (w - 4) * ratio), h - 4, c, h / 2 - 2) end
 end
 -- 체력 막대: 네모, 검은 테두리, 체력 숫자는 막대 안에
+-- 체력 막대(2026-12-30 사용자 요청으로 입체감): 바깥 = 아래로 두께 그림자 + 테두리 위쪽 밝은 줄,
+-- 안 = 채움 위쪽 밝은 줄·아래쪽 어두운 줄, 빈 칸 위쪽 안쪽 그림자. 숫자는 막대 위아래 가운데, 테두리 4px
+V.HP_FONT_TOP = 14                                -- 24 글꼴(32px)에서 숫자 그림 가운데까지(숫자는 4~24px 줄)
 local function hpBar(x, y, w, h, ratio, c, s)
-  lg.setColor(0, 0, 0); lg.rectangle("fill", x - 6, y - 6, w + 12, h + 12)   -- 굵은 검정 테두리(2026-12-30 사용자 요청, 전 3px)
+  lg.setColor(.02, .02, .03); lg.rectangle("fill", x - 6, y - 2, w + 12, h + 12)        -- 바깥 두께(아래로 4px)
+  lg.setColor(0, 0, 0); lg.rectangle("fill", x - 6, y - 6, w + 12, h + 12)            -- 굵은 검정 테두리
+  lg.setColor(.36, .34, .4); lg.rectangle("fill", x - 4, y - 6, w + 8, 2)             -- 테두리 위쪽 밝은 줄
   lg.setColor(.2, .18, .22); lg.rectangle("fill", x, y, w, h)
+  lg.setColor(.11, .1, .13); lg.rectangle("fill", x, y, w, 4)                         -- 빈 칸 안쪽 그림자
   ratio = max(0, min(1, ratio))
-  if ratio > 0 then color(c); lg.rectangle("fill", x, y, floor(w * ratio + .5), h) end
-  outlined(s, x - 40, y + floor((h - 26) / 2), w + 80, "center", 24, CREAM)
+  if ratio > 0 then
+    local fw = floor(w * ratio + .5)
+    lg.setColor(c[1], c[2], c[3]); lg.rectangle("fill", x, y, fw, h)
+    lg.setColor(min(1, c[1] * 1.25 + .1), min(1, c[2] * 1.25 + .1), min(1, c[3] * 1.25 + .1)); lg.rectangle("fill", x, y, fw, 4)   -- 위쪽 밝은 줄
+    lg.setColor(c[1] * .68, c[2] * .68, c[3] * .68); lg.rectangle("fill", x, y + h - 4, fw, 4)                                     -- 아래쪽 어두운 줄
+  end
+  V.boldOutlined(s, x - 40, y + floor(h / 2) - V.HP_FONT_TOP, w + 80, "center", CREAM)
+end
+-- 체력 숫자: 먹색 테두리 4px(2px 여덟 방향 + 4px 네 방향)
+local RIM = { -2, -2, 0, -2, 2, -2, -2, 0, 2, 0, -2, 2, 0, 2, 2, 2, -4, 0, 4, 0, 0, -4, 0, 4 }
+function V.boldOutlined(s, x, y, w, align, c)
+  lg.setFont(font[24]); color(INK)
+  for k = 1, #RIM, 2 do lg.printf(s, x + RIM[k], y + RIM[k + 1], w, align) end
+  color(c); lg.printf(s, x, y, w, align)
 end
 local function coin(x, y, r) lg.setColor(1, 1, 1); lg.circle("fill", x, y, r + 4); color(GOLD); lg.circle("fill", x, y, r); color(INK, .5); lg.setLineWidth(2); lg.circle("line", x, y, r * .55) end
 -- 다이아: 명식을 다시 뽑고 뒤집는 데 쓴다(규칙 이름은 luck)
@@ -701,8 +719,8 @@ local function enemyTop(g, e)
   local top = e.y - e.size - 52
   if e.kind ~= "boss" then                       -- 상대 체력은 언제나 빨간색
     hpBar(e.x - 55, top - 12, 110, 28, e.hp / e.maxHp, RED, hpText(e))
-    V.gainMark(e, e.x - 61, top - 58)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
-    V.matchup(e, e.x + 70, top - 14)                -- 체력 막대 바로 오른쪽: 이 상대에게 강한 오행(청록)·약한 오행(빨강)
+    V.gainMark(e, e.x - 61, top - 50)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
+    V.matchup(e, e.x + 70, top - 11)                -- 체력 막대 바로 오른쪽(한자 가운데 = 체력 숫자 가운데): 이 상대에게 강한 오행(청록)·약한 오행(빨강)
   end
   -- 위험 표시: 몇 대 못 버티는 상대
   if e.kind ~= "boss" and g.stats.hp < e.atk * 7 then
@@ -714,16 +732,16 @@ end
 V.GAIN_ICON = { "icons/stat-wood", "icons/stat-fire", "icons/stat-earth", "icons/stat-metal", "icons/stat-water" }
 function V.gainMark(e, x, y)
   if not e.label then e.label = tostring(e.gain) end
-  -- 숫자는 48 글꼴(숫자 높이 30px), 아이콘은 16칸 × 2px(그림 높이 약 30px): 위아래 길이를 맞추고 바로 붙인다
-  local f = font[48]
+  -- 숫자는 체력 숫자와 같은 24 글꼴(숫자 높이 20px), 아이콘도 높이 20px(16칸 × 1.25): 위아래 길이를 맞추고 바로 붙인다
+  local f = font[24]
   local w = f:getWidth(e.label)
-  outlined(e.label, x, y, w + 4, "left", 48, CREAM)
+  V.boldOutlined(e.label, x, y, w + 8, "left", CREAM)
   local k = e.element + 1
   local path = V.GAIN_ICON[k]
   if V.gainArt == nil then V.gainArt = love.filesystem.getInfo("assets/art/" .. path .. ".png") and true or false end
   if V.gainArt then
-    Art.icon(Art.get(path), x + w + 20, y + 21, 32, 1, 2)   -- 16칸 그림을 한 칸 2px로, 하얀 테두리. 가운데 = 숫자 가운데(y+21)
-  else outlined(G.elementHanja[k], x + w + 4, y, 60, "left", 48, ELEMENT[k]) end
+    Art.icon(Art.get(path), x + w + 16, y + V.HP_FONT_TOP, 20, 1, 2, true)   -- 하얀 테두리. 가운데 = 숫자 가운데
+  else outlined(G.elementHanja[k], x + w + 4, y, 60, "left", 24, ELEMENT[k]) end
 end
 -- 상극 표시(2026-12-30 사용자 결정): 이 상대를 이기는 오행 공격은 강하고(청록, 피해 ×1.2), 이 상대가 이기는 오행 공격은 약하다(빨강, ×0.8).
 -- 예) 수 몬스터: 토극수라 土 청록, 수극화라 火 빨강. 얇은 한자가 잘 안 보여서 2px 겹쳐 굵게 + 먹색 테두리로 그린다

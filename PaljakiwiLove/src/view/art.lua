@@ -205,13 +205,13 @@ end
 -- 아이콘: 하얀 테두리(그림 모양 그대로 t만큼 둘러싼다) 위에 그림. 반투명(꺼짐)이면 테두리도 옅게
 local white
 local AROUND = { -1, 0, 1, 0, 0, -1, 0, 1, -.7, -.7, .7, -.7, -.7, .7, .7, .7 }
-function Art.icon(a, x, y, size, alpha, t)
+function Art.icon(a, x, y, size, alpha, t, free)   -- free: 정수 배율로 맞추지 않는다(작은 글자 옆 아이콘)
   white = white or love.graphics.newShader("vec4 effect(vec4 c, Image i, vec2 t, vec2 s) { return vec4(c.rgb, c.a * step(.5, Texel(i, t).a)); }")
   alpha, t = alpha or 1, t or 4
   love.graphics.setShader(white); love.graphics.setColor(1, 1, 1, alpha < 1 and alpha * .4 or 1)
-  for k = 1, #AROUND, 2 do Art.center(a, x + floor(AROUND[k] * t / 2 + .5) * 2, y + floor(AROUND[k + 1] * t / 2 + .5) * 2, size) end
+  for k = 1, #AROUND, 2 do Art.center(a, x + floor(AROUND[k] * t / 2 + .5) * 2, y + floor(AROUND[k + 1] * t / 2 + .5) * 2, size, free) end
   love.graphics.setShader(); love.graphics.setColor(1, 1, 1, alpha)
-  Art.center(a, x, y, size)
+  Art.center(a, x, y, size, free)
 end
 -- 글자 줄로 만든 작은 픽셀 그림(그림 파일이 없는 아이콘). colors: 글자 → 색
 function Art.glyph(rows, colors)
