@@ -229,7 +229,7 @@ return function(check)
       local s = M.gates[i][k]
       if not M.inside(i, s.x, s.y, 200) or not M.onRoad(i, s.x, s.y) or M.lakeAt(i, s.inX, s.inY, 60) or M.gateAt(i, s.inX, s.inY) then gates = false end
       local ox, oy = M.offset(i, s.to)            -- 마주 보는 포탈은 바다 건너 바로 앞
-      for n = 1, 2 do local o = M.gates[s.to][n]; if o.to == i then local d = ((o.x + ox - s.x) ^ 2 + (o.y + oy - s.y) ^ 2) ^ .5; if math.abs(d - (M.APART - 2 * M.GATE)) > 1 then gates = false end end end
+      for n = 1, 2 do local o = M.gates[s.to][n]; if o.to == i then local d = ((o.x + ox - s.x) ^ 2 + (o.y + oy - s.y) ^ 2) ^ .5; if math.abs(d - (M.APART + 2 * math.sin(math.pi / 5) * M.TOWN_PUSH - 2 * M.GATE)) > 1 then gates = false end end end
       local c = R.new(0, rng(3)); c.island, c.x, c.y, c.pouch = i, s.x, s.y, 5
       R.step(c, 1 / 60, 0, 0)
       if c.island ~= s.to or not M.inside(c.island, c.x, c.y, 200) then gates = false end
