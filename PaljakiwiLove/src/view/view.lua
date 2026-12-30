@@ -733,7 +733,7 @@ local function enemyTop(g, e)
     local w = V.barWidth(e.size * .76)
     hpBar(e.x - w / 2, top - 9, w, 22, e.hp / e.maxHp, RED, hpText(e))
     V.gainMark(e, e.x - w / 2 - 6, top - 42)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
-    V.matchup(e, e.x + w / 2 + 15, top - 22)                -- 체력 막대 바로 오른쪽(한자 가운데 = 체력 숫자 가운데): 이 상대에게 강한 오행(청록)·약한 오행(빨강)
+    V.matchup(e, e.x + w / 2 + 13, top - 10)                -- 체력 막대 바로 오른쪽(한자 가운데 = 체력 숫자 가운데): 이 상대에게 강한 오행(청록)·약한 오행(빨강)
   end
   -- 위험 표시: 몇 대 못 버티는 상대
   if e.kind ~= "boss" and g.stats.hp < e.atk * 7 then
@@ -766,6 +766,23 @@ function V.boldHanja(s, x, y, c)
   for dx = -2, 4, 2 do for dy = -2, 2, 2 do lg.print(s, x + dx, y + dy) end end
   color(c); lg.print(s, x, y); lg.print(s, x + 2, y)
 end
+-- 체력 막대와 함께 0.8배로 줄인다(2026-12-30 사용자 요청). 작은 픽셀 글꼴은 한자가 깨져서, 24 글꼴로 또렷하게 그린 그림을 부드럽게 줄인다
+V.HANJA_K = .8
+function V.hanjaArt()
+  V.hanja = {}
+  local cw, ch = font[24]:getWidth(G.elementHanja[1]) + 10, 38
+  for k = 1, 5 do
+    V.hanja[k] = {}
+    for j = 1, 2 do
+      local cv = lg.newCanvas(cw, ch)
+      lg.setCanvas(cv); lg.clear(0, 0, 0, 0)
+      V.boldHanja(G.elementHanja[k], 2, 2, j == 1 and V.STRONG or V.WEAK)
+      lg.setCanvas(); cv:setFilter("linear", "linear")
+      V.hanja[k][j] = cv
+    end
+  end
+  V.hanjaW = (cw - 6) * V.HANJA_K + 4
+end
 function V.matchup(e, left, y)
   if not e.strong then
     for a = 0, 4 do
@@ -773,9 +790,10 @@ function V.matchup(e, left, y)
       if R.beats(e.element, a) then e.weak = a + 1 end
     end
   end
-  local w = font[24]:getWidth(G.elementHanja[1]) + 2
-  V.boldHanja(G.elementHanja[e.strong], left, y, V.STRONG)
-  V.boldHanja(G.elementHanja[e.weak], left + w + 6, y, V.WEAK)
+  local k = V.HANJA_K
+  lg.setColor(1, 1, 1)
+  lg.draw(V.hanja[e.strong][1], left, y, 0, k, k)
+  lg.draw(V.hanja[e.weak][2], left + V.hanjaW, y, 0, k, k)
 end
 -- 의뢰 NPC 밑 글자: 지금 의뢰와 진행 수(바뀔 때만 새 글자를 만든다)
 local questKey, questStr = -1, ""
@@ -1984,9 +2002,10 @@ function V.load()
     f:setFallbacks(back)
     font[size] = f
   end
-  -- 체력 막대 숫자(2026-12-30 사용자 요청으로 조금 작게): Neo둥근모 24px(숫자 높이 16px, 전 20px)
+  -- 체력 막대 숫자·능력치 숫자(2026-12-30 사용자 요청으로 작게)
   V.hpFont = lg.newFont("assets/fonts/neodgm.ttf", 22, "mono"); V.hpFont:setFilter("nearest", "nearest")
   V.gainFont = lg.newFont("assets/fonts/neodgm.ttf", 26, "mono"); V.gainFont:setFilter("nearest", "nearest")
+  V.hanjaArt()   -- 강·약 한자 그림(체력 막대와 함께 0.8배)
   buildIslands(); buildRelief()
   V.tiles = require("src.view.tiles"); V.tiles.load()
   canvas = lg.newCanvas(W / Art.PIXEL, H / Art.PIXEL)
