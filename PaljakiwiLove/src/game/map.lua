@@ -238,21 +238,12 @@ local function segment(x, y, x1, y1, x2, y2)       -- 점과 선분 사이 거�
 end
 -- 걸을 수 있는 곳(2026-12-30): 가운데 마을은 광장·결투장·길 둘레(M.TOWN_WALK)만, 다른 섬은 어디든
 M.PLAZA_WALK = 520
--- 마을에서 열린 곳(광장·결투장·길 둘레). grow만큼 넓혀서 잴 수 있다
-function M.open(x, y, grow)
-  local d = grow or 0
-  if x * x + y * y < (M.PLAZA_WALK + d) ^ 2 then return true end
-  local A = M.ARENA
-  if abs(x - A.x) < A.w / 2 + 120 + d and abs(y - A.y) < A.h / 2 + 120 + d then return true end
-  return M.roadNear(x, y, M.TOWN_WALK + d)
-end
--- 돌담(2026-12-30, Codex 돌담 타일): 열린 곳 바로 바깥 M.WALL_BAND 띠가 돌담 윗면. 돌담 앞면(남쪽 옆벽)이 한 칸(64) 높이로 보이므로
--- 돌담 바로 남쪽 한 칸도 못 들어간다(발이 옆벽에 겹치지 않게): 열린 곳이고, 64 북쪽도 열렸어야 걸을 수 있다
-M.WALL_BAND = 128
-function M.wallAt(x, y) return not M.open(x, y) and M.open(x, y, M.WALL_BAND) end
 function M.walk(i, x, y)
   if i ~= M.TOWN then return true end
-  return M.open(x, y) and (M.open(x, y - 64) or not M.wallAt(x, y - 64))
+  if x * x + y * y < M.PLAZA_WALK * M.PLAZA_WALK then return true end
+  local A = M.ARENA
+  if abs(x - A.x) < A.w / 2 + 120 and abs(y - A.y) < A.h / 2 + 120 then return true end
+  return M.roadNear(x, y, M.TOWN_WALK)
 end
 -- 마을 길(순례길·샛길) 가운데에서 d 안인가
 function M.roadNear(x, y, d)
@@ -266,9 +257,45 @@ function M.roadNear(x, y, d)
   end
   return false
 end
+-- 마을 돌담(2026-12-30 사용자 결정): 걸을 수 있는 곳의 가장자리를 따라 돌담을 쌓아, 막힌 곳을 한눈에 알게 한다(배나무는 지나갈 수 있는 장식).
+-- 자리 = 안쪽은 걸을 수 있고 바깥쪽은 막힌 가장자리 점들(간격 M.WALL_STEP). 화면이 그 자리에 돌담 조각을 그린다
+M.WALL_STEP = 90
+function M.buildWalls()
+  local list, D = {}, M.WALL_STEP
+  local function add(x, y, nx, ny)
+    if M.walk(M.TOWN, x, y) or not M.walk(M.TOWN, x - nx * 50, y - ny * 50) then return end   -- 가장자리 바로 바깥만
+    if not M.inside(M.TOWN, x, y, 30) then return end                                          -- 바다 쪽은 쌓지 않는다
+    for k = 1, #list, 2 do if (list[k] - x) ^ 2 + (list[k + 1] - y) ^ 2 < (D * .75) ^ 2 then return end end
+    list[#list + 1] = floor(x); list[#list + 1] = floor(y)
+  end
+  for n = 1, #M.paths[M.TOWN] do                 -- 길 양옆
+    local p = M.paths[M.TOWN][n]
+    for k = 1, #p - 3, 2 do
+      local x1, y1, x2, y2 = p[k], p[k + 1], p[k + 2], p[k + 3]
+      local dx, dy = x2 - x1, y2 - y1
+      local len = max(1, sqrt(dx * dx + dy * dy))
+      local nx, ny = -dy / len, dx / len
+      for j = 0, floor(len / (D * .5)) do
+        local t = j * D * .5 / len
+        local x, y = x1 + dx * t, y1 + dy * t
+        for side = -1, 1, 2 do add(x + nx * side * (M.TOWN_WALK + 25), y + ny * side * (M.TOWN_WALK + 25), nx * side, ny * side) end
+      end
+    end
+  end
+  for k = 0, 71 do                               -- 광장 둘레
+    local a = k * pi / 36
+    local c, s = cos(a), sin(a)
+    add(c * (M.PLAZA_WALK + 25), s * (M.PLAZA_WALK + 25), c, s)
+  end
+  local A = M.ARENA                              -- 결투장 둘레
+  local hw, hh = A.w / 2 + 145, A.h / 2 + 145
+  for x = -hw, hw, D * .5 do add(A.x + x, A.y - hh, 0, -1); add(A.x + x, A.y + hh, 0, 1) end
+  for y = -hh, hh, D * .5 do add(A.x - hw, A.y + y, -1, 0); add(A.x + hw, A.y + y, 1, 0) end
+  M.townWall = list
+end
 -- 돌담 바깥 먼 곳(배나무 숲 자리): 돌담이 나무에 가리지 않게 가장자리에서 조금 더 떨어진 곳
 function M.townDeep(x, y)
-  local m = M.WALL_BAND + 90                     -- 돌담 띠 바깥부터
+  local m = 110
   if x * x + y * y < (M.PLAZA_WALK + m) ^ 2 then return false end
   local A = M.ARENA
   if abs(x - A.x) < A.w / 2 + 120 + m and abs(y - A.y) < A.h / 2 + 120 + m then return false end
