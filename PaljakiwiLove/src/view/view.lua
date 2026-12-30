@@ -281,6 +281,8 @@ function V.consume(g, play)
     elseif k == "gear" then V.say(R.Gear.GRADES[e.b] .. " " .. R.Gear.SLOTS[e.a].name); V.flash = .6; play("evolve")   -- 장신구
     elseif k == "scroll" then V.say("주문서 +" .. e.a); play("level")
     elseif k == "quest" then V.say("의뢰 완료 · 주문서 +" .. e.a); play("level")
+    elseif k == "gearUp" then V.say(R.Gear.SLOTS[e.a].name .. " +" .. e.b .. " 성공"); play("evolve")
+    elseif k == "gearFail" then V.say("강화 실패"); play("down")
     elseif k == "eat" then
       -- 상대가 작아지며 입으로 빨려 든다
       sparks[#sparks + 1] = { art = enemyArt(e.a), size = e.a.size, x = e.x, y = e.y, t = 0, life = .38 }
@@ -301,6 +303,7 @@ function V.consume(g, play)
     elseif k == "charm" then V.say(CHARMS[e.a + 1] .. " 부적 " .. e.b); play("level")
     elseif k == "boss" then V.say(M.REGIONS[e.a].name .. " 신수 포식"); V.shake = 14; play("evolve")
     elseif k == "portal" then V.portal, V.stick = true, nil; play("tap")
+    elseif k == "shop" then V.shop, V.stick = true, nil; play("tap")
     elseif k == "arrive" then V.say(M.REGIONS[e.a].name); V.flash = .7; play("level")
     elseif k == "rest" then V.say(M.REGIONS[g.island].name); play("tap")
     elseif k == "era" then V.flash = 1; play("evolve")
@@ -1534,7 +1537,7 @@ end
 
 -- ── 메뉴: 배경 없이 그림만, 아래에 검은 테두리 흰 글자. 왼쪽 위(설정·우편·프로필·VIP)와 오른쪽 세로(상점·명식·십이지) ──
 local MENU = {                                    -- {단추, 그림, 글자, 가운데 x, 위 y}
-  { "settings", "icons/settings", "설정", 56, 124 }, { "mail", "icons/mail", "우편", 154, 124 }, { "profile", nil, "프로필", 252, 124 }, { "vip", nil, "VIP", 56, 226 },
+  { "settings", "icons/settings", "설정", 56, 124 }, { "mail", "icons/mail", "우편", 154, 124 }, { "profile", nil, "프로필", 252, 124 }, { "vip", nil, "VIP", 56, 226 }, { "gear", "items/norigae", "장신구", 154, 226 },
   { "shop", "icons/shop", "상점", 666, 376 }, { "pillars", "icons/pillars", "명식", 666, 482 }, { "book", "icons/book", "십이지", 666, 588 },
 }
 local function menu(g)
@@ -1830,7 +1833,7 @@ local function practicePanel(g)
   lg.pop()
 end
 
-function V.blocked(g) return V.got ~= nil or V.settings or V.profile or V.bag or V.panel or V.team or V.restart or V.portal or V.map or g.pending > 0 end
+function V.blocked(g) return V.got ~= nil or V.settings or V.profile or V.bag or V.panel or V.team or V.restart or V.portal or V.map or V.shop or V.gear or g.pending > 0 end
 function V.draw(g)
   count = 0
   world(g)
@@ -1863,6 +1866,7 @@ function V.draw(g)
   if V.flash > 0 then lg.setColor(1, 1, .9, V.flash * .8); lg.rectangle("fill", 0, 0, W, H) end
   if V.got then V.drawGot(g) elseif g.pending > 0 then fortune(g) elseif V.bag then bag(g)
   elseif V.restart then restartMenu() elseif V.settings then settingsMenu() elseif V.profile then profile(g)
+  elseif V.shop then V.gv.shop(g) elseif V.gear then V.gv.gear(g)
   elseif V.portal then portalMenu(g) elseif V.map then (V.world and worldMap or bigMap)(g)
   elseif V.panel then veil(); Board.draw(g)
   elseif V.team then teamPanel(g) end
@@ -1895,6 +1899,8 @@ function V.load()
   for k = 1, #MENU do if MENU[k][2] then Art.get(MENU[k][2]) end end
   for k = 1, 4 do Art.get(HOUSES[k][4]) end
   Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
+  V.gv = require("src.view.gearview")
+  V.gv.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, coin = coin, number = V.number, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED })
   Board.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, diamond = diamond, ELEMENT = ELEMENT, INK = INK })
 end
 

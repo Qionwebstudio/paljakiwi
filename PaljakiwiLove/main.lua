@@ -101,6 +101,7 @@ local function shots()
   visit("water", 34, 5, 1, 170, .2)
   V.settings = true; shoot("settings"); V.settings = false; V.profile = true; shoot("profile"); V.profile = false
   V.bag = true; shoot("bag"); V.bag = false
+  R.Gear.take(game, 1, 3); game.gearLv[1], game.gearFail[1], game.scrolls, game.incense = 4, 1, 5, 2; V.gear = true; shoot("gear"); V.gv.slot = 2; shoot("gear-empty"); V.gv.slot, V.gear = nil, false; V.shop = true; shoot("shop"); V.shop = false
   for i = 1, 5 do                                   -- 섬마다 큰 지형물(첫째) 앞에서 한 장
     for n = 1, 2 do                               -- 지형물 둘 다
       local m = V.markSpot(i, n)
@@ -266,7 +267,21 @@ local function act(id, arg)
     save()
   elseif id == "settings" then V.settings = not V.settings
   elseif id == "profile" then V.profile = not V.profile
-  elseif id == "mail" or id == "vip" or id == "shop" then V.say("준비 중")
+  elseif id == "mail" or id == "vip" then V.say("준비 중")
+  elseif id == "shop" then V.shop, V.gear = not V.shop, false
+  elseif id == "gear" or id == "shopGear" then V.gear, V.shop = id == "shopGear" or not V.gear, false
+  elseif id == "gearSlot" then V.gv.slot = arg
+  elseif id == "incenseUse" then V.gv.incense = not V.gv.incense
+  elseif id == "gearUp" then
+    local slot = V.gv.slot or 1
+    ok = R.upgradeGear(game, slot, V.gv.incense) ~= nil
+    if not ok then V.say(game.gearGrade[slot] < 1 and "장신구 없음" or game.scrolls < 1 and "주문서 부족" or "더 못 올림") end
+    if game.incense < 1 then V.gv.incense = false end
+    save()
+  elseif id == "buy" then
+    ok = R.buy(game, arg == "incense" and "incense" or "extra", arg ~= "incense" and arg or nil)
+    if ok then V.say(arg == "incense" and "행운 향 +1" or R.Gear.SLOTS[arg].name .. " 실패 한도 +1") elseif not R.near(game, M.SHOP) then V.say("마을 상점에서만") elseif arg ~= "incense" and game.gearGrade[arg] < 1 then V.say("장신구 없음") else V.say("금화 부족") end
+    save()
   elseif id == "book" then V.team, V.slot = true, R.teamOpen(game) >= 2 and 2 or 1
   elseif id == "bag" then V.bag = not V.bag
   elseif id == "charm" then ok = R.toggleCharm(game, arg)
@@ -291,7 +306,7 @@ local function act(id, arg)
     love.filesystem.remove(SAVE_FILE); love.filesystem.remove(SAVE_FILE .. ".bak")
     game = nil
     V.settings, V.profile = false, false
-    V.restart, V.team, V.panel, V.bag, V.map, V.portal, V.stick = false, false, false, false, false, false, nil
+    V.restart, V.team, V.panel, V.bag, V.map, V.portal, V.shop, V.gear, V.stick = false, false, false, false, false, false, false, false, nil
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
   elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, R.heroTier(game))
   elseif id == "pTier" then practiceSet(game.animal, arg)

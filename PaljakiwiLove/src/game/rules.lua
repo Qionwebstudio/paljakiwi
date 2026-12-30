@@ -789,6 +789,9 @@ function R.step(g, dt, mx, my)
   local pad = M.onPad(g.island, g.x, g.y)
   if pad and not g.pad then emit(g, "portal", g.x, g.y) end
   g.pad = pad
+  local shop = R.near(g, M.SHOP)                    -- 상점 앞에 서면 상점 창을 한 번 연다
+  if shop and not g.atShop then emit(g, "shop", g.x, g.y) end
+  g.atShop = shop
   if g.spill > 0 and g.spillAt == g.island and (g.x - g.spillX) ^ 2 + (g.y - g.spillY) ^ 2 < 70 ^ 2 then
     g.gold = g.gold + g.spill
     emit(g, "found", g.x, g.y, g.spill)
@@ -817,6 +820,13 @@ function R.near(g, at) return g.island == M.TOWN and (g.x - at.x) ^ 2 + (g.y - a
 function R.buy(g, what, slot)
   if not R.near(g, M.SHOP) then return false end
   return Gear.buy(g, what, slot)
+end
+-- 장신구를 주문서로 강화(어디서나). useIncense: 행운 향을 쓴다. 돌려주는 값: "ok" · "fail" · nil(못 함)
+function R.upgradeGear(g, slot, useIncense)
+  local r = Gear.upgrade(g, slot, useIncense)
+  if r == "ok" then R.refresh(g) end
+  if r then emit(g, r == "ok" and "gearUp" or "gearFail", g.x, g.y, slot, g.gearLv[slot]) end
+  return r
 end
 -- 의뢰 NPC에게 보고하고 주문서를 받는다
 function R.claimQuest(g)
