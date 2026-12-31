@@ -42,7 +42,7 @@ end
 -- ── 동물 칸(사용자 결정 2026-12-28) ──
 -- 화면 밑 칸: 1번째 칸 = 내가 움직이는 동물, 2~6번째 칸 = 소환 동물 5마리(내 둘레 땅 위 오각형 꼭짓점에 선다, 돌지 않음).
 -- 칸은 내 레벨로 하나씩 열린다. 명식판을 돌리면 네 기둥 지지(띠 동물)의 조각을 얻고, 조각으로 동물마다 레벨을 올린다.
--- 같은 동물을 여러 칸에 넣을 수 있다(자형이 생길 수 있게).
+-- 같은 동물의 같은 등급은 한 칸에만 쓴다(2026-12-31 사용자 결정). 등급이 다르면 같은 동물도 함께 넣는다(자형이 생길 수 있다).
 R.TEAM = 6
 R.TEAM_OPEN = { 1, 5, 10, 15, 20, 25 }
 R.PAL_MIN_SIZE = 148        -- 이 크기보다 작아도 오각형은 이 크기 기준(가로 반지름 130)
@@ -181,7 +181,7 @@ function R.skillAverage(g, slot, every)   -- 평타 한 대로 고른 평균 배
 end
 -- 소환 동물 오행 보너스: 같은 오행 소환 동물이 n마리면 그 오행 속성 공격력 +10%×n(n+1)/2 (1 → 10%, 3 → 60%, 5 → 150%)
 function R.elementBonus(n) return .1 * n * (n + 1) / 2 end
--- 셋 모임(2026-12-31 사용자 결정): 대장까지 세어 같은 오행이 3마리 이상이면 그 오행 피해가 통째로 2배. 같은 동물이어도 센다
+-- 셋 모임(2026-12-31 사용자 결정): 대장까지 세어 같은 오행이 3마리 이상이면 그 오행 피해가 통째로 2배. 등급이 다른 같은 동물도 센다
 R.SET_NEED, R.SET_POWER = 3, 2
 function R.setRate(n) return n >= R.SET_NEED and R.SET_POWER or 1 end
 -- 등급(2026-12-30 사용자 결정): 새끼·성체·왕·영수는 따로 열고 따로 레벨을 올리는 별개의 동물. 조각도 등급마다 따로.
@@ -253,6 +253,9 @@ function R.slotGrade(g, k)
   local t = g.tgrade and g.tgrade[k] or 0
   if t >= 1 and t <= 4 and g[R.LV[t]][a + 1] > 0 then return t end
   return R.grade(g, a)
+end
+function R.usedAt(g, a, t)            -- 동물 a의 등급 t를 이미 쓰는 칸(없으면 nil)
+  for k = 1, R.TEAM do if g.team[k] == a and R.slotGrade(g, k) == t then return k end end
 end
 function R.slotLevel(g, k)           -- 그 칸 동물의 그 등급 레벨
   local t = R.slotGrade(g, k)
@@ -438,6 +441,14 @@ function R.start(g, draw)
   end
   g.tgrade = g.tgrade or {}                 -- 칸 등급: 옛 저장·새 게임은 가진 가장 높은 등급으로 정해 둔다
   for k = 1, R.TEAM do g.tgrade[k] = R.slotGrade(g, k) end
+  for k = 2, R.TEAM do                      -- 옛 저장에서 겹친 칸: 같은 동물의 안 쓰는 등급으로 바꾸고, 없으면 비운다
+    local a, t = g.team[k], g.tgrade[k]
+    local first = a >= 0 and R.usedAt(g, a, t)
+    if first and first < k then
+      g.team[k], g.tgrade[k] = -1, 0
+      for n = 4, 1, -1 do if g.team[k] < 0 and g[R.LV[n]][a + 1] > 0 and not R.usedAt(g, a, n) then g.team[k], g.tgrade[k] = a, n end end
+    end
+  end
   for k = R.TEAM + 1, #g.tgrade do g.tgrade[k] = nil end
   -- 옛 저장: 돈으로 올리던 기둥 레벨은 없앴다(2026-12-28) → 쓴 정기를 돌려준다. 빈 기둥에는 내 간지를 새긴다
   for i = 1, 4 do
@@ -1503,9 +1514,12 @@ function R.place(g, slot, a, gr)
     gr = gr or R.grade(g, a)
     if gr < 1 or gr > 4 or g[R.LV[gr]][a + 1] < 1 then return false end
     if t[slot] == a and R.slotGrade(g, slot) == gr then return false end
-    t[slot], g.tgrade[slot] = a, gr                           -- 같은 동물을 여러 칸에 넣어도 된다
+    local from = R.usedAt(g, a, gr)                           -- 이미 다른 칸에서 쓰면 두 칸을 맞바꾼다
+    if from == 1 and t[slot] < 0 then return false end        -- 대장 칸은 비울 수 없다
+    if from then t[from], g.tgrade[from] = t[slot], R.slotGrade(g, slot) end
+    t[slot], g.tgrade[slot] = a, gr
   end
-  if slot == 1 and t[1] == g.animal and R.heroTier(g) > before then emit(g, "evolve", g.x, g.y) end   -- 내 동물을 높은 등급으로 바꿈
+  if t[1] == g.animal and R.heroTier(g) > before then emit(g, "evolve", g.x, g.y) end   -- 내 동물을 높은 등급으로 바꿈
   if g.animal ~= t[1] then g.animal = t[1]; emit(g, "swap", g.x, g.y, t[1]) end
   R.pals(g)
   R.refresh(g)
@@ -1550,28 +1564,30 @@ function R.previewTeam(g, a, t, out)
   if not own then return out end
   trial(g, function()
     local now = measure(g)
+    local from = R.usedAt(g, a, t)                -- 이미 쓰는 칸이 있으면 맞바꾼 결과를 잰다
     for k = 1, open do
       local oa, ot = g.team[k], g.tgrade[k]
-      g.team[k], g.tgrade[k] = a, t
-      out[k] = measure(g) - now
-      g.team[k], g.tgrade[k] = oa, ot
+      if from ~= 1 or oa >= 0 then
+        if from then g.team[from], g.tgrade[from] = oa, ot end
+        g.team[k], g.tgrade[k] = a, t
+        out[k] = measure(g) - now
+        if from then g.team[from], g.tgrade[from] = a, t end
+        g.team[k], g.tgrade[k] = oa, ot
+      end
     end
   end)
   return out
 end
--- 자동 배치: 동물마다 가장 센 등급으로, 한 칸씩 바꿔 보며 팀 전투력이 더 오르지 않을 때까지. 같은 동물도 여러 칸에 넣는다
+-- 자동 배치: 가진 동물·등급을 한 칸씩 바꿔 보며 팀 전투력이 더 오르지 않을 때까지. 같은 동물의 같은 등급은 한 번만 쓴다
 function R.autoTeam(g)
   local list, best = {}, {}
   for a = 0, 11 do
-    local top, tt = 0, 0
     for t = 1, 4 do
       local lv = g[R.LV[t]][a + 1]
-      local m = lv > 0 and R.gradeMult(t, lv) * R.rankMult(g[R.RANK[t]][a + 1]) or 0
-      if m > top then top, tt = m, t end
+      if lv > 0 then list[#list + 1] = { a = a, t = t, m = R.gradeMult(t, lv) * R.rankMult(g[R.RANK[t]][a + 1]) } end
     end
-    if tt > 0 then list[#list + 1] = { a = a, t = tt, m = top } end
   end
-  table.sort(list, function(p, q) if p.m ~= q.m then return p.m > q.m end return p.a < q.a end)
+  table.sort(list, function(p, q) if p.m ~= q.m then return p.m > q.m end if p.a ~= q.a then return p.a < q.a end return p.t < q.t end)
   local open = R.teamOpen(g)
   trial(g, function()
     for k = 1, R.TEAM do
@@ -1586,7 +1602,7 @@ function R.autoTeam(g)
         for k = 1, open do
           for i = 1, #list do
             local c, oa, ot = list[i], g.team[k], g.tgrade[k]
-            if c.a ~= oa or c.t ~= ot then
+            if not R.usedAt(g, c.a, c.t) then
               g.team[k], g.tgrade[k] = c.a, c.t
               local p = measure(g)
               if p > top * 1.000001 then top, better = p, true else g.team[k], g.tgrade[k] = oa, ot end
@@ -1610,14 +1626,15 @@ function R.autoTeam(g)
     end
     -- 시작을 달리해 여러 번 오른다: 0 = 센 순서대로, 1~5 = 그 오행으로 채움(셋 모임은 한 칸씩 바꿔서는 못 찾을 때가 있다)
     for e = 0, 5 do
-      local n = 0
-      for i = 1, #list do
-        if n < open and (e == 0 or G.branchElement(list[i].a) + 1 == e) then n = n + 1; g.team[n], g.tgrade[n] = list[i].a, list[i].t end
+      local n, own = 0, 0
+      for pass = 1, 2 do                          -- 그 오행 먼저, 남는 칸은 센 순서대로
+        for i = 1, #list do
+          local mine = e == 0 or G.branchElement(list[i].a) + 1 == e
+          if n < open and mine == (pass == 1) then n = n + 1; g.team[n], g.tgrade[n] = list[i].a, list[i].t; if mine then own = own + 1 end end
+        end
       end
-      if n > 0 then
-        for k = n + 1, open do g.team[k], g.tgrade[k] = g.team[k - n], g.tgrade[k - n] end
-        climb()
-      end
+      for k = n + 1, open do g.team[k], g.tgrade[k] = -1, 0 end
+      if own > 0 then climb() end
     end
   end)
   local changed, before = false, R.heroTier(g)

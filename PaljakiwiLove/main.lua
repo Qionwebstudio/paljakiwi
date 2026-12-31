@@ -408,7 +408,8 @@ local function act(id, arg)
   elseif id == "placeClose" then V.place = false
   elseif id == "summonAt" then
     ok = V.animal and R.place(game, arg, V.animal, V.grade or 1)
-    if ok then V.slot, V.place, V.animal = arg, false, nil end
+    if ok then V.slot, V.place, V.animal = arg, false, nil
+    elseif V.animal and arg > 1 and game.team[arg] < 0 and R.usedAt(game, V.animal, V.grade or 1) == 1 then V.say("대장 칸은 비울 수 없음") end
     save()
   elseif id == "autoTeam" then
     V.say(R.autoTeam(game) and "가장 센 배치" or "이미 가장 셈"); save()

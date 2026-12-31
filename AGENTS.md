@@ -14,6 +14,7 @@
 - `docs/SAJU.md`: 사주팔자 개념 정리(전통 의미와 게임 효과를 구분). 사주 규칙을 만들 때 읽는다.
 - `docs/MYEONGSIK.md`: 명식판 구성·조작·그림 자산. 명식판을 만들거나 고칠 때 읽는다.
 - `docs/LOVE.md`: LÖVE 실행·시험·Android 빌드, GPT → Pixel Snapper 그림 과정. 엔진·빌드·그림 변환을 다룰 때 읽는다.
+- `docs/SERVER.md`: 서버·PvP·해외(중국) 출시 설계. 통신·저장·언어·결제·광고를 다룰 때 읽는다.
 - `docs/claude-memory/`: Claude가 쓰던 메모(Codex 프롬프트 쓰는 규칙 등). Codex에게 프롬프트를 쓸 때 읽는다.
 
 ## 작업 규칙

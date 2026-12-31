@@ -212,7 +212,7 @@ return function(check)
   sk = R.skills(3, 500); check("왕 강화는 5단계까지", sk[1] * 10 + sk[2], 55)
   sk = R.skills(1, 50); check("새끼는 스킬 없음", sk[1], -1)
   local _ = hp0
-  check("1번째 칸 바꾸면 내 동물", R.place(t, 1, pick) and t.animal, pick); check("같은 동물 두 칸", t.team[2], pick)
+  check("1번째 칸 바꾸면 내 동물", R.place(t, 1, pick) and t.animal, pick); check("같은 동물·같은 등급은 한 칸만: 두 칸을 맞바꿈", t.team[2] ~= pick and t.team[2] >= 0, true)
   -- 동료가 상대를 문다
   local e2 = t.enemies[1]
   for _, e in ipairs(t.enemies) do if e.pack then e2 = e; break end end   -- 무리 시계 시험에 쓸 무리 몬스터
@@ -234,7 +234,7 @@ return function(check)
   check("무리 시계 흐름", pk.dead < saw, true)
   -- 소환 동물 관계(관계마다 효과 하나): 子丑 육합 + 子午 충 + 申子辰 삼합(수국)
   check("육합 子丑·寅亥", G.sixPair(0, 1) and G.sixPair(2, 11) and not G.sixPair(0, 0), true); check("형 子卯·寅申", G.punish(0, 3) and G.punish(2, 8) and not G.punish(2, 3), true)
-  local syn = R.new(0, rng(1))
+  local syn = R.new(11, rng(1))
   syn.level, syn.alv = 30, { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }
   R.refresh(syn)
   local hp0, crit0 = syn.stats.hp, syn.stats.crit
@@ -246,12 +246,16 @@ return function(check)
   check("삼합 수국 + 수 소환 1마리", math.floor(st.element[5] * 100 + .5), 160)
   check("토 소환 2마리(丑·辰) +30%", math.floor(st.element[3] * 100 + .5), 130)
   for k = 2, 6 do R.place(syn, k, -1) end
-  for k = 2, 6 do R.place(syn, k, 4) end                    -- 辰 다섯: 辰辰은 자형(子子는 자형이 아니다)
+  R.place(syn, 2, 4); check("같은 등급은 옮겨질 뿐", R.place(syn, 3, 4) and syn.team[2] .. "," .. syn.team[3], "-1,4")
+  check("대장을 빈 칸으로 못 옮김", R.place(syn, 4, 11), false); check("대장 → 빈 칸은 미리보기 없음", R.previewTeam(syn, 11, 1)[4], false)
+  check("대장과 부하 맞바꿈", R.place(syn, 1, 4) and syn.animal .. "," .. syn.team[3], "4,11"); R.place(syn, 1, 11)
+  for t = 2, 4 do syn[R.LV[t]][5] = 1 end; syn.alv[2] = 1
+  for t = 1, 4 do R.place(syn, t + 1, 4, t) end; R.place(syn, 6, 1)                    -- 辰 네 등급 + 丑: 辰辰은 자형(子子는 자형이 아니다)
   check("같은 오행 다섯 → +150%, 셋 모임 2배", math.floor(syn.stats.element[3] * 100 + .5), 500); check("辰辰 자형 → 회복 줄어듦", (syn.synergy.count.self or 0) > 0 and syn.stats.regenSpeed < R.new(0, rng(1)).stats.regenSpeed, true)
   for k = 2, 6 do R.place(syn, k, -1) end
   R.place(syn, 2, 0); check("쥐 둘은 셋 모임 아님", math.floor(syn.stats.element[5] * 100 + .5), 110)
-  R.place(syn, 3, 11); check("대장까지 수 셋 → (1 + 30%) × 2", math.floor(syn.stats.element[5] * 100 + .5), 260)
-  R.place(syn, 3, 0); check("같은 동물 셋도 됨", math.floor(syn.stats.element[5] * 100 + .5), 260)
+  syn.alv2[1] = 1; R.place(syn, 3, 0, 2); check("대장까지 수 셋 → (1 + 30%) × 2", math.floor(syn.stats.element[5] * 100 + .5), 260)
+  syn.alv3[1] = 1; R.place(syn, 1, 0, 3); check("등급이 다른 쥐 셋도 됨", math.floor(syn.stats.element[5] * 100 + .5), 260)
   for k = 2, 6 do R.place(syn, k, -1) end
   R.place(syn, 2, 2); R.place(syn, 3, 5); check("형 → 받는 피해 +10%", math.floor(syn.stats.guard * 100 + .5), 110)
   check("소환 다섯", R.TEAM - 1, 5)
@@ -784,6 +788,9 @@ return function(check)
     for e = 1, 5 do most = math.max(most, u.stats.same[e]) end
     if os.getenv("PALJA_TEAM") then print("팀", table.concat(u.team, ","), p1, R.teamPower(u)) end
     local still = true; for a = 0, 11 do for t = 1, 4 do local d2 = R.previewTeam(u, a, t); for k = 1, 6 do if d2[k] and d2[k] > 1 then still = false end end end end
+    local twice = false; for k = 1, 6 do if R.usedAt(u, u.team[k], R.slotGrade(u, k)) ~= k then twice = true end end; check("자동 배치: 같은 등급을 두 번 안 씀", twice, false)
+    local od = R.new(0, rng(5)); od.level, od.alv[1], od.alv2[1], od.alv[3] = 30, 5, 2, 4; od.team, od.tgrade = { 0, 0, 0, 2, 2, -1 }, { 1, 1, 1, 1, 1, 0 }
+    local fixed = R.start(Save.decode(Save.encode(od, 1)), rng(5)); check("겹친 옛 저장: 남는 등급으로 바꾸거나 비움", table.concat(fixed.team, ",") .. " " .. table.concat(fixed.tgrade, ","), "0,0,-1,2,-1,-1 1,2,0,1,0,0")
     check("자동 배치: 약해지지 않고, 셋 모임을 쓰고, 한 칸 바꿔 더 세지지 않음", R.teamPower(u) >= p1 and most >= 3 and still and u.team[1] == u.animal, true)
     check("다시 누르면 그대로", R.autoTeam(u), false)
     u.level = 1; for k = 2, 6 do u.team[k] = -1 end; R.pals(u); R.autoTeam(u); check("닫힌 칸은 비움", u.team[2], -1)
