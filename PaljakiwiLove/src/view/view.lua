@@ -2212,6 +2212,7 @@ function V.load()
     f:setFilter("nearest", "nearest"); back:setFilter("nearest", "nearest")
     f:setFallbacks(back)
     font[size] = f
+    if size == 24 then V.tagFont = back end          -- 동물 창 속성 단추의 작은 글자(Galmuri11 24px)
   end
   -- 체력 막대 숫자·능력치 숫자(2026-12-30 사용자 요청으로 작게)
   V.barFont = require("src.view.barfont")()
@@ -2243,7 +2244,7 @@ function V.load()
     color({ .5, .14, .14 }); prect(624, 38, 64, 64, 10); color(RED); prect(624, 32 + dy, 64, 64, 10); color(INK); pframe(624, 32 + dy, 64, 64, 10, 2)
     lg.setColor(1, 1, 1); lg.setLineWidth(8); lg.line(642, 50 + dy, 670, 78 + dy); lg.line(670, 50 + dy, 642, 78 + dy)
   end
-  V.av.init({ close = close, stoneArt = V.stoneArt, RED = RED, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
+  V.av.init({ tagFont = V.tagFont, close = close, stoneArt = V.stoneArt, RED = RED, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
     grade = function() return V.grade or 1 end, slot = function() return V.slot end, crown = V.crown, time = function() return V.time end,
     ART = ART, ELEMENT = ELEMENT, EDGE = EDGE, PANEL = PANEL, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD })
   V.strip = require("src.view.teamstrip")          -- 전장 아래 동물 칸: 끌기·후보 줄·프리셋

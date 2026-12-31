@@ -229,6 +229,15 @@ return function(check)
   local up = true
   for lv = 1, 200, 7 do for k = 1, 3 do if R.gradeMult(k + 1, lv) <= R.gradeMult(k, lv) then up = false end end end
   check("같은 레벨이면 높은 등급이 셈", up, true)
+  do                                                                 -- 새끼 10·20·30레벨 보상: 그 새끼 공격·체력 +10%씩
+    local over = 0
+    for lv = 1, 100 do if R.gradeMult(1, lv) >= R.gradeMult(2, lv) then over = over + 1 end end
+    check("새끼 보상을 받아도 같은 레벨 성체보다 약함", over, 0)
+    check("새끼 9·10·20·30·100레벨 보상", table.concat({ R.cubMult(9), R.cubMult(10), R.cubMult(20), R.cubMult(30), R.cubMult(100) }, ","), "1,1.1,1.2,1.3,1.3")
+    local s = R.new(4, rng(4)); s.alv[5] = 9; R.refresh(s); local atk, hp = s.stats.atk, s.stats.hp
+    s.alv[5] = 10; R.refresh(s)
+    check("새끼 10레벨이 되면 공격 +10%와 한 레벨만큼", math.abs(s.stats.atk / atk - 1.1 * 1.9 / 1.8) < 1e-9 and math.abs(s.stats.hp / hp - 1.1 * 1.9 / 1.8) < 1e-9, true)
+  end
   check("새끼 30 > 영수 10", R.gradeMult(1, 30) > R.gradeMult(4, 10), true)
   check("영수 LV11 배율", math.floor(R.gradeMult(4, 11) * 100 + .5), 416)
   -- 레벨 보너스: 5 체력 · 15 공격 · 25 회복 · 35 보스 · 45 주문력, 50마다 되풀이
@@ -959,7 +968,7 @@ return function(check)
     s.alv[9] = 1; for k = 2, 6 do R.place(s, k, -1) end; R.place(s, 2, 5); R.place(s, 3, 8); check("뱀·원숭이(육합이자 형)는 효과 없음", (s.synergy.count.punish or 0) + (s.synergy.count.pair or 0), 0)
   end
   check("레벨 보상 표", table.concat({ R.milestone(4, 5) }, ",") .. "/" .. table.concat({ R.milestone(4, 45) }, ",") .. "/" .. table.concat({ R.milestone(4, 55) }, ",") .. "/" .. table.concat({ R.milestone(4, 20) }, ","), "bonus,1/bonus,5/bonus,1/open,2")
-  local st = R.skills(4, 60); check("강화 표 = 규칙", st[3], ({ R.milestone(4, 60) })[3]); check("새끼 10레벨은 없음", R.milestone(1, 10), nil)
+  local st = R.skills(4, 60); check("강화 표 = 규칙", st[3], ({ R.milestone(4, 60) })[3]); check("새끼 보상은 10·20·30레벨만", table.concat({ tostring(R.milestone(1, 10)), tostring(R.milestone(1, 20)), tostring(R.milestone(1, 30)), tostring(R.milestone(1, 40)), tostring(R.milestone(1, 5)) }, ","), "cub,cub,cub,nil,bonus")
   q.swift = 1; q.swiftT = 0
   check("축지부 쓰기", R.useSwift(q), true); check("축지부 5분", q.swiftT .. "," .. q.swift, "300,0"); check("없으면 못 씀", R.useSwift(q), false)
   local function walk(t) q.swiftT, q.island, q.x, q.y, q.boost = t, 1, 0, 90, 0; R.step(q, 1 / 60, .5, 0); return q.x end

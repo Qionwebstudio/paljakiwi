@@ -20,6 +20,7 @@
 - 처음부터 다시: 저장 폴더의 `field.txt`와 `field.txt.bak`을 지운다.
 
 ## 그림: GPT → Pixel Snapper → 게임
+0. **Claude가 Codex를 바로 부르기(2026-12-31, 사용자가 "코덱스 시켜서"라고 할 때만)**: VS Code Codex 확장 안의 `codex.exe`(`~/.vscode/extensions/openai.chatgpt-*/bin/windows-x86_64/`)로 `codex exec -s workspace-write --effort low --no-subagents -C <작업 폴더> -i <화풍 기준 그림> - < 프롬프트.txt`. 쓰기 범위를 그 작업 폴더로 묶고, 커밋·HANDOFF·변환은 하지 말라고 프롬프트에 적는다(Claude가 한다). 그림 1장에 약 1만 6천 토큰.
 1. **GPT(Codex)로 생성**: 요청에 "pixel art sprite, 64x64 grid, transparent background, limited palette, no anti-aliasing, side view facing left"처럼 격자 크기·투명 배경·방향을 적는다. 원본은 `ArtConcepts/<날짜>_<작업명>/`에 둔다.
 2. **Pixel Snapper로 변환**: `https://spritefusion.com/pixel-snapper`에서 색 수를 정하고(캐릭터 16에서 시작, 뭉개지면 24~32) PNG를 올린 뒤 내려받는다. 같은 묶음은 같은 색 수로 변환한다. 여러 장은 명령줄 버전(`pip install pixel-snapper`, `k_colors`)도 있다.
    - **단계별 격자(2026-12-28)**: 십이지 4단계는 GPT에서 **한 칸 = 16×16px 덩어리**로 모두 같게 그린다. 캔버스는 몸 모양대로 고른다: 가로로 길면 1536×1024(96×64칸), 세로로 길면 1024×1536(64×96칸), 비슷하면 1024×1024(64×64칸). 단계 차이는 몸의 **긴 변** 칸 수로 낸다: 새끼 약 40칸 · 성체 약 50칸 · 왕 약 60칸 · 영수 약 88칸(세로로 긴 영수는 세로가 88칸). 게임은 네 단계를 같은 정수 배율로 그려 화면의 픽셀 크기가 같다. 사방 여백 3칸 이상(Claude가 스내퍼 결과를 잘라 맞춘다). 색 수는 묶음 전체 32. 발밑 그림자는 그리지 않는다(게임 코드가 그린다).

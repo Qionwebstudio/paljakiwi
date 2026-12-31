@@ -7,6 +7,7 @@ local G = require("src.saju.ganji")
 local R = require("src.game.rules")
 local L = require("src.view.boardlayout")
 local Art = require("src.view.art")
+local PK = require("src.view.pixelkit")
 local Sfx = require("src.view.sfx")
 local lg = love.graphics
 local floor, min, max, sin, cos, abs, pi = math.floor, math.min, math.max, math.sin, math.cos, math.abs, math.pi
@@ -370,19 +371,36 @@ local function pill(i, c)
   if held then outline(C.gold, r[1] - .5, r[2] - .5, r[3] + 1, r[4] + 1, r[4] / 2, 1) end
 end
 
-local function resBadge(r)                        -- 공명 딱지
-  fill(REF .. "badge-resonance", r[1], r[2], r[3], r[4])
-  text("✦ 공명", r[1] + r[3] / 2, r[2] + r[4] / 2, small.badge, 1, 1, C.resonance)
+-- 딱지 셋(공명·×n·삼합 방합 이름)은 픽셀풍(2026-12-31 사용자 결정). 높이 15칸, 자리 r의 가운데에 정수 칸으로 맞춰 놓는다
+local BADGE = { h = 15 }                           -- B.init에서 그림을 만든다: res·resText·tier[n]·combo, w(공명·×n 폭)·cw(이름 딱지 폭), font
+local function badge(im, w, r, up)
+  local x, y = floor(r[1] + (r[3] - w) / 2 + .5), floor(r[2] + (r[4] - BADGE.h) / 2 + .5) - (up or 0)
+  lg.setColor(1, 1, 1); lg.draw(im, x, y)
+  return x, y
 end
-local function tierBadge(r, n)                     -- ×2·×4·×8·×16: 바탕 그림에 배수 색을 곱한다
-  fill(REF .. "badge-tier", r[1], r[2], r[3], r[4], 1, B.timesColor(R.TIMES[n]))
-  text(TIER_TEXT[n], r[1] + r[3] / 2, r[2] + r[4] / 2 - .3, small, 1, 1, B.timesColor(R.TIMES[n]))
+local function badgeText(s, x, y, w, c)            -- Galmuri11 12칸, 아래 1칸 그림자
+  local f = BADGE.font
+  local tx, ty = x + floor((w - f:getWidth(s)) / 2 + .5), y + 1
+  local old = lg.getFont()
+  lg.setFont(f)
+  lg.setColor(C.letterShadow[1], C.letterShadow[2], C.letterShadow[3], .7); lg.print(s, tx, ty + 1)
+  lg.setColor(c); lg.print(s, tx, ty)
+  lg.setFont(old)
+end
+local function resBadge(r)                         -- 손으로 찍은 작은 "★ 공명"(9칸)
+  local x, y = badge(BADGE.res, BADGE.w, r)
+  local t = BADGE.resText
+  lg.draw(t, x + floor((BADGE.w - t:getWidth()) / 2 + .5), y + floor((BADGE.h - t:getHeight() + 1) / 2))
+end
+local function tierBadge(r, n)                     -- ×2·×4·×8·×16
+  local x, y = badge(BADGE.tier[n], BADGE.w, r)
+  badgeText(TIER_TEXT[n], x, y, BADGE.w, C.paper)
 end
 -- 삼합·방합 딱지(2026-12-31 사용자 요청으로 되살림): 세 지지 중 가운데 기둥 아래에 이름
 local COMBOS = { "삼합 목", "삼합 화", "삼합 금", "삼합 수", "방합 봄", "방합 여름", "방합 가을", "방합 겨울" }
 local function comboBadge(r, h, up)
-  fill(REF .. "badge-tier", r[1], r[2] - up, r[3], r[4], 1, C.divine)
-  text(COMBOS[h], r[1] + r[3] / 2, r[2] - up + r[4] / 2 - .2, small.badge, 1, 1, C.paper)
+  local x, y = badge(BADGE.combo, BADGE.cw, r, up)
+  badgeText(COMBOS[h], x, y, BADGE.cw, C.paper)
 end
 local HOVER = { false, false, false, false, false, false, false, false }
 
@@ -577,7 +595,12 @@ function B.draw(g)
       end
     end
   end
-  -- 공명·등급 딱지(그 기둥이 연출 중이면 그리지 않는다). 삼합·방합 이름 딱지는 ×n 딱지가 있으면 그 위에
+  -- 알약·단추
+  for i = 1, 4 do
+    if g.hand[i] >= 0 then pill(i, g.hand[i]) end
+    woodButton("reroll", i, cCOLUMN[i], "column")
+  end
+  -- 공명·등급 딱지는 단추 위에(단추가 딱지 테두리를 덮지 않게). 그 기둥이 연출 중이면 그리지 않는다. 삼합·방합 이름 딱지는 ×n 딱지가 있으면 그 위에
   for i = 1, 4 do
     local c = g.hand[i]
     if c >= 0 and not pillarBusy(i) and not burst.got then
@@ -586,15 +609,10 @@ function B.draw(g)
         resBadge(cRES[i])
         local n = min(counts[c % 12 + 1], 4)
         if g.holyPick then n = i == set and 1 or 0 end            -- 켜면 세 기둥은 신수 몫, 남은 기둥은 혼자 ×2
-        if n >= 1 then tierBadge(cTIER[i], n); up = cTIER[i][4] + 1 end
+        if n >= 1 then tierBadge(cTIER[i], n); up = BADGE.h + 1 end
       end
       if set and mid == i then comboBadge(cTIER[i], h, up) end
     end
-  end
-  -- 알약·단추
-  for i = 1, 4 do
-    if g.hand[i] >= 0 then pill(i, g.hand[i]) end
-    woodButton("reroll", i, cCOLUMN[i], "column")
   end
   woodButton("rerollAll", nil, cALL, "reroll")
   woodButton("rerollRow", 0, cSTEMS, "swap")
@@ -811,13 +829,21 @@ function B.init(t)
   ui = t
   for t = 1, 4 do HELP_ODDS[t] = pct(R.GRADE_ODDS[t]) end
   small, big = { font(12), font(24) }, { font(16), font(32) }
-  small.badge = { font(9) }                        -- 공명·삼합 딱지 글자
+  do -- 픽셀 딱지
+    local f = lg.newFont("assets/fonts/Galmuri11.ttf", 12, "mono"); f:setFilter("nearest", "nearest")
+    BADGE.font, BADGE.w, BADGE.cw = f, PK.width(PK.RESONANCE) + 14, f:getWidth("방합 여름") + 14
+    BADGE.res = PK.capsule(BADGE.w, BADGE.h, PK.rgb(70, 40, 22), PK.rgb(232, 186, 92))
+    BADGE.resText = PK.icon(PK.RESONANCE, C.resonance, { C.letterShadow[1], C.letterShadow[2], C.letterShadow[3], .7 })
+    BADGE.tier = {}
+    for n = 1, 4 do local c = B.timesColor(R.TIMES[n]); BADGE.tier[n] = PK.capsule(BADGE.w, BADGE.h, PK.shade(c, .4), c) end
+    BADGE.combo = PK.capsule(BADGE.cw, BADGE.h, PK.shade(C.divine, .35), C.divine)
+  end
   local swap = img(DIR .. "icon-swap")
   local iw, ih = swap:getDimensions()
   quadTop, quadBottom = lg.newQuad(0, 0, iw, ih / 2, iw, ih), lg.newQuad(0, ih / 2, iw, ih / 2, iw, ih)
   -- 처음 열 때 멈칫하지 않게 미리 읽는다
   for _, n in ipairs({ DIR .. "board", DIR .. "button-wood-square", DIR .. "icon-reroll", DIR .. "icon-taegeuk", REF .. "pill-yang", REF .. "pill-yin",
-    REF .. "badge-resonance", REF .. "badge-tier", REF .. "tile-glow", HAN .. "yang", HAN .. "yin" }) do img(n) end
+    REF .. "tile-glow", HAN .. "yang", HAN .. "yin" }) do img(n) end
   for e = 1, 5 do img(TILE[e][1]); img(TILE[e][2]); img(ELEMENT_G[e]) end
   for v = 1, 10 do img(STEM_G[v]); img(STEM_H[v]) end
   for v = 1, 12 do img(BRANCH_G[v]); img(BRANCH_H[v]); img(ANIMAL[v]) end

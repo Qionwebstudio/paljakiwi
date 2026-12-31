@@ -107,7 +107,11 @@ end
 -- 같은 레벨이면 높은 등급이 언제나 세다. 초반에는 조각이 흔한 낮은 등급이 레벨 차이로 앞선다
 R.GRADE_BASE = { 1, 1.1, 1.2, 1.3 }
 R.GRADE_GROW = { .1, .13, .17, .22 }
-function R.gradeMult(t, lv) return R.GRADE_BASE[t] * (1 + R.GRADE_GROW[t] * (max(1, lv) - 1)) end   -- 1번째 칸 동물: 공격·체력
+-- 새끼 보상(2026-12-31 사용자 요청): 새끼는 스킬이 없어서, 다른 등급이 스킬을 여는 10·20·30레벨에 그 새끼의 공격·체력이 +10%씩(모두 +30%).
+-- 30레벨을 다 받아도 같은 레벨 성체보다는 약하다(같은 레벨이면 높은 등급이 언제나 세다는 규칙 그대로)
+R.CUB_BONUS, R.CUB_STEP = { 10, 20, 30 }, .1
+function R.cubMult(lv) return 1 + R.CUB_STEP * max(0, min(#R.CUB_BONUS, floor(lv / 10))) end
+function R.gradeMult(t, lv) return R.GRADE_BASE[t] * (1 + R.GRADE_GROW[t] * (max(1, lv) - 1)) * (t == 1 and R.cubMult(lv) or 1) end   -- 공격·체력 배율
 -- 대장(1번째 칸)·부하(2~6번째 칸) (2026-12-31 사용자 결정): 동물의 공격력·체력·스킬은 어디에 놓아도 같고, 자리가 쓰는 비율을 정한다.
 -- 대장 100%, 부하 20%(공격은 대장이 때릴 때마다 함께, 체력은 내 체력에 보탠다). 부하 다섯 = 대장 하나라 피해가 반반
 R.PAL_SHARE = .2
@@ -234,12 +238,13 @@ function R.animalPower(g, a, t, lv, rank)
   local atk, hp = 7 * m * hl[2], 90 * m * hl[1] * (a == 1 and R.OX_HP[1] or 1)
   return atk, hp, atk * 8 + hp
 end
--- 동물 레벨이 lv에 닿으면 얻는 것: "bonus", 종류 번호 · "open", 스킬 번호 · "up", 스킬 번호, 단계(없으면 nil)
+-- 동물 레벨이 lv에 닿으면 얻는 것: "bonus", 종류 번호 · "cub"(새끼 공격·체력) · "open", 스킬 번호 · "up", 스킬 번호, 단계(없으면 nil)
 function R.milestone(t, lv)
   if lv > R.MAX_ALV then return nil end
   if lv % 10 == 5 then return "bonus", floor(lv % R.LV_BONUS_CYCLE / 10) + 1 end
+  if t == 1 then return lv >= 10 and lv % 10 == 0 and lv <= R.CUB_BONUS[#R.CUB_BONUS] and "cub" or nil end   -- 새끼는 스킬 대신
   local n = R.SKILL_COUNT[t]
-  if lv < 1 or lv % 10 ~= 0 or n == 0 then return nil end
+  if lv < 1 or lv % 10 ~= 0 then return nil end
   if lv < R.SKILL_UP then
     if lv / 10 <= n then return "open", lv / 10 end
     return nil

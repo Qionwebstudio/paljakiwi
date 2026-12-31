@@ -86,9 +86,10 @@ local REACH_EDGES = { k = { .09, .08, .12 }, w = { .96, .95, .9 }, b = { .55, .3
 local CLAW = { "kk...kk...kk", "kwk..kwk..kw", "kwwk.kwwk.kw", ".kwwk.kwwkkw", "..kwk..kwkkk", "..kwwk.kwwk.", "...kwk..kwk.", "...kwwk.kwwk", "....kwk..kwk", "....kwk..kwk", ".....kk...kk", "............" }
 local BOW = { "....kkkk....", "...kbbbbkk..", "....kkkkbbk.", ".......kkbbk", "..k......kbk", ".kwkkkkkkkkk", "kwwssssssssk", ".kwkkkkkkkkk", "..k......kbk", ".......kkbbk", "....kkkkbbk.", "...kbbbbkk.." }
 local function check(x, y) color(GREEN); love.graphics.setLineWidth(6); love.graphics.line(x - 12, y, x - 4, y + 9, x + 13, y - 10) end
-local function tag(x, y, w, c, s, sc)
-  color(K.INK); K.prect(x - 4, y - 4, w + 8, 56, 10); color(c); K.prect(x, y, w, 48, 8)
-  K.text(s, x, y + 8, w, "center", 24, sc)
+local function tag(x, y, w, h, c, s, sc, left)             -- left: 왼쪽에 비워 둘 폭(아이콘 자리)
+  color(K.INK); K.prect(x - 4, y - 4, w + 8, h + 8, 10); color(c); K.prect(x, y, w, h, 8)
+  local f = K.tagFont
+  love.graphics.setFont(f); color(sc); love.graphics.printf(s, x + (left or 0), y + floor((h - f:getHeight()) / 2) + 2, w - (left or 0), "center")
 end
 -- 드는 것 한 칸: 그림 + 가진 수/드는 수
 local function cost(slotName, x, y, w, have, need, draw)
@@ -108,8 +109,8 @@ end
 
 -- 레벨업: 다음 레벨 보상 다섯 줄. 목록은 동물·등급·레벨이 바뀔 때만 새로 만든다
 local list, listKey = {}, nil
-local function milestones(e, t, lv)
-  local k = e * 1e6 + t * 1e5 + lv
+local function milestones(a, e, t, lv)
+  local k = a * 1e6 + t * 1e5 + lv
   if listKey == k then return end
   listKey = k
   for i = 1, 5 do list[i] = nil end
@@ -117,13 +118,14 @@ local function milestones(e, t, lv)
   while #list < 5 and at <= R.MAX_ALV do
     local kind, n, step = R.milestone(t, at)
     if kind == "bonus" then list[#list + 1] = { at, "LV " .. at, G.elementNames[e] .. " 동물 " .. (n == 5 and "부하 공격" or R.LV_BONUS_NAMES[n]) .. " +5%" }
+    elseif kind == "cub" then list[#list + 1] = { at, "LV " .. at, "새끼 " .. G.animalNames[a + 1] .. " 공격·체력 +" .. floor(R.CUB_STEP * 100 + .5) .. "%" }
     elseif kind == "open" then list[#list + 1] = { at, "LV " .. at, "스킬 " .. n .. " 열림" }
     elseif kind == "up" then list[#list + 1] = { at, "LV " .. at, "스킬 " .. n .. " 강화 " .. step .. "단" } end
     at = at + 5
   end
 end
 local function levelTab(g, a, t, e, lv, own)
-  milestones(e, t, lv)
+  milestones(a, e, t, lv)
   for i = 1, #list do
     local m, y = list[i], 720 + (i - 1) * 58
     local on = lv >= m[1]
@@ -233,15 +235,14 @@ function AV.draw(g, a)
   end
   -- 속성 둘: 음양 · 오행
   local yang = G.isYang(a)
-  -- 근거리·원거리(2026-12-31 사용자 요청: 음양·오행 왼쪽에 크게)
+  -- 근거리·원거리(2026-12-31 사용자 요청): 셋 가운데 가장 크게, 음양·오행은 그보다 조금 작게
   local far = R.isFar(a, t)
-  color(K.INK); K.prect(28, 516, 194, 72, 10); color(far and FAR_C or NEAR_C); K.prect(32, 520, 186, 64, 8)
-  lg.setColor(1, 1, 1); Art.center(AV.reach[far and 2 or 1], 62, 552, 48, true)
-  K.text(far and "원거리" or "근거리", 90, 532, 126, "center", 36, K.INK)
-  tag(240, 528, 120, yang and YANG or YIN, yang and "양 陽" or "음 陰", yang and K.INK or K.CREAM)
-  K.text(yang and "낮에 +10%" or "밤에 +10%", 510, 520, 182, "left", 24, R.skyRate(g, a) > 1 and GREEN or K.DIM)
-  if far then K.text("멈추면 쏨", 510, 552, 182, "left", 24, K.CREAM) end
-  tag(374, 528, 120, el, K.memo("avel", e, function(v) return G.elementNames[v] .. " " .. G.elementHanja[v] end), K.INK)
+  tag(32, 528, 120, 48, far and FAR_C or NEAR_C, far and "원거리" or "근거리", K.INK, 42)
+  lg.setColor(1, 1, 1); Art.center(AV.reach[far and 2 or 1], 54, 552, 36, true)
+  tag(168, 532, 104, 40, yang and YANG or YIN, yang and "양 陽" or "음 陰", yang and K.INK or K.CREAM)
+  tag(288, 532, 104, 40, el, K.memo("avel", e, function(v) return G.elementNames[v] .. " " .. G.elementHanja[v] end), K.INK)
+  K.text(yang and "낮에 +10%" or "밤에 +10%", 412, far and 520 or 536, 272, "left", 24, R.skyRate(g, a) > 1 and GREEN or K.DIM)
+  if far then K.text("멈추면 쏨", 412, 552, 272, "left", 24, K.CREAM) end
   -- 전투력 · 레벨 · 공격 · 체력(다음 레벨에 오를 만큼 초록)
   local atk, hp, power = R.animalPower(g, a, t, max(1, lv), rank)
   local atk2, hp2 = R.animalPower(g, a, t, lv + (own and lv < R.MAX_ALV and 1 or 0), rank)
