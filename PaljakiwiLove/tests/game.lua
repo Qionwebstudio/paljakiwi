@@ -399,6 +399,7 @@ return function(check)
   end
   local rx, ry = M.world(1, 900 * M.S, 95 * M.S)
   local far = pace(rx, ry + 1500 * M.S, .9)
+  local walkOn = R.new(0, rng(3)); check("걸음: 땅 230, 길 위 276", walkOn.stats.speed .. "/" .. math.floor(walkOn.stats.speed * R.ROAD + .5), "230/276")
   check("부스터로 빨라짐", pace(rx, ry + 1500 * M.S, 1) > far * 1.2, true)
   check("길이 섬 안에 이어짐", ok, true); check("바다로 못 나감·포탈 자리", land, true)
 
@@ -959,7 +960,7 @@ return function(check)
           return t, drop
         end
         local v, drop = leave(R.FAR_CALM)
-        check("쏜 뒤 길 밖: 처음엔 빠르고 1초 뒤 보통 걸음", v[1] > 1.9 and v[30] > 1.4 and v[30] < 1.6 and math.abs(v[62] - 1) < .01, true)
+        check("쏜 뒤 길 밖: 처음엔 빠르고 1초 뒤 보통 걸음", v[1] > 1.6 and v[30] > 1.25 and v[30] < 1.4 and math.abs(v[62] - 1) < .01, true)
         check("천천히 느려짐(한 번에 뚝 떨어지지 않음)", drop < .04, true)
         v = leave(0); check("쏘지 않았으면 길 밖은 바로 보통 빠르기", math.abs(v[1] - 1.4) < .01, true)
         M.onRoad, R.move = onRoad, move
