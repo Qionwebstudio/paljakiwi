@@ -18,9 +18,6 @@ local DIR, REF, GLY, HAN = "ui/myeongsik/", "ui/myeongsik-reference/", "ui/myeon
 local function rgb(r, g, b, a) return { r / 255, g / 255, b / 255, (a or 255) / 255 } end
 local ELEMENT_NAME = { "wood", "fire", "earth", "metal", "water" }
 local ANIMAL_NAME = { "rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig" }
--- 같은 동물 공명 1·2·3·4개 딱지: 기둥마다 조각 ×2·×4·×8·×16(2026-12-30 사용자 결정)
-local TIER_TEXT = {}                              -- "×2"·"×4"·"×8"·"×16"(R.TIMES)
-for n = 1, 4 do TIER_TEXT[n] = "×" .. R.TIMES[n] end
 local GOLD, RED = { .97, .77, .34 }, { .9, .33, .3 }
 
 -- 판 배율과 자리: 판(801)과 밑 리롤 비용 줄(틈 25 + 203)을 한 덩어리로 화면 세로 가운데에
@@ -38,17 +35,12 @@ for v = 0, 11 do
   BRANCH_G[v + 1], BRANCH_H[v + 1] = ("%sbranch-%02d"):format(GLY, v), ("%sbranch-%02d"):format(HAN, v)
   ANIMAL[v + 1] = DIR .. "animal-" .. ANIMAL_NAME[v + 1]
 end
--- 설명서의 작은 칸 색(오행 × 양·음): 천명록 칸 그림의 가운데 색
-local FACE_COLOR = {
-  { rgb(53, 120, 64), rgb(39, 77, 66) }, { rgb(150, 70, 55), rgb(88, 48, 47) }, { rgb(95, 102, 111), rgb(59, 68, 78) },
-  { rgb(139, 102, 50), rgb(80, 65, 42) }, { rgb(48, 97, 146), rgb(32, 65, 96) },
-}
 
 -- ── 판 위 자리 계산(한 번만) ──
 local PILL, TOP, BOTTOM, RES, TIER, COLUMN = {}, {}, {}, {}, {}, {}
 local function tuned(r, t)                        -- 가운데 기준 scale배 + x·y 옮김
   local k = t.scale or 1
-  local w, h = r[3] * k, r[4] * k
+  local w, h = r[3] * k * (t.wide or 1), r[4] * k
   return { r[1] + r[3] / 2 - w / 2 + (t.x or 0), r[2] + r[4] / 2 - h / 2 + (t.y or 0), w, h }
 end
 do
@@ -106,6 +98,52 @@ local function text(s, cx, cy, f, scale, kx, c, a)   -- (cx, cy) 가운데에(�
   lg.print(s, x, y + .8, 0, k, .25)
   lg.setColor(c[1], c[2], c[3], a or 1)
   lg.print(s, x, y, 0, k, .25)
+end
+
+-- 글자의 진짜 칠해진 범위(칸 단위, 글 시작점 기준 왼쪽·위·오른쪽·아래). 줄 상자로 맞추면 위로 치우쳐서 딱지는 이것으로 맞춘다.
+-- 한 번 그려 보고 재어 둔다(글꼴 × 글자마다 한 번)
+local INK = {}
+local function ink(s, ft)
+  local t = INK[ft]
+  if not t then t = {}; INK[ft] = t end
+  local q = t[s]
+  if q then return q end
+  local w, h, pad = math.ceil(ft:getWidth(s)) + 16, math.ceil(ft:getHeight()) + 16, 8
+  lg.push("all"); lg.reset()
+  local cv = lg.newCanvas(w, h, { dpiscale = 1 })
+  lg.setCanvas(cv); lg.clear(0, 0, 0, 0); lg.setFont(ft); lg.setColor(1, 1, 1); lg.print(s, pad, pad); lg.setCanvas()
+  lg.pop()
+  local d = cv:newImageData()
+  local l, u, r, b = w, h, 0, 0
+  for y = 0, h - 1 do for x = 0, w - 1 do
+    local _, _, _, a = d:getPixel(x, y)
+    if a > .5 then l, u, r, b = min(l, x), min(u, y), max(r, x + 1), max(b, y + 1) end
+  end end
+  cv:release(); d:release()
+  q = { l = (l - pad) / 4, t = (u - pad) / 4, r = (r - pad) / 4, b = (b - pad) / 4 }
+  t[s] = q
+  return q
+end
+local function inkWidth(s, ft, k) local q = ink(s, ft); return (q.r - q.l) * k end
+local function inkText(s, x, cy, ft, k, c, a, flat)   -- 칠해진 범위의 왼쪽이 x, 위아래 한가운데가 cy. flat = 그림자 없이
+  local q = ink(s, ft)
+  local px, py = x - q.l * k, cy - (q.t + q.b) / 2 * k
+  lg.setFont(ft)
+  if not flat then
+    lg.setColor(C.letterShadow[1], C.letterShadow[2], C.letterShadow[3], .6 * (a or 1))
+    lg.print(s, px, py + .8 * k, 0, .25 * k, .25 * k)
+  end
+  lg.setColor(c[1], c[2], c[3], a or 1)
+  lg.print(s, px, py, 0, .25 * k, .25 * k)
+end
+-- 곱하기 숫자 "×n": ×는 숫자보다 작게, 숫자 바로 앞에 붙인다(2027-01-01 사용자 결정). (cx, cy) = 한가운데
+local NUM = setmetatable({}, { __index = function(t, n) local v = tostring(n); t[n] = v; return v end })
+local TIMES_SMALL, TIMES_GAP = .8, .9
+local function timesWidth(n, f, k) return inkWidth("×", f[1], k * TIMES_SMALL) + TIMES_GAP * k + inkWidth(NUM[n], f[1], k) end
+local function times(n, cx, cy, f, k, c, flat)
+  local x = cx - timesWidth(n, f, k) / 2
+  inkText("×", x, cy, f[1], k * TIMES_SMALL, c, 1, flat)
+  inkText(NUM[n], x + inkWidth("×", f[1], k * TIMES_SMALL) + TIMES_GAP * k, cy, f[1], k, c, 1, flat)
 end
 
 -- ── 그림: 손그림이라 linear + 밉맵(줄여도 지글거리지 않게). 한 번만 불러온다 ──
@@ -189,23 +227,24 @@ end
 -- ── 연출: 칸 8개(기둥 4 × 행 2)마다 { 종류, 시작 시각, 옛 간지 } ──
 local now = 0
 local fx = {}
-for k = 1, 8 do fx[k] = { kind = nil, start = 0, old = 0, began = false } end
+for k = 1, 8 do fx[k] = { kind = nil, start = 0, old = 0, began = false, dark = false } end
 local DUR = { swipe = L.fx.swipe, rise = L.fx.swipe, swap = L.fx.swap, flip = L.fx.flip }
 local function cellOf(i, row) return (i - 1) * 2 + row + 1 end
 local function progress(f) return (now - f.start) / DUR[f.kind] end
 local function active(f) return f.kind ~= nil and progress(f) < 1 end
-local function setFx(i, row, kind, delay, old)
+local function setFx(i, row, kind, delay, old, dark)
   local f = fx[cellOf(i, row)]
-  f.kind, f.start, f.old, f.began = kind, now + delay, old, false
+  f.kind, f.start, f.old, f.began, f.dark = kind, now + delay, old, false, dark or false
 end
--- 규칙이 바꾼 뒤 main.lua가 부른다. what: "cell"·"row"·"column"·"all"·"flip", old = 바꾸기 전 hand 복사본
+-- 규칙이 바꾼 뒤 main.lua가 부른다. what: "cell"·"row"·"column"·"all"·"again"·"flip", old = 바꾸기 전 hand 복사본.
+-- "again" = 한번 더(2027-01-01 사용자 요청): 전체 리롤과 같은 연출인데, 확정으로 어두워진 옛 칸이 어두운 채로 날아간다
 function B.startFx(what, i, row, old)
   if what == "cell" then setFx(i, row, "swap", 0, old[i])
   elseif what == "row" then for k = 1, 4 do setFx(k, row, "swipe", 0, old[k]) end
   elseif what == "column" then setFx(i, 0, "rise", 0, old[i]); setFx(i, 1, "rise", 0, old[i])
-  elseif what == "all" then
+  elseif what == "all" or what == "again" then
     B.endBurst()                                 -- 판을 새로 열면 확정 연출을 지운다
-    for k = 1, 4 do for r = 0, 1 do setFx(k, r, "swap", (4 - k) * .06 + r * .03, old[k]) end end
+    for k = 1, 4 do for r = 0, 1 do setFx(k, r, "swap", (4 - k) * .06 + r * .03, old[k], what == "again") end end
   elseif what == "flip" then setFx(i, 0, "flip", 0, old[i]); setFx(i, 1, "flip", .05, old[i]) end
 end
 -- ── 확정 연출(2026-12-30 사용자 요청): 왼쪽 기둥부터 하나씩 제자리에서 흔들리다 터지고, 기둥은 어두워지며
@@ -260,6 +299,10 @@ end
 local function unclip() lg.setScissor(); if cx0 then lg.setScissor(cx0, cy0, cw0, ch0) end end
 local function value(row, c) return row == 0 and c % 10 or c % 12 end
 
+local function oldFace(f, i, row, v, x, y, w, h, a)   -- 나가는 옛 칸. 한번 더면 확정 뒤처럼 어둡게
+  face(i, row, v, x, y, w, h, a)
+  if f.dark then lg.setColor(.04, .03, .06, .82 * (a or 1)); lg.rectangle("fill", x, y, w, h, 3) end
+end
 -- 칸 하나를 연출과 함께 그린다(칸 단위)
 local function tile(i, row, c, r, a)
   local f = fx[cellOf(i, row)]
@@ -268,7 +311,7 @@ local function tile(i, row, c, r, a)
   if not active(f) then face(i, row, new, x, y, w, h, a); return end
   local p = progress(f)
   local old = value(row, f.old)
-  if p < 0 then face(i, row, old, x, y, w, h, a); return end
+  if p < 0 then oldFace(f, i, row, old, x, y, w, h, a); return end
   local e = 1 - (1 - p) ^ 3
   if f.kind == "swipe" or f.kind == "rise" then
     clipBoard()
@@ -293,7 +336,7 @@ local function tile(i, row, c, r, a)
     if go < 1 then
       local phi = go * pi / 2
       lg.push(); lg.translate(cx - Rr + Rr * cos(phi), cy - Rr * sin(phi)); lg.rotate(-tilt * go)
-      face(i, row, old, -w / 2, -h / 2, w, h, (a or 1) * (1 - go)); lg.pop()
+      oldFace(f, i, row, old, -w / 2, -h / 2, w, h, (a or 1) * (1 - go)); lg.pop()
     end
     if p >= .12 then
       local b = min(1, max(0, (p - .12) / .88))
@@ -370,18 +413,40 @@ local function pill(i, c)
   if held then outline(C.gold, r[1] - .5, r[2] - .5, r[3] + 1, r[4] + 1, r[4] / 2, 1) end
 end
 
-local function resBadge(r)                        -- 공명 딱지
+-- 딱지 글자는 그림 속 알약 몸통의 한가운데에 맞춘다(몸통: 공명 그림 152×46에서 가운데 76.5·23.5, 배수 그림 175×49에서 88·25)
+local STAR_GAP = 2.6
+local function resBadge(r)                        -- 공명 딱지: 별과 글자를 따로 위아래 한가운데에. 줄여 그리면(설명서) 글자도 같이 준다
   fill(REF .. "badge-resonance", r[1], r[2], r[3], r[4])
-  text("✦ 공명", r[1] + r[3] / 2, r[2] + r[4] / 2, small.badge, 1, 1, C.resonance)
+  local ft, k = small.badge[1], r[3] / cRES[1][3]
+  local sw = inkWidth("✦", ft, k)
+  local cx, cy = r[1] + r[3] * 76.5 / 152, r[2] + r[4] * 23.5 / 46
+  local x = cx - (sw + STAR_GAP * k + inkWidth("공명", ft, k)) / 2
+  inkText("✦", x, cy, ft, k, C.resonance); inkText("공명", x + sw + STAR_GAP * k, cy, ft, k, C.resonance)
+end
+local badgeQuad = {}                               -- 배수 딱지 그림을 왼쪽 끝·가운데·오른쪽 끝으로 나눠, 길이를 줄여도 둥근 끝은 그대로
+local CAP = 40                                     -- 끝 한쪽 폭(그림 px)
+local function tierPlate(r, y, c)
+  local im = img(REF .. "badge-tier")
+  local iw, ih = im:getDimensions()
+  if not badgeQuad[1] then
+    badgeQuad[1], badgeQuad[2], badgeQuad[3] = lg.newQuad(0, 0, CAP, ih, iw, ih), lg.newQuad(CAP, 0, iw - CAP * 2, ih, iw, ih), lg.newQuad(iw - CAP, 0, CAP, ih, iw, ih)
+  end
+  local k = r[4] / ih
+  local cw, mw = CAP * k, r[3] - CAP * 2 * k
+  lg.setColor(c[1], c[2], c[3])
+  lg.draw(im, badgeQuad[1], r[1], y, 0, k, k); lg.draw(im, badgeQuad[2], r[1] + cw, y, 0, mw / (iw - CAP * 2), k); lg.draw(im, badgeQuad[3], r[1] + cw + mw, y, 0, k, k)
+  return r[1] + r[3] * 88 / 175, y + r[4] * 24.5 / 49
 end
 local function tierBadge(r, n)                     -- ×2·×4·×8·×16: 바탕 그림에 배수 색을 곱한다
-  fill(REF .. "badge-tier", r[1], r[2], r[3], r[4], 1, B.timesColor(R.TIMES[n]))
-  text(TIER_TEXT[n], r[1] + r[3] / 2, r[2] + r[4] / 2 - .3, small, 1, 1, B.timesColor(R.TIMES[n]))
+  local c = B.timesColor(R.TIMES[n])
+  local cx, cy = tierPlate(r, r[2], c)
+  times(R.TIMES[n], cx, cy, small, .9, c)
 end
 -- 삼합·방합 딱지(2026-12-31 사용자 요청으로 되살림): 세 지지 중 가운데 기둥 아래에. 글자는 "삼합"·"방합"만(2027-01-01 사용자 결정)
 local function comboBadge(r, h, up)
-  fill(REF .. "badge-tier", r[1], r[2] - up, r[3], r[4], 1, C.divine)
-  text(h <= 4 and "삼합" or "방합", r[1] + r[3] / 2, r[2] - up + r[4] / 2 - .2, small.badge, 1, 1, C.paper)
+  local s, ft = h <= 4 and "삼합" or "방합", small.badge[1]
+  local cx, cy = tierPlate(r, r[2] - up, C.divine)
+  inkText(s, cx - inkWidth(s, ft, 1) / 2, cy, ft, 1, C.paper)
 end
 local HOVER = { false, false, false, false, false, false, false, false }
 
@@ -419,7 +484,7 @@ function B.drawBurst()
       if not holy then
       -- 초상화는 기둥 한가운데(2027-01-01 사용자 결정), 조각 수는 그 오른쪽 아래 귀퉁이에
       local size = w - 14
-      B.gotCard(R.TIER_DIRS[p.grade] .. "/" .. ANIMAL_NAME[p.animal + 1], cx, cy + (1 - e) * 6, size, frame, true, p.grade == 4, ui.memo("bn" .. i, p.n, B.timesText), p.n)
+      B.gotCard(R.TIER_DIRS[p.grade] .. "/" .. ANIMAL_NAME[p.animal + 1], cx, cy + (1 - e) * 6, size, frame, true, p.grade == 4, p.n)
       end
     end
   end
@@ -435,16 +500,15 @@ function B.portrait(name, x, y, size, frame, flip, shine)
   if shine then outline({ 1, .9, .5 }, x - 1.5, y - 1.5, size + 3, size + 3, 5, 1, .5 + .4 * sin(now * 8)) end
 end
 -- 받은 조각 한 장: (cx, cy)가 그림 가운데. 조각 수는 귀퉁이에 먹색 테두리 글자로
-function B.countText(s, x, y, n)                   -- (x, y) = 글자 오른쪽 아래
-  local w = width(s, big)
-  local cx, cy = x - w / 2, y - 8
-  for k = 1, 8 do text(s, cx + DIRS[k][1] * 1.4, cy + DIRS[k][2] * 1.4, big, 1, 1, INSIDE) end
-  text(s, cx, cy, big, 1, 1, B.timesColor(n))
+function B.countText(n, x, y)                      -- (x, y) = 글자 오른쪽 아래
+  local cx, cy = x - timesWidth(n, big, 1) / 2, y - 8
+  for k = 1, 8 do times(n, cx + DIRS[k][1] * 1.4, cy + DIRS[k][2] * 1.4, big, 1, INSIDE, true) end
+  times(n, cx, cy, big, 1, B.timesColor(n), true)
 end
-function B.gotCard(name, cx, cy, size, frame, flip, shine, s, n)
+function B.gotCard(name, cx, cy, size, frame, flip, shine, n)
   local x, y = cx - size / 2, cy - size / 2
   B.portrait(name, x, y, size, frame, flip, shine)
-  B.countText(s, x + size + 1, y + size + 3, n)
+  B.countText(n, x + size + 1, y + size + 3)
 end
 -- 신수 확정 연출: 남은 한 기둥을 비켜 어두워진 기둥들 한가운데에 신수(테두리 = 등급)와 ×조각 수
 function B.drawHolyBurst(q)
@@ -468,7 +532,7 @@ function B.drawHolyBurst(q)
     round(frame, x, y, size, size, 3.5); round(INSIDE, x + 1.8, y + 1.8, size - 3.6, size - 3.6, 2.4)
     text(d.name, x + size / 2, y + size / 2, big, 2, 1, C.ink[d.element + 1])
   end
-  B.countText(ui.memo("holyN", q.n, B.timesText), x + size + 2, y + size + 3, q.n)
+  B.countText(q.n, x + size + 2, y + size + 3)
 end
 -- 삼합·방합 단추(2026-12-31 사용자 결정): 판 왼쪽 위. 조합이 서면 뜨고, 켜고 확정하면 신수 조각을 받는다
 local comboKey, comboNow = -1, nil                -- 명식이 바뀔 때만 다시 센다
@@ -504,7 +568,6 @@ function B.timesColor(n)
   if not c and n % 10 == 0 then c = TIMES_COLOR[n / 10] end
   return c or C.paper
 end
-function B.timesText(n) return "×" .. n end
 
 function B.icon(draw, x, y) lg.push(); lg.translate(x, y); lg.scale(.5); draw(0, 0, 12); lg.pop() end      -- 다이아·금전(화면 px 크기 그대로)
 function B.draw(g)
@@ -660,30 +723,32 @@ B.help, B.page = false, 1                         -- 1 = 동물 조각, 2 = 삼�
 local HELP_ODDS = {}                              -- B.init에서 확률표(R.GRADE_ODDS)로 한 번 만든다
 local function pct(v) return ("%g%%"):format(v) end
 local PAGES = { "동물 조각", "삼합 방합" }
-local HW, HH, HX = 340, { 463, 412 }, 20          -- 설명서 칸 크기(쪽마다 높이), 화면 왼쪽
+local HW, HH, HX = 340, { 402, 420 }, 20          -- 설명서 칸 크기(쪽마다 높이), 화면 왼쪽
 local DIMC, SLOT = { .62, .61, .68 }, { .2, .19, .27 }
 local function head(s, y) text(s, HW / 2, y, small, 1, 1, C.resonance) end
 local function arrow(x, y, both)                    -- 글꼴에 없는 화살표는 직접 그린다
   lg.setColor(C.paper); lg.setLineWidth(1.4); lg.line(x - 5, y, x + 4, y); lg.polygon("fill", x + 6.5, y, x + 2, y - 3.2, x + 2, y + 3.2)
   if both then lg.polygon("fill", x - 6.5, y, x - 2, y - 3.2, x - 2, y + 3.2) end
 end
-local function animal(v, cx, bottom, size) fit(ANIMAL[v + 1], cx, bottom - size / 2, size, size) end     -- 손그림 동물(발끝을 bottom에)
-local function rect(c, x, y, w, h, a) lg.setColor(c[1], c[2], c[3], a or 1); lg.rectangle("fill", x, y, w, h) end
 local function card(name, x, y, size, frame, flip) B.portrait(name, x, y, size, frame, flip) end
 local RAT = {}
 for t = 1, 4 do RAT[t] = R.TIER_DIRS[t] .. "/rat" end
 local function pips(x, y, n, all)                 -- 공명 수: 별 all개 가운데 n개가 켜진다
   for k = 1, all do text("✦", x + (k - 1) * 11, y, small, 1, 1, k <= n and C.resonance or SLOT) end
 end
-local function pillar(stem, branch, x, y, on)     -- 진짜 칸으로 그린 기둥 하나. 돌려주는 값: 폭, 높이
+local function pillar(stem, branch, x, y, on, k)  -- 진짜 칸으로 그린 기둥 하나(k = 줄이기). on = 공명 빛 + 가운데 공명 딱지. 돌려주는 값: 폭, 높이
+  k = k or 1
   local tw, th, bh = cTOP[1][3], cTOP[1][4], cBOTTOM[1][4]
-  face(1, 0, stem, x, y, tw, th); face(1, 1, branch, x, y + th + 2, tw, bh)
-  if on then
-    glow({ x, y, tw, th }, true); glow({ x, y + th + 2, tw, bh }, true)
-    local r = cRES[1]
-    resBadge({ x + (tw - r[3]) / 2, y + th + 1 - r[4] / 2, r[3], r[4] })
+  local gap = k < 1 and 14 or 2                    -- 줄인 기둥은 사이를 띄워 딱지가 글자를 덮지 않게
+  lg.push(); lg.translate(x, y); lg.scale(k)
+  face(1, 0, stem, 0, 0, tw, th); face(1, 1, branch, 0, th + gap, tw, bh)
+  if on then glow({ 0, 0, tw, th }, true); glow({ 0, th + gap, tw, bh }, true) end
+  lg.pop()
+  if on then                                       -- 딱지는 글자가 읽히게 칸보다 덜 줄인다
+    local r, q = cRES[1], k < 1 and .76 or 1
+    resBadge({ x + (tw * k - r[3] * q) / 2, y + (th + gap / 2) * k - r[4] * q / 2, r[3] * q, r[4] * q })
   end
-  return tw, th + 2 + bh
+  return tw * k, (th + gap + bh) * k
 end
 local function oddsRow(y)                         -- 등급 넷의 초상화·이름·확률 한 줄(높이 81). 공명 수와 상관없이 하나뿐이다
   for t = 1, 4 do
@@ -691,30 +756,27 @@ local function oddsRow(y)                         -- 등급 넷의 초상화·�
     card(RAT[t], x - 17, y, 34, GRADE_FRAME[t]); text(R.TIER_NAMES[t], x, y + 43, small, 1, 1, GRADE_FRAME[t]); text(HELP_ODDS[t], x, y + 60, big, 1, 1, GRADE_FRAME[t])
   end
 end
-local function pageShards()                       -- 1쪽: 공명 → 같은 동물 공명 수 = 배수 → 한 기둥은 모두 같은 등급 → 확률표 하나
+local function pageShards()                       -- 1쪽: 공명 → 같은 동물 공명 수 = 배수 → 확률표 하나
   local y = 47
   head("천간과 지지 오행이 같으면 공명", y); y = y + 12
-  local w, h = pillar(8, 0, 22, y, true)           -- 壬子: 수·수
+  local w, h = pillar(0, 0, 22, y, false)          -- 甲子: 목·수(공명 아님, 왼쪽. 2027-01-01 사용자 결정)
   local my = y + floor(h / 2)
-  arrow(22 + w + 13, my); card(RAT[1], 22 + w + 26, my - 17, 34, GRADE_FRAME[1]); text(TIER_TEXT[1], 22 + w + 43, my + 27, big, 1, 1, B.timesColor(2))
-  pillar(0, 0, 188, y, false)                      -- 甲子: 목·수
-  arrow(188 + w + 13, my); card(RAT[1], 188 + w + 26, my - 17, 34, GRADE_FRAME[1]); text("×1", 188 + w + 43, my + 27, big, 1, 1, C.paper)
-  y = y + h + 14
-  head("같은 동물 공명이 많을수록 기둥마다 조각 더 많이", y); y = y + 11
-  for n = 1, 4 do                                  -- 네 기둥 가운데 n개가 쥐 공명
-    local x = 15 + (n - 1) * 81
-    for k = 1, 4 do
-      local qx, qy, on = x + (k - 1) % 2 * 34, y + floor((k - 1) / 2) * 30, k <= n
-      rect(on and C.resonance or SLOT, qx, qy, 33, 29); rect(on and FACE_COLOR[5][1] or { .1, .1, .15 }, qx + 1, qy + 1, 31, 27)
-      if on then animal(0, qx + 16.5, qy + 28, 27) end
+  arrow(22 + w + 13, my); card(RAT[1], 22 + w + 26, my - 17, 34, GRADE_FRAME[1]); times(1, 22 + w + 43, my + 27, big, 1, C.paper)
+  pillar(8, 0, 188, y, true)                       -- 壬子: 수·수
+  arrow(188 + w + 13, my); card(RAT[1], 188 + w + 26, my - 17, 34, GRADE_FRAME[1]); times(2, 188 + w + 43, my + 27, big, 1, B.timesColor(2))
+  y = y + h + 15
+  head("같은 동물 공명이 많을수록 기둥마다 조각 더 많이", y); y = y + 12
+  local k, x, bottom = 28 / w, 14, y               -- 공명한 壬子 기둥을 진짜 개수만큼: 1·2·3·4줄
+  for n = 1, 4 do
+    local x0 = x
+    for _ = 1, n do
+      local cw, ch = pillar(8, 0, x, y, true, k)
+      x, bottom = x + cw + 1, y + ch
     end
-    text(TIER_TEXT[n], x + 34, y + 70, big, 1, 1, B.timesColor(2 ^ n))
+    times(R.TIMES[n], (x0 + x - 1) / 2, bottom + 13, big, 1, B.timesColor(R.TIMES[n]))
+    x = x + 7.6
   end
-  y = y + 92
-  head("한 기둥의 조각은 모두 같은 등급", y); y = y + 13
-  text(TIER_TEXT[3], 26, y + 14, big, 1, 1, B.timesColor(8)); arrow(49, y + 14)
-  for k = 1, 8 do card(RAT[2], 70 + (k - 1) * 31, y, 28, GRADE_FRAME[2]) end
-  y = y + 46
+  y = bottom + 36
   head("공명하면 나오는 등급 확률", y); y = y + 11
   oddsRow(y); y = y + 81
   local q = PILL[1]                                -- 음양 뒤집기는 무료
@@ -722,29 +784,66 @@ local function pageShards()                       -- 1쪽: 공명 → 같은 동
   arrow(142, y + q[4] * K / 2, true)
   text("무료", 224, y + q[4] * K / 2, big, 1, 1, C.free)
 end
-local function holyCard(d, x, y, size)             -- 신수 그림, 계절 동물은 그림이 아직 없어 글자
-  if d.art then card(d.art, x, y, size, C.divine)
-  else
-    round(C.divine, x, y, size, size, 3.5); round({ .07, .16, .17 }, x + 1.8, y + 1.8, size - 3.6, size - 3.6, 2.4)
-    text(d.name, x + size / 2, y + size / 2, small, 1, 1, C.ink[d.element + 1])
+-- 12동물을 시계처럼 둥글게(쥐 = 12시, 시계 방향) 놓고 조합을 보인다(2027-01-01 사용자 요청).
+-- 왼쪽 원 = 삼합: 네 칸씩 떨어진 셋을 세모로, 오른쪽 원 = 방합: 나란한 셋을 띠로. 색 = 그 조합의 오행.
+-- 네 조합이 차례로 환해지고, 그때 얻는 것이 한가운데에 크게 뜬다. 아래 줄은 네 이름
+local WHEEL = { { .40, .80, .42 }, { .95, .42, .30 }, { .66, .66, .7 }, { .95, .76, .30 }, { .36, .62, 1 } }
+local WR, NODE = 64, 14.5                          -- 원 반지름, 동물 칸 반지름
+local SPIN = {}                                    -- 지지 번호 → 방향
+for v = 0, 11 do SPIN[v + 1] = { cos(v * pi / 6 - pi / 2), sin(v * pi / 6 - pi / 2) } end
+local GROUP = {}                                   -- 지지 → 조합 번호: [1] 삼합, [2] 방합
+for q = 1, 2 do
+  GROUP[q] = {}
+  for h = q * 4 - 3, q * 4 do for k = 1, 3 do GROUP[q][R.HOLY[h].set[k] + 1] = h end end
+end
+local function shade(c, k) lg.setColor(.07 + (c[1] - .07) * k, .06 + (c[2] - .06) * k, .1 + (c[3] - .1) * k) end   -- 설명서 바탕색 쪽으로 어둡게
+local function band(cx, cy, d, k, wide)            -- 나란한 셋을 잇는 띠
+  local mid = d.set[2] * pi / 6 - pi / 2
+  shade(WHEEL[d.element + 1], k)
+  lg.setLineWidth(wide * 2); lg.arc("line", "open", cx, cy, WR, mid - pi / 6, mid + pi / 6, 24)
+  for q = 1, 3, 2 do local p = SPIN[d.set[q] + 1]; lg.circle("fill", cx + p[1] * WR, cy + p[2] * WR, wide, 32) end
+end
+local function triangle(cx, cy, d, on)             -- 떨어진 셋을 잇는 세모
+  local a, b, c = SPIN[d.set[1] + 1], SPIN[d.set[2] + 1], SPIN[d.set[3] + 1]
+  local col = WHEEL[d.element + 1]
+  local ax, ay, bx, by, ex, ey = cx + a[1] * WR, cy + a[2] * WR, cx + b[1] * WR, cy + b[2] * WR, cx + c[1] * WR, cy + c[2] * WR
+  if on then lg.setColor(col[1], col[2], col[3], .2); lg.polygon("fill", ax, ay, bx, by, ex, ey) end
+  shade(col, on and 1 or .55); lg.setLineWidth(on and 2.6 or 1.3); lg.polygon("line", ax, ay, bx, by, ex, ey)
+end
+local function wheel(cx, cy, q)
+  local pick = (q - 1) * 4 + 1 + floor(now / 1.4) % 4
+  for pass = 1, 2 do                               -- 환한 조합을 맨 위에
+    for h = q * 4 - 3, q * 4 do
+      if (h == pick) == (pass == 2) then
+        if q == 1 then triangle(cx, cy, R.HOLY[h], h == pick) else band(cx, cy, R.HOLY[h], h == pick and 1 or .45, NODE + 1.6) end
+      end
+    end
+  end
+  for v = 0, 11 do
+    local h, p = GROUP[q][v + 1], SPIN[v + 1]
+    local on, x, y = h == pick, cx + p[1] * WR, cy + p[2] * WR
+    shade(WHEEL[R.HOLY[h].element + 1], on and 1 or .6); lg.circle("fill", x, y, NODE, 40)
+    lg.setColor(.13, .11, .18); lg.circle("fill", x, y, NODE - (on and 2 or 1.3), 40)
+    fit(ANIMAL[v + 1], x, y, on and 24 or 21, on and 24 or 21)
+  end
+  local d = R.HOLY[pick]                           -- 한가운데: 지금 환한 조합으로 얻는 것(계절 동물은 그림이 아직 없어 이름)
+  local c = WHEEL[d.element + 1]
+  if d.art then B.portrait(d.art, cx - 21, cy - 21, 42, c)
+  else inkText(d.name, cx - inkWidth(d.name, big[2], 1) / 2, cy, big[2], 1, c) end
+  local gap, w = 7, -7                             -- 아래: 네 이름 한 줄, 지금 것만 환하게
+  for h = q * 4 - 3, q * 4 do w = w + gap + inkWidth(R.HOLY[h].name, small[1], 1.1) end
+  local x = cx - w / 2
+  for h = q * 4 - 3, q * 4 do
+    local e = R.HOLY[h]
+    inkText(e.name, x, cy + WR + NODE + 13, small[1], 1.1, WHEEL[e.element + 1], h == pick and 1 or .5)
+    x = x + gap + inkWidth(e.name, small[1], 1.1)
   end
 end
-local function pageHoly()                          -- 2쪽: 어떤 띠 셋이 모이나 → 단추 켜고 확정 → 확률
+local function pageHoly()                          -- 2쪽: 어떤 띠 셋이 모이나(12동물 원) → 단추 켜고 확정 → 확률
   local y = 48
-  text("삼합", 88, y, big, 1, 1, C.divine); text("방합", 252, y, big, 1, 1, C.divine); y = y + 12
-  for h = 1, 8 do
-    local d, x, qy = R.HOLY[h], h <= 4 and 10 or 174, y + (h - 1) % 4 * 45
-    for k = 1, 3 do
-      local v = d.set[k]
-      local e = G.branchElements[v + 1]
-      local qx = x + (k - 1) * 34
-      rect({ .05, .04, .06 }, qx, qy, 33, 40); rect(FACE_COLOR[e + 1][v % 2 + 1], qx + 1, qy + 1, 31, 38)
-      animal(v, qx + 16.5, qy + 27, 25); fill(BRANCH_G[v + 1], qx + 8, qy + 24, 17, 17, 1, C.ink[e + 1])
-    end
-    arrow(x + 110, qy + 20)
-    if d.art then holyCard(d, x + 119, qy, 28); text(d.name, x + 133, qy + 35, small, 1, 1, C.paper) else holyCard(d, x + 119, qy + 4, 32) end
-  end
-  y = y + 4 * 45 + 8
+  text("삼합", 88, y, big, 1, 1, C.divine); text("방합", 252, y, big, 1, 1, C.divine)
+  wheel(88, y + 12 + NODE + WR, 1); wheel(252, y + 12 + NODE + WR, 2)
+  y = y + 12 + (NODE + WR) * 2 + 38
   head("단추를 켜면 셋은 신수, 남은 하나는 따로", y); y = y + 11
   for k = 1, 2 do
     local on, qy = k == 1, y + (k - 1) * 38
@@ -754,14 +853,14 @@ local function pageHoly()                          -- 2쪽: 어떤 띠 셋이 �
     text("+", 116, qy + 16, big, 1, 1, C.paper)
     lacquer(126, qy + 1, 60, 30, 0, C.lacquer, C.lacquerEdge); text("확정", 126 + 30, qy + 15, big, 1, 1, C.paper)
     arrow(200, qy + 16)
-    if on then holyCard(R.HOLY[1], 212, qy, 32); text("+", 258, qy + 16, big, 1, 1, C.paper); card(R.TIER_DIRS[1] .. "/tiger", 272, qy + 2, 28, GRADE_FRAME[1])
+    if on then card(R.HOLY[1].art, 212, qy, 32, C.divine); text("+", 258, qy + 16, big, 1, 1, C.paper); card(R.TIER_DIRS[1] .. "/tiger", 272, qy + 2, 28, GRADE_FRAME[1])
     else for q = 1, 4 do card(R.TIER_DIRS[1] .. "/" .. ANIMAL_NAME[({ 12, 4, 8, 3 })[q]], 212 + (q - 1) * 30, qy + 2, 28, GRADE_FRAME[1]) end end
   end
   y = y + 84
   head("셋의 공명이 많을수록 조각 더 많이", y); y = y + 18
   for r = 0, 3 do                                  -- 공명 0~3개 → 배수
     local x = 53 + r * 78
-    pips(x - 11, y, r, 3); text(r == 0 and "×1" or TIER_TEXT[r], x, y + 17, big, 1, 1, r == 0 and C.paper or B.timesColor(2 ^ r))
+    pips(x - 11, y, r, 3); times(2 ^ r, x, y + 17, big, 1, r == 0 and C.paper or B.timesColor(2 ^ r))
   end
   y = y + 38
   head("등급 확률은 동물 조각과 같음", y)
@@ -799,6 +898,12 @@ function B.init(t)
   for t = 1, 4 do HELP_ODDS[t] = pct(R.GRADE_ODDS[t]) end
   small, big = { font(12), font(24) }, { font(16), font(32) }
   small.badge = { font(9) }                        -- 공명·삼합 딱지 글자
+  for _, s in ipairs({ "✦", "공명", "삼합", "방합" }) do ink(s, small.badge[1]) end   -- 딱지 글자 범위는 미리 재어 둔다(그릴 때 멈칫하지 않게)
+  for h = 1, 8 do ink(R.HOLY[h].name, small[1]); if h > 4 then ink(R.HOLY[h].name, big[2]) end end
+  for _, f in ipairs({ small[1], big[1] }) do
+    ink("×", f)
+    for _, n in ipairs({ 1, 2, 4, 8, 16, 10, 20, 40, 80, 160 }) do ink(NUM[n], f) end
+  end
   local swap = img(DIR .. "icon-swap")
   local iw, ih = swap:getDimensions()
   quadTop, quadBottom = lg.newQuad(0, 0, iw, ih / 2, iw, ih), lg.newQuad(0, ih / 2, iw, ih / 2, iw, ih)

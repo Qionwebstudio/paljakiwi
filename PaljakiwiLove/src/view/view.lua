@@ -299,17 +299,15 @@ function V.consume(g, play)
       V.fx.add(g.animal, e.x, e.y - e.c.size * .4, R.heroTier(g), ELEMENT[G.branchElement(g.animal) + 1], e.x < g.x and -1 or 1, e.b > 0 or g.charge and g.animal == 6, false)      -- 말이 달려와 친 첫 방은 크게
       if e.b > 0 then V.shake = max(V.shake or 0, 4) end
     elseif k == "shoot" then                      -- 쏠 때: 쏜 동물이 살짝 뒤로 밀린다
-      if e.a == g then V.lunge, V.lungeX, V.lungeY = 1, e.c.x < g.x and 28 or -28, 0; play("hit") else e.a.lunge, e.a.dashX = -1, nil end
+      if e.a == g then V.lunge, V.lungeX, V.lungeY = 1, e.c.x < g.x and 28 or -28, 0; play("hit") else V.pv.kick(e.a) end
     elseif k == "heal" then V.pushDmg(g, "+" .. V.number(max(1, e.a)), ELEMENT[1], false, true)      -- 돼지: 때리면 회복
     elseif k == "push" then ring(e.x, e.y, 60, CREAM, .25)      -- 양: 밀어내기
     elseif k == "swing" then e.a.lunge = 1
-    elseif k == "palCast" then                    -- 부하 한 대: 동물마다 다른 공격 모양, 스킬(b > 0)이면 크게 + 빛줄기
+    elseif k == "palCast" then                    -- 부하 한 대: 근거리 평타는 몸으로 부딪치기만, 원거리와 스킬(b > 0)은 동물마다 다른 공격 모양(스킬은 크게)
       local p, c = e.a, ELEMENT[e.a.element + 1]
-      p.lunge = R.slotFar(g, p.slot) and 0 or 1
-      p.dashX, p.dashY = nil, nil
-      if R.leadFar(g) and not R.slotFar(g, p.slot) then p.dashX, p.dashY = e.x - p.x, e.y - p.y end   -- 원거리 대장 곁의 근거리 부하: 튀어나가 때리고 돌아온다
-      V.fx.add(p.animal, e.x + (p.slot - 4) * 12, e.y - e.c.size * .45 + (p.slot % 2) * 16, max(1, R.slotGrade(g, p.slot)), c, p.x > e.x and -1 or 1, e.b > 0, true)
-      if e.b > 0 then rings[#rings + 1] = { line = true, fx = p.x, fy = p.y, x = e.x, y = e.y, c = c, t = 0, life = .25 } end
+      V.pv.hit(g, p, e.x, e.y, e.c.size, e.b > 0)          -- 근거리 부하: 부딪치고 튕겨 돌아온다
+      if e.b > 0 or R.slotFar(g, p.slot) then V.fx.add(p.animal, e.x + (p.slot - 4) * 12, e.y - e.c.size * .45 + (p.slot % 2) * 16, max(1, R.slotGrade(g, p.slot)), c, p.x > e.x and -1 or 1, e.b > 0, true) end
+      if e.b > 0 and R.slotFar(g, p.slot) then rings[#rings + 1] = { line = true, fx = p.x, fy = p.y - p.lift - 14, x = e.x, y = e.y, c = c, t = 0, life = .25 } end
     elseif k == "shards" then                     -- 확정으로 조각을 얻으면 소리(무엇을 얼마나는 확정 결과 창)
       if e.a > 0 then play("evolve") end
     elseif k == "trade" then V.say(R.TIER_NAMES[V.grade or 1] .. " " .. R.HOLY[e.a].name .. " 조각 +" .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("level")
@@ -379,7 +377,7 @@ function V.update(g, dt)
   V.cardGlow = max(0, (V.cardGlow or 0) - 1.5 * dt); V.slotGlow = max(0, (V.slotGlow or 0) - .7 * dt)
   if g then
     for i = 1, #g.near do local e = g.near[i]; if e.lunge then e.lunge = e.lunge > 0 and e.lunge - 5 * dt or nil end end
-    for i = 1, #g.pals do local p = g.pals[i]; if p.lunge then p.lunge = p.lunge > 0 and p.lunge - (p.dashX and 3 or 5) * dt or nil; if not p.lunge then p.dashX = nil end end end
+    V.pv.update(g, dt)
     if g.moving then V.hint = false end
     V.run(g, dt)
   end
@@ -904,20 +902,8 @@ local function waitTop(g, e)
   outlined(e.waitText, e.hx - 60, e.hy - 14, 120, "center", 24, CREAM, .9)
 end
 
--- 소환 동물: 새끼 그림으로 내 동물보다 조금 작게, 동물만 그린다(둘레 원 없음). (p.x, p.y) = 발끝(땅), 다른 것과 발끝 순서로 그린다
--- 소환 동물: 하늘에 떠서 내 둘레를 돈다(2026-12-30 사용자 결정). 땅에는 그림자만, 몸은 R.PAL_FLY 위에서 살짝 오르내린다
-function V.palShadow(p) lg.setColor(0, 0, 0, .22); lg.ellipse("fill", p.x, p.y, 22, 7) end
-V.palOrder = {}
-function V.byY(a, b) return a.y < b.y end
-local function drawPal(g, p)
-  local size = 58
-  local l = p.lunge and max(0, p.lunge) or 0
-  local up = max(R.PAL_FLY, floor(V.heroSize(g) * .95)) + floor(sin(V.time * 2.4 + p.slot * 1.3) * 4 + .5) * 2   -- 내 동물이 커지면 더 높이 난다
-  lg.setColor(1, 1, 1)
-  local x, y, right = p.x + l * p.face * 14, p.y - up, p.face > 0
-  if p.dashX and l > 0 then local w = l * .8; x, y, right = p.x + p.dashX * w, p.y + p.dashY * w - up * (1 - w), p.dashX > 0 end
-  Art.stand(Art.get(ART[max(1, R.slotGrade(g, p.slot))][p.animal + 1]), x, y, size, right)
-end
+V.palOrder = {}                                    -- 소환 동물 그리기는 src/view/palview.lua
+function V.byY(a, b) if a.y ~= b.y then return a.y < b.y end return a.slot < b.slot end
 
 -- 들판은 절반 크기 화면(Art.PIXEL배 작게)에 그린 뒤 nearest로 키운다: 땅·길·원도 캐릭터와 같은 크기의 픽셀이 된다
 local canvas
@@ -1091,17 +1077,6 @@ local function world(g)
     lg.push(); lg.translate(0, -e.markZ); waitMark(g, e); lg.pop()
   end
   trail(g)
-  if #g.pals > 0 and g.down <= 0 then             -- 소환 관계 줄: 땅 위 발끝끼리(동물 밑에 깔린다)
-    lg.push(); lg.translate(0, -heroZ)
-    local s = g.synergy
-    for i = 1, #s.pairs do
-      local p = s.pairs[i]
-      local x1, y1 = R.palSpot(g, p[1]); local x2, y2 = R.palSpot(g, p[2])
-      color(INK, .6); lg.setLineWidth(9); lg.line(x1, y1, x2, y2)
-      color(SYN_COLOR[p[3]], .75 + .25 * sin(V.time * 4)); lg.setLineWidth(5); lg.line(x1, y1, x2, y2)
-    end
-    lg.pop()
-  end
   for i = #order, 1, -1 do order[i] = nil end
   for i = 1, #g.near do
     local e = g.near[i]
@@ -1111,7 +1086,7 @@ local function world(g)
   -- 소환 동물은 하늘에 떠서 다른 것 위에 그린다(아래 그림 차례 뒤). 여기서는 땅 그림자만
   if g.down <= 0 and #g.pals > 0 then
     lg.push(); lg.translate(0, -heroZ)
-    for i = 1, #g.pals do V.palShadow(g.pals[i]) end
+    for i = 1, #g.pals do V.pv.shadow(g.pals[i]) end
     lg.pop()
   end
   if g.island == M.TOWN and g.x * g.x + g.y * g.y < 2.2e6 then   -- 명식 기둥·집은 가운데 마을에만(섬 마을은 포탈 자리만)
@@ -1134,7 +1109,7 @@ local function world(g)
     if thing ~= V.shading then V.nightShade(not thing); V.sky.shade(thing) end
     V.shading = thing
     lg.push(); lg.translate(0, -((o == g or o.pal) and heroZ or o.prop and o.z or o.kind and rise(o, g.island, o.x, o.y) or 0))
-    if o == g then drawHero(g) elseif o.pal then drawPal(g, o) elseif o == pillarSpot then for k = 1, 4 do pillar(g, k) end
+    if o == g then drawHero(g) elseif o == pillarSpot then for k = 1, 4 do pillar(g, k) end
     elseif o.prop then drawProp(g, o) elseif o.gate then portal(o.x, o.y, o.to)
     elseif o.totem then totem(o.x, o.y, o.flip) elseif o[1] then house(o[1], o[2], g.island, o[4]) else drawEnemy(g, o) end
     lg.pop()
@@ -1146,7 +1121,13 @@ local function world(g)
     for i = 1, #g.pals do n = n + 1; palOrder[n] = g.pals[i] end
     for i = n + 1, #palOrder do palOrder[i] = nil end
     table.sort(palOrder, V.byY)
-    for i = 1, n do drawPal(g, palOrder[i]) end
+    for i = 1, #g.synergy.pairs do                -- 소환 관계 줄: 떠 있는 요정끼리(요정 밑에 깔린다)
+      local p = g.synergy.pairs[i]
+      local x1, y1 = V.pv.link(g, p[1]); local x2, y2 = V.pv.link(g, p[2])
+      color(INK, .6); lg.setLineWidth(6); lg.line(x1, y1, x2, y2)
+      color(SYN_COLOR[p[3]], .75 + .25 * sin(V.time * 4)); lg.setLineWidth(3); lg.line(x1, y1, x2, y2)
+    end
+    for i = 1, n do V.pv.draw(g, palOrder[i]) end
   end
   for i = 1, #g.arrows do local a = g.arrows[i]; V.fx.shot(a.animal, a.x, a.y, a.e.x > a.x) end
   for i = 1, #g.shots do
@@ -2237,6 +2218,7 @@ function V.load()
   Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
   V.fx = require("src.view.strikefx")
   V.fx.load(Art)
+  V.pv = require("src.view.palview"); V.pv.init({ ART = ART, ELEMENT = ELEMENT, fx = V.fx })      -- 소환 동물(요정)
   V.sky = require("src.view.sky"); V.sky.load()
   V.av = require("src.view.animalview")
   local function close(id)                            -- 창 오른쪽 위 닫기(×)

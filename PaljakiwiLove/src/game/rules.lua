@@ -40,15 +40,11 @@ function R.elementRate(a, b)
 end
 
 -- ── 동물 칸(사용자 결정 2026-12-28) ──
--- 화면 밑 칸: 1번째 칸 = 내가 움직이는 동물, 2~6번째 칸 = 소환 동물 5마리(내 둘레 땅 위 오각형 꼭짓점에 선다, 돌지 않음).
+-- 화면 밑 칸: 1번째 칸 = 내가 움직이는 동물, 2~6번째 칸 = 소환 동물 5마리(내 머리 둘레에 가만히 떠 있는 작은 요정, R.palSpot).
 -- 칸은 내 레벨로 하나씩 열린다. 명식판을 돌리면 네 기둥 지지(띠 동물)의 조각을 얻고, 조각으로 동물마다 레벨을 올린다.
 -- 같은 동물의 같은 등급은 한 칸에만 쓴다(2026-12-31 사용자 결정). 등급이 다르면 같은 동물도 함께 넣는다(자형이 생길 수 있다).
 R.TEAM = 6
 R.TEAM_OPEN = { 1, 5, 10, 15, 20, 25 }
-R.PAL_MIN_SIZE = 148        -- 이 크기보다 작아도 오각형은 이 크기 기준(가로 반지름 130)
-R.PAL_SPREAD = .88          -- 오각형 가로 반지름 = 내 동물 크기 × 이 값(왕 첫 레벨 148 → 130). 내 동물이 크면 함께 벌어진다
-R.PAL_DROP = .11            -- 오각형 가운데를 내 발끝보다 내 동물 크기 × 이 값만큼 앞(아래)으로: 앞 동물 머리가 내 발에 숨지 않게
-R.PAL_FLAT = .34            -- 세로 납작함: 내 동물 밑 표시 타원(가로 .5·세로 .17)과 같은 비율
 function R.teamOpen(g)
   local n = 0
   for k = 1, R.TEAM do if g.level >= R.TEAM_OPEN[k] then n = k end end
@@ -964,7 +960,7 @@ local function charms(g, dt)
   end
 end
 
--- ── 소환 동물: 2~6번째 칸. 내 둘레 땅 위 오각형 꼭짓점에 선다(돌지 않음, 2026-12-29 사용자 결정) ──
+-- ── 소환 동물: 2~6번째 칸. 내 머리 둘레에 떠서 따라다니는 요정(2027-01-01 사용자 결정) ──
 -- 2026-12-31 사용자 결정: 부하도 평타를 친다. 대장이 때릴 때마다 0.05초 간격으로 같은 상대를 함께 때리고, 5대마다 고유 스킬이 나간다
 -- 칸에 넣은 동물로 소환 목록을 다시 만든다. 같은 칸의 같은 동물은 자리를 이어 받는다
 function R.pals(g)
@@ -974,7 +970,7 @@ function R.pals(g)
     if a and a >= 0 then
       local p
       for i = 1, #old do if old[i].slot == k and old[i].animal == a then p = old[i] end end
-      p = p or { pal = true, slot = k, animal = a, x = g.x, y = g.y, face = 1, hits = 0, turn = 0 }
+      p = p or { pal = true, slot = k, animal = a, x = g.x, y = g.y, face = 1, lift = 0, hits = 0, turn = 0 }
       p.element = G.branchElement(a)
       list[#list + 1] = p
     end
@@ -982,15 +978,16 @@ function R.pals(g)
   g.pals = list
   R.teamBonus(g)
 end
--- 오각형 꼭짓점(칸 2~6 → 꼭짓점 0~4). 2026-12-30 사용자 결정으로 하늘에 떠서 내 둘레를 천천히 돈다(전: 땅 위에 서고 돌지 않음)
--- 꼭짓점은 내 동물 밑 타원과 같은 각도로 눕힌 타원 위에 놓는다. 돌려주는 자리는 소환 동물 밑 땅(그림자 자리, 몸은 화면이 R.PAL_FLY만큼 띄워 그린다)
-R.PAL_ORBIT, R.PAL_FLY = .5, 95   -- 도는 빠르기(라디안/초)·나는 높이
+-- 소환 동물 자리(2027-01-01 사용자 결정: 돌지 않고 한 자리에 가만히. 전에는 내 둘레를 돌았다): 내 머리 둘레 반원.
+-- 칸 2·3 = 체력 막대 왼쪽·오른쪽, 4·5 = 그 아래 바깥, 6 = 막대 위. 돌려주는 값: 땅 자리(그림자), 떠 있는 높이
+local SPOTS = { [2] = { -100, 0, 0, 1, 8 }, [3] = { 100, 0, 0, 1, 8 }, [4] = { -54, -.5, 6, .6, 0 }, [5] = { 54, .5, 6, .6, 0 }, [6] = { 0, 0, -6, 1, 46 } }   -- 가로 px, 가로 크기 배, 세로 px, 높이 크기 배, 높이 px
 function R.palSpot(g, slot)
-  local a = (slot - 2) * 2 * pi / 5 + pi / 2 + (g.orbit or 0)
-  local size = max(R.heroSize(g), R.PAL_MIN_SIZE)       -- 작은 새끼 때도 소환 동물끼리 겹치지 않게 지금 간격이 가장 좁은 값
-  local r = size * R.PAL_SPREAD
-  return g.x + cos(a) * r, g.y + size * R.PAL_DROP + sin(a) * r * R.PAL_FLAT
+  local s, size = SPOTS[slot], R.heroSize(g)
+  return g.x + s[1] + s[2] * size, g.y + s[3], s[4] * size + s[5]
 end
+-- 따라가기(2027-01-01 사용자 결정: 한 템포 살짝 늦게 출발해 빠르게 따라붙는다). 내가 움직이면 PAL_LATE초(칸마다 PAL_LATE_EACH씩 더) 가만히 있다가,
+-- 남은 거리 × PAL_CHASE의 빠르기로 쫓아온다. 따라붙은 뒤에는 바로 뒤를 따르고, 내가 멈추면 제자리에 선다. 자리는 보이기만 할 뿐 피해와 상관없다
+R.PAL_LATE, R.PAL_LATE_EACH, R.PAL_CHASE, R.PAL_WARP = .14, .045, 11, 460
 -- 한 대(대장·부하 공용): 차례가 되면 스킬, 아니면 평타. u = 세는 표(hits 때린 수, turn 스킬 차례), palAtk는 부하만
 local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 느리게 때리는 만큼의 배율
   local el, power, k = G.branchElement(animal), nil, nil
@@ -1097,11 +1094,22 @@ local function pals(g, dt, home)
   local s = g.stats
   for k = 1, #g.pals do
     local p = g.pals[k]
-    local tx, ty = R.palSpot(g, p.slot)
+    local tx, ty, lift = R.palSpot(g, p.slot)
     local dx, dy = tx - p.x, ty - p.y
-    if dx * dx + dy * dy > 300 ^ 2 then p.x, p.y = tx, ty            -- 포탈·깨어남: 바로 제자리로
-    else local f = min(1, dt * 26); p.x, p.y = p.x + dx * f, p.y + dy * f end
-    if math.abs(dx) > .5 then p.face = dx > 0 and 1 or -1 else p.face = g.face end   -- 서 있으면 나와 같은 쪽을 본다
+    local far = dx * dx + dy * dy
+    p.lift = lift
+    if far > R.PAL_WARP ^ 2 then p.x, p.y, p.late = tx, ty, nil      -- 포탈·깨어남: 바로 제자리로
+    elseif far < 1 then
+      p.x, p.y = tx, ty
+      if not g.moving then p.late = nil end                          -- 제자리에 섰다: 다음에 또 한 박자 늦게 출발
+    else
+      p.late = (p.late or R.PAL_LATE + R.PAL_LATE_EACH * (p.slot - 2)) - dt
+      if p.late <= 0 then
+        local f = min(1, dt * R.PAL_CHASE * min(1, .3 - p.late * 7))  -- .1초 동안 빨라진다
+        p.x, p.y = p.x + dx * f, p.y + dy * f
+      end
+    end
+    p.face = far > 36 and math.abs(dx) > 4 and (dx > 0 and 1 or -1) or g.face      -- 쫓아갈 때는 가는 쪽, 서 있으면 나와 같은 쪽을 본다
     if p.wait then                                   -- 대장을 따라 때릴 차례
       p.wait = p.wait - dt
       if home or g.down > 0 then p.wait = nil
@@ -1110,7 +1118,7 @@ local function pals(g, dt, home)
         local e = g.target
         if not e or e.dead > 0 then e = nearest(g, R.leadReach(g)) end      -- 앞에서 쓰러뜨렸으면 다음 상대
         if p.animal == 2 then p.rest = not p.rest; if not p.rest then e = nil end end
-        if e then if R.slotFar(g, p.slot) then fire(g, p, p.slot, p.animal, e, p.x, p.y - R.PAL_FLY) else palHit(g, p, e) end end
+        if e then if R.slotFar(g, p.slot) then fire(g, p, p.slot, p.animal, e, p.x, p.y - p.lift - 14) else palHit(g, p, e) end end
       end
     end
   end
@@ -1380,7 +1388,6 @@ function R.step(g, dt, mx, my)
     end
   end
   g.spin = (g.spin + dt * 3.4) % (2 * pi)
-  g.orbit = ((g.orbit or 0) + dt * R.PAL_ORBIT) % (2 * pi)
   pals(g, dt, shelter)
   arrows(g, dt, shelter)
   pecks(g, dt)

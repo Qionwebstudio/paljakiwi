@@ -43,10 +43,33 @@ function F.add(animal, x, y, grade, c, face, big, small)
   f.a, f.x, f.y, f.c, f.face, f.t = animal + 1, x, y, c, face, 0
   f.r = (small and 24 or 36) + grade * (small and 4 or 7)
   f.w = 2 + grade
-  f.big = big
+  f.big, f.bump = big, nil
   if big then f.r = f.r * 1.7 end
   if #list > 40 then free[#free + 1] = table.remove(list, 1) end
   list[#list + 1] = f
+end
+-- 부하가 몸으로 부딪친 자리: 하얀 별이 번쩍하고 오행 색 조각이 튄다(2027-01-01). dir = 조각이 튀는 쪽
+function F.bump(x, y, c, dir, big)
+  F.add(0, x, y, 1, c, dir, big, true)
+  list[#list].bump = true
+end
+local CHIPS = { { .2, -1 }, { .75, -.7 }, { 1, -.1 }, { .8, .5 }, { .1, .8 }, { -.5, -.8 } }
+local function bump(f, p)
+  local s = f.big and 1.6 or 1
+  if p < .45 then
+    local r = 16 * s * (1 - p)
+    for pass = 1, 2 do                                -- 네 갈래 별: 먹 테두리, 하양
+      local w = pass == 1 and 5 or 2
+      if pass == 1 then lg.setColor(INK) else lg.setColor(1, 1, 1) end
+      lg.rectangle("fill", f.x - r - (w - 2), f.y - w, (r + w - 2) * 2, w * 2); lg.rectangle("fill", f.x - w, f.y - r - (w - 2), w * 2, (r + w - 2) * 2)
+    end
+  end
+  for k = 1, #CHIPS do
+    local d, q = CHIPS[k], (8 + 30 * p) * s
+    local x, y, w = math.floor((f.x + d[1] * f.face * q) / 2) * 2, math.floor((f.y + d[2] * q + 26 * p * p) / 2) * 2, p < .6 and 6 or 4
+    lg.setColor(INK); lg.rectangle("fill", x - 2, y - 2, w + 4, w + 4)
+    lg.setColor(f.c[1], f.c[2], f.c[3]); lg.rectangle("fill", x, y, w, w)
+  end
 end
 function F.update(dt)
   for i = #list, 1, -1 do
@@ -63,10 +86,11 @@ function F.draw()
     local p = f.t / (F.LIFE * (f.big and 1.5 or 1))
     local r = f.r * (.6 + .4 * math.min(1, p * 4))              -- 확 커졌다가
     local w = f.w * 2 * math.max(.25, 1 - p * p)                -- 가늘어지며 사라진다
-    if f.big then
+    if f.big and not f.bump then
       lg.setLineWidth(math.max(2, w)); lg.setColor(f.c[1], f.c[2], f.c[3]); lg.circle("line", f.x, f.y, f.r * (.5 + p * .9))
     end
-    for pass = 1, 2 do
+    if f.bump then bump(f, p) end
+    for pass = 1, f.bump and 0 or 2 do
       if pass == 1 then lg.setColor(INK); lg.setLineWidth(w + 6)
       elseif p < .25 then lg.setColor(1, 1, 1); lg.setLineWidth(w + 2)
       else lg.setColor(f.c[1], f.c[2], f.c[3]); lg.setLineWidth(w) end

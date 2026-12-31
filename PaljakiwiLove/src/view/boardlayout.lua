@@ -50,7 +50,7 @@ L.tune = {
   pillWord = { x = 0, y = 2, size = 40 },
   pillMark = { x = 0, y = 0, scale = 1.2 },
   resonance = { x = 0, y = 0, size = 36, scale = 1.1 },
-  tier = { x = 0, y = 3, size = 36, scale = 1.1 },
+  tier = { x = 0, y = 3, size = 36, scale = 1.1, wide = .84 },   -- wide = 가로만 줄이기(2027-01-01 사용자 요청)
   columnButton = { x = 0, y = 0, scale = 1 },
   rerollAll = { x = -25, y = -7, scale = 1.1 },
   rerollStems = { x = 0, y = 0, scale = 1 },

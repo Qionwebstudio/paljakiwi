@@ -171,8 +171,15 @@ local function shots()
   Board.update(game, 1, true); shoot("pillars-combo")
   game.many = true; shoot("pillars-many"); game.many = false
   game.boardGot = { { animal = 2, grade = 1, n = 10 }, { animal = 4, grade = 2, n = 20 }, { animal = 8, grade = 3, n = 40 }, { animal = 0, grade = 4, n = 160 } }   -- 확정 연출: 기둥마다 새끼·성체·왕·영수
-  Board.burst(game.boardGot); Board.update(game, .3, true); shoot("board-burst-mid"); Board.update(game, 1, true); shoot("board-burst"); game.many = true; shoot("board-burst10"); game.many = false; Board.endBurst()
-  Board.help = true; shoot("board-help"); Board.page = 2; shoot("board-help2"); Board.help, Board.page = false, 1
+  Board.burst(game.boardGot); Board.update(game, .3, true); shoot("board-burst-mid"); Board.update(game, 1, true); shoot("board-burst"); game.many = true; shoot("board-burst10"); game.many = false
+  do                                                          -- 한번 더 단추를 진짜로 눌러 본다: 옛 판이 날아가고 새 판이 날아든다
+    local y = 700
+    while y < 1200 and V.hit(236, y) ~= "boardAgain" do y = y + 10 end
+    love.mousepressed(236 * scale + offsetX, y * scale + offsetY, 1); love.mousereleased(0, 0, 1)
+    print("한번 더 연출", Board.busy() and not Board.bursting() and "통과" or "실패")
+  end
+  Board.update(game, .1, true); shoot("board-again1"); Board.update(game, .16, true); shoot("board-again2"); Board.update(game, 2, true); shoot("board-again3")   -- 한번 더: 새 판이 날아든다
+  Board.help = true; shoot("board-help"); Board.page = 2; shoot("board-help2"); Board.update(game, 1.4, true); shoot("board-help2b"); Board.help, Board.page = false, 1
   R.openBoard(game); set(Gz.index(9, 11), Gz.index(3, 3), Gz.index(7, 7), Gz.index(0, 2)); Board.update(game, 1, true); shoot("holy-off")
   R.toggleHoly(game); shoot("holy-on")
   R.confirmBoard(game); game.boardGot.holy.grade, game.boardGot.holy.n = 4, 80
@@ -234,13 +241,29 @@ local function shots()
       for _ = 1, 200 do run(1 / 60); if game.hits == (n == 4 and 0 or n) and game.pals[#game.pals] and game.bite < R.BITE_COOL - (n % 2 == 0 and .27 or .17) then break end end
       V.noticeTime = 0; shoot("fight" .. n)
     end
+    do                                                        -- 요정 다섯: 새끼 대장 곁에 가만히 · 한 박자 늦게 · 따라붙기 · 부딪치기 · 돌아오기
+      local t, gr = { unpack(game.team) }, { unpack(game.tgrade) }
+      local own = { unpack(game.alv) }
+      for k = 1, 6 do local a = ({ 10, 0, 1, 2, 6, 9 })[k]; game.alv[a + 1] = math.max(1, game.alv[a + 1]); game.team[k], game.tgrade[k] = a, 1 end
+      game.animal = 10; R.pals(game); R.refresh(game)
+      local x, y = game.x, game.y
+      game.x, foe.dead = foe.x - 420, 5; run(1.5); V.noticeTime, V.flash = 0, 0; shoot("fairy-rest")
+      run(.15, -1); shoot("fairy-late"); run(.2, -1); shoot("fairy-chase"); run(.8); game.alv3[11], game.tgrade[1] = 1, 3; R.refresh(game); run(1); shoot("fairy-king"); game.tgrade[1] = 1; R.refresh(game)
+      foe.dead, game.x, game.y, game.scan, game.hits = 0, foe.x - 105, foe.y + 6, 0, 0; run(1)
+      for n = 1, 4 do
+        for _ = 1, 300 do run(1 / 60); local a, b = game.pals[2], game.pals[4]; if n == 1 and a.wait and (b.dash or 0) > .4 or n == 2 and a.back and a.dash > .85 or n == 3 and a.back and a.dash < .7 and a.dash > .4 or n == 4 and b.back and b.dash > .85 then break end end
+        V.noticeTime, V.flash = 0, 0; shoot("fairy-hit" .. n)
+      end
+      for a = 1, 12 do game.alv[a] = own[a] end
+      for k = 1, 6 do game.team[k], game.tgrade[k] = t[k], gr[k] end; game.animal = t[1]; R.pals(game); R.refresh(game); game.x, game.y = x, y
+    end
     -- 원거리 대장(토끼)·원거리 부하
     local t, gr = { unpack(game.team) }, { unpack(game.tgrade) }
     game.alv[4], game.alv2[4], game.alv[3] = 1, 1, 1; R.place(game, 1, 3, 2); game.alv2[9] = 1; R.place(game, 2, 8, 2); R.place(game, 3, 2, 1)
     game.x, game.y, game.bite, game.hits = foe.x - 215, foe.y + 10, 0, 0
     for n = 1, 3 do
       for _ = 1, 200 do run(1 / 60); foe.x, foe.y = game.x + (n == 3 and 170 or 215), game.y + (n == 3 and 90 or -10)
-        if n == 1 and #game.arrows > 1 and game.arrows[1].x > game.x + 60 or n == 2 and game.hits > 1 and game.pals[2].lunge and game.pals[2].lunge > .6 or n == 3 and (foe.rage or 0) > 60 then break end end
+        if n == 1 and #game.arrows > 1 and game.arrows[1].x > game.x + 60 or n == 2 and game.hits > 1 and (game.pals[2].dash or 0) > .6 or n == 3 and (foe.rage or 0) > 60 then break end end
       if n == 2 then foe.kind = "elite" end
       V.noticeTime, V.flash = 0, 0; shoot("far" .. n)
     end
@@ -383,9 +406,11 @@ local function act(id, arg)
   elseif id == "boardHelp" then local Board = require("src.view.board"); Board.help = not Board.help   -- 명식판 규칙 설명서
   elseif id == "helpPage" then require("src.view.board").page = arg
   elseif id == "holyPick" then R.toggleHoly(game)   -- 삼합·방합 단추: 켜고 확정하면 신수 조각
-  elseif id == "boardAgain" then                 -- 한번 더: 같은 뽑기(×1·×10)로 새 명식 판을 연출 없이 다시 연다
+  elseif id == "boardAgain" then                 -- 한번 더: 같은 뽑기(×1·×10)로 새 명식. 옛 칸이 날아가고 새 칸이 들어온다(2027-01-01 사용자 요청)
     local Board = require("src.view.board")
-    if R.openBoard(game, game.many) then Board.endBurst(); save() else V.say("금전 " .. R.drawCost(game.many) .. " 필요") end
+    local h, old = game.hand, oldHand
+    old[1], old[2], old[3], old[4] = h[1], h[2], h[3], h[4]
+    if R.openBoard(game, game.many) then Board.startFx("again", nil, nil, old); save() else V.say("금전 " .. R.drawCost(game.many) .. " 필요") end
   elseif id == "boardStop" then                  -- 그만하기: 확정한 명식 그대로 판을 닫는다
     local Board = require("src.view.board"); Board.endBurst(); Board.help = false; V.panel = false; save()
   elseif id == "grade" then V.grade = arg; if V.filter == 6 then V.filter = nil end

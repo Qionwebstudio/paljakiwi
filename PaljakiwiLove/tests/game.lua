@@ -185,6 +185,22 @@ return function(check)
   R.exchange(t, 0, 1); check("새끼 5는 못 바꿈", R.exchange(t, 0, 1), false)
   t.shards4[1] = 99; check("영수는 더 위가 없음", R.exchange(t, 0, 4), false)
   check("봄 얻기", R.holyUp(t, 5), true); check("봄 LV1", t.hlv[5], 1); check("봄 조각 씀", t.holy[5], 3 - R.shardNeed(0))
+  do                                                                  -- 소환 동물 = 요정(2027-01-01): 가만히 → 한 박자 늦게 출발 → 빠르게 따라붙기 → 제자리
+    local s = R.start(Save.decode("version=5\nanimal=11\nlevel=30\ngradeV=1\nalv=3,1,1,1,2,0,0,0,0,0,0,5\nteam=11,0,1,2,3,4\ntgrade=1,1,1,1,1,1\n"), rng(3))
+    local function run(t, mx) for _ = 1, t * 60 do R.step(s, 1 / 60, mx or 0, 0); s.events = {} end end
+    run(2)
+    local x, y, still = {}, {}, true
+    for i = 1, 5 do x[i], y[i] = s.pals[i].x, s.pals[i].y end
+    for _ = 1, 180 do run(1 / 60); for i = 1, 5 do if s.pals[i].x ~= x[i] or s.pals[i].y ~= y[i] then still = false end end end
+    check("요정: 서 있으면 한 자리에 가만히", still and #s.pals, 5)
+    local p, x0 = s.pals[1], s.x
+    run(.1, 1); check("요정: 내가 움직여도 한 박자 가만히", p.x == x[1] and s.x > x0 + 10, true)
+    local top = 0
+    for _ = 1, 60 do local px, hx = p.x, s.x; run(1 / 60, 1); top = math.max(top, (p.x - px) / math.max(1, s.x - hx)) end
+    check("요정: 나보다 빠르게 따라붙음", top > 1.3, true)
+    check("요정: 달리는 동안 바로 뒤에", s.x - 100 - p.x > 5 and s.x - 100 - p.x < 45, true)
+    run(.8); check("요정: 멈추면 제자리", math.abs(p.x - (R.palSpot(s, 2))) < 1, true)
+  end
   -- 전장 아래 동물 칸(2026-12-31): 끌어서 자리 바꾸기 · 후보 줄 · 프리셋
   do
     local s = R.start(Save.decode("version=5\nanimal=11\nlevel=30\ngradeV=1\nalv=3,1,0,0,2,0,0,0,0,0,0,5\nalv2=1,0,0,0,0,0,0,0,0,0,0,0\nteam=11,0,1,-1,-1,-1\ntgrade=1,1,1,0,0,0\n"), rng(3))
