@@ -5,7 +5,7 @@
 local G = require("src.saju.ganji")
 local R = require("src.game.rules")
 local Art = require("src.view.art")
-local floor, max = math.floor, math.max
+local floor, max, min = math.floor, math.max, math.min
 local AV = {}
 local K                                          -- view.lua가 넘겨준 그리기 도구·색
 local W = 720
@@ -109,8 +109,8 @@ local function milestones(e, t, lv)
   if listKey == k then return end
   listKey = k
   for i = 1, 5 do list[i] = nil end
-  local at = max(5, floor(lv / 5) * 5)            -- 방금 얻은 것 하나부터
-  while #list < 5 do
+  local at = max(5, min(R.MAX_ALV - 20, floor(lv / 5) * 5))      -- 방금 얻은 것 하나부터
+  while #list < 5 and at <= R.MAX_ALV do
     local kind, n, step = R.milestone(t, at)
     if kind == "bonus" then list[#list + 1] = { at, "LV " .. at, G.elementNames[e] .. " 동물 " .. R.LV_BONUS_NAMES[n] .. " +5%" }
     elseif kind == "open" then list[#list + 1] = { at, "LV " .. at, "스킬 " .. n .. " 열림" }
@@ -120,27 +120,35 @@ local function milestones(e, t, lv)
 end
 local function levelTab(g, a, t, e, lv, own)
   milestones(e, t, lv)
-  for i = 1, 5 do
+  for i = 1, #list do
     local m, y = list[i], 720 + (i - 1) * 58
     local on = lv >= m[1]
     row(36, y, 648, 52, on)
     K.text(m[2], 56, y + 9, 130, "left", 24, on and K.GOLD or K.DIM); K.text(m[3], 196, y + 9, 420, "left", 24, on and K.CREAM or K.DIM)
     if on then check(650, y + 26) else K.lock(650, y + 22, .5) end
   end
+  if lv >= R.MAX_ALV then K.text("최고 레벨", 36, 1046, 648, "center", 36, K.GOLD); return end
   cost("avcs", 36, 1016, 150, g[R.SH[t]][a + 1], R.shardNeed(lv), drawShard)
+  if R.rankBlocked(g, a, t) then                  -- 관문: 승급 탭으로 보낸다
+    local dy = K.button("animalTab", 2, 404, 1012, 280, 108) and 4 or 0
+    K.box(404, 1016 + dy, 280, 92, K.CARD, 12); K.text("승급 먼저", 404, 1046 + dy, 280, "center", 36, GREEN)
+    return
+  end
   local can = R.canUpgrade(g, a, t)
   big("upgrade", a, 404, 1012, 280, 108, can, own and "레벨업" or "얻기")
 end
 local function gain(v) return v > 0 and "+" .. K.number(v) or "" end   -- 다음 레벨에 오를 만큼(아직 없으면 비움)
-local STARS = { "★", "★★", "★★★" }
-local function rankTab(g, a, t, lv, rank)
-  for i = 1, #R.RANK_STEPS do
-    local s, y, on = R.RANK_STEPS[i], 720 + (i - 1) * 88, rank >= i
+local function rankName(v) return "승급 " .. v end
+local function rankTab(g, a, t, lv, rank)          -- 지금 관문의 세 번(다 했으면 마지막 관문)
+  local first = min(floor(rank / R.RANK_EACH), #R.RANK_STEPS / R.RANK_EACH - 1) * R.RANK_EACH
+  for i = 1, R.RANK_EACH do
+    local n = first + i
+    local s, y, on = R.RANK_STEPS[n], 720 + (i - 1) * 88, rank >= n
     row(36, y, 648, 80, on)
-    K.text(STARS[i], 52, y + 22, 120, "left", 36, on and K.GOLD or K.DIM)
-    K.text(K.memo(key("avrm", i), s.mult, function(v) return "공격·체력 +" .. floor((v - 1) * 100 + .5) .. "%" end), 180, y + 22, 330, "left", 24, on and K.CREAM or K.DIM)
+    K.text(K.memo(key("avrn", i), n, rankName), 56, y + 22, 140, "left", 36, on and K.GOLD or K.DIM)
+    K.text(K.memo(key("avrm", i), n, function(v) return "공격·체력 +" .. floor((R.rankMult(v) - 1) * 100 + .5) .. "%" end), 204, y + 22, 310, "left", 24, on and K.CREAM or K.DIM)
     if on then check(640, y + 40)
-    else K.text(K.memo(key("avrl", i), s.level, K.level), 500, y + 22, 164, "right", 24, lv >= s.level and GREEN or K.DIM) end
+    else K.text(K.memo(key("avrl", i), s.level, K.level), 520, y + 22, 144, "right", 24, lv >= s.level and GREEN or K.DIM) end
   end
   local s = R.RANK_STEPS[rank + 1]
   if s then
@@ -196,7 +204,7 @@ function AV.draw(g, a)
   -- 이름
   K.outlined(R.TIER_NAMES[t], 40, 112, 220, "left", 72, GRADE_COLOR[t])
   K.outlined(K.memo("avname", a, function() return G.branches[i] .. " " .. G.animalNames[i] end), 40, 184, 260, "left", 36, K.CREAM)
-  if rank > 0 then K.outlined(STARS[rank], 40, 226, 200, "left", 36, K.GOLD) end
+  if rank > 0 then K.outlined(K.memo("avrk", rank, rankName), 40, 226, 200, "left", 36, K.GOLD) end
   -- 큰 그림: 없으면 그림자
   if own then lg.setColor(1, 1, 1) else lg.setColor(.05, .05, .1, .85) end
   Art.center(costArt, 360, 336, 330)
@@ -220,7 +228,7 @@ function AV.draw(g, a)
   tag(368, 536, 130, el, K.memo("avel", e, function(v) return G.elementNames[v] .. " " .. G.elementHanja[v] end), K.INK)
   -- 전투력 · 레벨 · 공격 · 체력(다음 레벨에 오를 만큼 초록)
   local atk, hp, power = R.animalPower(g, a, t, max(1, lv), rank)
-  local atk2, hp2 = R.animalPower(g, a, t, lv + (own and 1 or 0), rank)
+  local atk2, hp2 = R.animalPower(g, a, t, lv + (own and lv < R.MAX_ALV and 1 or 0), rank)
   lg.setColor(1, 1, 1); Art.icon(Art.get("icons/q-power"), 204, 618, 60, 1, 2)
   K.outlined(K.memo("avpw", floor(power), function(v) return "전투력 " .. K.number(v) end), 246, 594, 420, "left", 48, own and K.GOLD or K.DIM)
   K.text(K.memo("avlv", lv, K.level), 36, 668, 130, "left", 36, K.CREAM)

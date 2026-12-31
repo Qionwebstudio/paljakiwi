@@ -259,14 +259,22 @@ function M.roadNear(x, y, d)
 end
 -- 마을 돌담(2026-12-30 사용자 결정): 걸을 수 있는 곳의 가장자리를 따라 돌담을 쌓아, 막힌 곳을 한눈에 알게 한다(배나무는 지나갈 수 있는 장식).
 -- 자리 = 안쪽은 걸을 수 있고 바깥쪽은 막힌 가장자리 점들(간격 M.WALL_STEP). 화면이 그 자리에 돌담 조각을 그린다
+-- 방향(M.townWallDir, 2026-12-31 사용자 요청): 0 가로 · ±1 완만한 대각선(약 27도) · ±2 45도 · ±3 가파른 대각선(약 63도) · 4 세로. +는 오른쪽으로 갈수록 내려가는 벽
 M.WALL_STEP = 90
+function M.wallDir(nx, ny)                         -- nx, ny: 벽이 막는 쪽(벽과 직각)
+  local tx, ty = -ny, nx                           -- 벽이 뻗은 쪽
+  if tx < 0 then tx, ty = -tx, -ty end
+  local r = abs(ty) / max(1e-6, tx)
+  local k = r < .25 and 0 or r < .75 and 1 or r < 1.4 and 2 or r < 4 and 3 or 4
+  return k < 4 and ty < 0 and -k or k
+end
 function M.buildWalls()
-  local list, D = {}, M.WALL_STEP
+  local list, dirs, D = {}, {}, M.WALL_STEP
   local function add(x, y, nx, ny)
     if M.walk(M.TOWN, x, y) or not M.walk(M.TOWN, x - nx * 50, y - ny * 50) then return end   -- 가장자리 바로 바깥만
     if not M.inside(M.TOWN, x, y, 30) then return end                                          -- 바다 쪽은 쌓지 않는다
     for k = 1, #list, 2 do if (list[k] - x) ^ 2 + (list[k + 1] - y) ^ 2 < (D * .75) ^ 2 then return end end
-    list[#list + 1] = floor(x); list[#list + 1] = floor(y)
+    list[#list + 1] = floor(x); list[#list + 1] = floor(y); dirs[#dirs + 1] = M.wallDir(nx, ny)
   end
   for n = 1, #M.paths[M.TOWN] do                 -- 길 양옆
     local p = M.paths[M.TOWN][n]
@@ -275,15 +283,15 @@ function M.buildWalls()
       local dx, dy = x2 - x1, y2 - y1
       local len = max(1, sqrt(dx * dx + dy * dy))
       local nx, ny = -dy / len, dx / len
-      for j = 0, floor(len / (D * .5)) do
-        local t = j * D * .5 / len
+      for j = 0, floor(len / (D * .25)) do             -- 촘촘히 훑어 굽은 곳도 끊기지 않게
+        local t = j * D * .25 / len
         local x, y = x1 + dx * t, y1 + dy * t
         for side = -1, 1, 2 do add(x + nx * side * (M.TOWN_WALK + 25), y + ny * side * (M.TOWN_WALK + 25), nx * side, ny * side) end
       end
     end
   end
-  for k = 0, 71 do                               -- 광장 둘레
-    local a = k * pi / 36
+  for k = 0, 143 do                              -- 광장 둘레
+    local a = k * pi / 72
     local c, s = cos(a), sin(a)
     add(c * (M.PLAZA_WALK + 25), s * (M.PLAZA_WALK + 25), c, s)
   end
@@ -291,7 +299,7 @@ function M.buildWalls()
   local hw, hh = A.w / 2 + 145, A.h / 2 + 145
   for x = -hw, hw, D * .5 do add(A.x + x, A.y - hh, 0, -1); add(A.x + x, A.y + hh, 0, 1) end
   for y = -hh, hh, D * .5 do add(A.x - hw, A.y + y, -1, 0); add(A.x + hw, A.y + y, 1, 0) end
-  M.townWall = list
+  M.townWall, M.townWallDir = list, dirs
 end
 -- 돌담 바깥 먼 곳(배나무 숲 자리): 돌담이 나무에 가리지 않게 가장자리에서 조금 더 떨어진 곳
 function M.townDeep(x, y)

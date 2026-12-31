@@ -8,8 +8,8 @@ local Gear = R.Gear
 local floor = math.floor
 local GV = {}
 local K                                          -- view.lua가 넘겨준 그리기 도구·색
-local ITEMS = { "ring", "norigae", "shoes", "binyeo", "okpae", "dagger" }   -- assets/art/items, Gear.SLOTS 순서
-local STAT = { "치명", "치명 피해", "회피", "명중", "방어", "보스 피해" }
+local ITEMS = { "ring", "norigae", "shoes", "binyeo", "okpae", "dagger", "cloak" }   -- assets/art/items, Gear.SLOTS 순서
+local STAT = { "치명", "치명 피해", "이동속도", "명중", "방어", "보스 피해", "회피" }
 local GRADE_COLOR = { { .82, .8, .76 }, { .48, .82, .46 }, { .42, .66, 1 }, { .76, .52, .96 }, { .97, .77, .34 } }   -- 하품~신품
 local GOODS = { { "incense", "행운 향", "다음 강화 +10%" }, { "swift", "축지부", "5분 동안 걸음 +40%" } }   -- 금화로 사는 낱개: 이름은 g의 칸과 같다
 local art = {}
@@ -34,7 +34,7 @@ local function count(a, n, x, y)
   K.outlined(K.memo(key("gvc", x), n, tostring), x + 28, y - 16, 100, "left", 24, K.CREAM)
 end
 
--- ── 장신구 창: 6칸 + 고른 칸 강화 ──
+-- ── 장신구 창: 7칸 + 고른 칸 강화 ──
 function GV.gear(g)
   local lg = love.graphics
   K.veil()
@@ -42,17 +42,17 @@ function GV.gear(g)
   count(art.scroll, g.scrolls, 500, 136); count(art.incense, g.incense, 610, 136)
   local pick = GV.slot or 1
   for i = 1, Gear.N do
-    local c, r = (i - 1) % 3, floor((i - 1) / 3)
-    local x, y = 40 + c * 220, 190 + r * 250
+    local c, r = (i - 1) % 4, floor((i - 1) / 4)
+    local x, y = 20 + c * 172, 190 + r * 250
     local grade, lv = g.gearGrade[i], g.gearLv[i]
-    local dy = K.button("gearSlot", i, x, y, 200, 236) and 4 or 0
-    K.box(x, y + dy, 200, 228, K.CARD, 14)
-    if i == pick then lg.setColor(K.GOLD); lg.setLineWidth(6); lg.rectangle("line", x + 3, y + 3 + dy, 194, 222, 12) end
-    lg.setColor(1, 1, 1); Art.icon(art[i], x + 100, y + 84 + dy, 104, grade > 0 and 1 or .3)
-    K.text(Gear.SLOTS[i].name, x, y + 146 + dy, 200, "center", 24, grade > 0 and K.CREAM or K.DIM)
+    local dy = K.button("gearSlot", i, x, y, 164, 236) and 4 or 0
+    K.box(x, y + dy, 164, 228, K.CARD, 14)
+    if i == pick then lg.setColor(K.GOLD); lg.setLineWidth(6); lg.rectangle("line", x + 3, y + 3 + dy, 158, 222, 12) end
+    lg.setColor(1, 1, 1); Art.icon(art[i], x + 82, y + 84 + dy, 104, grade > 0 and 1 or .3)
+    K.text(Gear.SLOTS[i].name, x, y + 146 + dy, 164, "center", 24, grade > 0 and K.CREAM or K.DIM)
     if grade > 0 then
-      K.text(K.memo(key("gvg", i), grade * 100 + lv, function() return Gear.GRADES[grade] .. " +" .. lv end), x, y + 184 + dy, 200, "center", 24, GRADE_COLOR[grade])
-    else K.text("없음", x, y + 184 + dy, 200, "center", 24, K.DIM) end
+      K.text(K.memo(key("gvg", i), grade * 100 + lv, function() return Gear.GRADES[grade] .. " +" .. lv end), x, y + 184 + dy, 164, "center", 24, GRADE_COLOR[grade])
+    else K.text("없음", x, y + 184 + dy, 164, "center", 24, K.DIM) end
   end
   -- 고른 칸 자세히
   local y = 700
@@ -146,18 +146,18 @@ function GV.shop(g)
   K.text("오색 매듭", 170, y + 26, 300, "left", 36, K.CREAM)
   K.text("고른 장신구 실패 한도 +1", 170, y + 74, 480, "left", 24, K.DIM)
   for i = 1, Gear.N do
-    local c, r = (i - 1) % 3, floor((i - 1) / 3)
-    local x, by = 56 + c * 208, y + 140 + r * 160
+    local c, r = (i - 1) % 4, floor((i - 1) / 4)
+    local x, by = 44 + c * 160, y + 140 + r * 160
     local has = g.gearGrade[i] > 0
     local p = has and Gear.price(g, "extra", i) or 0
     local can = here and has and g.gold >= p
-    local dy = K.button("buy", i, x, by, 192, 148) and 4 or 0
-    K.box(x, by + dy, 192, 140, can and K.CARD or K.INK, 12)
-    lg.setColor(1, 1, 1); Art.icon(art[i], x + 52, by + 56 + dy, 72, has and 1 or .3)
+    local dy = K.button("buy", i, x, by, 152, 148) and 4 or 0
+    K.box(x, by + dy, 152, 140, can and K.CARD or K.INK, 12)
+    lg.setColor(1, 1, 1); Art.icon(art[i], x + 44, by + 56 + dy, 72, has and 1 or .3)
     if has then
-      K.text(K.memo(key("gvf", i), g.gearFail[i] * 100 + Gear.failMax(g, i), function() return g.gearFail[i] .. "/" .. Gear.failMax(g, i) end), x + 92, by + 38 + dy, 96, "center", 24, K.CREAM)
-      K.coin(x + 26, by + 116 + dy, 10); K.text(K.memo(key("gvp", i), p, K.number), x + 40, by + 98 + dy, 146, "center", 24, can and K.GOLD or K.DIM)
-    else K.text("없음", x + 92, by + 38 + dy, 96, "center", 24, K.DIM) end
+      K.text(K.memo(key("gvf", i), g.gearFail[i] * 100 + Gear.failMax(g, i), function() return g.gearFail[i] .. "/" .. Gear.failMax(g, i) end), x + 82, by + 38 + dy, 66, "center", 24, K.CREAM)
+      K.coin(x + 22, by + 116 + dy, 10); K.text(K.memo(key("gvp", i), p, K.number), x + 34, by + 98 + dy, 112, "center", 24, can and K.GOLD or K.DIM)
+    else K.text("없음", x + 82, by + 38 + dy, 66, "center", 24, K.DIM) end
   end
   -- 주문서는 팔지 않는다(드랍·의뢰로만)
   y = 1012

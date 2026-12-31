@@ -12,7 +12,7 @@ local lists = { pillars = { 4, 0 }, hand = { 4, -1 }, absorb = { 5, 0 }, charms 
   holy = { 8, 0 }, hlv = { 8, 0 },
   rank1 = { 12, 0 }, rank2 = { 12, 0 }, rank3 = { 12, 0 }, rank4 = { 12, 0 },   -- 동물 승급 단계(등급마다, 2026-12-31)
   dayN = { 7, 0 }, dayGot = { 6, 0 }, dayBox = { 5, 0 }, weekN = { 7, 0 }, weekGot = { 6, 0 }, weekBox = { 5, 0 }, total = { 7, 0 }, achGot = { 8, 0 }, dunUsed = { 4, 0 },   -- 퀘스트(tasks.lua, 2026-12-31)
-  gearGrade = { 6, 0 }, gearLv = { 6, 0 }, gearFail = { 6, 0 }, gearExtra = { 6, 0 } }   -- 장신구 등급·강화·실패·늘린 한도(2026-12-30)   -- 신수·계절 동물 조각·레벨(2026-12-29, 옛 저장은 0)
+  gearGrade = { 7, 0 }, gearLv = { 7, 0 }, gearFail = { 7, 0 }, gearExtra = { 7, 0 } }   -- 장신구 등급·강화·실패·늘린 한도(2026-12-30)   -- 신수·계절 동물 조각·레벨(2026-12-29, 옛 저장은 0)
 
 function Save.encode(g, now)
   local out = { "version=" .. Save.VERSION, "time=" .. ("%d"):format(now) }

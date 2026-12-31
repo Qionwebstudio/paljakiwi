@@ -1,6 +1,6 @@
--- 장신구: 오행 능력에 없는 능력치(치명타·회피·명중·방어·보스 피해)를 따로 올리는 장비. 순수 Lua(love.* 안 씀)
+-- 장신구: 오행 능력에 없는 능력치(치명타·회피·명중·방어·보스 피해·이동속도)를 따로 올리는 장비. 순수 Lua(love.* 안 씀)
 -- 게임 규칙(2026-12-30 사용자 결정):
---   · 우두머리·신수를 잡을 때만 아주 낮은 확률로 떨어진다. 능력치마다 한 칸, 6칸.
+--   · 우두머리·신수를 잡을 때만 아주 낮은 확률로 떨어진다. 능력치마다 한 칸, 7칸.
 --   · 등급 5단계. 같은 칸에 더 센 것이 나오면 저절로 바꿔 끼고, 약한 것은 주문서 1장으로 나눈다.
 --   · 주문서 강화: +0→+1은 100%, 한 단계 오를 때마다 10%씩 낮아진다(최저 10%). 실패해도 부서지지 않고 실패 횟수만 쌓인다.
 --     실패 횟수가 한도에 닿으면 더 강화할 수 없다. 한도는 등급마다 다르고 '실패 한도 늘리기'로 늘린다.
@@ -12,10 +12,11 @@ local Gear = {}
 Gear.SLOTS = {
   { name = "가락지", stat = "crit",     base = .02,  cap = .85 },   -- 치명타 확률(기본 15%에 더함)
   { name = "노리개", stat = "critDmg",  base = .10,  cap = 4 },     -- 치명타 피해(기본 2배에 더함)
-  { name = "꽃신",   stat = "evade",    base = .015, cap = .6 },    -- 회피율: 받는 공격을 피한다
+  { name = "꽃신",   stat = "move",     base = .04,  cap = .6 },    -- 이동속도(2026-12-31 사용자 결정, 전에는 회피. 수치는 임시)
   { name = "비녀",   stat = "accuracy", base = .02,  cap = .5 },    -- 명중률: 센 상대의 회피를 깎는다
   { name = "옥패",   stat = "guard",    base = .03,  cap = .7 },    -- 방어: 받는 피해를 줄인다(비율)
   { name = "은장도", stat = "boss",     base = .05,  cap = 5 },     -- 보스 피해: 우두머리·신수에게 주는 피해 더하기
+  { name = "망토",   stat = "evade",    base = .015, cap = .6 },    -- 회피율: 받는 공격을 피한다(2026-12-31 사용자 결정, 꽃신에서 옮김)
 }
 Gear.N = #Gear.SLOTS
 Gear.GRADES = { "하품", "중품", "상품", "진품", "신품" }
@@ -61,6 +62,7 @@ function Gear.apply(g, s)
     local slot = Gear.SLOTS[i]
     s[slot.stat] = min(slot.cap, Gear.value(i, g.gearGrade[i], g.gearLv[i]))
   end
+  s.speed = s.speed * (1 + s.move)
   s.crit = min(1, s.critBase + s.crit)
   s.critDamage = 2 + s.critDmg
   s.guard = s.guard0 * (1 - s.guard)

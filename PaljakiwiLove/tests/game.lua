@@ -493,7 +493,7 @@ return function(check)
   -- 장신구·주문서 강화·의뢰(2026-12-30)
   local Gear = R.Gear
   local q = R.new(0, rng(42))
-  check("장신구 빈 칸 6", #q.gearGrade, 6); check("빈 칸이면 기본 치명 15%·피해 2배", math.floor(q.stats.crit * 100 + .5) .. "/" .. q.stats.critDamage, "15/2")
+  check("장신구 빈 칸 7", #q.gearGrade, 7); check("빈 칸이면 기본 치명 15%·피해 2배", math.floor(q.stats.crit * 100 + .5) .. "/" .. q.stats.critDamage, "15/2")
   check("일반 상대는 장신구 안 떨굼", select(1, Gear.roll(q, "wild")), nil)
   Gear.take(q, 1, 3); R.refresh(q)
   check("상품 가락지 → 치명 +5%", math.floor(q.stats.crit * 100 + .5), 20)
@@ -510,7 +510,9 @@ return function(check)
   check("금화로 실패 한도 +1", Gear.buy(q, "extra", 1) and q.gearExtra[1] == 1, true)
   check("금화로 행운 향", Gear.buy(q, "incense") and q.incense == 1, true)
   Gear.take(q, 3, 5); q.gearLv[3] = 10; R.refresh(q)
-  check("꽃신 회피 한계 60% 이하", q.stats.evade <= .6 and q.stats.evade > 0, true)
+  check("꽃신은 이동속도(한계 60%), 회피 아님", math.abs(q.stats.speed / R.new(0, rng(1)).stats.speed - 1 - q.stats.move) < 1e-9 and q.stats.move > .5 and q.stats.move <= .6 and q.stats.evade == 0, true)
+  Gear.take(q, 7, 5); q.gearLv[7] = 10; R.refresh(q)
+  check("망토 회피 한계 60% 이하", Gear.SLOTS[7].name == "망토" and q.stats.evade <= .6 and q.stats.evade > 0, true)
   local qs = R.start(Save.decode(Save.encode(q, 1)), rng(1))
   check("장신구·주문서 저장", qs.gearGrade[1] .. "/" .. qs.gearLv[1] .. "/" .. qs.gearExtra[1] .. "/" .. qs.scrolls .. "/" .. qs.incense, q.gearGrade[1] .. "/" .. q.gearLv[1] .. "/1/" .. q.scrolls .. "/1")
   local old = Save.decode("version=5\nanimal=0\nlevel=3\n"); R.start(old, rng(1))
@@ -682,9 +684,21 @@ return function(check)
   -- 승급 · 축지부 · 음양
   q.alv2[4], q.shards2[4], q.stones, q.rank2[4] = 34, 60, 6, 0
   check("34레벨 승급 못 함", R.promote(q, 3, 2), false); q.alv2[4] = 35
-  check("35레벨 승급", R.promote(q, 3, 2), true); check("드는 것", q.shards2[4] .. "," .. q.stones .. "," .. q.rank2[4], "10,1,1"); check("다음은 못 함", R.promote(q, 3, 2), false)
-  local atk0 = q.stats.atk - q.absorb[2]; R.place(q, 1, 3, 2); q.rank2[4] = 0; R.refresh(q); local a1 = q.stats.atk - q.absorb[2]; q.rank2[4] = 1; R.refresh(q)
-  check("승급 힘 ×1.1", math.abs((q.stats.atk - q.absorb[2]) / a1 - 1.1) < 1e-9, true)
+  check("35레벨 승급", R.promote(q, 3, 2), true); check("드는 것", q.shards2[4] .. "," .. q.stones .. "," .. q.rank2[4], "45,5,1")
+  q.shards2[4], q.stones = 1e6, 1e6
+  check("승급 셋 전엔 레벨 막힘", R.canUpgrade(q, 3, 2), false); R.promote(q, 3, 2); check("둘째 뒤도 막힘", R.upgrade(q, 3, 2), false); R.promote(q, 3, 2)
+  check("셋째 뒤 36레벨", R.upgrade(q, 3, 2) and q.alv2[4], 36); check("4번째는 45레벨부터", R.promote(q, 3, 2), false)
+  local gates = {}
+  for _ = 1, 500 do
+    if not R.upgrade(q, 3, 2) then
+      local r = q.rank2[4]; while R.promote(q, 3, 2) do end
+      if q.rank2[4] == r then break end
+      gates[#gates + 1] = q.alv2[4] .. ":" .. q.rank2[4]
+    end
+  end
+  check("관문 레벨:승급", table.concat(gates, " "), "45:6 55:9 65:12 75:15 85:18 95:21"); check("100레벨까지", q.alv2[4], 100)
+  local atk0 = q.stats.atk - q.absorb[2]; R.place(q, 1, 3, 2); q.rank2[4], q.alv2[4] = 0, 35; R.refresh(q); local a1 = q.stats.atk - q.absorb[2]; q.rank2[4] = 1; R.refresh(q)
+  check("승급 힘 +3%", math.abs((q.stats.atk - q.absorb[2]) / a1 - 1.03) < 1e-9, true)
   check("레벨 보상 표", table.concat({ R.milestone(4, 5) }, ",") .. "/" .. table.concat({ R.milestone(4, 45) }, ",") .. "/" .. table.concat({ R.milestone(4, 55) }, ",") .. "/" .. table.concat({ R.milestone(4, 20) }, ","), "bonus,1/bonus,5/bonus,1/open,2")
   local st = R.skills(4, 60); check("강화 표 = 규칙", st[3], ({ R.milestone(4, 60) })[3]); check("새끼 10레벨은 없음", R.milestone(1, 10), nil)
   q.swift = 1; q.swiftT = 0

@@ -51,3 +51,7 @@ GPT 픽셀아트 그림에서 실제 픽셀 간격(색이 바뀌는 자리의 �
 ## icon_sheet.py (Python, Pillow만)
 투명 아이콘 합본을 칸 경계(`--xs`·`--ys`)로 잘라 긴 변 30칸 픽셀 아이콘으로: 번짐 제거 → 줄이기 → 색 수 → 외곽선.
 - `python -I tools/art/icon_sheet.py 합본.png 저장폴더 이름1,이름2,... --xs 0,322,... --ys 0,320,... [--size 30] [--colors 24]`
+
+## wall_dirs.py (Python, Pillow만)
+가로 돌담 `field/town-wall.png`과 Codex 세로 벽 원본으로 대각선·세로 조각(d1·d2·d3·v)을 만든다. 출력하는 "위로 n칸"을 `view.lua` `PROPS.WALL`에 적는다.
+- `python -I tools/art/wall_dirs.py [확인용.png]` (저장소 루트에서)

@@ -647,13 +647,21 @@ local function ground(g)
   if i == M.TOWN then PROPS.wallsIn(g) end         -- 마을 돌담
 end
 
--- 마을 돌담(2026-12-30): 걸을 수 있는 곳 가장자리에 돌담 조각(임시로 town-wall, Codex 돌담 세트가 오면 바꾼다)
+-- 마을 돌담(2026-12-30): 걸을 수 있는 곳 가장자리에 돌담 조각. 자리마다 뻗은 방향에 맞는 그림(M.townWallDir)
+-- { 그림, 벽 가운데 땅 자리에서 그림 맨 아래까지(4px 칸) }: 비스듬하거나 세로인 벽은 그림 아래 끝이 벽 가운데보다 남쪽이다
+PROPS.WALL = { [0] = { "field/town-wall", 0 }, { "field/town-wall-d1", 7 }, { "field/town-wall-d2", 14 }, { "field/town-wall-d3", 15 }, { "field/town-wall-v", 15 } }
 function PROPS.wallsIn(g)
   if not M.townWall then M.buildWalls() end
-  local w, a = M.townWall, Art.half("field/town-wall")
+  local w = M.townWall
   for k = 1, #w, 2 do
     local x, y = w[k], w[k + 1]
-    if abs(x - g.x) < 560 and y - g.y > -760 and y - g.y < 1140 then PROPS.add(a, x, y, (k % 4) == 1, 0) end
+    if abs(x - g.x) < 560 and y - g.y > -760 and y - g.y < 1140 then
+      local d = M.townWallDir[(k + 1) / 2]
+      local p = PROPS.WALL[abs(d)]
+      local flip = d < 0
+      if d == 0 or d == 4 then flip = k % 4 == 1 end
+      PROPS.add(Art.half(p[1]), x, y + p[2] * 4, flip, 0)
+    end
   end
 end
 -- 큰 지형물 둘을 이번 화면 목록에 넣는다(화면 근처일 때만)

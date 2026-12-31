@@ -159,11 +159,22 @@ function R.elementBonus(n) return .1 * n * (n + 1) / 2 end
 -- g.shards·g.alv = 새끼, shards2·alv2 = 성체, shards3·alv3 = 왕, shards4·alv4 = 영수(동물 12칸씩)
 R.SH = { "shards", "shards2", "shards3", "shards4" }
 R.LV = { "alv", "alv2", "alv3", "alv4" }
--- ── 승급(2026-12-31, 수치는 모두 임시): 등급마다 따로 3단계. 그 등급 조각 + 승급석(g.stones) ──
--- 정한 것(CONCEPT): 35레벨부터 3단계, 동물 조각 + 승급석. 승급 전에 레벨이 막히는 규칙은 아직 없다(정할 것)
+-- ── 승급(2026-12-31 사용자 결정): 등급마다 따로. 35레벨부터 10레벨마다 세 번씩 — 35에서 1·2·3, 45에서 4·5·6, 55에서 7·8·9 … 95에서 19·20·21 ──
+-- 그 세 번을 다 해야 다음 레벨로 오른다. 동물 레벨은 100까지. 드는 것(그 등급 조각 + 승급석)과 오르는 힘은 임시 수치
 R.RANK = { "rank1", "rank2", "rank3", "rank4" }
-R.RANK_STEPS = { { level = 35, shards = 50, stones = 5, mult = 1.1 }, { level = 65, shards = 100, stones = 10, mult = 1.25 }, { level = 95, shards = 200, stones = 20, mult = 1.5 } }
-function R.rankMult(n) return n > 0 and R.RANK_STEPS[n].mult or 1 end     -- 힘(공격·체력·소환 스킬)에 곱한다
+R.MAX_ALV = 100
+R.RANK_FROM, R.RANK_EVERY, R.RANK_EACH, R.RANK_GROW = 35, 10, 3, .03
+R.RANK_STEPS = {}                     -- [n번째 승급] = { level = 열리는 레벨, shards, stones }
+for n = 1, (floor((R.MAX_ALV - R.RANK_FROM) / R.RANK_EVERY) + 1) * R.RANK_EACH do
+  local k = floor((n - 1) / R.RANK_EACH) + 1          -- 몇 번째 관문(1 = 35레벨)
+  R.RANK_STEPS[n] = { level = R.RANK_FROM + (k - 1) * R.RANK_EVERY, shards = 15 * k, stones = k }
+end
+function R.rankMult(n) return 1 + R.RANK_GROW * n end     -- 힘(공격·체력·소환 스킬)에 곱한다: 승급 한 번에 +3%
+function R.rankNeed(lv)               -- lv에서 다음 레벨로 오르려면 끝내야 하는 승급 수
+  if lv < R.RANK_FROM then return 0 end
+  return min(#R.RANK_STEPS, (floor((lv - R.RANK_FROM) / R.RANK_EVERY) + 1) * R.RANK_EACH)
+end
+function R.rankBlocked(g, a, t) return g[R.RANK[t]][a + 1] < R.rankNeed(g[R.LV[t]][a + 1]) end
 function R.canPromote(g, a, t)
   local s = R.RANK_STEPS[g[R.RANK[t]][a + 1] + 1]
   return s ~= nil and g[R.LV[t]][a + 1] >= s.level and g[R.SH[t]][a + 1] >= s.shards and g.stones >= s.stones
@@ -181,6 +192,7 @@ function R.animalPower(g, a, t, lv, rank)
 end
 -- 동물 레벨이 lv에 닿으면 얻는 것: "bonus", 종류 번호 · "open", 스킬 번호 · "up", 스킬 번호, 단계(없으면 nil)
 function R.milestone(t, lv)
+  if lv > R.MAX_ALV then return nil end
   if lv % 10 == 5 then return "bonus", floor(lv % R.LV_BONUS_CYCLE / 10) + 1 end
   local n = R.SKILL_COUNT[t]
   if lv < 1 or lv % 10 ~= 0 or n == 0 then return nil end
@@ -713,7 +725,7 @@ end
 
 local function hurt(g, damage)
   if g.down > 0 or g.dun and g.dun.over then return end
-  if g.stats.evade > 0 and g.draw(1000) < g.stats.evade * 1000 then emit(g, "dodge", g.x, g.y); return end   -- 장신구 꽃신
+  if g.stats.evade > 0 and g.draw(1000) < g.stats.evade * 1000 then emit(g, "dodge", g.x, g.y); return end   -- 장신구 망토
   damage = damage * g.stats.guard
   g.hp, g.calm = g.hp - damage, 0
   emit(g, "hurt", g.x, g.y, damage)
@@ -1286,6 +1298,7 @@ end
 -- t: 등급(1 새끼 ~ 4 영수). 그 등급 조각으로 그 등급 레벨을 올린다(0 → 1이 얻기)
 function R.canUpgrade(g, a, t)
   local s, l = g[R.SH[t or 1]], g[R.LV[t or 1]]
+  if l[a + 1] >= R.MAX_ALV or R.rankBlocked(g, a, t or 1) then return false end      -- 승급 관문을 먼저 넘어야 한다
   return s[a + 1] >= R.shardNeed(l[a + 1])
 end
 function R.upgrade(g, a, t)
@@ -1306,8 +1319,8 @@ function R.promote(g, a, t)            -- 승급: 조각 + 승급석
   emit(g, "rank", g.x, g.y, a, r[i], t)
   return true
 end
-function R.canUpgradeAny(g, a)         -- 어느 등급이든 올릴 수 있으면(십이지 칸 초록 화살표)
-  for t = 1, 4 do if R.canUpgrade(g, a, t) then return true end end
+function R.canUpgradeAny(g, a)         -- 어느 등급이든 올리거나 승급할 수 있으면(십이지 칸 초록 화살표)
+  for t = 1, 4 do if R.canUpgrade(g, a, t) or R.canPromote(g, a, t) then return true end end
   return false
 end
 -- ── 신수·계절 동물 조각(2026-12-29 사용자 결정) ──

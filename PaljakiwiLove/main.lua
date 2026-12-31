@@ -127,6 +127,11 @@ local function shots()
   for n, at in ipairs({ { 0, 220 }, { 1100, -60 }, { 0, 1450 } }) do   -- 배꽃 마을: 광장 · 순례길 들머리 · 결투장
     game.island, game.x, game.y, game.hp, game.scan = M.TOWN, at[1], at[2], game.stats.hp, 0; run(.3); V.portal, V.shop, V.noticeTime = false, false, 0; shoot("town" .. n)
   end
+  do                                                 -- 마을 돌담 방향: 순례길을 따라 한 장씩
+    game.island = M.TOWN
+    for n, t in ipairs({ .12, .26, .36, .5, .62, .7, .8, .93 }) do game.x, game.y = M.routeAt(t); game.hp, game.scan = game.stats.hp, 0; run(.1); V.noticeTime = 0; shoot("wall" .. n) end
+    game.x, game.y = 0, 220; run(.1); V.portal = false
+  end
   V.quest = true; shoot("quest"); V.quest = false
   do                                                 -- 퀘스트 창 네 탭 · 던전 안
     local T = R.Tasks
