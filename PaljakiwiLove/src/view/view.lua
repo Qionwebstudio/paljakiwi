@@ -300,9 +300,9 @@ function V.consume(g, play)
       if e.b > 0 then ring(e.x, e.y - 30, e.b, c, .3) end
     elseif k == "shards" then                     -- 확정으로 조각을 얻으면 소리(무엇을 얼마나는 확정 결과 창)
       if e.a > 0 then play("evolve") end
-    elseif k == "trade" then V.say(R.HOLY[e.a].name .. " 조각 +" .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("level")
+    elseif k == "trade" then V.say(R.TIER_NAMES[V.grade or 1] .. " " .. R.HOLY[e.a].name .. " 조각 +" .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("level")
     elseif k == "exchange" then V.say(G.animalNames[e.a + 1] .. " " .. R.TIER_NAMES[e.b] .. " 조각 +1"); V.cardGlow, V.cardAnimal = 1, e.a; play("level")
-    elseif k == "holyUp" then V.say(R.HOLY[e.a].name .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("evolve")
+    elseif k == "holyUp" then V.say(R.TIER_NAMES[V.grade or 1] .. " " .. R.HOLY[e.a].name .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("evolve")
     elseif k == "upgrade" then V.say(R.TIER_NAMES[V.grade or 1] .. " " .. G.animalNames[e.a + 1] .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, e.a; play("evolve")
     elseif k == "open" then V.say("새 칸"); V.slotGlow = 1; play("evolve")
     elseif k == "swap" then V.flash = .5; play("level")
@@ -1636,7 +1636,9 @@ end
 -- 신수·계절 동물 카드: 위 그림을 누르면 세 동물 조각 1개씩 → 조각 1개로 교환, 아래 단추는 레벨 올리기
 local function holyCard(g, h, x, y)
   local d, el = R.HOLY[h], ELEMENT[R.HOLY[h].element + 1]
-  local lv, n, need, ways = g.hlv[h], g.holy[h], R.shardNeed(g.hlv[h]), R.tradeMax(g, h)
+  local t = V.grade or 1                             -- 고른 등급
+  local lv, n = g[R.HL[t]][h], g[R.HS[t]][h]
+  local need, ways = R.shardNeed(lv), R.tradeMax(g, h, t)
   local own = lv > 0
   local dy = button("trade", h, x, y, CELL_W, 134) and 3 or 0
   color(INK); prect(x, y + 4, CELL_W, CELL_W, 10)
@@ -1648,7 +1650,7 @@ local function holyCard(g, h, x, y)
   -- 세 동물: 조각이 있으면 밝게, 없으면 그림자
   for k = 1, 3 do
     local a = d.set[k] + 1
-    if g.shards[a] + g.shards2[a] + g.shards3[a] + g.shards4[a] > 0 then lg.setColor(1, 1, 1) else lg.setColor(.05, .05, .1, .7) end   -- 어느 등급이든
+    if g[R.SH[t]][a] > 0 then lg.setColor(1, 1, 1) else lg.setColor(.05, .05, .1, .7) end   -- 고른 등급 조각
     Art.center(Art.get(ART[1][a]), x + 20 + (k - 1) * 32, y + 86 + dy, 30)
   end
   if ways > 0 then color(GOLD); pframe(x - 4, y - 4 + dy, CELL_W + 8, CELL_W + 8, 12, 4) end   -- 바꿀 수 있음
@@ -1656,7 +1658,7 @@ local function holyCard(g, h, x, y)
   if own then outlined(memo(CARD_KEYS[12 + h][1], lv, level), x, y + 4 + dy, CELL_W - 8, "right", 24, CREAM) end
   text(d.name, x - 6, y + 110, CELL_W + 12, "center", 24, own and CREAM or DIM)
   local up = button("holyUp", h, x, y + 136, CELL_W, 80) and 3 or 0
-  if R.canHolyUp(g, h) then
+  if R.canHolyUp(g, h, t) then
     box(x, y + 142 + up, CELL_W, 52, GOLD, 10)
     local mx, my = x + CELL_W / 2, y + 168 + up         -- 동물 카드와 같은 ▲(올리기)·+(얻기)
     for pass = 1, 2 do
@@ -1698,6 +1700,18 @@ function teamPanel(g)
   local n = 0
   if V.filter == 6 then
     for h = 1, 8 do holyCard(g, h, slotX(n % 6 + 1) - 4, 460 + floor(n / 6) * CELL_H); n = n + 1 end
+    -- 신수 등급 고르기: 둘째 줄 빈 자리(등급마다 조각·레벨이 따로)
+    n = 12
+    text("신수 등급", 250, 676, 440, "center", 24, DIM)
+    for t = 1, 4 do
+      local bx, on = 254 + (t - 1) * 110, (V.grade or 1) == t
+      local dy = button("holyGrade", t, bx, 704, 102, 72) and 4 or 0
+      box(bx, 710 + dy, 102, 56, on and GOLD or LINE, 10)
+      text(R.TIER_NAMES[t], bx, 726 + dy, 102, "center", 24, on and INK or CREAM)
+      if R.canHolyAny(g, t) then V.av.arrow(bx + 90, 708, 12) end
+    end
+    text(memo("holyRule", V.grade or 1, function(t) return "세 띠 " .. R.TIER_NAMES[t] .. " 조각 1개씩" end), 250, 790, 440, "center", 24, CREAM)
+    text("→ 같은 등급 신수 조각 1개", 250, 822, 440, "center", 24, CREAM)
   else
     for a = 0, 11 do
       if not V.filter or G.branchElement(a) + 1 == V.filter then card(g, a, slotX(n % 6 + 1) - 4, 460 + floor(n / 6) * CELL_H); n = n + 1 end

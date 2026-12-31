@@ -52,3 +52,4 @@
 - `2026-12-30_상자승급석/` 연결 · Claude(`icon_sheet.py`) · 승급석만 게임에 연결 · 최종본 `PaljakiwiLove/assets/art/items/stone.png`(상자 5개는 아직)
 - `references/외부게임참고/2026-12-31_퀘스트·동물창참고/` · 사용자 첨부 화면 7장(던전·일일·주간·업적·캐릭터 창) · 화면 구조만 참고, 게임 그림에 쓰지 않음
 - `2026-12-31_돌담방향/` · Codex 원본 2장(돌담 방향, 망토) → Claude `tools/art/wall_dirs.py`(세로는 Codex 원본, 대각선은 지금 돌담을 기울임)·`icon_sheet.py`, 참고·초안·화면 스크린샷 · 최종본 `PaljakiwiLove/assets/art/field/town-wall-d1·d2·d3·v.png`, `items/cloak.png`
+- `2026-12-31_삼합방합단추/` · Claude 화면 스크린샷 · 명식판 삼합·방합 단추, 설명서 둘째 쪽, 신수 등급 고르기, 신수 확정 연출(새 그림 없음)

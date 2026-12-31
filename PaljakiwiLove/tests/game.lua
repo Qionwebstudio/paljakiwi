@@ -80,6 +80,34 @@ return function(check)
     local n1 = 0; for k = 1, 4 do n1 = n1 + u[R.SH[k]][1] end
     check("×10 뽑기: 다이아 10개 내고 리롤 없이 확정해도 조각 10배", u.luck * 1000 + n1 - n0, 2100)
   end
+  do                                                                  -- 삼합·방합 단추(2026-12-31): 켜고 확정하면 신수 조각
+    local u = R.new(6, rng(5)); u.luck = 99
+    local function put(a, b, c, d) u.hand[1], u.hand[2], u.hand[3], u.hand[4] = a, b, c, d; R.refresh(u) end
+    local function animals() local n = 0; for k = 1, 4 do for a = 1, 12 do n = n + u[R.SH[k]][a] end end return n end
+    local function holies() local n = 0; for k = 1, 4 do for h = 1, 8 do n = n + u[R.HS[k]][h] end end return n end
+    local pig, rab, goat, tig = G.index(1, 11), G.index(3, 3), G.index(7, 7), G.index(0, 2)   -- 乙亥·丁卯·辛未 공명 아님, 甲寅 공명
+    local a0, n0 = 0, 0
+    R.openBoard(u); put(pig, rab, goat, pig); check("亥卯未 = 청룡", R.boardCombo(u), 1)
+    a0 = animals(); R.confirmBoard(u); check("단추를 안 켜면 원래대로 동물 조각", (animals() - a0) * 10 + holies(), 40)
+    check("확정 뒤에는 못 켬", R.toggleHoly(u), false)
+    R.openBoard(u); put(pig, rab, goat, pig); check("단추 켬", R.toggleHoly(u) and u.holyPick, 1)
+    a0 = animals(); R.confirmBoard(u); check("공명 0개: 새끼 청룡 1개, 동물 조각 없음", (animals() - a0) * 100 + holies() * 10 + u.holy[1], 11)
+    R.openBoard(u); put(pig, rab, goat, tig); R.toggleHoly(u); R.toggleHoly(u); check("다시 누르면 꺼짐", u.holyPick, nil)
+    -- 공명 1·2·3·4개 → ×2·×4·×8·×16: 寅卯辰 봄(甲寅·乙卯·戊辰 모두 공명)
+    local yin, mao, chen, mao0 = G.index(0, 2), G.index(1, 3), G.index(4, 4), G.index(3, 3)
+    local chen0, yin0 = G.index(0, 4), G.index(2, 2)
+    for _, c in ipairs({ { 2, yin, mao0, chen0, chen0 }, { 4, yin, mao, chen0, chen0 }, { 8, yin, mao, chen, chen0 }, { 16, yin, mao, chen, chen } }) do
+      R.openBoard(u); put(c[2], c[3], c[4], c[5]); R.toggleHoly(u); n0 = holies(); R.confirmBoard(u)
+      check("봄 조각 ×" .. c[1], (holies() - n0) * 10 + u.boardGot.holy.h, c[1] * 10 + 5)
+    end
+    R.openBoard(u, true); put(yin, mao, chen0, chen0); R.toggleHoly(u); n0 = holies(); R.confirmBoard(u); check("×10이면 신수 조각도 10배", holies() - n0, 40)
+    R.openBoard(u); put(yin, mao, chen0, chen0); R.toggleHoly(u); u.hand[2] = pig; u.luck = 99; R.flip(u, 4); check("조합이 깨지면 단추 꺼짐", u.holyPick, nil)
+    R.openBoard(u); put(yin, mao, chen0, chen0); R.toggleHoly(u); R.closeBoard(u); check("닫으면 단추 꺼짐", u.holyPick, nil)
+    local seen = { 0, 0, 0, 0 }
+    for _ = 1, 600 do R.openBoard(u); put(yin, mao, chen, chen); R.toggleHoly(u); R.confirmBoard(u); local q = u.boardGot.holy; seen[q.grade] = seen[q.grade] + 1 end
+    check("공명 4개: 신수도 네 등급이 다 나옴", seen[1] > seen[4] and seen[2] > 0 and seen[3] > 0 and seen[4] > 0, true)
+    for n = 1, 4 do local s = 0; for k = 1, 4 do s = s + R.HOLY_ODDS[n][k] end; check("신수 확률 합 " .. n, s, 1000) end
+  end
   R.confirmBoard(t); board(hand0); t.luck = luck0              -- 아래 시험을 위해 명식을 되돌린다
   t.shards[1] = 6
   check("필요 조각 1·2·3·35·65레벨", table.concat({ R.shardNeed(1), R.shardNeed(2), R.shardNeed(3), R.shardNeed(35), R.shardNeed(65) }, ","), "5,10,15,90,350")
@@ -120,19 +148,21 @@ return function(check)
   check("남은 조각으로는 교환 못 함(卯 0)", R.trade(t, 1), false)
   t.shards[3], t.shards[4], t.shards[5] = 5, 5, 5
   check("봄은 寅卯辰", R.tradeMax(t, 5), 5); check("여름은 아직", R.tradeMax(t, 6), 0)
-  R.trade(t, 5, 3); check("봄 세 번", t.holy[5] * 10 + t.shards[3], 32)
+  R.trade(t, 5, 1, 3); check("봄 세 번", t.holy[5] * 10 + t.shards[3], 32)
   check("조각 모자라면 레벨 못 올림", R.canHolyUp(t, 1), false)
-  -- 등급 무관 신수 교환: 같은 등급 세 동물 조각 1개씩(낮은 등급부터), 영수 조각도 쓴다
+  -- 신수 조각은 등급마다 따로: 영수 조각 셋 → 영수 등급 신수 조각 1개(새끼 등급은 그대로)
   local h0 = t.holy[1]
   for a = 1, 12 do t.shards[a] = 0 end
   t.shards4[12], t.shards4[4], t.shards4[8] = 1, 1, 1
-  check("영수 조각 셋으로 청룡 1", R.trade(t, 1) and t.holy[1] - h0 .. "/" .. t.shards4[4], "1/0")
+  check("새끼 등급으로는 교환 못 함", R.trade(t, 1, 1), false)
+  check("영수 조각 셋으로 영수 청룡 1", R.trade(t, 1, 4) and t.holy4[1] .. "/" .. t.holy[1] - h0 .. "/" .. t.shards4[4], "1/0/0")
   t.shards[1], t.shards2[1] = 25, 0
   check("새끼 10 → 성체 1", R.exchange(t, 0, 1) and t.shards[1] .. "/" .. t.shards2[1], "15/1")
   R.exchange(t, 0, 1); check("새끼 5는 못 바꿈", R.exchange(t, 0, 1), false)
   t.shards4[1] = 99; check("영수는 더 위가 없음", R.exchange(t, 0, 4), false)
   check("봄 얻기", R.holyUp(t, 5), true); check("봄 LV1", t.hlv[5], 1); check("봄 조각 씀", t.holy[5], 3 - R.shardNeed(0))
   local tk = Save.decode(Save.encode(t, 1))
+  t.holy4[8], t.hlv3[2] = 7, 2; local t4 = Save.decode(Save.encode(t, 1)); check("등급별 신수 조각·레벨 저장", t4.holy4[8] * 10 + t4.hlv3[2], 72); t.holy4[8], t.hlv3[2] = 0, 0
   check("신수 조각·레벨 저장", tk.holy[1] * 10 + tk.hlv[5], t.holy[1] * 10 + 1)
   check("옛 저장은 신수 0", Save.decode("version=5\nanimal=1\nlevel=3\n").holy[8], 0)
   -- 단계는 내 사냥 레벨이 아니라 동물 레벨이 정한다

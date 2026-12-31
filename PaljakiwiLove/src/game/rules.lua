@@ -345,7 +345,6 @@ function R.new(start, draw)
     eaten = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, fortunes = { 0, 0, 0, 0, 0, 0 },
     team = { -1, -1, -1, -1, -1, -1 }, tgrade = { 0, 0, 0, 0, 0, 0 }, spins = 0,
     shards = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, gradeV = 1,
-    holy = { 0, 0, 0, 0, 0, 0, 0, 0 }, hlv = { 0, 0, 0, 0, 0, 0, 0, 0 },
   }
   local e = home
   g.charms[e], g.equip[e] = 1, 1          -- 내 오행 부적 하나로 시작
@@ -362,7 +361,10 @@ function R.start(g, draw)
   g.cool, g.spin = { .3, .3, .3, .3, .3 }, 0
   -- 동물 칸 다듬기(옛 저장 포함): 1번째 칸은 언제나 내 동물. 없는 동물·겹친 동물·닫힌 칸은 비운다
   g.spins = g.spins or 0
-  g.holy, g.hlv = g.holy or { 0, 0, 0, 0, 0, 0, 0, 0 }, g.hlv or { 0, 0, 0, 0, 0, 0, 0, 0 }   -- 신수·계절 동물 조각·레벨
+  for t = 1, 4 do                                  -- 신수·계절 동물 조각·레벨(등급마다)
+    g[R.HS[t]] = g[R.HS[t]] or { 0, 0, 0, 0, 0, 0, 0, 0 }
+    g[R.HL[t]] = g[R.HL[t]] or { 0, 0, 0, 0, 0, 0, 0, 0 }
+  end
   if g.restAt ~= M.TOWN then g.restAt, g.restX, g.restY = M.TOWN, 0, 90 end   -- 옛 저장: 쓰러지면 가운데 마을에서 깬다(섬 쉼터는 없앴다)
   for t = 2, 4 do
     local k, s = R.LV[t], R.SH[t]
@@ -1169,7 +1171,7 @@ function R.openBoard(g, many)
   -- 열 때마다 새 명식 네 기둥(2026-12-30 사용자 결정): 잘 나왔으면 리롤 없이 바로 확정해도 된다. 확정 없이 닫으면 남긴 명식으로 되돌린다
   for i = 1, 4 do h[i] = g.draw(60) end
   R.refresh(g)
-  g.freeRolls, g.many, g.rolledMany = R.FREE_ROLLS, false, false
+  g.freeRolls, g.many, g.rolledMany, g.holyPick = R.FREE_ROLLS, false, false, nil
   if many then g.luck, g.many, g.rolledMany = g.luck - R.DRAW_TEN, true, true end
   R.clearGot(g)                                    -- 이번 확정으로 기둥마다 얻은 조각(확정 연출)
   return true
@@ -1180,6 +1182,32 @@ end
 --     등급은 기둥마다 한 번 뽑고 그 기둥 조각은 모두 같은 등급. 판 전체 공명 수가 많을수록 높은 등급이 잘 나온다(R.GRADE_ODDS).
 -- ×10(g.many): 리롤 한 번에 다이아 10개(무료 횟수는 쓰지 않음). 이번에 ×10 리롤을 한 번이라도 했고 ×10을 고른 채 확정하면 조각 10배.
 R.MANY = 10
+-- 삼합·방합 → 신수 조각(2026-12-31 사용자 결정): 네 지지에 삼합·방합이 서면 왼쪽 단추(g.holyPick)를 켤 수 있다.
+--   켜고 확정하면 네 기둥이 동물 조각 대신 그 신수·계절 동물 조각 한 묶음이 된다. 끄고 확정하면 위 규칙 그대로.
+--   개수 = 판 전체 공명 수 n개면 2^n개(0개면 1개), 등급은 한 번 뽑아 모두 같은 등급(R.HOLY_ODDS, 공명 0개는 새끼). ×10이면 10배.
+--   네 기둥에서 삼합과 방합은 함께 설 수 없다(두 조합이 겹치는 지지는 많아야 하나라 다섯 글자가 필요).
+R.HOLY_ODDS = {                 -- 1000분율(새끼·성체·왕·영수), 판 전체 공명 수 1~4개. 지금은 동물 표와 같은 값(임시)
+  { 850, 130, 19, 1 }, { 750, 200, 45, 5 }, { 600, 280, 100, 20 }, { 400, 350, 190, 60 },
+}
+function R.boardCombo(g)        -- 지금 명식의 삼합·방합: R.HOLY 번호(1~4 삼합 신수, 5~8 방합 계절 동물), 없으면 nil
+  local c = G.combo(g.hand)
+  return c >= 0 and c + 1 or nil
+end
+function R.toggleHoly(g)
+  if not g.keep then return false end
+  local h = R.boardCombo(g)
+  if not h then return false end
+  g.holyPick = g.holyPick ~= h and h or nil
+  return true
+end
+function R.boardTotal(g)        -- 판 전체 공명 기둥 수
+  local n = 0
+  for i = 1, 4 do if g.hand[i] >= 0 and G.resonates(g.hand[i]) then n = n + 1 end end
+  return n
+end
+function R.holyCount(g)         -- 단추를 켜고 확정하면 받을 신수 조각 수
+  return 2 ^ R.boardTotal(g) * ((g.many and g.rolledMany) and R.MANY or 1)
+end
 R.GRADE_ODDS = {                -- 1000분율(새끼·성체·왕·영수), 판 전체 공명 수 1~4개
   { 850, 130, 19, 1 }, { 750, 200, 45, 5 }, { 600, 280, 100, 20 }, { 400, 350, 190, 60 },
 }
@@ -1188,10 +1216,11 @@ function R.setMany(g, on) g.many = on and true or false end
 function R.clearGot(g)
   local got = g.boardGot or {}
   for i = 1, 4 do got[i] = got[i] or {}; got[i].animal, got[i].grade, got[i].n = -1, 0, 0 end
+  got.holy = nil
   g.boardGot = got
 end
-function R.rollGrade(total, r)  -- r: 0..999
-  local odds = R.GRADE_ODDS[total]
+function R.rollGrade(total, r, table)  -- r: 0..999
+  local odds = (table or R.GRADE_ODDS)[total]
   for t = 1, 4 do if r < odds[t] then return t end r = r - odds[t] end
   return 1
 end
@@ -1199,6 +1228,19 @@ function R.confirmBoard(g)
   if not g.keep then return 0 end                -- 판이 열려 있을 때만(확정은 한 번 열 때 한 번)
   g.keep = nil
   R.clearGot(g)
+  local h = g.holyPick
+  g.holyPick = nil
+  if h and h == R.boardCombo(g) then               -- 삼합·방합 단추를 켜고 확정: 신수 조각
+    local total, n = R.boardTotal(g), R.holyCount(g)
+    local t = total > 0 and R.rollGrade(total, g.draw(1000), R.HOLY_ODDS) or 1
+    local s = g[R.HS[t]]
+    s[h] = s[h] + n
+    g.boardGot.holy = { h = h, grade = t, n = n }
+    g.rolledMany = false
+    Tasks.add(g, Tasks.BOARD)
+    emit(g, "shards", g.x, g.y, n)
+    return n
+  end
   local counts, k = G.resonanceCounts(g.hand), (g.many and g.rolledMany) and R.MANY or 1
   local total = 0
   for i = 1, 4 do total = total + counts[i] + counts[i + 4] + counts[i + 8] end
@@ -1225,7 +1267,7 @@ function R.closeBoard(g)
   local k = g.keep
   if not k then return false end
   for i = 1, 4 do g.hand[i] = k[i] end
-  g.keep = nil
+  g.keep, g.holyPick = nil, nil
   R.refresh(g)
   return true
 end
@@ -1239,6 +1281,9 @@ local function payRoll(g)
   if not g.many and (g.freeRolls or 0) > 0 then g.freeRolls = g.freeRolls - 1 else g.luck = g.luck - R.rollCost(g) end
   if g.many then g.rolledMany = true end
   return true
+end
+local function keepPick(g)               -- 판이 바뀌어 고른 삼합·방합이 깨지면 단추를 끈다
+  if g.holyPick and g.holyPick ~= R.boardCombo(g) then g.holyPick = nil end
 end
 -- 기둥 다시 뽑기: 지금과 천간 오행도, 지지 동물도 다른 60갑자 40개 중에서 고르게(rok 규칙)
 function R.redraw(old, draw)
@@ -1266,30 +1311,35 @@ end
 function R.reroll(g, i)                -- 기둥 하나
   if g.hand[i] < 0 or not payRoll(g) then return false end
   g.hand[i] = R.redraw(g.hand[i], g.draw)
+  keepPick(g)
   R.refresh(g)
   return true
 end
 function R.rerollCell(g, i, row)       -- 칸 하나(천명록 규칙: 칸을 누르면 그 칸만). 같은 음양 안 다른 글자로
   if g.hand[i] < 0 or not payRoll(g) then return false end
   g.hand[i] = R.changeCell(g.hand[i], row, g.draw)
+  keepPick(g)
   R.refresh(g)
   return true
 end
 function R.rerollRow(g, row)           -- 행: 0 = 천간 넷, 1 = 지지 넷
   if not payRoll(g) then return false end
   for i = 1, 4 do if g.hand[i] >= 0 then g.hand[i] = R.changeCell(g.hand[i], row, g.draw) end end
+  keepPick(g)
   R.refresh(g)
   return true
 end
 function R.rerollAll(g)                -- 네 기둥 모두
   if not payRoll(g) then return false end
   for i = 1, 4 do if g.hand[i] >= 0 then g.hand[i] = R.redraw(g.hand[i], g.draw) end end
+  keepPick(g)
   R.refresh(g)
   return true
 end
 function R.flip(g, i)                  -- 음양 전환: 비용 없음
   if g.hand[i] < 0 then return false end
   g.hand[i] = G.flip(g.hand[i])
+  keepPick(g)
   R.refresh(g)
   return true
 end
@@ -1338,31 +1388,20 @@ R.HOLY = {
   { name = "가을", set = G.seasons[3], element = 3 },                                -- 申酉戌
   { name = "겨울", set = G.seasons[4], element = 4 },                                -- 亥子丑
 }
--- 신수·계절 동물 조각(2026-12-30 사용자 결정으로 등급 무관): 세 띠 동물의 **같은 등급** 조각 1개씩 → 조각 1개.
--- 낮은 등급부터 쓴다. 남는 영수 조각도 여기서 쓸 수 있어 버려지는 조각이 없다
-function R.tradeGrade(g, h)            -- 지금 바꿀 수 있는 가장 낮은 등급(없으면 nil)
-  local t = R.HOLY[h].set
-  for k = 1, 4 do
-    local s = g[R.SH[k]]
-    if min(s[t[1] + 1], s[t[2] + 1], s[t[3] + 1]) > 0 then return k end
-  end
+-- 신수 조각·레벨도 등급(새끼·성체·왕·영수)마다 따로(2026-12-31 사용자 결정 "등급 높은 신수 조각"). 옛 저장의 신수 조각·레벨은 새끼 등급
+R.HS, R.HL = { "holy", "holy2", "holy3", "holy4" }, { "hlv", "hlv2", "hlv3", "hlv4" }
+-- 조각 교환: 세 띠 동물의 **같은 등급** 조각 1개씩 → 그 등급 신수·계절 동물 조각 1개(2026-12-31, 신수 조각에 등급이 생겨 등급을 맞춘다)
+function R.tradeMax(g, h, t)           -- 등급 t로 지금 바꿀 수 있는 횟수(세 동물 중 가장 적은 것)
+  local a, s = R.HOLY[h].set, g[R.SH[t or 1]]
+  return min(s[a[1] + 1], s[a[2] + 1], s[a[3] + 1])
 end
-function R.tradeMax(g, h)              -- 지금 바꿀 수 있는 횟수(등급마다 세 동물 중 가장 적은 것을 더함)
-  local t, n = R.HOLY[h].set, 0
-  for k = 1, 4 do local s = g[R.SH[k]]; n = n + min(s[t[1] + 1], s[t[2] + 1], s[t[3] + 1]) end
-  return n
-end
-function R.trade(g, h, times)
-  local n = 0
-  for _ = 1, times or 1 do
-    local k = R.tradeGrade(g, h)
-    if not k then break end
-    local s = g[R.SH[k]]
-    for _, a in ipairs(R.HOLY[h].set) do s[a + 1] = s[a + 1] - 1 end
-    n = n + 1
-  end
+function R.trade(g, h, t, times)
+  t = t or 1
+  local n = min(times or 1, R.tradeMax(g, h, t))
   if n < 1 then return false end
-  g.holy[h] = g.holy[h] + n
+  local s, o = g[R.SH[t]], g[R.HS[t]]
+  for _, a in ipairs(R.HOLY[h].set) do s[a + 1] = s[a + 1] - n end
+  o[h] = o[h] + n
   emit(g, "trade", g.x, g.y, h, n)
   return true
 end
@@ -1377,11 +1416,13 @@ function R.exchange(g, a, t)
   emit(g, "exchange", g.x, g.y, a, t + 1)
   return true
 end
-function R.canHolyUp(g, h) return g.holy[h] >= R.shardNeed(g.hlv[h]) end
-function R.holyUp(g, h)
-  if not R.canHolyUp(g, h) then return false end
-  g.holy[h], g.hlv[h] = g.holy[h] - R.shardNeed(g.hlv[h]), g.hlv[h] + 1
-  emit(g, "holyUp", g.x, g.y, h, g.hlv[h])
+function R.canHolyUp(g, h, t) return g[R.HS[t or 1]][h] >= R.shardNeed(g[R.HL[t or 1]][h]) end
+function R.canHolyAny(g, t) for h = 1, 8 do if R.canHolyUp(g, h, t) then return true end end return false end
+function R.holyUp(g, h, t)
+  if not R.canHolyUp(g, h, t) then return false end
+  local s, l = g[R.HS[t or 1]], g[R.HL[t or 1]]
+  s[h], l[h] = s[h] - R.shardNeed(l[h]), l[h] + 1
+  emit(g, "holyUp", g.x, g.y, h, l[h])
   return true
 end
 -- slot 칸에 동물 a를 등급 gr(없으면 가진 가장 높은 등급)로 넣는다(a = -1이면 뺀다). 1번째 칸을 바꾸면 내 동물이 바뀐다

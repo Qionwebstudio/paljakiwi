@@ -9,7 +9,7 @@ local defaults = { level = 1, era = 1, restY = 90 }
 local lists = { pillars = { 4, 0 }, hand = { 4, -1 }, absorb = { 5, 0 }, charms = { 5, 0 }, equip = { 5, 0 }, beaten = { 5, 0 }, natal = { 4, -1 }, eaten = { 12, 0 }, fortunes = { 6, 0 },
   team = { 6, -1 }, tgrade = { 6, 0 }, shards = { 12, 0 }, alv = { 12, 0 }, wait = { 20, 0 },
   shards2 = { 12, 0 }, alv2 = { 12, 0 }, shards3 = { 12, 0 }, alv3 = { 12, 0 }, shards4 = { 12, 0 }, alv4 = { 12, 0 },   -- 성체·왕·영수 조각·레벨(2026-12-30, gradeV 0 = 옛 저장)
-  holy = { 8, 0 }, hlv = { 8, 0 },
+  holy = { 8, 0 }, hlv = { 8, 0 }, holy2 = { 8, 0 }, hlv2 = { 8, 0 }, holy3 = { 8, 0 }, hlv3 = { 8, 0 }, holy4 = { 8, 0 }, hlv4 = { 8, 0 },   -- 신수 조각·레벨은 등급마다(2026-12-31, 옛 값은 새끼)
   rank1 = { 12, 0 }, rank2 = { 12, 0 }, rank3 = { 12, 0 }, rank4 = { 12, 0 },   -- 동물 승급 단계(등급마다, 2026-12-31)
   dayN = { 7, 0 }, dayGot = { 6, 0 }, dayBox = { 5, 0 }, weekN = { 7, 0 }, weekGot = { 6, 0 }, weekBox = { 5, 0 }, total = { 7, 0 }, achGot = { 8, 0 }, dunUsed = { 4, 0 },   -- 퀘스트(tasks.lua, 2026-12-31)
   gearGrade = { 7, 0 }, gearLv = { 7, 0 }, gearFail = { 7, 0 }, gearExtra = { 7, 0 } }   -- 장신구 등급·강화·실패·늘린 한도(2026-12-30)   -- 신수·계절 동물 조각·레벨(2026-12-29, 옛 저장은 0)

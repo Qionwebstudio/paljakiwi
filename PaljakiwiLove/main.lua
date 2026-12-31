@@ -172,7 +172,13 @@ local function shots()
   game.many = true; shoot("pillars-many"); game.many = false
   game.boardGot = { { animal = 2, grade = 1, n = 1 }, { animal = 4, grade = 2, n = 4 }, { animal = 8, grade = 3, n = 4 }, { animal = 0, grade = 4, n = 16 } }   -- 확정 연출: 기둥마다 새끼·성체·왕·영수
   Board.burst(game.boardGot); Board.update(game, .3, true); shoot("board-burst-mid"); Board.update(game, 1, true); shoot("board-burst"); game.many = true; shoot("board-burst10"); game.many = false; Board.endBurst()
-  Board.help = true; shoot("board-help"); Board.help = false
+  Board.help = true; shoot("board-help"); Board.page = 2; shoot("board-help2"); Board.help, Board.page = false, 1
+  R.openBoard(game); set(Gz.index(9, 11), Gz.index(3, 3), Gz.index(7, 7), Gz.index(0, 2)); Board.update(game, 1, true); shoot("holy-off")
+  R.toggleHoly(game); shoot("holy-on")
+  R.confirmBoard(game); game.boardGot.holy.grade = 3
+  Board.burst(game.boardGot); Board.update(game, .3, true); shoot("holy-burst-mid"); Board.update(game, 2, true); shoot("holy-burst"); Board.endBurst()
+  R.openBoard(game); set(Gz.index(0, 2), Gz.index(1, 3), Gz.index(4, 4), Gz.index(0, 0)); R.toggleHoly(game); Board.update(game, 1, true); shoot("holy-season")
+  R.confirmBoard(game); Board.burst(game.boardGot); Board.update(game, 3, true); shoot("holy-season-burst"); Board.endBurst()
   V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
   game.gold = 9000
@@ -189,7 +195,7 @@ local function shots()
   V.grade = 3; game.stones = 7; V.av.tab = 2; shoot("animal-rank"); V.av.tab = 3; shoot("animal-skill"); V.av.tab = 1
   for a = 0, 11 do V.animal = a; V.grade = a % 4 + 1; shoot("animal-" .. a) end                -- 십이지 음양·오행 표시 확인
   V.animal, V.grade = nil, 1
-  for a = 1, 12 do game.shards[a] = 1 end; R.trade(game, 1); game.shards[4] = 0; game.holy[2], game.hlv[3] = 3, 2; V.filter = 6; shoot("team-holy"); V.filter = nil; V.swap = true; game.shards[1] = 23; shoot("team-swap"); V.swap = false   -- 신수 칸: 청룡 교환 1번, 주작 레벨 올리기 가능
+  for a = 1, 12 do game.shards[a] = 1 end; R.trade(game, 1); game.shards[4] = 0; game.holy[2], game.hlv[3] = 3, 2; V.filter = 6; shoot("team-holy"); game.holy3[1], V.grade = 6, 3; shoot("team-holy3"); V.grade = 1; V.filter = nil; V.swap = true; game.shards[1] = 23; shoot("team-swap"); V.swap = false   -- 신수 칸: 청룡 교환 1번, 주작 레벨 올리기 가능
   V.team, V.filter = false, nil
   -- 돼지 픽셀아트 확인: 내 동물을 돼지로 바꿔 새끼·영수 한 장씩(물 섬, 돼지 무리 곁)
   game.animal, game.team[1] = 11, 11; R.pals(game)
@@ -308,6 +314,8 @@ local function act(id, arg)
     local Board = require("src.view.board")
     if not Board.burstDone() then Board.skipBurst() end
   elseif id == "boardHelp" then local Board = require("src.view.board"); Board.help = not Board.help   -- 명식판 규칙 설명서
+  elseif id == "helpPage" then require("src.view.board").page = arg
+  elseif id == "holyPick" then R.toggleHoly(game)   -- 삼합·방합 단추: 켜고 확정하면 신수 조각
   elseif id == "boardAgain" then                 -- 한번 더: 같은 뽑기(×1·×10)로 새 명식 판을 연출 없이 다시 연다
     local Board = require("src.view.board")
     if R.openBoard(game, game.many) then Board.endBurst(); save() else V.say("다이아 " .. R.DRAW_TEN .. "개 필요") end
@@ -390,8 +398,9 @@ local function act(id, arg)
     save()
   elseif id == "unslot" then ok = R.place(game, V.slot, -1); save()
   elseif id == "upgrade" then ok = R.upgrade(game, arg, V.grade or 1); save()
-  elseif id == "trade" then ok = R.trade(game, arg); save()
-  elseif id == "holyUp" then ok = R.holyUp(game, arg); save()
+  elseif id == "trade" then ok = R.trade(game, arg, V.grade or 1); save()
+  elseif id == "holyUp" then ok = R.holyUp(game, arg, V.grade or 1); save()
+  elseif id == "holyGrade" then V.grade = arg              -- 신수 칸 등급 고르기
   elseif id == "many" then R.setMany(game, arg == 10)
   elseif id == "team" then V.team, V.filter, V.animal = false, nil, nil
   elseif id == "filter" then V.filter = arg > 0 and arg or nil; if arg == 6 then V.swap = false end
