@@ -1465,8 +1465,8 @@ end
 -- 동물 조각(2026-12-30 사용자 결정): 확정을 누르면 네 기둥마다 그 띠 동물 조각을 받는다.
 --   · 공명 안 한 기둥: 새끼 조각 1개.
 --   · 공명한 기둥: 같은 동물 공명 수에 따라 조각 배수만 커진다(R.TIMES: 1 → ×2, 2 → ×4, 3 → ×8, 4 → ×16), 기둥마다 따로.
---     등급은 **조각 하나마다 따로** 뽑고, 확률은 공명 수와 상관없이 표 하나(R.GRADE_ODDS)뿐이다(2026-12-31 사용자 결정:
---     "공명은 곱하기 배수만, 공명에서 나올 등급 확률만 정한다"). 공명이 많으면 조각이 많아서 높은 등급도 그만큼 자주 나온다.
+--     등급은 **기둥마다 한 번** 뽑아 그 기둥의 조각은 모두 같은 등급이다(2027-01-01 사용자 결정: "2개 이상 조각은 무조건 똑같은 것", ×10도 같다).
+--     확률은 공명 수와 상관없이 표 하나(R.GRADE_ODDS)뿐이다(2026-12-31 사용자 결정: "공명은 곱하기 배수만, 공명에서 나올 등급 확률만 정한다").
 -- ×10(g.many): 무료 2번은 그대로 있고(2026-12-31 사용자 결정), 그다음 리롤 한 번에 다이아 10개. 이번에 ×10 리롤을 한 번이라도 했고 ×10을 고른 채 확정하면 조각 10배.
 R.MANY = 10
 -- 삼합·방합 → 신수 조각(2026-12-31 사용자 결정): 네 지지에 삼합·방합이 서면 왼쪽 단추(g.holyPick)를 켤 수 있다.
@@ -1476,7 +1476,7 @@ R.MANY = 10
 --   네 기둥에서 삼합과 방합은 함께 설 수 없다(두 조합이 겹치는 지지는 많아야 하나라 다섯 글자가 필요).
 -- ▼ 조정하는 곳은 이 두 줄뿐이다. 설명서의 배수·확률 그림은 여기서 저절로 바뀐다
 R.TIMES = { 2, 4, 8, 16 }                -- 공명 1·2·3·4개 → 기둥마다 조각 몇 개(공명 0개는 1개)
-R.GRADE_ODDS = { 82, 14.5, 3, .5 }       -- 공명한 기둥의 조각 하나가 새끼·성체·왕·영수일 확률(%, 합 100, 소수점 셋째 자리까지). 신수도 같다
+R.GRADE_ODDS = { 82, 14.5, 3, .5 }       -- 공명한 기둥의 조각이 새끼·성체·왕·영수일 확률(%, 합 100, 소수점 셋째 자리까지). 신수도 같다
 function R.times(n) return n < 1 and 1 or R.TIMES[n] end
 function R.boardCombo(g)        -- 지금 명식의 삼합·방합: R.HOLY 번호(1~4 삼합 신수, 5~8 방합 계절 동물), 없으면 nil
   local c = G.combo(g.hand)
@@ -1510,10 +1510,9 @@ function R.toggleMany(g) g.many = not g.many end
 function R.setMany(g, on) g.many = on and true or false end
 function R.clearGot(g)
   local got = g.boardGot or {}
-  for i = 1, 4 do                                  -- by: 등급마다 받은 조각 수, grade: 그중 가장 높은 등급(보여 주기용)
-    local p = got[i] or { by = {} }
+  for i = 1, 4 do                                  -- 기둥마다: 동물, 등급, 조각 수
+    local p = got[i] or {}
     p.animal, p.grade, p.n = -1, 0, 0
-    for t = 1, 4 do p.by[t] = 0 end
     got[i] = p
   end
   got.holy = nil
@@ -1525,17 +1524,8 @@ function R.rollGrade(r)                -- r: 0..99999
   for t = 4, 2, -1 do local w = round(odds[t] * 1000); if r >= R.ODDS_SIDES - w then return t end r = r + w end
   return 1                             -- 남는 몫은 새끼
 end
--- 조각 count개의 등급을 하나씩 뽑아 by[등급]에 더한다. n = 공명 수, 0개면 모두 새끼. 돌려주는 값: 나온 가장 높은 등급
-function R.rollShards(g, n, count, by)
-  if n < 1 then by[1] = by[1] + count; return 1 end
-  local best = 1
-  for _ = 1, count do
-    local t = R.rollGrade(g.draw(R.ODDS_SIDES))
-    by[t] = by[t] + 1
-    if t > best then best = t end
-  end
-  return best
-end
+-- 한 묶음(기둥 하나 또는 신수)의 등급: 공명이 하나라도 있으면 표대로 한 번 뽑고, 없으면 새끼
+function R.drawGrade(g, n) return n < 1 and 1 or R.rollGrade(g.draw(R.ODDS_SIDES)) end
 function R.confirmBoard(g)
   if not g.keep then return 0 end                -- 판이 열려 있을 때만(확정은 한 번 열 때 한 번)
   g.keep = nil
@@ -1548,10 +1538,9 @@ function R.confirmBoard(g)
     local total
     rest, total = R.holyRest(g, h)
     sum = R.times(total) * k
-    local by = { 0, 0, 0, 0 }
-    local best = R.rollShards(g, total, sum, by)
-    for t = 1, 4 do local s = g[R.HS[t]]; s[h] = s[h] + by[t] end
-    g.boardGot.holy = { h = h, grade = best, n = sum, by = by, rest = rest }
+    local t = R.drawGrade(g, total)
+    local s = g[R.HS[t]]; s[h] = s[h] + sum
+    g.boardGot.holy = { h = h, grade = t, n = sum, rest = rest }
   end
   for i = rest or 1, rest or 4 do
     local c = g.hand[i]
@@ -1559,8 +1548,8 @@ function R.confirmBoard(g)
       local a, p = c % 12, g.boardGot[i]
       local same = G.resonates(c) and (rest and 1 or counts[a + 1]) or 0   -- 이 기둥과 같은 동물 공명 수(공명 안 한 기둥은 0, 남은 한 기둥은 혼자 센다)
       local n = R.times(same) * k
-      p.animal, p.grade, p.n = a, R.rollShards(g, same, n, p.by), n
-      for t = 1, 4 do local s = g[R.SH[t]]; s[a + 1] = s[a + 1] + p.by[t] end
+      p.animal, p.grade, p.n = a, R.drawGrade(g, same), n
+      local s = g[R.SH[p.grade]]; s[a + 1] = s[a + 1] + n
       sum = sum + n
     end
   end

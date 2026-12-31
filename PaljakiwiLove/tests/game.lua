@@ -33,7 +33,7 @@ return function(check)
   local t = R.new(6, rng(9))
   check("1번째 칸 = 시작 동물", t.team[1], 6); check("시작 동물 LV1", t.alv[7], 1); check("1레벨 열린 칸", R.teamOpen(t), 1)
   -- 명식판 → 조각(2026-12-30): 확정하면 네 기둥마다 그 띠 동물 조각. 공명 안 한 기둥은 새끼 1개,
-  -- 공명한 기둥은 같은 동물 공명 n개면 2^n개(등급은 기둥마다 뽑기). ×10 리롤을 했고 ×10으로 확정하면 10배
+  -- 공명한 기둥은 같은 동물 공명 n개면 2^n개(등급은 기둥마다 한 번 뽑기). ×10 리롤을 했고 ×10으로 확정하면 10배
   local ws, wc = G.index(8, 0), G.index(0, 0)                         -- 壬子 공명(수·수), 甲子 공명 아님(목·수) — 둘 다 쥐
   local function total(a) local n = 0; for k = 1, 4 do n = n + t[R.SH[k]][a] end; return n end
   local function shardSum() local n = 0; for i = 1, 12 do n = n + total(i) end; return n end
@@ -69,12 +69,18 @@ return function(check)
     check("낮은 등급이 압도적(새끼 80% 넘고 차례대로 적어짐)", o[1] > 80 and o[2] > o[3] * 3 and o[3] > o[4] * 3, true)
     check("공명이 많을수록 배수가 큼", R.times(0) .. "," .. table.concat(R.TIMES, ","), "1,2,4,8,16")
   end
-  do                                                                  -- 같은 판을 많이 확정하면 높은 등급도 나온다
-    local seen = { 0, 0, 0, 0 }
-    for _ = 1, 300 do R.openBoard(t); board({ ws, ws, ws, ws }); R.confirmBoard(t); for i = 1, 4 do for k = 1, 4 do seen[k] = seen[k] + t.boardGot[i].by[k] end end end
-    check("공명 4개 판 300번: 조각 64개씩, 표대로", seen[1] + seen[2] + seen[3] + seen[4] == 300 * 64 and math.abs(seen[1] / 192 - R.GRADE_ODDS[1]) < 2 and seen[2] > seen[3] and seen[3] > seen[4] and seen[4] > 0, true)
+  do                                                                  -- 같은 판을 많이 확정하면 높은 등급도 나온다. 한 기둥의 조각은 모두 같은 등급(2027-01-01 사용자 결정)
+    local seen, sum, mixed = { 0, 0, 0, 0 }, 0, 0
+    for _ = 1, 3000 do
+      R.openBoard(t); zero(); board({ ws, ws, ws, ws }); R.confirmBoard(t)
+      local want = { 0, 0, 0, 0 }
+      for i = 1, 4 do local p = t.boardGot[i]; seen[p.grade] = seen[p.grade] + 1; want[p.grade] = want[p.grade] + p.n; sum = sum + p.n end
+      for k = 1, 4 do if t[R.SH[k]][1] ~= want[k] then mixed = mixed + 1 end end
+    end
+    check("공명 4개 판: 한 기둥 16개가 모두 같은 등급으로 들어옴", mixed .. "/" .. sum, "0/" .. 3000 * 64)
+    check("기둥 12000개의 등급은 표대로", math.abs(seen[1] / 120 - R.GRADE_ODDS[1]) < 1.5 and seen[2] > seen[3] and seen[3] > seen[4] and seen[4] > 0, true)
     R.openBoard(t, true); zero(); board({ wc, ws, ws, ws }); R.confirmBoard(t); local p = t.boardGot
-    check("한 기둥에 여러 등급이 섞여도 합은 조각 수, 공명 안 한 기둥은 모두 새끼", p[2].by[1] + p[2].by[2] + p[2].by[3] + p[2].by[4] .. "/" .. p[1].by[1] .. "/" .. total(1), "80/10/250")
+    check("×10도 한 기둥은 한 등급, 공명 안 한 기둥은 새끼", p[2].n .. "/" .. p[1].grade .. "," .. p[1].n .. "/" .. total(1), "80/1,10/250")
   end
   zero()
   R.openBoard(t); R.setMany(t, true); t.luck = 9; R.reroll(t, 1); R.reroll(t, 1); check("×10: 무료를 다 쓰고 다이아 모자라면 못 함", R.reroll(t, 1), false)
@@ -114,8 +120,16 @@ return function(check)
     R.openBoard(u, true); put(yin, mao, chen0, chen0); R.toggleHoly(u); n0 = holies(); R.confirmBoard(u); check("×10이면 신수 조각도 10배", holies() - n0, 40)
     R.openBoard(u); put(yin, mao, chen0, chen0); R.toggleHoly(u); u.hand[2] = pig; u.luck = 99; R.flip(u, 4); check("조합이 깨지면 단추 꺼짐", u.holyPick, nil)
     R.openBoard(u); put(yin, mao, chen0, chen0); R.toggleHoly(u); R.closeBoard(u); check("닫으면 단추 꺼짐", u.holyPick, nil)
-    local seen = { 0, 0, 0, 0 }
-    for _ = 1, 600 do R.openBoard(u); put(yin, mao, chen, chen); R.toggleHoly(u); R.confirmBoard(u); local q = u.boardGot.holy; for k = 1, 4 do seen[k] = seen[k] + q.by[k] end end
+    local seen, off = { 0, 0, 0, 0 }, 0
+    for k = 1, 4 do for h = 1, 8 do u[R.HS[k]][h] = 0 end end
+    for _ = 1, 3000 do
+      R.openBoard(u); put(yin, mao, chen, chen); R.toggleHoly(u); R.confirmBoard(u)
+      local q, had = u.boardGot.holy, 0
+      seen[q.grade] = seen[q.grade] + 1
+      for k = 1, 4 do had = had + u[R.HS[k]][q.h]; if k ~= q.grade and u[R.HS[k]][q.h] ~= 0 then off = off + 1 end; u[R.HS[k]][q.h] = 0 end
+      if had ~= 8 then off = off + 1 end
+    end
+    check("신수 조각 한 묶음도 모두 같은 등급", off, 0)
     check("공명 4개: 신수도 네 등급이 다 나옴", seen[1] > seen[2] and seen[2] > seen[3] and seen[3] > seen[4] and seen[4] > 0, true)
   end
   R.confirmBoard(t); board(hand0); t.luck = luck0              -- 아래 시험을 위해 명식을 되돌린다

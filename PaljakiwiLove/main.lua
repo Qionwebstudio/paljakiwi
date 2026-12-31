@@ -170,17 +170,17 @@ local function shots()
   set(Gz.index(9, 11), Gz.index(3, 3), Gz.index(7, 7), Gz.index(0, 2))   -- 癸亥 丁卯 辛未 甲寅: 삼합 목(亥卯未), 공명 둘
   Board.update(game, 1, true); shoot("pillars-combo")
   game.many = true; shoot("pillars-many"); game.many = false
-  game.boardGot = { { animal = 2, grade = 1, n = 10, by = { 10, 0, 0, 0 } }, { animal = 4, grade = 2, n = 20, by = { 18, 2, 0, 0 } }, { animal = 8, grade = 3, n = 40, by = { 33, 6, 1, 0 } }, { animal = 0, grade = 4, n = 160, by = { 131, 24, 4, 1 } } }   -- 확정 연출: 기둥마다 새끼·성체·왕·영수
+  game.boardGot = { { animal = 2, grade = 1, n = 10 }, { animal = 4, grade = 2, n = 20 }, { animal = 8, grade = 3, n = 40 }, { animal = 0, grade = 4, n = 160 } }   -- 확정 연출: 기둥마다 새끼·성체·왕·영수
   Board.burst(game.boardGot); Board.update(game, .3, true); shoot("board-burst-mid"); Board.update(game, 1, true); shoot("board-burst"); game.many = true; shoot("board-burst10"); game.many = false; Board.endBurst()
   Board.help = true; shoot("board-help"); Board.page = 2; shoot("board-help2"); Board.help, Board.page = false, 1
   R.openBoard(game); set(Gz.index(9, 11), Gz.index(3, 3), Gz.index(7, 7), Gz.index(0, 2)); Board.update(game, 1, true); shoot("holy-off")
   R.toggleHoly(game); shoot("holy-on")
-  R.confirmBoard(game); game.boardGot.holy.grade, game.boardGot.holy.n, game.boardGot.holy.by = 4, 80, { 65, 11, 3, 1 }
+  R.confirmBoard(game); game.boardGot.holy.grade, game.boardGot.holy.n = 4, 80
   Board.burst(game.boardGot); Board.update(game, .3, true); shoot("holy-burst-mid"); Board.update(game, 2, true); shoot("holy-burst"); Board.endBurst()
   R.openBoard(game); set(Gz.index(0, 2), Gz.index(1, 3), Gz.index(4, 4), Gz.index(0, 0)); Board.update(game, 1, true); shoot("holy-season-off"); R.toggleHoly(game); shoot("holy-season")
   R.confirmBoard(game); Board.burst(game.boardGot); Board.update(game, 3, true); shoot("holy-season-burst"); Board.endBurst()
   R.openBoard(game); set(Gz.index(9, 11), Gz.index(0, 2), Gz.index(3, 3), Gz.index(7, 7)); R.toggleHoly(game); R.confirmBoard(game)   -- 남은 기둥이 가운데(둘째)
-  game.boardGot.holy.grade, game.boardGot.holy.n, game.boardGot.holy.by = 4, 80, { 65, 11, 3, 1 }
+  game.boardGot.holy.grade, game.boardGot.holy.n = 4, 80
   Board.burst(game.boardGot); Board.update(game, 3, true); shoot("holy-burst-side"); Board.endBurst()
   V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
