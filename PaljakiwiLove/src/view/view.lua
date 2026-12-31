@@ -15,7 +15,8 @@ local font = {}
 local INK, PANEL, CARD, LINE = { .07, .07, .12 }, { .11, .11, .18 }, { .17, .17, .26 }, { .29, .29, .4 }
 local WHITE = { 1, 1, 1 }
 local CREAM, DIM, GOLD, RED = { .97, .93, .83 }, { .62, .61, .68 }, { .97, .77, .34 }, { .9, .33, .3 }
-local ELEMENT = { { .36, .72, .43 }, { .91, .39, .3 }, { .82, .62, .33 }, { .76, .8, .87 }, { .32, .56, .9 } }
+-- 오행 색(AGENTS 규칙, 2026-12-31 게임 전체 적용): 목 초록 · 화 주홍 · 토 회색 · 금 금색 · 수 파랑
+local ELEMENT = { { .36, .72, .43 }, { .91, .39, .3 }, { .61, .61, .64 }, { .89, .71, .29 }, { .32, .56, .9 } }
 -- 섬별 색 {땅, 무늬, 장식, 바다, 길 테두리, 길}
 local LANDS = {
   { { .32, .5, .35 }, { .37, .56, .39 }, { .16, .35, .25 }, { .15, .36, .42 }, { .46, .38, .25 }, { .69, .58, .38 } },
@@ -1606,6 +1607,8 @@ local function news(g)          -- 강화할 수 있으면 십이지 단추에 �
 end
 local SET_KEYS, SET_FMT = {}, {}
 for e = 1, 5 do SET_KEYS[e] = "set" .. e; SET_FMT[e] = function(n) return G.elementHanja[e] .. " " .. n .. "마리 ×" .. R.SET_POWER end end
+V.PAIR_LABEL = {}                        -- 음양 짝: "木 음양 ×1.6"
+for e = 1, 5 do V.PAIR_LABEL[e] = G.elementHanja[e] .. " 음양 ×" .. R.YINYANG_POWER end
 local function teamBar(g, picked)       -- picked: 십이지 창에서 고른 칸(창에서도 같은 자리에 그린다)
   local y = 1108
   panel(8, y - 14, W - 16, SLOT_SIZE + 28, .75)
@@ -1618,6 +1621,13 @@ local function teamBar(g, picked)       -- picked: 십이지 창에서 고른 �
     local n = g.stats.same[e]
     if n >= R.SET_NEED then
       local label = memo(SET_KEYS[e], n, SET_FMT[e])
+      local w = font[24]:getWidth(label) + 20
+      box(bx, y - 58, w, 36, INK, 8, .85); color(ELEMENT[e]); lg.setLineWidth(3); lg.rectangle("line", bx, y - 58, w, 36, 8)
+      text(label, bx, y - 54, w, "center", 24, ELEMENT[e])
+      bx = bx + w + 8
+    end
+    if g.stats.yinyang[e] then                    -- 음양 짝: 같은 오행 양·음 동물 함께(토 빼고)
+      local label = V.PAIR_LABEL[e]
       local w = font[24]:getWidth(label) + 20
       box(bx, y - 58, w, 36, INK, 8, .85); color(ELEMENT[e]); lg.setLineWidth(3); lg.rectangle("line", bx, y - 58, w, 36, 8)
       text(label, bx, y - 54, w, "center", 24, ELEMENT[e])
@@ -1859,7 +1869,7 @@ local function menu(g)
       outlined(memo("swiftT", math.ceil(g.swiftT), function(v) return ("%d:%02d"):format(floor(v / 60), v % 60) end), x - 60, y + 68 + dy, 120, "center", 24, GOLD)
     else outlined(m[3], x - 60, y + 68 + dy, 120, "center", 24, WHITE) end
     if id == "swift" then outlined(memo("swiftN", g.swift, tostring), x, y + 34 + dy, 46, "right", 24, g.swift > 0 and CREAM or DIM) end
-    if id == "pillars" and g.luck > 0 or id == "book" and news(g) or id == "tasks" and V.tv.news(g) then
+    if id == "pillars" and g.gold >= R.DRAW_COST or id == "book" and news(g) or id == "tasks" and V.tv.news(g) then
       color(INK); lg.circle("fill", x + 36, y + 6, 12); color(GOLD); lg.circle("fill", x + 36, y + 6, 8 + sin(V.time * 6) * 2)
     end
   end

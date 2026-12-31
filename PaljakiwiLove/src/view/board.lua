@@ -305,6 +305,13 @@ local function tierBadge(r, n, c)
   blit(IMG.tier[n], r[1], r[2])
   text(TIER_TEXT[n], r[1] + r[3] / 2, r[2] + r[4] / 2, small, 1, 1, c)
 end
+-- 삼합·방합 딱지(2026-12-31 사용자 요청으로 되살림): 세 지지 중 가운데 기둥 아래에 이름
+local COMBOS = { "삼합 목", "삼합 화", "삼합 금", "삼합 수", "방합 봄", "방합 여름", "방합 가을", "방합 겨울" }
+local function comboBadge(r, h, up)
+  blit(IMG.combo, r[1], r[2] - up)
+  text(COMBOS[h], r[1] + r[3] / 2, r[2] - up + r[4] / 2 + 1, small, 1, 1, C.paper)
+end
+local function inSet(c, set) local b = c % 12; return c >= 0 and (b == set[1] or b == set[2] or b == set[3]) end
 local MANY_RECT = { {}, {} }
 local HOVER = { false, false, false, false, false, false, false, false }
 
@@ -450,14 +457,32 @@ function B.draw(g)
     end
   end
   -- 빛 테는 칸을 모두 깐 뒤에 그린다(다음 기둥 칸이 오른쪽 테를 덮지 않게)
+  -- 삼합·방합이 서면 단추를 켜지 않아도 그 세 지지에 청록 빛(숨 쉬듯), 켜면 환하게 그대로. 세 기둥이 돌아가는 동안은 쉰다
+  local h, set, mid = not burst.got and combo(g) or nil, nil, 0
+  if h then
+    set = R.HOLY[h].set
+    local k = 0
+    for i = 1, 4 do
+      if inSet(g.hand[i], set) then
+        if pillarBusy(i) then set = nil; break end
+        k = k + 1
+        if k == 2 then mid = i end
+      end
+    end
+    -- 가운데 기둥에 ×n 딱지가 있으면 딱지 없는 기둥으로 옮긴다(셋 다 공명이면 ×n 위에 얹는다)
+    if set and G.resonates(g.hand[mid]) then
+      for i = 1, 4 do if inSet(g.hand[i], set) and not G.resonates(g.hand[i]) then mid = i; break end end
+    end
+  end
+  local breath = g.holyPick and 1 or .8 + .2 * sin(now * 3.2)
   for i = 1, 4 do
     local c = g.hand[i]
     if c >= 0 and not burst.got then
       local h0, h1 = HOVER[i * 2 - 1], HOVER[i * 2]
       if not pillarBusy(i) then
-        if G.resonates(c) then glow(cTOP[i], true); glow(cBOTTOM[i], true) end
-        local set = g.holyPick and R.HOLY[g.holyPick].set   -- 켠 삼합·방합: 그 세 지지에 청록 빛
-        if set and (c % 12 == set[1] or c % 12 == set[2] or c % 12 == set[3]) then glow(cBOTTOM[i], false)
+        local join = set and inSet(c, set)
+        if G.resonates(c) then glow(cTOP[i], true); if not join then glow(cBOTTOM[i], true) end end
+        if join then glow(cBOTTOM[i], false, breath)
         elseif G.resonates(c) then
         else
           if h0 then glow(cTOP[i], true) end
@@ -466,15 +491,17 @@ function B.draw(g)
       end
     end
   end
-  -- 공명·등급 딱지(그 기둥이 연출 중이면 그리지 않는다). 삼합·방합은 켰을 때 청록 빛(2026-12-31)
+  -- 공명·등급 딱지(그 기둥이 연출 중이면 그리지 않는다). 삼합·방합 이름 딱지는 ×n 딱지가 있으면 그 위에
   for i = 1, 4 do
     local c = g.hand[i]
     if c >= 0 and not pillarBusy(i) and not burst.got then
+      local up = 0
       if G.resonates(c) then
         resBadge(cRES[i])
         local n = min(counts[c % 12 + 1], 4)
-        if n >= 1 and not g.holyPick then tierBadge(cMULT[i], n, C.paper) end
+        if n >= 1 and not g.holyPick then tierBadge(cMULT[i], n, C.paper); up = cMULT[i][4] + 1 end
       end
+      if set and mid == i then comboBadge(cTIER[i], h, up > 0 and up or 3) end
     end
   end
   -- 알약·단추
@@ -527,9 +554,10 @@ function B.draw(g)
   B.drawHelpButton()
   if B.help then ui.button("boardHelp", nil, 0, 0, 720, 1280); B.drawHelp() end   -- 설명서가 떠 있으면 어디를 눌러도 닫는다
 end
--- 명식 뽑기 화면(2026-12-30 사용자 결정): 명식 단추를 누르면 판 대신 먼저 뜬다. ×1 뽑기(무료) · ×10 뽑기(다이아 10, 조각 10배).
+-- 명식 뽑기 화면(2026-12-30 사용자 결정): 명식 단추를 누르면 판 대신 먼저 뜬다. ×1 뽑기(금전 10) · ×10 뽑기(금전 100, 조각 10배).
 -- 단추는 확정 단추와 같은 옻칠 나무. 누르면 새 명식 판이 연출 없이 바로 보인다
-local PICK = { {}, {} }
+local PICK, PICK_LABEL = { {}, {} }, { "×1 뽑기", "×10 뽑기" }
+local PICK_COST = { tostring(R.drawCost(false)), tostring(R.drawCost(true)) }
 function B.drawPick(g)
   ui.button("pillars", nil, 0, 0, 720, 1280)      -- 밖을 누르면 닫는다
   lg.push("all"); lg.setCanvas(canvas); lg.clear(0, 0, 0, 0); lg.origin()
@@ -546,15 +574,13 @@ function B.drawPick(g)
     local down = hit("drawPick", k == 1 and 1 or 10, q, 12) and 2 or 0
     blit(IMG.confirm, q[1], q[2] + down)
     local cx = q[1] + q[3] / 2
-    if k == 1 then text("×1 뽑기", cx, q[2] + down + (q[4] - 3) / 2, big, 1, 1, C.paper)
-    else
-      text("×10 뽑기", cx, q[2] + down + (q[4] - 3) / 2 - 6, big, 1, 1, C.paper)
-      local s = tostring(R.DRAW_TEN)
-      local w = IMG.gem:getWidth() + 3 + small:getWidth(s)
-      local x = floor(cx - w / 2)
-      blit(IMG.gem, x, q[2] + down + q[4] - 17)
-      text(s, x + IMG.gem:getWidth() + 3 + small:getWidth(s) / 2, q[2] + down + q[4] - 11, small, 1, 1, g.luck >= R.DRAW_TEN and C.paid or C.warn)
-    end
+    local a = g.gold >= R.drawCost(k == 2) and 1 or .45          -- 금전이 모자라면 흐리게
+    text(PICK_LABEL[k], cx, q[2] + down + (q[4] - 3) / 2 - 6, big, 1, 1, C.paper, a)
+    local s = PICK_COST[k]
+    local w = IMG.coin:getWidth() + 3 + small:getWidth(s)
+    local x = floor(cx - w / 2)
+    blit(IMG.coin, x, q[2] + down + q[4] - 17, 1, a)
+    text(s, x + IMG.coin:getWidth() + 3 + small:getWidth(s) / 2, q[2] + down + q[4] - 11, small, 1, 1, C.resonance, a)
   end
   lg.pop()
   lg.setColor(1, 1, 1); lg.draw(canvas, OX, OY, 0, 2, 2)
@@ -680,10 +706,12 @@ function B.init(t)
   IMG.yang = PK.icon(PK.YANG, C.letter, shadow)
   IMG.tier = {}
   for n = 1, 4 do IMG.tier[n] = PK.capsule(cMULT[1][3], cMULT[1][4], PK.shade(TIER_COLOR[n], .4), TIER_COLOR[n]) end
+  IMG.combo = PK.capsule(cTIER[1][3], cTIER[1][4], PK.shade(teal, .35), teal)
   IMG.wood = { column = PK.wood(cCOLUMN[1][3], cCOLUMN[1][4], 2), all = PK.wood(cALL[3], cALL[4], 2), row = PK.wood(cSTEMS[3], cSTEMS[4], 2) }
   local cream, ink = PK.rgb(255, 238, 196), PK.rgb(60, 32, 14)
   IMG.reroll, IMG.swap, IMG.column = PK.icon(PK.REROLL, cream, ink), PK.icon(PK.SWAP, cream, ink), PK.icon(PK.COLUMN, cream, ink)
   IMG.cost = PK.panel(cCOST[3], cCOST[4], 6, PK.rgb(28, 22, 18, 240), PK.rgb(201, 158, 82))
+  IMG.coin = PK.glyph(PK.COIN, { k = PK.rgb(28, 20, 16), w = { 1, .93, .62 }, g = { .95, .75, .32 }, d = { .72, .5, .18 } })
   IMG.gem = PK.glyph(PK.GEM, { k = PK.rgb(28, 20, 16), w = { .94, 1, 1 }, c = { .55, .88, .98 }, b = { .3, .66, .94 }, d = { .18, .44, .78 } })
   IMG.confirm = PK.wood(cCONFIRM[3], cCONFIRM[4], 3, C.lacquer, C.lacquerEdge)
   IMG.pickPanel = PK.panel(260, 110, 6, PK.rgb(28, 22, 18, 240), PK.rgb(201, 158, 82))   -- 명식 뽑기 판

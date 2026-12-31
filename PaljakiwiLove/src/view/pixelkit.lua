@@ -217,5 +217,7 @@ function PK.glyph(rows, map)
 end
 -- 다이아(위 화면 다이아와 같은 모양, 한 칸 = 화면 2px)
 PK.GEM = { "...kkkkkkk...", "..kwwcwccbk..", ".kwwcwwccbbk.", "kwwccwwcccbbk", "kkkkkkkkkkkkk", "kcccbccbbbddk", ".kccbccbbddk.", "..kccccbbdk..", "...kccbbdk...", "....kcbdk....", ".....kdk.....", "......k......" }
+-- 금전(명식 뽑기 비용): 네모 구멍 엽전 12칸
+PK.COIN = { "....kkkk....", "..kkwwwwkk..", ".kwwggggggk.", ".kwgggggggk.", "kwggkkkkggdk", "kwggk..kggdk", "kwggk..kggdk", "kwggkkkkggdk", ".kgggggggdk.", ".kggggggddk.", "..kkddddkk..", "....kkkk...." }
 
 return PK

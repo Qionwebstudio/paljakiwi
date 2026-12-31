@@ -186,6 +186,19 @@ function R.elementBonus(n) return .1 * n * (n + 1) / 2 end
 -- 셋 모임(2026-12-31 사용자 결정): 대장까지 세어 같은 오행이 3마리 이상이면 그 오행 피해가 통째로 2배. 등급이 다른 같은 동물도 센다
 R.SET_NEED, R.SET_POWER = 3, 2
 function R.setRate(n) return n >= R.SET_NEED and R.SET_POWER or 1 end
+-- 음양 짝(2026-12-31, 사용자가 맡김: 토의 충에 맞서는 다른 오행 보상): 목(寅卯)·화(午巳)·금(申酉)·수(子亥)는 양 동물 하나·음 동물 하나뿐이다.
+-- 그 둘이 대장·부하 어디든 함께 있으면 그 오행 피해 ×1.6. 토(丑辰未戌)는 같은 오행 안의 충(丑未·辰戌)으로 치명타가 오르니 받지 않는다.
+-- 전통: 같은 오행의 양·음 지지는 그 계절이 가장 왕성한 두 달(寅卯 봄 …)이다. 이름 붙은 관계는 아니고 효과는 게임이 정했다
+R.YINYANG_POWER = 1.6
+function R.yinYangPair(g, e)          -- e: 오행 번호 + 1. 팀에 그 오행의 양·음 동물이 다 있나
+  if e == 3 then return false end
+  local yang, yin = false, false
+  for k = 1, R.TEAM do
+    local a = k == 1 and g.animal or g.team[k]
+    if a and a >= 0 and G.branchElement(a) + 1 == e then if G.isYang(a) then yang = true else yin = true end end
+  end
+  return yang and yin
+end
 -- 등급(2026-12-30 사용자 결정): 새끼·성체·왕·영수는 따로 열고 따로 레벨을 올리는 별개의 동물. 조각도 등급마다 따로.
 -- g.shards·g.alv = 새끼, shards2·alv2 = 성체, shards3·alv3 = 왕, shards4·alv4 = 영수(동물 12칸씩)
 R.SH = { "shards", "shards2", "shards3", "shards4" }
@@ -370,6 +383,9 @@ function R.refresh(g)
     for k = 2, R.TEAM do local a = g.team[k]; if a and a >= 0 and G.branchElement(a) + 1 == e then n = n + 1 end end
     s.same[e] = n + (G.branchElement(g.animal) + 1 == e and 1 or 0)
     s.element[e] = (1 + R.SYNERGY.trio * syn.trio[e] + R.elementBonus(n)) * R.setRate(s.same[e])
+    s.yinyang = s.yinyang or {}
+    s.yinyang[e] = R.yinYangPair(g, e)
+    if s.yinyang[e] then s.element[e] = s.element[e] * R.YINYANG_POWER end
   end
   s.natal = R.natalCounts(g.natal, s.natal)                     -- 타고난 명식 글자: 그 오행 동물 공격력·주문력 ×1.01씩 곱
   for e = 1, 5 do s.element[e] = s.element[e] * R.natalMult(s.natal[e]) end
@@ -1422,18 +1438,21 @@ end
 R.FREE_ROLLS, R.ROLL_COST = 2, 1
 -- 확정(2026-12-29 사용자 결정): 명식판을 열 때 지금 명식을 g.keep에 남긴다. 확정을 누르면 새 명식을 쓰고,
 -- 확정 없이 닫으면 남긴 명식으로 되돌린다. 리롤에 쓴 다이아는 돌려주지 않는다
--- many: ×10 뽑기(2026-12-30 사용자 결정, 명식판 앞 뽑기 화면). 다이아 10개를 먼저 내고, 이 판의 리롤은 한 번에 10개, 확정하면 조각 10배.
--- 다이아가 모자라면 열지 않고 false
-R.DRAW_TEN = 10
+-- 뽑기 비용(2026-12-31 사용자 결정): ×1 뽑기 = 금전 10, ×10 뽑기 = 그 10배인 100. 모자라면 열지 않고 false. 확정 없이 닫아도 돌려주지 않는다
+-- many: ×10 뽑기(명식판 앞 뽑기 화면). 이 판의 리롤은 한 번에 다이아 10개, 확정하면 조각 10배
+R.DRAW_COST = 10
+function R.drawCost(many) return many and R.DRAW_COST * R.MANY or R.DRAW_COST end
 function R.openBoard(g, many)
-  if many and g.luck < R.DRAW_TEN then return false end
+  local cost = R.drawCost(many)
+  if g.gold < cost then return false end
+  g.gold = g.gold - cost
   local h = g.hand
   g.keep = { h[1], h[2], h[3], h[4] }
   -- 열 때마다 새 명식 네 기둥(2026-12-30 사용자 결정): 잘 나왔으면 리롤 없이 바로 확정해도 된다. 확정 없이 닫으면 남긴 명식으로 되돌린다
   for i = 1, 4 do h[i] = g.draw(60) end
   R.refresh(g)
   g.freeRolls, g.many, g.rolledMany, g.holyPick = R.FREE_ROLLS, false, false, nil
-  if many then g.luck, g.many, g.rolledMany = g.luck - R.DRAW_TEN, true, true end
+  if many then g.many, g.rolledMany = true, true end
   R.clearGot(g)                                    -- 이번 확정으로 기둥마다 얻은 조각(확정 연출)
   return true
 end

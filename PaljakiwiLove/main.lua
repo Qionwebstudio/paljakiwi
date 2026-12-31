@@ -161,7 +161,7 @@ local function shots()
   local Board, Gz = require("src.view.board"), require("src.saju.ganji")
   local function set(a, b, c, d) local h = game.hand; h[1], h[2], h[3], h[4] = a, b, c, d; R.refresh(game) end
   local function roll(what, i, row, f) local h = game.hand; local old = { h[1], h[2], h[3], h[4] }; f(); Board.startFx(what, i, row, old) end
-  V.pick = true; shoot("pick"); V.pick = false          -- 명식 뽑기 화면
+  game.gold = 60; V.pick = true; shoot("pick"); V.pick = false; game.gold = 9000          -- 명식 뽑기 화면
   V.panel = true; R.openBoard(game); game.luck = math.max(game.luck, 5)
   set(Gz.index(4, 4), Gz.index(5, 9), Gz.index(3, 11), Gz.index(4, 4)); Board.update(game, 1, true); shoot("pillars")
   roll("all", nil, nil, function() R.rerollAll(game) end); Board.update(game, .3, true); shoot("pillars-roll"); Board.update(game, 3, true)
@@ -177,7 +177,7 @@ local function shots()
   R.toggleHoly(game); shoot("holy-on")
   R.confirmBoard(game); game.boardGot.holy.grade = 3
   Board.burst(game.boardGot); Board.update(game, .3, true); shoot("holy-burst-mid"); Board.update(game, 2, true); shoot("holy-burst"); Board.endBurst()
-  R.openBoard(game); set(Gz.index(0, 2), Gz.index(1, 3), Gz.index(4, 4), Gz.index(0, 0)); R.toggleHoly(game); Board.update(game, 1, true); shoot("holy-season")
+  R.openBoard(game); set(Gz.index(0, 2), Gz.index(1, 3), Gz.index(4, 4), Gz.index(0, 0)); Board.update(game, 1, true); shoot("holy-season-off"); R.toggleHoly(game); shoot("holy-season")
   R.confirmBoard(game); Board.burst(game.boardGot); Board.update(game, 3, true); shoot("holy-season-burst"); Board.endBurst()
   V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
@@ -338,7 +338,7 @@ local function act(id, arg)
     elseif V.panel then V.panel = false; R.closeBoard(game); require("src.view.board").help = false; save()
     else V.pick = true end
   elseif id == "drawPick" then                             -- ×1·×10 뽑기: 새 명식 판을 연출 없이 바로 연다(2026-12-30 사용자 결정)
-    if R.openBoard(game, arg == 10) then V.pick, V.panel = false, true; save() else V.say("다이아 " .. R.DRAW_TEN .. "개 필요") end
+    if R.openBoard(game, arg == 10) then V.pick, V.panel = false, true; save() else V.say("금전 " .. R.drawCost(arg == 10) .. " 필요") end
   elseif id == "confirm" then              -- 확정: 그 판의 공명대로 조각을 한 번 얻고 바로 보여 준다
     if R.confirmBoard(game) > 0 then require("src.view.board").burst(game.boardGot) end   -- 기둥이 하나씩 터지며 받은 조각을 보인다
     save()
@@ -350,7 +350,7 @@ local function act(id, arg)
   elseif id == "holyPick" then R.toggleHoly(game)   -- 삼합·방합 단추: 켜고 확정하면 신수 조각
   elseif id == "boardAgain" then                 -- 한번 더: 같은 뽑기(×1·×10)로 새 명식 판을 연출 없이 다시 연다
     local Board = require("src.view.board")
-    if R.openBoard(game, game.many) then Board.endBurst(); save() else V.say("다이아 " .. R.DRAW_TEN .. "개 필요") end
+    if R.openBoard(game, game.many) then Board.endBurst(); save() else V.say("금전 " .. R.drawCost(game.many) .. " 필요") end
   elseif id == "boardStop" then                  -- 그만하기: 확정한 명식 그대로 판을 닫는다
     local Board = require("src.view.board"); Board.endBurst(); Board.help = false; V.panel = false; save()
   elseif id == "grade" then V.grade = arg; if V.filter == 6 then V.filter = nil end
