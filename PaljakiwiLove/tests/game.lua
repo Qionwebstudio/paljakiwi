@@ -618,7 +618,7 @@ return function(check)
     for _, ev in ipairs(s.events) do
       if ev.kind == "down" then falls = falls + 1 end
       if ev.kind == "evolve" then log[#log + 1] = ("%s %d분"):format(R.TIER_NAMES[R.heroTier(s)], tick / 1800) end
-      if ev.kind == "boss" then bosses = bosses + 1; s.firstBoss = s.firstBoss or tick / 1800; log[#log + 1] = ("신수%d %d분"):format(bosses, tick / 1800) end
+      if ev.kind == "boss" then bosses = bosses + 1; log[#log + 1] = ("신수%d %d분"):format(bosses, tick / 1800) end
     end
     clear(s)
     if s.pending > 0 then R.chooseFortune(s, 1); s.goal = nil end
@@ -654,7 +654,8 @@ return function(check)
   end
   print("모의 흡수 목화토금수: " .. table.concat(s.absorb, " ") .. (" / 공격 %.0f 체력 %.0f 받는 피해 %.0f%% 보스 %.1f배 속도 %.2f배"):format(s.stats.atk, s.stats.hp, s.stats.guard * 100, s.stats.bossDamage, s.stats.haste))
   print("모의 사냥: " .. table.concat(log, " / ") .. (" / 쓰러짐 %d번, %d번째 운"):format(falls, s.era))
-  check("첫 신수는 40분 넘어서, 1시간에 하나까지(2026-12-31: 강한 속성 2배 뒤로 1시간 안에 잡히기도 한다)", bosses <= 1 and (s.firstBoss or 60) > 40, true)
+  check("1시간 안에는 신수를 못 잡음(2026-12-30 신수·우두머리 훨씬 세게)", bosses, 0)
+  check("1시간에 20~25레벨(2~3시간에 30레벨, 2026-12-31 사용자 결정)", s.level >= 20 and s.level <= 25, true)
   check("체력 정상", s.hp == s.hp and s.hp <= s.stats.hp, true)
 
   -- 저장 왕복

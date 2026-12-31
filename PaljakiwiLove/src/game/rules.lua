@@ -269,7 +269,9 @@ function R.heroSize(g)
   local t = R.heroTier(g)
   return 108 + (t - 1) * 20 + 20 * min(1, (R.slotLevel(g, 1) - 1) / 30)
 end
-function R.expNeed(level) return round(14 * 1.2 ^ (level - 1)) end
+-- 다음 레벨까지 경험치. 2026-12-31 사용자 결정: 2~3시간 열심히 해야 30레벨. 모의: 던전 없이 약 3시간, 하루 던전을 다 돌면 약 2시간 10분
+R.EXP_SLOW = .85
+function R.expNeed(level) return round(14 * 1.2 ^ (level - 1) * (1 + R.EXP_SLOW * (level - 1))) end
 local function oldPillarCost(level) return round(25 * 1.6 ^ level) end   -- 옛 저장 돌려주기용
 
 -- 명식 보너스. 아직 세우지 않은 기둥은 -1
