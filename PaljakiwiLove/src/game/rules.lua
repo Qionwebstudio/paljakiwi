@@ -111,7 +111,9 @@ function R.gradeMult(t, lv) return R.GRADE_BASE[t] * (1 + R.GRADE_GROW[t] * (max
 -- 대장(1번째 칸)·부하(2~6번째 칸) (2026-12-31 사용자 결정): 동물의 공격력·체력·스킬은 어디에 놓아도 같고, 자리가 쓰는 비율을 정한다.
 -- 대장 100%, 부하 20%(공격은 대장이 때릴 때마다 함께, 체력은 내 체력에 보탠다). 부하 다섯 = 대장 하나라 피해가 반반
 R.PAL_SHARE = .2
-R.PAL_DELAY = .05          -- 대장이 때린 뒤 부하가 차례로 따라 때리는 간격(초)
+-- 부하는 대장이 때릴 때마다 함께 때린다(2027-01-01 사용자 결정: 거의 같이, 그러나 똑같지는 않게). 동물마다 이만큼(초)만 늦다: 날쌘 동물이 먼저.
+-- 때리는 횟수·피해는 그대로다. 호랑이만 두 번에 한 번 2배로(특징)
+R.PAL_LAG = { [0] = 0, .11, .07, .01, .08, .06, .02, .09, .04, .05, .03, .1 }
 -- 레벨 보너스(2026-12-30 사용자 결정): 5 체력 · 15 공격 · 25 회복 · 35 보스·대인 · 45 주문력, 50레벨마다 되풀이(55 체력, 65 공격 …)
 -- 한 번에 +5%, 그 동물 오행의 모든 동물에게. 같은 동물의 다른 등급 보너스는 따로 쌓인다
 R.LV_BONUS = { 5, 15, 25, 35, 45 }
@@ -1090,6 +1092,18 @@ local function arrows(g, dt, shelter)
     else a.x, a.y, a.vx = a.x + dx / d * go, a.y + dy / d * go, dx end
   end
 end
+-- 보이기용: 부하가 노려볼 상대(대장 사거리보다 조금 넓게)와, 부하 p가 다음에 때리기까지 남은 시간(초). 싸우는 중이 아니면 nil
+function R.palFoe(g) return not g.sheltered and g.down <= 0 and nearest(g, R.leadReach(g) + 50) or nil end
+function R.palNext(g, p, e)
+  if p.wait and not (p.animal == 2 and p.rest) then return p.wait end
+  local far = R.leadFar(g)
+  if far and g.moving then return nil end                            -- 원거리 대장은 걷는 동안 쏘지 않는다
+  local t = max(0, g.bite / g.stats.haste)
+  if far then t = max(t, R.FAR_STOP - (g.aim or 0)) elseif e.kind ~= "box" then t = max(t, R.FIRST_GAP - (e.rangeT or 0)) end
+  if (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 >= R.leadReach(g) ^ 2 then t = max(t, .5) end      -- 아직 안 닿는다: 앞에 나서서 기다린다
+  if p.animal == 2 and p.rest then t = t + R.leadCool(g) end         -- 호랑이는 이번 한 대를 쉰다
+  return t + R.PAL_LAG[p.animal]
+end
 local function pals(g, dt, home)
   local s = g.stats
   for k = 1, #g.pals do
@@ -1383,11 +1397,12 @@ function R.step(g, dt, mx, my)
       g.face = e.x > g.x and 1 or -1
       g.target = e
       g.charge = g.runT >= R.CHARGE_TIME; g.runT = 0
-      for i = 1, #g.pals do g.pals[i].wait = R.PAL_DELAY * i end   -- 부하들이 차례로 따라 때린다
+      for i = 1, #g.pals do g.pals[i].wait = R.PAL_LAG[g.pals[i].animal] end   -- 부하들도 함께 때린다
       if far then fire(g, g, 1, g.animal, e, g.x, g.y - 40) else attack(g, g, 1, g.animal, e, R.SKILL_HITS, nil, R.leadPower(g)) end
     end
   end
   g.spin = (g.spin + dt * 3.4) % (2 * pi)
+  g.sheltered = shelter and true or false
   pals(g, dt, shelter)
   arrows(g, dt, shelter)
   pecks(g, dt)
@@ -1473,7 +1488,8 @@ end
 --   · 공명 안 한 기둥: 새끼 조각 1개.
 --   · 공명한 기둥: 같은 동물 공명 수에 따라 조각 배수만 커진다(R.TIMES: 1 → ×2, 2 → ×4, 3 → ×8, 4 → ×16), 기둥마다 따로.
 --     등급은 **기둥마다 한 번** 뽑아 그 기둥의 조각은 모두 같은 등급이다(2027-01-01 사용자 결정: "2개 이상 조각은 무조건 똑같은 것", ×10도 같다).
---     확률은 공명 수와 상관없이 표 하나(R.GRADE_ODDS)뿐이다(2026-12-31 사용자 결정: "공명은 곱하기 배수만, 공명에서 나올 등급 확률만 정한다").
+--     확률은 **판 위 공명 기둥 수**(동물 상관없이 1~4개)에 따라 조금씩 오른다(R.GRADE_ODDS, 2027-01-01 사용자 결정: "공명이 되면 확률은
+--     조금씩 올려주면 좋겠다. 광고를 보게 하고 싶다" → 리롤로 공명을 하나 더 만들 때마다 공명한 기둥 모두가 좋아진다)
 -- ×10(g.many): 무료 2번은 그대로 있고(2026-12-31 사용자 결정), 그다음 리롤 한 번에 다이아 10개. 이번에 ×10 리롤을 한 번이라도 했고 ×10을 고른 채 확정하면 조각 10배.
 R.MANY = 10
 -- 삼합·방합 → 신수 조각(2026-12-31 사용자 결정): 네 지지에 삼합·방합이 서면 왼쪽 단추(g.holyPick)를 켤 수 있다.
@@ -1483,7 +1499,12 @@ R.MANY = 10
 --   네 기둥에서 삼합과 방합은 함께 설 수 없다(두 조합이 겹치는 지지는 많아야 하나라 다섯 글자가 필요).
 -- ▼ 조정하는 곳은 이 두 줄뿐이다. 설명서의 배수·확률 그림은 여기서 저절로 바뀐다
 R.TIMES = { 2, 4, 8, 16 }                -- 공명 1·2·3·4개 → 기둥마다 조각 몇 개(공명 0개는 1개)
-R.GRADE_ODDS = { 82, 14.5, 3, .5 }       -- 공명한 기둥의 조각이 새끼·성체·왕·영수일 확률(%, 합 100, 소수점 셋째 자리까지). 신수도 같다
+R.GRADE_ODDS = {                         -- 공명한 기둥의 조각이 새끼·성체·왕·영수일 확률(%, 줄마다 합 100, 소수점 셋째 자리까지). 신수도 같다
+  { 82, 14.5, 3, .5 },                   -- 판에 공명 기둥 1개
+  { 79, 16.5, 3.8, .7 },                 -- 2개
+  { 75, 19, 5, 1 },                      -- 3개
+  { 70, 22, 6.5, 1.5 },                  -- 4개
+}
 function R.times(n) return n < 1 and 1 or R.TIMES[n] end
 function R.boardCombo(g)        -- 지금 명식의 삼합·방합: R.HOLY 번호(1~4 삼합 신수, 5~8 방합 계절 동물), 없으면 nil
   local c = G.combo(g.hand)
@@ -1526,13 +1547,18 @@ function R.clearGot(g)
   g.boardGot = got
 end
 R.ODDS_SIDES = 100000
-function R.rollGrade(r)                -- r: 0..99999
-  local odds = R.GRADE_ODDS
+function R.resonant(g)                 -- 판 위 공명 기둥 수(동물 상관없이)
+  local n = 0
+  for i = 1, 4 do if g.hand[i] >= 0 and G.resonates(g.hand[i]) then n = n + 1 end end
+  return n
+end
+function R.rollGrade(r, all)           -- r: 0..99999, all = 판 위 공명 기둥 수(1~4)
+  local odds = R.GRADE_ODDS[all]
   for t = 4, 2, -1 do local w = round(odds[t] * 1000); if r >= R.ODDS_SIDES - w then return t end r = r + w end
   return 1                             -- 남는 몫은 새끼
 end
--- 한 묶음(기둥 하나 또는 신수)의 등급: 공명이 하나라도 있으면 표대로 한 번 뽑고, 없으면 새끼
-function R.drawGrade(g, n) return n < 1 and 1 or R.rollGrade(g.draw(R.ODDS_SIDES)) end
+-- 한 묶음(기둥 하나 또는 신수)의 등급: 그 묶음에 공명(n)이 하나라도 있으면 표의 all째 줄대로 한 번 뽑고, 없으면 새끼
+function R.drawGrade(g, n, all) return n < 1 and 1 or R.rollGrade(g.draw(R.ODDS_SIDES), all) end
 function R.confirmBoard(g)
   if not g.keep then return 0 end                -- 판이 열려 있을 때만(확정은 한 번 열 때 한 번)
   g.keep = nil
@@ -1540,12 +1566,12 @@ function R.confirmBoard(g)
   local h = g.holyPick
   g.holyPick = nil
   local counts, k = G.resonanceCounts(g.hand), (g.many and g.rolledMany) and R.MANY or 1
-  local sum, rest = 0, nil
+  local sum, rest, all = 0, nil, R.resonant(g)
   if h and h == R.boardCombo(g) then               -- 삼합·방합 단추를 켜고 확정: 세 기둥은 신수 조각, 남은 한 기둥(rest)만 아래에서 동물 조각
     local total
     rest, total = R.holyRest(g, h)
     sum = R.times(total) * k
-    local t = R.drawGrade(g, total)
+    local t = R.drawGrade(g, total, all)
     local s = g[R.HS[t]]; s[h] = s[h] + sum
     g.boardGot.holy = { h = h, grade = t, n = sum, rest = rest }
   end
@@ -1555,7 +1581,7 @@ function R.confirmBoard(g)
       local a, p = c % 12, g.boardGot[i]
       local same = G.resonates(c) and (rest and 1 or counts[a + 1]) or 0   -- 이 기둥과 같은 동물 공명 수(공명 안 한 기둥은 0, 남은 한 기둥은 혼자 센다)
       local n = R.times(same) * k
-      p.animal, p.grade, p.n = a, R.drawGrade(g, same), n
+      p.animal, p.grade, p.n = a, R.drawGrade(g, same, all), n
       local s = g[R.SH[p.grade]]; s[a + 1] = s[a + 1] + n
       sum = sum + n
     end

@@ -720,10 +720,10 @@ end
 -- 규칙 설명서: 판 위 느낌표 단추를 누르면 뜨고, 아무 곳이나 누르면 닫힌다.
 -- 글 대신 그림으로 설명한다(2026-12-31 사용자 요청). 진짜 명식판 칸·동물 그림·딱지를 그대로 쓴다(한 칸 = 화면 2px)
 B.help, B.page = false, 1                         -- 1 = 동물 조각, 2 = 삼합·방합
-local HELP_ODDS = {}                              -- B.init에서 확률표(R.GRADE_ODDS)로 한 번 만든다
+local HELP_ODDS = {}                              -- B.init에서 확률표(R.GRADE_ODDS)로 한 번 만든다: [공명 기둥 수][등급]
 local function pct(v) return ("%g%%"):format(v) end
 local PAGES = { "동물 조각", "삼합 방합" }
-local HW, HH, HX = 340, { 402, 420 }, 20          -- 설명서 칸 크기(쪽마다 높이), 화면 왼쪽
+local HW, HH, HX = 340, { 464, 420 }, 20          -- 설명서 칸 크기(쪽마다 높이), 화면 왼쪽
 local DIMC, SLOT = { .62, .61, .68 }, { .2, .19, .27 }
 local function head(s, y) text(s, HW / 2, y, small, 1, 1, C.resonance) end
 local function arrow(x, y, both)                    -- 글꼴에 없는 화살표는 직접 그린다
@@ -750,11 +750,14 @@ local function pillar(stem, branch, x, y, on, k)  -- 진짜 칸으로 그린 기
   end
   return tw * k, (th + gap + bh) * k
 end
-local function oddsRow(y)                         -- 등급 넷의 초상화·이름·확률 한 줄(높이 81). 공명 수와 상관없이 하나뿐이다
+local ODDS_H = 142
+local function oddsTable(y)                       -- 위: 등급 넷의 초상화·이름, 아래: 판 위 공명 기둥 수(별 1~4개)마다 확률 한 줄(높이 ODDS_H)
   for t = 1, 4 do
-    local x = 53 + (t - 1) * 78
-    card(RAT[t], x - 17, y, 34, GRADE_FRAME[t]); text(R.TIER_NAMES[t], x, y + 43, small, 1, 1, GRADE_FRAME[t]); text(HELP_ODDS[t], x, y + 60, big, 1, 1, GRADE_FRAME[t])
+    local x = 100 + (t - 1) * 66
+    card(RAT[t], x - 17, y, 34, GRADE_FRAME[t]); text(R.TIER_NAMES[t], x, y + 43, small, 1, 1, GRADE_FRAME[t])
+    for n = 1, 4 do text(HELP_ODDS[n][t], x, y + 45 + n * 19, big, 1, 1, GRADE_FRAME[t]) end
   end
+  for n = 1, 4 do pips(20, y + 45 + n * 19, n, 4) end
 end
 local function pageShards()                       -- 1쪽: 공명 → 같은 동물 공명 수 = 배수 → 확률표 하나
   local y = 47
@@ -777,8 +780,8 @@ local function pageShards()                       -- 1쪽: 공명 → 같은 동
     x = x + 7.6
   end
   y = bottom + 36
-  head("공명하면 나오는 등급 확률", y); y = y + 11
-  oddsRow(y); y = y + 81
+  head("공명 기둥이 많을수록 높은 등급이 잘 나옴", y); y = y + 11
+  oddsTable(y); y = y + ODDS_H
   local q = PILL[1]                                -- 음양 뒤집기는 무료
   drawPill(true, { 92 / K, y / K, q[3], q[4] }); drawPill(false, { 154 / K, y / K, q[3], q[4] })
   arrow(142, y + q[4] * K / 2, true)
@@ -895,7 +898,7 @@ function B.allText(v) return ("×%.2f"):format(v) end
 
 function B.init(t)
   ui = t
-  for t = 1, 4 do HELP_ODDS[t] = pct(R.GRADE_ODDS[t]) end
+  for n = 1, 4 do HELP_ODDS[n] = {}; for t = 1, 4 do HELP_ODDS[n][t] = pct(R.GRADE_ODDS[n][t]) end end
   small, big = { font(12), font(24) }, { font(16), font(32) }
   small.badge = { font(9) }                        -- 공명·삼합 딱지 글자
   for _, s in ipairs({ "✦", "공명", "삼합", "방합" }) do ink(s, small.badge[1]) end   -- 딱지 글자 범위는 미리 재어 둔다(그릴 때 멈칫하지 않게)

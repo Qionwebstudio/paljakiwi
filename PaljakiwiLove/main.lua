@@ -170,6 +170,8 @@ local function shots()
   set(Gz.index(9, 11), Gz.index(3, 3), Gz.index(7, 7), Gz.index(0, 2))   -- 癸亥 丁卯 辛未 甲寅: 삼합 목(亥卯未), 공명 둘
   Board.update(game, 1, true); shoot("pillars-combo")
   game.many = true; shoot("pillars-many"); game.many = false
+  for k = 0, 2 do set(k * 4, k * 4 + 1, k * 4 + 2, k * 4 + 3); Board.update(game, 1, true); shoot("glyphs" .. k + 1) end      -- 글씨 확인: 천간 10·지지 12 모두
+  set(Gz.index(9, 11), Gz.index(3, 3), Gz.index(7, 7), Gz.index(0, 2))
   game.boardGot = { { animal = 2, grade = 1, n = 10 }, { animal = 4, grade = 2, n = 20 }, { animal = 8, grade = 3, n = 40 }, { animal = 0, grade = 4, n = 160 } }   -- 확정 연출: 기둥마다 새끼·성체·왕·영수
   Board.burst(game.boardGot); Board.update(game, .3, true); shoot("board-burst-mid"); Board.update(game, 1, true); shoot("board-burst"); game.many = true; shoot("board-burst10"); game.many = false
   do                                                          -- 한번 더 단추를 진짜로 눌러 본다: 옛 판이 날아가고 새 판이 날아든다
@@ -241,7 +243,7 @@ local function shots()
       for _ = 1, 200 do run(1 / 60); if game.hits == (n == 4 and 0 or n) and game.pals[#game.pals] and game.bite < R.BITE_COOL - (n % 2 == 0 and .27 or .17) then break end end
       V.noticeTime = 0; shoot("fight" .. n)
     end
-    do                                                        -- 요정 다섯: 새끼 대장 곁에 가만히 · 한 박자 늦게 · 따라붙기 · 부딪치기 · 돌아오기
+    do                                                        -- 요정 다섯: 새끼 대장 곁에 가만히 · 한 박자 늦게 · 따라붙기 · 함께 때리기
       local t, gr = { unpack(game.team) }, { unpack(game.tgrade) }
       local own = { unpack(game.alv) }
       for k = 1, 6 do local a = ({ 10, 0, 1, 2, 6, 9 })[k]; game.alv[a + 1] = math.max(1, game.alv[a + 1]); game.team[k], game.tgrade[k] = a, 1 end
@@ -251,7 +253,8 @@ local function shots()
       run(.15, -1); shoot("fairy-late"); run(.2, -1); shoot("fairy-chase"); run(.8); game.alv3[11], game.tgrade[1] = 1, 3; R.refresh(game); run(1); shoot("fairy-king"); game.tgrade[1] = 1; R.refresh(game)
       foe.dead, game.x, game.y, game.scan, game.hits = 0, foe.x - 105, foe.y + 6, 0, 0; run(1)
       for n = 1, 4 do
-        for _ = 1, 300 do run(1 / 60); local a, b = game.pals[2], game.pals[4]; if n == 1 and a.wait and (b.dash or 0) > .4 or n == 2 and a.back and a.dash > .85 or n == 3 and a.back and a.dash < .7 and a.dash > .4 or n == 4 and b.back and b.dash > .85 then break end end
+        local cool = R.leadCool(game) - ({ .017, .1, .3, .5 })[n]                  -- 함께 때리는 순간 · 물러남 · 앞에서 기다림 · 다시 달려듦
+        for _ = 1, 300 do local was = game.bite; run(1 / 60); if was > cool and game.bite <= cool and game.bite > 0 then break end end
         V.noticeTime, V.flash = 0, 0; shoot("fairy-hit" .. n)
       end
       for a = 1, 12 do game.alv[a] = own[a] end
@@ -263,7 +266,7 @@ local function shots()
     game.x, game.y, game.bite, game.hits = foe.x - 215, foe.y + 10, 0, 0
     for n = 1, 3 do
       for _ = 1, 200 do run(1 / 60); foe.x, foe.y = game.x + (n == 3 and 170 or 215), game.y + (n == 3 and 90 or -10)
-        if n == 1 and #game.arrows > 1 and game.arrows[1].x > game.x + 60 or n == 2 and game.hits > 1 and (game.pals[2].dash or 0) > .6 or n == 3 and (foe.rage or 0) > 60 then break end end
+        if n == 1 and #game.arrows > 1 and game.arrows[1].x > game.x + 60 or n == 2 and game.hits > 1 and (game.pals[2].back or 0) > .1 or n == 3 and (foe.rage or 0) > 60 then break end end
       if n == 2 then foe.kind = "elite" end
       V.noticeTime, V.flash = 0, 0; shoot("far" .. n)
     end

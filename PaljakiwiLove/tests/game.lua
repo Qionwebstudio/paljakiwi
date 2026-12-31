@@ -60,13 +60,17 @@ return function(check)
   check("×10: 다이아 10개, 확정 조각 10배", t.luck * 1000 + total(1), 100)
   R.openBoard(t); zero(); R.reroll(t, 1); R.setMany(t, true); board({ wc, wc, ws, ws }); R.confirmBoard(t)
   check("×10 리롤 없이 ×10만 고르고 확정하면 1배", total(1), 10)
-  check("등급 뽑기: 처음은 새끼, 끝은 영수", R.rollGrade(0) * 10 + R.rollGrade(R.ODDS_SIDES - 1), 14)
+  check("등급 뽑기: 처음은 새끼, 끝은 영수", R.rollGrade(0, 1) * 10 + R.rollGrade(R.ODDS_SIDES - 1, 4), 14)
   do                                                                  -- 확률표·배수를 고쳐도 지켜야 할 것(2026-12-31 사용자: 공명은 배수만, 등급 확률은 표 하나, 누가 뽑든 낮은 등급이 압도적으로 많게)
-    local o, seen = R.GRADE_ODDS, { 0, 0, 0, 0 }
-    check("확률 합 100%", math.floor((o[1] + o[2] + o[3] + o[4]) * 1000 + .5), 100000)
-    for r = 0, R.ODDS_SIDES - 1 do local k = R.rollGrade(r); seen[k] = seen[k] + 1 end
-    check("표대로 뽑힘", table.concat(seen, ","), ("%d,%d,%d,%d"):format(o[1] * 1000 + .5, o[2] * 1000 + .5, o[3] * 1000 + .5, o[4] * 1000 + .5))
-    check("낮은 등급이 압도적(새끼 80% 넘고 차례대로 적어짐)", o[1] > 80 and o[2] > o[3] * 3 and o[3] > o[4] * 3, true)
+    for n = 1, 4 do                                                   -- 줄 = 판 위 공명 기둥 수(2027-01-01 사용자 결정: 공명이 늘면 조금씩 오른다)
+      local o, seen, was = R.GRADE_ODDS[n], { 0, 0, 0, 0 }, R.GRADE_ODDS[n - 1]
+      check("확률 합 100% " .. n, math.floor((o[1] + o[2] + o[3] + o[4]) * 1000 + .5), 100000)
+      for r = 0, R.ODDS_SIDES - 1 do local k = R.rollGrade(r, n); seen[k] = seen[k] + 1 end
+      check("표대로 뽑힘 " .. n, table.concat(seen, ","), ("%d,%d,%d,%d"):format(o[1] * 1000 + .5, o[2] * 1000 + .5, o[3] * 1000 + .5, o[4] * 1000 + .5))
+      check("낮은 등급이 압도적(새끼 70% 이상, 차례대로 적어짐) " .. n, o[1] >= 70 and o[2] > o[3] * 3 and o[3] > o[4] * 3, true)
+      if was then check("공명이 늘면 높은 등급이 조금씩 오름 " .. n, o[1] < was[1] and o[1] >= was[1] - 6 and o[2] > was[2] and o[3] > was[3] and o[4] > was[4], true) end
+    end
+    local keep = t.hand; t.hand = { ws, G.index(3, 5), wc, ws }; check("판 위 공명 기둥은 동물이 달라도 센다(壬子·丁巳·甲子·壬子)", R.resonant(t), 3); t.hand = keep
     check("공명이 많을수록 배수가 큼", R.times(0) .. "," .. table.concat(R.TIMES, ","), "1,2,4,8,16")
   end
   do                                                                  -- 같은 판을 많이 확정하면 높은 등급도 나온다. 한 기둥의 조각은 모두 같은 등급(2027-01-01 사용자 결정)
@@ -78,7 +82,7 @@ return function(check)
       for k = 1, 4 do if t[R.SH[k]][1] ~= want[k] then mixed = mixed + 1 end end
     end
     check("공명 4개 판: 한 기둥 16개가 모두 같은 등급으로 들어옴", mixed .. "/" .. sum, "0/" .. 3000 * 64)
-    check("기둥 12000개의 등급은 표대로", math.abs(seen[1] / 120 - R.GRADE_ODDS[1]) < 1.5 and seen[2] > seen[3] and seen[3] > seen[4] and seen[4] > 0, true)
+    check("기둥 12000개의 등급은 표대로", math.abs(seen[1] / 120 - R.GRADE_ODDS[4][1]) < 1.5 and seen[2] > seen[3] and seen[3] > seen[4] and seen[4] > 0, true)
     R.openBoard(t, true); zero(); board({ wc, ws, ws, ws }); R.confirmBoard(t); local p = t.boardGot
     check("×10도 한 기둥은 한 등급, 공명 안 한 기둥은 새끼", p[2].n .. "/" .. p[1].grade .. "," .. p[1].n .. "/" .. total(1), "80/1,10/250")
   end
@@ -866,16 +870,21 @@ return function(check)
     u.island, u.x, u.y, u.scan, u.bite = e.dir, e.x - 80, e.y, 0, 0
     clear(u)
     local bites, pals, skill, early, colors = 0, 0, 0, 0, {}
-    for _ = 1, 60 * 6 do
+    local at, late, lags, seen = 0, 0, {}, 0                        -- 함께 때리기: 대장이 때린 뒤 몇 초 만에 때렸나
+    for f = 1, 60 * 6 do
       R.step(u, 1 / 60, 0, 0)
       for _, ev in ipairs(u.events) do
-        if ev.kind == "bite" then bites = bites + 1; if ev.b > 0 then skill = skill + 1; if bites % 5 ~= 0 then early = early + 1 end end
-        elseif ev.kind == "palCast" then pals = pals + 1
+        if ev.kind == "bite" then at = f; bites = bites + 1; if ev.b > 0 then skill = skill + 1; if bites % 5 ~= 0 then early = early + 1 end end
+        elseif ev.kind == "palCast" then
+          pals = pals + 1; late = math.max(late, f - at)
+          if not R.slotFar(u, ev.a.slot) and not lags[f - at] then lags[f - at] = true; seen = seen + 1 end
         elseif ev.kind == "hit" then colors[(ev.small and "s" or "b") .. ev.rel] = true end
       end
       clear(u)
     end
     check("대장 한 대에 부하 다섯 대(호랑이는 두 번에 한 번)", bites >= 10 and math.abs(pals - bites * 4.5) <= 6, true)
+    check("부하는 대장과 함께 때림(원거리 화살까지 .3초 안), 동물마다 조금씩 다르게", late <= 18 and seen >= 2, true)
+    do local lag, same = {}, 0; for a = 0, 11 do local v = R.PAL_LAG[a]; if lag[v] or v > .12 then same = same + 1 end; lag[v] = true end; check("부하 열둘의 때리는 때: 모두 .12초 안, 서로 다름", same, 0) end
     check("스킬은 꼭 5대마다", skill == math.floor(bites / 5) and early == 0, true)
     check("숫자 크기·강약 표시(돼지 수 → 관련 없음, 원숭이·닭 없음)", colors.b0 and colors.s0 and true, true)
     local function raise(a) local m = R.new(a, rng(4)); local before = m.stats.atk; m.absorb[4] = 100; R.refresh(m); return math.floor((m.stats.atk - before) * 100 + .5) end
