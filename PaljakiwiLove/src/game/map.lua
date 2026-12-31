@@ -16,8 +16,8 @@ M.START, M.RING = 2000 * M.K, 1600 * M.K         -- 첫 사냥터까지 거리, 
 M.RINGS = 6
 M.REST_RADIUS = 240
 M.PAD = 62                   -- 포탈 반지름
-M.ROAD, M.PATH = 85, 55      -- 큰길·샛길 반폭
-M.WAVE = 16                  -- 큰길 잔굽이(2027-01-01 사용자 요청 "조금만 더 직선으로": 전 110, 샛길은 없앰)
+M.TILE = 64                  -- 땅 칸 크기(타일 한 칸). 길은 이 칸에 맞춘다
+M.ROAD, M.PATH = 96, 64      -- 큰길·샛길 반폭: 큰길 3칸(192), 샛길 2칸(128)
 M.REGIONS = {
   { name = "푸른 숲", animals = { 2, 3 }, angle = 198, plan = 1, flip = 1 },
   { name = "불타는 들", animals = { 5, 6 }, angle = -90, plan = 2, flip = 1 },
@@ -42,14 +42,14 @@ M.GATE_RADIUS = 70
 local GD, GL = M.MIDDLE - M.GATE * math.cos(math.rad(54)), M.GATE * math.sin(math.rad(54))     -- 포탈 자리(d, ±l). +l이 다음(내가 생하는) 섬 쪽
 local PLANS = {
   { main = { 0,0, 1000,100, 2200,1500, 3600,3300, 5200,2900, 5300,900, 4700,-1300, 6000,-3000, 7900,-2700, 8700,-700, 8500,1300, 9700,2100, 10700,1100, 11200,0 }, rest = { 5, 9 },
-    side = { { 4700,-1300, 3600,-2100, 2700,-3600 }, { 5200,2900, 6200,3300, 6900,4400 }, { 8700,-700, 9600,-1800, 10500,-3000 },
-      { 6200,3300, 7500,2500, 8500,1300 }, { 1000,100, 2300,-700, 3600,-2100 }, { 3600,3300, GD,GL }, { 2700,-3600, GD,-GL } } },
+    side = { { 5300,900, 3700,800 }, { 5200,2900, 6200,3300, 6900,4400 }, { 8700,-700, 9600,-1800, 10500,-3000 },
+      { 6200,3300, 7500,2500, 8500,1300 }, { 1000,100, GD,-GL }, { 3600,3300, GD,GL } } },
   { main = { 0,0, 1000,0, 2000,-1400, 3700,-2300, 5000,-1000, 4400,900, 3300,2400, 4600,4100, 6700,4000, 7500,2200, 7100,300, 8000,-1500, 9700,-1700, 10700,-900, 11200,0 }, rest = { 7, 11 },
-    side = { { 3700,-2300, 2900,-2900, 2700,-3900 }, { 5000,-1000, 5700,-2300, 6600,-3800 }, { 7500,2200, 8900,2100, 10300,3000 },
-      { 5700,-2300, 6900,-2500, 8000,-1500 }, { 1000,0, 1900,1300, 3300,2400 }, { 3300,2400, GD,GL }, { 2700,-3900, GD,-GL } } },
+    side = { { 4400,900, 3800,0 }, { 5000,-1000, 5700,-2300, 6600,-3800 }, { 7500,2200, 8900,2100, 10300,3000 },
+      { 5700,-2300, 6900,-2500, 8000,-1500 }, { 1000,0, 1900,1300, 3300,2400 }, { 3300,2400, GD,GL }, { 3700,-2300, GD,-GL } } },
   { main = { 0,0, 1000,-200, 2500,800, 3100,2700, 4900,3700, 6300,2400, 5700,500, 4300,-700, 4100,-2700, 5900,-4000, 7900,-3500, 8500,-1600, 8100,400, 9200,1900, 10600,1400, 11200,200 }, rest = { 5, 10 },
-    side = { { 4100,-2700, 3300,-2900, 2600,-3600 }, { 6300,2400, 6900,2900, 7400,3900 }, { 8500,-1600, 9500,-2000, 10700,-2900 },
-      { 5700,500, 6900,900, 8100,400 }, { 1000,-200, 2400,-1300, 4300,-700 }, { 3100,2700, GD,GL }, { 2600,-3600, GD,-GL } } },
+    side = { { 4300,-700, 3400,-1700 }, { 6300,2400, 6900,2900, 7150,3800 }, { 8500,-1600, 9500,-2000, 10700,-2900 },
+      { 5700,500, 6900,900, 8100,400 }, { 1000,-200, GD,-GL }, { 3100,2700, GD,GL } } },
 }
 for _, plan in ipairs(PLANS) do                 -- 설계도 숫자를 M.K배로(포탈 자리 GD·GL은 이미 줄인 값)
   local function shrink(list) for k = 1, #list do local v = list[k]; if v ~= GD and v ~= GL and v ~= -GL then list[k] = v * M.K end end end
@@ -95,29 +95,36 @@ end
 -- 마을에서 멀수록 센 고리 1..6
 function M.ring(x, y) return max(1, min(M.RINGS, floor((sqrt(x * x + y * y) - M.START) / M.RING) + 1)) end
 
--- ── 길: 설계도의 점을 지나는 부드러운 곡선(캣멀롬) + 잔 굽이 ──
--- M.paths[i][n] = { half = 반폭, x1, y1, x2, y2, … }. 1번이 큰길
-local STEP = 80
-local function curve(i, plan, half, wave)
-  local out, flip, n = { half = half }, M.REGIONS[i].flip, #plan / 2
-  local function at(k) k = max(1, min(n, k)); return plan[k * 2 - 1], plan[k * 2] * flip end
-  out.knots = {}
-  for k = 1, n - 1 do
-    local ax, ay = at(k - 1); local bx, by = at(k); local cx, cy = at(k + 1); local ex, ey = at(k + 2)
-    local len = sqrt((cx - bx) ^ 2 + (cy - by) ^ 2)
-    local parts = max(2, floor(len / STEP))
-    out.knots[k] = #out / 2 + 1
-    for p = 0, k == n - 1 and parts or parts - 1 do
-      local t = p / parts
-      local a, b, c, e = -.5 * t ^ 3 + t * t - .5 * t, 1.5 * t ^ 3 - 2.5 * t * t + 1, -1.5 * t ^ 3 + 2 * t * t + .5 * t, .5 * t ^ 3 - .5 * t * t
-      local w = wave * sin(2 * pi * t) * (k % 2 == 0 and 1 or -1)              -- 점 자리에서는 0
-      local d, l = a * ax + b * bx + c * cx + e * ex - (cy - by) / len * w, a * ay + b * by + c * cy + e * ey + (cx - bx) / len * w
-      local x, y = M.world(i, d, l)
-      out[#out + 1] = x; out[#out + 1] = y
-    end
+-- ── 길: 칸에 맞춘 곧은 길(2027-01-01 사용자 요청: 휘지 않게, 너비 일정하게, 픽셀 그림체로) ──
+-- 설계도의 점을 차례로 가로·세로 직선으로만 잇는다(점과 점 사이는 한 번만 꺾는다). 큰길 가운데는 64의 배수, 샛길 가운데는 64의 배수 + 32라서 너비가 늘 같다
+-- M.paths[i][n] = { half = 반폭, x1, y1, x2, y2, … }(간격 약 STEP). 1번이 큰길
+local STEP, JOG = 60, 160                          -- 점 간격, 이만큼도 안 되는 어긋남은 꺾지 않고 곧게 편다
+local function straight(pts, half, hold)           -- pts: 월드 좌표 점들. hold: 마지막 점은 옮기지 않는다. 돌려주는 값: 길, 실제로 지나간 점들
+  local base, n, T = half == M.PATH and 32 or 0, #pts / 2, M.TILE
+  local function snap(v) return floor((v - base) / T + .5) * T + base end
+  local x, y = snap(pts[1]), snap(pts[2])
+  local out, met, dir, sign = { half = half, x, y }, { x, y }, nil, 0
+  local function go(nx, ny)                        -- 가로 또는 세로로 곧게
+    local len = abs(nx - x) + abs(ny - y)
+    if len == 0 then return end
+    dir, sign = nx ~= x and "h" or "v", (nx - x + ny - y) > 0 and 1 or -1
+    local parts = max(1, floor(len / STEP))
+    for k = 1, parts do out[#out + 1] = x + (nx - x) * k / parts; out[#out + 1] = y + (ny - y) * k / parts end
+    x, y = nx, ny
   end
-  out.knots[n] = #out / 2
-  return out
+  for k = 2, n do
+    local tx, ty = snap(pts[k * 2 - 1]), snap(pts[k * 2])
+    local jog = k == n and hold and 1 or JOG
+    if abs(tx - x) < jog then tx = x end
+    if abs(ty - y) < jog then ty = y end
+    local dx, dy = tx - x, ty - y
+    local first                                      -- 가던 쪽으로 먼저 간다. 되돌아가야 하면 먼저 꺾는다
+    if dir == "h" then first = dx * sign > 0 and "h" or "v" elseif dir == "v" then first = dy * sign > 0 and "v" or "h"
+    else first = abs(dx) >= abs(dy) and "h" or "v" end
+    if first == "h" then go(tx, y); go(tx, ty) else go(x, ty); go(tx, ty) end
+    met[k * 2 - 1], met[k * 2] = tx, ty
+  end
+  return out, met
 end
 -- 월드 좌표에서 섬 가운데. 섬 안 좌표와 방향이 같다(돌리지 않는다)
 M.place = {}
@@ -155,6 +162,10 @@ function M.gateAt(i, x, y)
   for k = 1, #M.gates[i] do local s = M.gates[i][k]; if (x - s.x) ^ 2 + (y - s.y) ^ 2 < M.GATE_RADIUS ^ 2 then return s end end
 end
 -- 섬 to에 내리는 자리: i 섬 쪽 포탈의 조금 안쪽
+function M.nearGate(i, x, y, d)                   -- 건너가기 포탈에서 d 안인가
+  for k = 1, #M.gates[i] do local s = M.gates[i][k]; if (x - s.x) ^ 2 + (y - s.y) ^ 2 < d * d then return true end end
+  return false
+end
 function M.landing(i, to)
   for k = 1, 2 do local s = M.gates[to][k]; if s.to == i then return s.inX, s.inY end end
 end
@@ -162,9 +173,23 @@ M.paths, M.elites, M.bosses = {}, {}, {}
 local CELL = 400
 local cells = {}                                  -- 길 찾기용 바둑판: cells[i][칸] = { 조각 x1, y1, x2, y2, 반폭, … }
 for i = 1, 5 do
-  local plan = PLANS[M.REGIONS[i].plan]
-  local paths = { curve(i, plan.main, M.ROAD, M.WAVE) }
-  for k = 1, #plan.side do paths[k + 1] = curve(i, plan.side[k], M.PATH, 0) end
+  local plan, flip = PLANS[M.REGIONS[i].plan], M.REGIONS[i].flip
+  local paths, seen = {}, {}                       -- seen: 설계도 점 → 길이 실제로 지나간 자리(샛길이 큰길에 딱 붙게)
+  local function lay(list, half)
+    local pts, key, last = {}, {}, #list / 2
+    for k = 1, last do
+      local d, l = list[k * 2 - 1], list[k * 2]
+      key[k] = d .. "," .. l
+      local at = seen[key[k]]
+      if at then pts[k * 2 - 1], pts[k * 2] = at[1], at[2] else pts[k * 2 - 1], pts[k * 2] = M.world(i, d, l * flip) end
+    end
+    local gate = list[last * 2 - 1] == GD
+    local p, met = straight(pts, half, gate or seen[key[last]])
+    for k = 1, last do seen[key[k]] = seen[key[k]] or { met[k * 2 - 1], met[k * 2] } end
+    paths[#paths + 1] = p
+  end
+  lay(plan.main, M.ROAD)
+  for k = 1, #plan.side do lay(plan.side[k], M.PATH) end
   M.paths[i], cells[i] = paths, {}
   M.elites[i] = {}
   for k = 1, 3 do local p = paths[k + 1]; M.elites[i][k] = { x = p[#p - 1], y = p[#p] } end
@@ -190,32 +215,18 @@ end
 -- 그 밖은 배나무·돌담 숲으로 막힌다(M.walk). 막다른 샛길 둘에는 상자가 있다
 M.ARENA = { x = 0, y = 1450, w = 1000, h = 640 }  -- 결투장 흙 마당(가운데·너비·높이)
 M.TOWN_WALK = 300                                   -- 길 가운데에서 이만큼까지 걸을 수 있다(몬스터는 길 옆에 선다)
-M.TOWN_ROUTE = {                                    -- 순례길 꺾는 점(광장 동쪽 문 → 결투장 서쪽 문)
-  280, 40, 700, 80, 1100, 40, 1480, 60, 1820, -240,             -- 1구간 동쪽 들머리(2027-01-01: 굽이를 줄여 조금 더 곧게)
-  1760, -760, 1280, -1180, 660, -1500, 0, -1540, -640, -1620, -1220, -1340,   -- 2구간 북쪽 고갯길
-  -1660, -820, -1840, -220, -1800, 360, -1760, 900,             -- 3구간 서쪽 골짜기
-  -1400, 1300, -940, 1440, -500, 1450 }                         -- 결투장 앞
+M.TOWN_ROUTE = {                                    -- 순례길 꺾는 점(광장 동쪽 문 → 결투장 서쪽 문). 가로·세로로만 간다(2027-01-01)
+  256, 64, 1856, 64, 1856, -832, 1344, -832,                    -- 1구간 동쪽 들머리
+  1344, -1536, -1216, -1536, -1216, -832,                       -- 2구간 북쪽 고갯길
+  -1856, -832, -1856, 832, -1216, 832,                          -- 3구간 서쪽 골짜기
+  -1216, 1472, -448, 1472 }                                     -- 결투장 앞
 M.TOWN_SIDES = {                                    -- 막다른 샛길(상자 자리)
-  { 1480, 60, 1620, 560, 1520, 1000 }, { 0, -1540, -110, -1220, -60, -950 } }
-local function lane(pts, half, steps)               -- 점들을 Catmull-Rom으로 잇는다
-  local p, n = { half = half }, #pts / 2
-  local function pt(k) k = max(1, min(n, k)); return pts[k * 2 - 1], pts[k * 2] end
-  for k = 1, n - 1 do
-    local ax, ay = pt(k - 1); local bx, by = pt(k); local cx, cy = pt(k + 1); local dx, dy = pt(k + 2)
-    for j = (k == 1 and 0 or 1), steps do
-      local t = j / steps
-      local t2, t3 = t * t, t * t * t
-      p[#p + 1] = .5 * (2 * bx + (cx - ax) * t + (2 * ax - 5 * bx + 4 * cx - dx) * t2 + (3 * bx - ax - 3 * cx + dx) * t3)
-      p[#p + 1] = .5 * (2 * by + (cy - ay) * t + (2 * ay - 5 * by + 4 * cy - dy) * t2 + (3 * by - ay - 3 * cy + dy) * t3)
-    end
-  end
-  return p
-end
+  { 1504, 96, 1504, 1056 }, { -32, -1504, -32, -928 } }
 local function polar(a, r) return cos(math.rad(a)) * r, sin(math.rad(a)) * r end
 do
-  local paths = { lane(M.TOWN_ROUTE, M.ROAD, 10) }
+  local paths = { (straight(M.TOWN_ROUTE, M.ROAD)) }
   M.townRoute = paths[1]                            -- 순례길 점들(앞에서 뒤로): 몬스터 순서·걸을 수 있는 곳에 쓴다
-  for k = 1, #M.TOWN_SIDES do paths[#paths + 1] = lane(M.TOWN_SIDES[k], M.PATH, 8) end
+  for k = 1, #M.TOWN_SIDES do paths[#paths + 1] = straight(M.TOWN_SIDES[k], M.PATH) end
   M.paths[M.TOWN], cells[M.TOWN], M.elites[M.TOWN] = paths, {}, {}
   for _, p in ipairs(paths) do
     for k = 1, #p - 3, 2 do
@@ -288,6 +299,12 @@ function M.buildWalls()
         local t = j * D * .25 / len
         local x, y = x1 + dx * t, y1 + dy * t
         for side = -1, 1, 2 do add(x + nx * side * (M.TOWN_WALK + 25), y + ny * side * (M.TOWN_WALK + 25), nx * side, ny * side) end
+      end
+    end
+    for k = 1, #p - 1, 2 do                        -- 꺾이는 곳 바깥쪽과 막다른 끝은 둥글게 잇는다
+      local x, y = p[k], p[k + 1]
+      if k == 1 or k == #p - 1 or p[k - 2] ~= p[k + 2] and p[k - 1] ~= p[k + 3] then
+        for q = 0, 71 do local c, s = cos(q * pi / 36), sin(q * pi / 36); add(x + c * (M.TOWN_WALK + 25), y + s * (M.TOWN_WALK + 25), c, s) end
       end
     end
   end
@@ -489,7 +506,9 @@ for i = 1, 5 do
     if f then lakes[#lakes + 1] = { x = f.x, y = f.y, r = f.r * .4, p = f.p, crater = true } end
   end
   for k = 1, few(t[1]) do put(hills, rnd(260, k % 3 == 0 and 640 or 460) * M.S, true, { tiers = floor(rnd(t[2], t[3] + .99)) }) end
-  for k = 1, few(t[4]) do put(lakes, rnd(200, k % 3 == 0 and 620 or 400) * M.S, true, {}) end
+  for k = 1, few(t[4]) do
+    if not put(lakes, rnd(200, k % 3 == 0 and 620 or 400) * M.S, true, {}) and #lakes == 0 then put(lakes, 170 * M.S, true, {}) end   -- 자리가 없으면 작은 못이라도 하나
+  end
   for k = 1, few(t[5] + t[6]) do put(patches, rnd(420, 1000) * M.S, false, { kind = k % 2 == 0 and 1 or 2 }) end
   table.sort(hills, function(a, b) return a.y < b.y end)
 end
@@ -534,7 +553,7 @@ end
 -- ── 숲 덩어리(2026-12-29): 큰 나무는 고르게 흩지 않고 숲으로 뭉치고, 사이에 빈터가 생긴다 ──
 -- 값 잡음(격자 FOREST_CELL마다 난수, 그 사이는 부드럽게 이음). 0..1, 클수록 빽빽한 숲. 마을·쉼터 둘레는 옅게(길 위는 화면에서 비운다)
 M.FOREST_CELL, M.FOREST = 1100, .64         -- 잡음 격자 크기, 이 값을 넘으면 숲
-M.WOODED = { true, true, false, false, false, false }   -- 숲이 있는 섬: 목·화만(2026-12-29 사용자 결정, 토·금·수는 나무 없음), 잡음은 상대 자리 고르기에 그대로 씀
+M.WOODED = { true, true, false, false, false, false }   -- 숲이 있는 섬: 목·화만(2026-12-29 사용자 결정, 토·금·수는 나무 없음), 몬스터 자리도 이 두 섬에서만 숲을 피한다(2027-01-01)
 local function noise(i, gx, gy)
   local n = math.sin(gx * 127.1 + gy * 311.7 + i * 74.7) * 43758.5453
   return n - math.floor(n)

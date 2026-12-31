@@ -55,3 +55,7 @@ GPT 픽셀아트 그림에서 실제 픽셀 간격(색이 바뀌는 자리의 �
 ## wall_dirs.py (Python, Pillow만)
 가로 돌담 `field/town-wall.png`과 Codex 세로 벽 원본으로 대각선·세로 조각(d1·d2·d3·v)을 만든다. 출력하는 "위로 n칸"을 `view.lua` `PROPS.WALL`에 적는다.
 - `python -I tools/art/wall_dirs.py [확인용.png]` (저장소 루트에서)
+
+## road_depth.py (Python, Pillow·numpy)
+섬 땅 타일(`assets/art/tiles/<섬>.png`)의 바닥↔길 경계 16칸에 살짝 파인 입체감(위·왼쪽 흙벽과 그늘, 땅 가장자리 밝은 선)을 입힌다. 가장자리 모양은 그대로. 두 번 입히지 않게 늘 원본(`ArtConcepts/2027-01-01_길픽셀입체/원본타일-<섬>.png`)에서 만든다.
+- `python tools/art/road_depth.py 원본타일-wood.png PaljakiwiLove/assets/art/tiles/wood.png`

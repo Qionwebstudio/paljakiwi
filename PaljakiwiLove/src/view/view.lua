@@ -612,7 +612,6 @@ local function ground(g)
   strip(i, 42, { .87, .79, .58 })                                -- 모래톱
   V.stencilIsle = i; lg.stencil(V.landStencil, "replace", 1); lg.setStencilTest("greater", 0)               -- 땅 타일은 섬 모양 안에만
   V.tiles.draw(i, g.x - 520, g.y - 780, g.x + 520, g.y + 1120); lg.setStencilTest()
-  V.tiles.roads(i)                                 -- 살짝 파인 흙길
   local size = 150
   propCount = 0
   local x0, x1, y0, y1 = floor((g.x - 460) / size), floor((g.x + 460) / size), floor((g.y - 720) / size), floor((g.y + 1060) / size)

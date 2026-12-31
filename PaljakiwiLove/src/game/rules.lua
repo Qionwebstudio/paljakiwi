@@ -634,24 +634,29 @@ local function harden(g)
     b.hp = b.maxHp
   end
 end
--- 큰길을 여섯 토막으로 나눈 자리(길을 따라 간 거리 7개). 고르게 나눈 것과 마을에서 먼 정도(M.ring)로 나눈 것의 가운데
+R.GATE_CLEAR = 600                     -- 건너가기 포탈 둘레 이만큼은 몬스터가 나오지 않는다(2027-01-01 사용자 요청. 화면 반 너비 360보다 넓게)
+-- 큰길을 여섯 토막으로 나눈 자리 7개. 고르게 나눈 것과 마을에서 먼 정도(M.ring)로 나눈 것의 가운데
+-- 포탈 둘레를 지나는 부분은 빼고 센다(몬스터를 못 세우는 길이 토막 하나를 다 차지하지 않게). free[칸] = 그 칸의 실제 길 거리, 한 칸 20
 function R.roadCuts(dir)
   local main = M.paths[dir][1]
   local last = M.roadAt(main) - 420                       -- 신수 터 앞에서 멈춘다
-  local first, cut, top = nil, {}, 1
+  local cut, top, free = { 0 }, 1, {}
   for d = 0, last, 20 do
     local x, y = M.roadAt(main, d)
-    if not first and x * x + y * y > (M.START + 40) ^ 2 then first = d; cut[1] = d end
-    local ring = M.ring(x, y)
-    while first and top < ring do top = top + 1; cut[top] = d end
+    if x * x + y * y > (M.START + 40) ^ 2 and not M.nearGate(dir, x, y, R.GATE_CLEAR) then
+      free[#free + 1] = d
+      local ring = M.ring(x, y)
+      while top < ring do top = top + 1; cut[top] = (#free - 1) * 20 end
+    end
   end
-  for k = 2, R.RINGS do cut[k] = ((cut[k] or last) + first + (last - first) * (k - 1) / R.RINGS) / 2 end
+  last = (#free - 1) * 20
+  for k = 2, R.RINGS do cut[k] = ((cut[k] or last) + last * (k - 1) / R.RINGS) / 2 end
   cut[R.RINGS + 1] = last
-  return cut
+  return cut, free
 end
 function R.populate(g)
   g.enemies, g.bosses, g.near, g.scan, g.timed, g.waiting, g.packs = {}, {}, {}, 0, {}, {}, {}
-  local function open(dir, x, y) return M.inside(dir, x, y, 260 * M.S) and not M.safeAt(dir, x, y, 420 * M.S) and not M.lakeAt(dir, x, y, 270 * M.S) and M.forest(dir, x, y) < M.FOREST end   -- 숲 속에는 두지 않는다(가려짐)
+  local function open(dir, x, y) return not M.nearGate(dir, x, y, R.GATE_CLEAR) and M.inside(dir, x, y, 260 * M.S) and not M.safeAt(dir, x, y, 420 * M.S) and not M.lakeAt(dir, x, y, 270 * M.S) and not (M.WOODED[dir] and M.forest(dir, x, y) >= M.FOREST) end   -- 숲 속에는 두지 않는다(가려짐). 나무 없는 섬(토·금·수)은 안 따진다
   local function apart(spots, x, y, gap)                    -- 이미 놓은 자리들과 gap 넘게 떨어졌나
     for k = 1, #spots, 2 do if (x - spots[k]) ^ 2 + (y - spots[k + 1]) ^ 2 < gap * gap then return false end end
     return true
@@ -687,13 +692,16 @@ function R.populate(g)
   -- 2027-01-01 사용자 요청: 몬스터를 길 가까이, 잡을 차례가 보이게. 큰길을 여섯 토막(고리)으로 나눠 약한 것부터 차례로 세운다(마릿수는 그대로):
   --   토막마다 혼자 있는 몬스터 3(길 왼쪽·오른쪽 번갈아) → 센 몬스터 1(토막 끝 문지기, 짝수 토막은 우두머리 바로 앞 샛길 위) → 샛길 끝 우두머리, 큰길 끝 신수
   -- 길 p를 d만큼 간 자리에서 옆으로 off 떨어진 곳. 막히면 앞뒤로 흔들고 반대편도 보고 차츰 넓힌다
-  local function beside(dir, p, d, side, off, slack, gap, spots)
+  -- free를 주면 d는 포탈 둘레를 뺀 거리다(R.roadCuts)
+  local function beside(dir, p, d, side, off, slack, gap, spots, free)
     for try = 0, 59 do
-      local px, py, dx, dy = M.roadAt(p, d + (g.draw(201) - 100) / 100 * (30 + slack * try / 30))
+      local at = d + (g.draw(201) - 100) / 100 * (30 + slack * try / 30)
+      if free then at = free[max(1, min(#free, floor(at / 20) + 1))] + at % 20 end
+      local px, py, dx, dy = M.roadAt(p, at)
       local s = (try % 6 < 3 and 1 or -1) * side * (off > 0 and off + g.draw(40) + try * 2 or 0)
       local x, y = px - dy * s, py + dx * s
       local ok = x * x + y * y > M.START * M.START
-      if off == 0 then ok = ok and M.inside(dir, x, y, 260 * M.S) and not M.safeAt(dir, x, y, 420 * M.S)   -- 길 위
+      if off == 0 then ok = ok and not M.nearGate(dir, x, y, R.GATE_CLEAR) and M.inside(dir, x, y, 260 * M.S) and not M.safeAt(dir, x, y, 420 * M.S)   -- 길 위
       else ok = ok and open(dir, x, y) and M.roadGap(dir, x, y) >= off - 25 end
       if ok and apart(spots, x, y, gap) then spots[#spots + 1] = x; spots[#spots + 1] = y; return x, y end
     end
@@ -703,18 +711,18 @@ function R.populate(g)
     for k = 1, 3 do spots[#spots + 1] = M.elites[dir][k].x; spots[#spots + 1] = M.elites[dir][k].y end
     for k = 1, 2 do spots[#spots + 1] = M.gates[dir][k].x; spots[#spots + 1] = M.gates[dir][k].y end
     local main, animals = M.paths[dir][1], M.REGIONS[dir].animals
-    local cut = R.roadCuts(dir)
+    local cut, free = R.roadCuts(dir)
     for ring = 1, R.RINGS do
       local from, long = cut[ring], cut[ring + 1] - cut[ring]
       local off = max(205, R.sight({ kind = "wild", ring = ring }) + 30)   -- 길 한가운데로 걸으면 먼저 덤비지 않는 거리
       -- 2026-12-29 사용자 결정: 몬스터는 웬만하면 혼자, 무리는 가끔(섬마다 4번째 토막에 하나). 2026-12-30: 듬성듬성(토막마다 혼자 3 + 센 몬스터 1)
       if ring == 4 then
-        local x, y = beside(dir, main, from + long * .5, 1, off + 110, long * .5, 380, spots)
+        local x, y = beside(dir, main, from + long * .5, 1, off + 110, long * .5, 380, spots, free)
         if not x then x, y = spot(dir, ring, off, 9999, 380, spots) end
         if x then pack(dir, ring, x, y) end
       end
       for k = 1, 3 do
-        local x, y = beside(dir, main, from + long * ({ .14, .42, .7 })[k], (ring + k) % 2 == 0 and 1 or -1, off, long * .3, 260, spots)
+        local x, y = beside(dir, main, from + long * ({ .14, .42, .7 })[k], (ring + k) % 2 == 0 and 1 or -1, off, long * .3, 260, spots, free)
         if not x then x, y = spot(dir, ring, off, off + 220, 260, spots) end
         if not x then x, y = spot(dir, ring, off, 9999, 260, spots) end
         if x then place(g, "wild", ring, dir, x, y, animals[g.draw(#animals) + 1]) end
@@ -722,9 +730,9 @@ function R.populate(g)
       local x, y
       if ring % 2 == 0 then                                 -- 우두머리 바로 앞 샛길 위(큰길에서는 떨어져 있어 지나가는 사람에게 덤비지 않는다)
         local side = M.paths[dir][ring / 2 + 1]
-        x, y = beside(dir, side, M.roadAt(side) - 330, 1, 0, 60, 260, spots)
+        x, y = beside(dir, side, M.roadAt(side) - min(330, M.roadAt(side) * .6), 1, 0, 60, 260, spots)
       end
-      if not x then x, y = beside(dir, main, from + long * .94, ring % 2 == 0 and 1 or -1, off, long * .3, 260, spots) end
+      if not x then x, y = beside(dir, main, from + long * .94, ring % 2 == 0 and 1 or -1, off, long * .3, 260, spots, free) end
       if not x then x, y = spot(dir, ring, off, off + 220, 260, spots) end
       if not x then x, y = spot(dir, ring, off, 1600 * M.S, 260, spots) end
       if x then place(g, "lone", ring, dir, x, y, animals[g.draw(#animals) + 1]) end

@@ -431,6 +431,18 @@ return function(check)
   end
   check("맵 오행과 동물 오행", match, true); check("센 요괴 곳곳에(섬마다 고리마다 하나쯤)", lone >= 15, true)
   check("마을 가까이에는 상대 없음", calm, true)
+  for seed = 7, 10 do                               -- 포탈 둘레에는 몬스터가 나오지 않는다. 토막마다 몬스터는 빠짐없이
+    local p, near, few = seed == 7 and g or R.new(0, rng(seed)), 1e9, 99
+    local count = {}
+    for _, e in ipairs(p.enemies) do
+      if e.kind ~= "box" then
+        for k = 1, e.town and 0 or 2 do local s = M.gates[e.dir][k]; near = math.min(near, ((e.hx - s.x) ^ 2 + (e.hy - s.y) ^ 2) ^ .5) end
+        if not e.town then local c = e.dir * 10 + e.ring; count[c] = (count[c] or 0) + 1 end
+      end
+    end
+    for i = 1, 5 do for ring = 1, R.RINGS do few = math.min(few, count[i * 10 + ring] or 0) end end
+    check("포탈 둘레 비움·토막마다 몬스터(씨앗 " .. seed .. ")", tostring(near >= R.GATE_CLEAR - 120) .. "/" .. tostring(few >= 3), "true/true")
+  end
   local boxes, still = 0, true
   for _, e in ipairs(g.enemies) do if e.kind == "box" then boxes = boxes + 1; if M.onRoad(e.dir, e.hx, e.hy) then still = false end end end
   check("아이템 상자: 섬마다 6 + 마을 5, 길 위에는 없음", boxes .. "/" .. tostring(still), (5 * R.BOX_PER_ISLE + R.BOX_TOWN) .. "/true")
@@ -824,6 +836,7 @@ return function(check)
   for tick = 1, 60 * 30 do
     local e = q.near[1]
     for i = 1, #q.near do if q.near[i].dun and q.near[i].dead <= 0 then e = q.near[i] end end
+    q.hp = q.stats.hp                              -- 셈과 끝남만 본다(약한 시험 동물이 쓰러져 끝나지 않게)
     R.step(q, 1 / 30, e and (e.x - q.x) / 100 or 0, e and (e.y - q.y) / 100 or 0)
     for _, ev in ipairs(q.events) do if ev.kind == "dunEnd" then got = ev.a end end
     clear(q)
