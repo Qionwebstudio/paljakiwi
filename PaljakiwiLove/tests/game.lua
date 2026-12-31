@@ -56,30 +56,36 @@ return function(check)
     check(case[4], total(1) * 100 + t.boardGot[4].n, case[2] * 100 + case[3])
   end
   R.confirmBoard(t); check("한 번만(다시 확정해도 더 없음)", total(1), 64)
-  R.openBoard(t); zero(); R.setMany(t, true); t.luck = 10; R.reroll(t, 1); board({ wc, wc, ws, ws }); R.confirmBoard(t)
+  R.openBoard(t); zero(); R.setMany(t, true); t.luck = 10; R.reroll(t, 1); R.reroll(t, 1); check("×10도 무료 2번", t.luck .. "/" .. R.rollCost(t), "10/10"); R.reroll(t, 1); board({ wc, wc, ws, ws }); R.confirmBoard(t)
   check("×10: 다이아 10개, 확정 조각 10배", t.luck * 1000 + total(1), 100)
   R.openBoard(t); zero(); R.reroll(t, 1); R.setMany(t, true); board({ wc, wc, ws, ws }); R.confirmBoard(t)
   check("×10 리롤 없이 ×10만 고르고 확정하면 1배", total(1), 10)
-  check("등급 뽑기: 공명 1개 처음은 새끼, 공명 4개 끝은 영수", R.rollGrade(1, 0) * 10 + R.rollGrade(4, R.ODDS_SIDES - 1), 14)
-  for _, odds in ipairs({ R.GRADE_ODDS, R.HOLY_ODDS }) do                -- 확률표를 고쳐도 지켜야 할 것(2026-12-31 사용자: 누가 뽑든 낮은 등급이 압도적으로 많게)
-    for n = 1, #odds do
-      local o, seen = odds[n], { 0, 0, 0, 0 }
+  check("등급 뽑기: 공명 1개 처음은 새끼, 공명 4개 끝은 영수", R.rollGrade(R.GRADE_ODDS[1], 0) * 10 + R.rollGrade(R.GRADE_ODDS[4], R.ODDS_SIDES - 1), 14)
+  do                                                                  -- 확률표를 고쳐도 지켜야 할 것(2026-12-31 사용자: 누가 뽑든 낮은 등급이 압도적으로 많게, 공명 수는 동기부여가 되게)
+    local rows = { R.BASE_ODDS }
+    for n = 1, 4 do rows[#rows + 1] = R.GRADE_ODDS[n]; rows[#rows + 1] = R.HOLY_ODDS[n] end
+    for n, o in ipairs(rows) do
+      local seen = { 0, 0, 0, 0 }
       check("확률 합 100% " .. n, math.floor((o[1] + o[2] + o[3] + o[4]) * 1000 + .5), 100000)
-      check("새끼 > 성체 > 왕 > 영수 " .. n, o[1] > o[2] and o[2] > o[3] and o[3] > o[4], true)
-      check("공명이 많다고 높은 등급이 줄지 않음 " .. n, n == 1 or o[1] <= odds[n - 1][1] and o[4] >= odds[n - 1][4], true)
-      for r = 0, R.ODDS_SIDES - 1 do local k = R.rollGrade(n, r, odds); seen[k] = seen[k] + 1 end
+      for r = 0, R.ODDS_SIDES - 1 do local k = R.rollGrade(o, r); seen[k] = seen[k] + 1 end
       check("표대로 뽑힘 " .. n, table.concat(seen, ","), ("%d,%d,%d,%d"):format(o[1] * 1000 + .5, o[2] * 1000 + .5, o[3] * 1000 + .5, o[4] * 1000 + .5))
+    end
+    for n = 1, 4 do                                                    -- 공명 n개 기둥 하나의 기대 조각 = 공명 조각 1 + 보통 조각 2^n - 1
+      local e = {}
+      for k = 1, 4 do e[k] = (R.GRADE_ODDS[n][k] + (2 ^ n - 1) * R.BASE_ODDS[k]) / 2 ^ n end
+      check("낮은 등급이 압도적(새끼 80% 넘고 차례대로 적어짐) " .. n, e[1] > 80 and e[2] > e[3] * 3 and e[3] > e[4] * 3, true)
+      check("공명이 많을수록 공명 조각의 영수 확률이 오름 " .. n, n == 1 or R.GRADE_ODDS[n][4] > R.GRADE_ODDS[n - 1][4], true)
     end
   end
   do                                                                  -- 같은 판을 많이 확정하면 높은 등급도 나온다
     local seen = { 0, 0, 0, 0 }
     for _ = 1, 300 do R.openBoard(t); board({ ws, ws, ws, ws }); R.confirmBoard(t); for i = 1, 4 do for k = 1, 4 do seen[k] = seen[k] + t.boardGot[i].by[k] end end end
-    check("공명 4개 판 300번: 조각마다 따로 뽑혀 표 비율과 비슷", seen[1] + seen[2] + seen[3] + seen[4] == 300 * 64 and math.abs(seen[1] / 192 - R.GRADE_ODDS[4][1]) < 2 and seen[2] > seen[3] and seen[3] > seen[4] and seen[4] > 0, true)
+    check("공명 4개 판 300번: 기둥마다 공명 조각 1 + 보통 조각 15", seen[1] + seen[2] + seen[3] + seen[4] == 300 * 64 and math.abs(seen[1] / 192 - (R.GRADE_ODDS[4][1] + 15 * R.BASE_ODDS[1]) / 16) < 2 and seen[2] > seen[3] and seen[3] > seen[4] and seen[4] > 0, true)
     R.openBoard(t, true); zero(); board({ wc, ws, ws, ws }); R.confirmBoard(t); local p = t.boardGot
     check("한 기둥에 여러 등급이 섞여도 합은 조각 수, 공명 안 한 기둥은 모두 새끼", p[2].by[1] + p[2].by[2] + p[2].by[3] + p[2].by[4] .. "/" .. p[1].by[1] .. "/" .. total(1), "80/10/250")
   end
   zero()
-  R.openBoard(t); R.setMany(t, true); t.luck = 9; check("×10: 다이아 모자라면 못 함", R.reroll(t, 1), false)
+  R.openBoard(t); R.setMany(t, true); t.luck = 9; R.reroll(t, 1); R.reroll(t, 1); check("×10: 무료를 다 쓰고 다이아 모자라면 못 함", R.reroll(t, 1), false)
   R.openBoard(t); check("다시 열면 ×1·무료 2회", R.rollCost(t), 0)
   do                                                                  -- ×10 뽑기(명식판 앞 뽑기 화면)
     local u = R.new(6, rng(3)); u.gold = 9
