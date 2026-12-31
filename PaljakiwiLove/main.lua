@@ -203,7 +203,7 @@ local function shots()
   end
   V.team, V.slot = true, 5; shoot("team"); V.filter = 3; shoot("team-filter")
   V.filter = nil; game.shards3[game.animal + 1] = 40; game.alv3[game.animal + 1] = 42; R.refresh(game)
-  V.animal, V.grade, V.place = 9, 1, true; V.av.resetPlace(); shoot("place"); V.animal, V.grade = game.animal, 3; V.av.resetPlace(); shoot("place-king"); V.place = false; shoot("team-animal"); V.grade = 1; shoot("team-animal-cub")
+  V.animal, V.grade, V.place = 9, 1, true; V.av.resetPlace(); shoot("place"); V.animal, V.grade = game.animal, 3; V.av.resetPlace(); shoot("place-king"); V.place = false; shoot("team-animal"); V.grade = 1; V.animal = 8; shoot("team-animal-metal"); V.animal = game.animal; shoot("team-animal-cub")
   V.grade = 3; game.stones = 7; V.av.tab = 2; shoot("animal-rank"); V.av.tab = 3; shoot("animal-skill"); V.av.tab = 1
   for a = 0, 11 do V.animal = a; V.grade = a % 4 + 1; shoot("animal-" .. a) end                -- 십이지 음양·오행 표시 확인
   V.animal, V.grade = nil, 1

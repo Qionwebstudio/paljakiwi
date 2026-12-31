@@ -777,6 +777,8 @@ return function(check)
     check("대장 한 대에 부하 다섯 대", bites >= 10 and math.abs(pals - bites * 5) <= 5, true)
     check("스킬은 꼭 5대마다", skill == math.floor(bites / 5) and early == 0, true)
     check("숫자 크기·강약 표시(쥐 수 → 관련 없음, 원숭이·닭 없음)", colors.b0 and colors.s0 and true, true)
+    local function raise(a) local m = R.new(a, rng(4)); local before = m.stats.atk; m.absorb[4] = 100; R.refresh(m); return math.floor((m.stats.atk - before) * 100 + .5) end
+    check("금 100: 금 대장만 공격 +30", raise(8) .. "," .. raise(9) .. "," .. raise(0) .. "," .. raise(2), "3000,3000,0,0")
     -- 낮과 밤: 내 동물만 +10%, 몬스터 공격은 그대로
     local d3 = R.new(0, rng(4)); d3.clock = 0
     check("낮 = 양(쥐), 밤 = 음(소)", R.skyRate(d3, 0) .. "," .. R.skyRate(d3, 1), "1.1,1"); d3.clock = 600

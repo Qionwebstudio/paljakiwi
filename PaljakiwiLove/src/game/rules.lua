@@ -304,6 +304,8 @@ end
 function R.slots(g) return R.heroTier(g) end
 
 R.EARTH_REGEN = .1   -- 토 1 = 초당 체력 회복 +0.1 (토 10 = 초당 +1)
+-- 금 동물이 대장이면 금 1 = 공격력 +0.3(2026-12-31). 금은 공격력을 주는 화 몬스터에게 피해가 10분의 1이라 혼자 느리게 크던 것을 맞춘다
+R.METAL_ATTACK = .3
 function R.refresh(g)
   local hb = R.handBonus(g.hand)
   local L, f, s = hb.letters, g.fortunes, g.stats
@@ -316,7 +318,7 @@ function R.refresh(g)
   -- 흡수한 오행(2026-12-30 사용자 결정: 바로 알아보게 고정 수치로 더한다): 목 1 = 최대 체력 +1, 화 1 = 공격력 +1,
   -- 토 1 = 초당 회복 +R.EARTH_REGEN, 금 1 = 보스 피해 +1%, 수 1 = 주문력 +1. 명식 글자는 배율로 같은 능력을 돕는다
   -- 2026-12-31: 화 = 대장 공격, 수 = 부하 공격. 대장 한 대 = (기본 + 화) × 대장 배율, 부하 한 대 = (기본 + 수) × 그 동물 배율 × 20%
-  s.atk = (7 * base * (1 + .06 * L[2]) * (1 + .2 * f[1]) * hl[2] + A[2]) * lead
+  s.atk = (7 * base * (1 + .06 * L[2]) * (1 + .2 * f[1]) * hl[2] + A[2] + (G.branchElement(g.animal) == 3 and A[4] * R.METAL_ATTACK or 0)) * lead
   s.spell = 7 * base * (1 + .06 * L[5]) + A[5]                  -- 부하 공격의 바탕(동물 배율 전)
   s.palAtk = s.palAtk or {}
   s.palSum = 0
