@@ -344,6 +344,7 @@ function V.consume(g, play)
     elseif k == "shop" then V.shop, V.stick = true, nil; play("tap")
     elseif k == "arrive" then V.say(M.REGIONS[e.a].name); V.flash = .7; play("level")
     elseif k == "rest" then V.say(M.REGIONS[g.island].name); play("tap")
+    elseif k == "sky" then V.say(R.isDay(g) and "낮! 양 동물 공격 +10%" or "밤! 음 동물 공격 +10%")
     elseif k == "era" then V.flash = 1; play("evolve")
     elseif k == "bank" then V.gourd = 1; float("+" .. V.number(e.a), g.x, g.y - 190, GOLD, 48); ring(g.x, g.y - 30, 90, GOLD, .4); play("bank")
     elseif k == "swift" then V.say("걸음 +" .. floor(R.SWIFT * 100 + .5) .. "%"); play("level")
@@ -360,7 +361,7 @@ end
 local TIMERS = { "lunge", "heroFlash", "gulp", "gourd" }
 function V.update(g, dt)
   V.time, V.dt = V.time + dt, dt
-  if g then Board.update(g, dt, V.panel) end
+  if g then Board.update(g, dt, V.panel); V.sky.update(g, dt) end
   fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt); V.dmgUpdate(dt); V.fx.update(dt)
   V.shake = max(0, V.shake - 30 * dt)
   V.noticeTime = max(0, V.noticeTime - dt)
@@ -1026,6 +1027,17 @@ local function weather(g)
     else lg.setColor(.75, .88, 1, .35); lg.rectangle("fill", x, y, 2, 22) end
   end
 end
+-- 그림자 색(땅색을 어둡게 한 단색): on이면 밤 색까지 곱한다(셰이더 없이 그리는 동물 그림자용)
+function V.nightShade(on)
+  for n = 1, 2 do
+    local c = n == 1 and V.shadeColor or V.seaShade
+    if on ~= c.night then
+      c.night = on
+      if on then c.day = c.day or {}; for i = 1, 3 do c.day[i] = c[i] end; V.sky.color(c.day, c)
+      else for i = 1, 3 do c[i] = c.day[i] end end
+    end
+  end
+end
 local function world(g)
   local P = Art.PIXEL
   camX = floor((CX - g.x + sin(V.time * 71) * V.shake) / P) * P            -- 픽셀 칸에 맞춘 카메라
@@ -1039,16 +1051,17 @@ local function world(g)
   local gx, gy = floor(camX / Q) * Q, floor(camY / Q) * Q
   local c1 = V.tiles.base[g.island]
   V.shadeColor = V.shadeColor or {}
-  V.shadeColor[1], V.shadeColor[2], V.shadeColor[3], V.shadeColor[4] = c1[1] * SHADE_K, c1[2] * SHADE_K, c1[3] * SHADE_K, 1
+  V.shadeColor[1], V.shadeColor[2], V.shadeColor[3], V.shadeColor[4] = c1[1] * SHADE_K, c1[2] * SHADE_K, c1[3] * SHADE_K, 1; V.shadeColor.night = false
   local sea = LANDS[g.island][4]
   V.seaShade = V.seaShade or {}
-  V.seaShade[1], V.seaShade[2], V.seaShade[3], V.seaShade[4] = sea[1] * .7, sea[2] * .7, sea[3] * .7, 1
+  V.seaShade[1], V.seaShade[2], V.seaShade[3], V.seaShade[4] = sea[1] * .7, sea[2] * .7, sea[3] * .7, 1; V.seaShade.night = false
+  if not V.sky.dark then V.sky.update(g, 0) end
   lg.setCanvas({ V.ground4, stencil = true }); lg.clear(0, 0, 0, 1)
   lg.push(); lg.origin(); lg.scale(1 / Q); lg.setLineStyle("rough"); lg.translate(gx, gy)
   ground(g); yard(g)
   lg.pop()
   lg.setCanvas(canvas); lg.clear(0, 0, 0, 1)
-  lg.push(); lg.origin(); lg.setColor(1, 1, 1); lg.draw(V.ground4, (camX - gx) / P, (camY - gy) / P, 0, 2, 2)
+  lg.push(); lg.origin(); lg.setColor(1, 1, 1); V.sky.shade(true); lg.draw(V.ground4, (camX - gx) / P, (camY - gy) / P, 0, 2, 2); V.sky.shade(false); V.nightShade(true)
   lg.scale(1 / P); lg.setLineStyle("rough")
   lg.translate(camX, camY)
   for i = 1, #g.near do
@@ -1106,12 +1119,16 @@ local function world(g)
   table.sort(order, byFoot)
   for i = 1, #order do
     local o = order[i]
+    local thing = not (o == g or o.pal or o.kind)       -- 장식·집·포탈은 밤 색, 동물은 밝게
+    if thing ~= V.shading then V.nightShade(not thing); V.sky.shade(thing) end
+    V.shading = thing
     lg.push(); lg.translate(0, -((o == g or o.pal) and heroZ or o.prop and o.z or o.kind and rise(o, g.island, o.x, o.y) or 0))
     if o == g then drawHero(g) elseif o.pal then drawPal(g, o) elseif o == pillarSpot then for k = 1, 4 do pillar(g, k) end
     elseif o.prop then drawProp(g, o) elseif o.gate then portal(o.x, o.y, o.to)
     elseif o.totem then totem(o.x, o.y, o.flip) elseif o[1] then house(o[1], o[2], g.island, o[4]) else drawEnemy(g, o) end
     lg.pop()
   end
+  V.sky.shade(false); V.shading = nil; V.nightShade(true)
   lg.push(); lg.translate(0, -heroZ)               -- 소환 동물·부적·효과는 내 높이에 맞춘다
   if g.down <= 0 then                             -- 하늘의 소환 동물: 뒤(위쪽)에 있는 것부터
     local n, palOrder = 0, V.palOrder
@@ -1394,6 +1411,12 @@ local function minimap(g)
   lg.setColor(0, 0, 0, .35); lg.rectangle("fill", x + 4, y + 6, MAP, MAP)
   V.pixelBegin(); islandMap(g, g.island, g.x, g.y, x + MAP / 2, y + MAP / 2, MAP / 3200, x, y, MAP, MAP, true); V.pixelEnd()
   frame(x, y, MAP, MAP)
+  -- 낮·밤: 해·달과 바뀔 때까지 남은 만큼 줄어드는 막대
+  local day, bx = R.isDay(g), x - 72
+  color(INK, .85); prect(bx, y, 60, 78, 10); color(EDGE); pframe(bx, y, 60, 78, 10, 2)
+  if day then V.sky.sun(bx + 30, y + 31, 48) else V.sky.moon(bx + 30, y + 31, 48) end
+  color(LINE); prect(bx + 8, y + 60, 44, 10, 0)
+  color(day and GOLD or ELEMENT[5]); prect(bx + 8, y + 60, max(2, floor(22 * R.skyLeft(g) / R.DAY_TIME + .5) * 2), 10, 0)
 end
 
 -- 왼쪽 위: 내 동물 얼굴 + 레벨 띠 + 경험치 막대(%). 오른쪽 위: 돈·다이아·호리병을 칸마다 따로
@@ -1561,6 +1584,7 @@ local function slot(g, k, x, y, size, picked)
     outlined(memo(SLOT_KEYS[k], R.slotLevel(g, k), level), x, y + size - 28, size, "center", 24, CREAM)
   end
   if k == 1 then V.crown(x + 24, y + 18, 40) end
+  if open and a >= 0 then V.sky.mark(g, a, x + size - 16, y + 18, V.time) end   -- 해 = 양, 달 = 음. 지금 세진 때면 밝다
   if k > 1 and open and a < 0 and V.canFill(g) then color(GOLD, .45 + .45 * sin(V.time * 5)); lg.setLineWidth(5); lg.rectangle("line", x - 3, y - 3, size + 6, size + 6, 14) end   -- 넣을 동물이 있는 빈 칸
   if picked then color(WHITE, .7 + .3 * sin(V.time * 6)); lg.setLineWidth(5); lg.rectangle("line", x - 5, y - 5, size + 10, size + 10, 15) end
 end
@@ -1661,6 +1685,7 @@ local function card(g, a, x, y)
   if V.cardGlow > 0 and V.cardAnimal == a then color(GOLD, .5 * V.cardGlow); prect(x, y, CELL_W, CELL_W, 10) end
   outlined(G.branches[i], x + 8, y + 6, 40, "left", 24, own and el or DIM)
   if own then outlined(memo(CARD_KEYS[i][1], lv, level), x, y + CELL_W - 30, CELL_W - 8, "right", 24, CREAM) end
+  V.sky.mark(g, a, x + 18, y + CELL_W - 18, V.time)
   if placed then color(GOLD); pframe(x - 4, y - 4, CELL_W + 8, CELL_W + 8, 12, 4) end     -- 소환 중
   text(G.animalNames[i], x - 6, y + 110, CELL_W + 12, "center", 24, own and CREAM or DIM)
   -- 아래: 고른 등급 조각이 모인 만큼 차오른다. 어느 등급이든 올릴 수 있으면 오른쪽 위 초록 화살표(2026-12-30 사용자 요청)
@@ -2174,6 +2199,7 @@ function V.load()
   for k = 1, 4 do Art.get(HOUSES[k][4]) end
   Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
   V.fx = require("src.view.strikefx")
+  V.sky = require("src.view.sky"); V.sky.load()
   V.av = require("src.view.animalview")
   local function close(id)                            -- 창 오른쪽 위 닫기(×)
     local dy = button(id, nil, 612, 22, 90, 86) and 4 or 0

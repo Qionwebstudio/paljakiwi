@@ -385,7 +385,7 @@ function R.new(start, draw)
   local home = start.home
   local g = {
     animal = start.animal, home = home, island = M.TOWN, restAt = M.TOWN, spillAt = home,   -- 가운데 마을에서 시작(2026-12-30)
-    born = start.natal and 1 or 0, natal = start.natal or { -1, -1, -1, -1 }, level = 1, exp = 0, gold = 0, pouch = 0, luck = 0, era = 1, pending = 0,
+    born = start.natal and 1 or 0, natal = start.natal or { -1, -1, -1, -1 }, level = 1, clock = 0, exp = 0, gold = 0, pouch = 0, luck = 0, era = 1, pending = 0,
     x = 0, y = 90, spill = 0, spillX = 0, spillY = 0, restX = 0, restY = 90,
     pillars = { 0, 0, 0, 0 }, hand = { -1, -1, -1, -1 },
     absorb = { 0, 0, 0, 0, 0 }, charms = { 0, 0, 0, 0, 0 }, equip = { 0, 0, 0, 0, 0 }, beaten = { 0, 0, 0, 0, 0 },
@@ -769,12 +769,18 @@ end
 
 R.eat = eat                                       -- 시험용
 -- palAtk: 부하가 때리면 그 부하의 한 대 피해(s.palAtk), 아니면 대장 공격력(평타·스킬·부적). 오행 속성 공격력 보너스를 곱한다
+-- 낮과 밤(2026-12-31 사용자 결정): 양 동물은 낮에, 음 동물은 밤에 공격력 +10%. 내 동물만, 몬스터는 그대로다.
+-- 양 = 쥐·호랑이·용·말·원숭이·개, 음 = 소·토끼·뱀·양·닭·돼지(전통: 지지 차례의 홀짝). 게임을 하는 동안만 시간이 흐른다
+R.DAY_TIME, R.SKY_POWER = 600, 1.1                  -- 낮 10분, 밤 10분
+function R.isDay(g) return (g.clock or 0) < R.DAY_TIME end
+function R.skyLeft(g) return R.DAY_TIME - (g.clock or 0) % R.DAY_TIME end     -- 바뀔 때까지 남은 초
+function R.skyRate(g, a) return G.isYang(a) == R.isDay(g) and R.SKY_POWER or 1 end
 local function strike(g, e, mult, element, palAtk)
   if e.dead > 0 then return end
   if e.evade > g.stats.accuracy and g.draw(1000) < (e.evade - g.stats.accuracy) * 1000 then emit(g, "miss", e.x, e.y - e.size * .8); return end
   local crit = g.draw(1000) < g.stats.crit * 1000
   local rel = e.town and 0 or R.relation(element, e.element)
-  local damage = (palAtk or g.stats.atk) * mult * g.stats.element[element + 1] * (e.town and 1 or R.elementRate(element, e.element)) *   -- 배꽃 마을 상대는 상극 없음(2026-12-30 사용자 결정)
+  local damage = (palAtk or g.stats.atk * R.skyRate(g, g.animal)) * mult * g.stats.element[element + 1] * (e.town and 1 or R.elementRate(element, e.element)) *   -- 배꽃 마을 상대는 상극 없음(2026-12-30 사용자 결정)
      (crit and g.stats.critDamage or 1) * ((e.kind == "elite" or e.kind == "boss") and g.stats.bossDamage or 1)
   e.hp, e.angry = e.hp - damage, 4
   emit(g, "hit", e.x, e.y - e.size * .8, damage, crit, e)
@@ -928,7 +934,7 @@ local function pals(g, dt, home)
         p.wait = nil
         local e = g.target
         if not e or e.dead > 0 then e = nearest(g, R.REACH) end      -- 앞에서 쓰러뜨렸으면 다음 상대
-        if e then attack(g, p, p.slot, p.animal, e, s.palHits, s.palAtk[p.slot]) end
+        if e then attack(g, p, p.slot, p.animal, e, s.palHits, s.palAtk[p.slot] * R.skyRate(g, p.animal)) end
       end
     end
   end
@@ -1110,6 +1116,9 @@ function R.step(g, dt, mx, my)
     g.x, g.y, g.restX, g.restY, g.spill, g.shots = 0, 90, 0, 90, 0, {}
     R.refresh(g); g.hp = g.stats.hp; R.populate(g)
   end
+  local day = R.isDay(g)
+  g.clock = ((g.clock or 0) + dt) % (R.DAY_TIME * 2)
+  if R.isDay(g) ~= day then emit(g, "sky", g.x, g.y) end
   if g.dun then dungeon(g, dt) end
   local s = g.stats
   scan(g, dt)

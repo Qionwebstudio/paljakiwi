@@ -224,6 +224,7 @@ function AV.draw(g, a)
   -- 속성 둘: 음양 · 오행
   local yang = G.isYang(a)
   tag(222, 536, 130, yang and YANG or YIN, yang and "양 陽" or "음 陰", yang and K.INK or K.CREAM)
+  K.text(yang and "낮에 +10%" or "밤에 +10%", 60, 548, 150, "right", 24, R.skyRate(g, a) > 1 and GREEN or K.DIM)
   tag(368, 536, 130, el, K.memo("avel", e, function(v) return G.elementNames[v] .. " " .. G.elementHanja[v] end), K.INK)
   -- 전투력 · 레벨 · 공격 · 체력(다음 레벨에 오를 만큼 초록)
   local atk, hp, power = R.animalPower(g, a, t, max(1, lv), rank)

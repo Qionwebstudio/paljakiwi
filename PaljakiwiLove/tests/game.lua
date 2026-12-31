@@ -618,7 +618,7 @@ return function(check)
     for _, ev in ipairs(s.events) do
       if ev.kind == "down" then falls = falls + 1 end
       if ev.kind == "evolve" then log[#log + 1] = ("%s %d분"):format(R.TIER_NAMES[R.heroTier(s)], tick / 1800) end
-      if ev.kind == "boss" then bosses = bosses + 1; log[#log + 1] = ("신수%d %d분"):format(bosses, tick / 1800) end
+      if ev.kind == "boss" then bosses = bosses + 1; s.firstBoss = s.firstBoss or tick / 1800; log[#log + 1] = ("신수%d %d분"):format(bosses, tick / 1800) end
     end
     clear(s)
     if s.pending > 0 then R.chooseFortune(s, 1); s.goal = nil end
@@ -654,7 +654,7 @@ return function(check)
   end
   print("모의 흡수 목화토금수: " .. table.concat(s.absorb, " ") .. (" / 공격 %.0f 체력 %.0f 받는 피해 %.0f%% 보스 %.1f배 속도 %.2f배"):format(s.stats.atk, s.stats.hp, s.stats.guard * 100, s.stats.bossDamage, s.stats.haste))
   print("모의 사냥: " .. table.concat(log, " / ") .. (" / 쓰러짐 %d번, %d번째 운"):format(falls, s.era))
-  check("1시간 안에는 신수를 못 잡음(2026-12-30 신수·우두머리 훨씬 세게)", bosses, 0)
+  check("첫 신수는 40분 넘어서, 1시간에 하나까지(2026-12-31: 강한 속성 2배 뒤로 1시간 안에 잡히기도 한다)", bosses <= 1 and (s.firstBoss or 60) > 40, true)
   check("체력 정상", s.hp == s.hp and s.hp <= s.stats.hp, true)
 
   -- 저장 왕복
@@ -776,6 +776,26 @@ return function(check)
     check("대장 한 대에 부하 다섯 대", bites >= 10 and math.abs(pals - bites * 5) <= 5, true)
     check("스킬은 꼭 5대마다", skill == math.floor(bites / 5) and early == 0, true)
     check("숫자 크기·강약 표시(쥐 수 → 관련 없음, 원숭이·닭 없음)", colors.b0 and colors.s0 and true, true)
+    -- 낮과 밤: 내 동물만 +10%, 몬스터 공격은 그대로
+    local d3 = R.new(0, rng(4)); d3.clock = 0
+    check("낮 = 양(쥐), 밤 = 음(소)", R.skyRate(d3, 0) .. "," .. R.skyRate(d3, 1), "1.1,1"); d3.clock = 600
+    check("밤이면 뒤집힘", R.skyRate(d3, 0) .. "," .. R.skyRate(d3, 1), "1,1.1")
+    local n = 0; for a = 0, 11 do if G.isYang(a) then n = n + 1 end end; check("양 여섯·음 여섯", n, 6)
+    local function bite(clock)
+      local b = R.new(0, rng(4)); b.clock = clock; b.stats.crit = 0
+      local o; for _, q in ipairs(b.enemies) do if q.kind == "lone" and q.dir ~= M.TOWN then o = q; break end end
+      for _, q in ipairs(b.enemies) do if q ~= o then q.dead = 1e9 end end
+      o.hp, o.maxHp, o.evade = 1e12, 1e12, 0; local atk = o.atk
+      b.island, b.x, b.y, b.scan, b.bite = o.dir, o.x - 80, o.y, 0, 0
+      local dealt, got; for _ = 1, 900 do b.hp = b.stats.hp; R.step(b, 1 / 60, 0, 0)
+        for _, ev in ipairs(b.events) do if ev.kind == "hit" and not dealt then dealt = ev.a end; if ev.kind == "hurt" and not got then got = ev.a end end
+        clear(b); if dealt and got then break end end
+      return dealt, got
+    end
+    local h1, u1 = bite(0); local h2, u2 = bite(700)
+    check("쥐는 낮에 피해 1.1배", math.floor(h1 / h2 * 1000 + .5), 1100); check("몬스터 피해는 낮밤 같음", u1, u2)
+    d3.clock = 599.99; clear(d3); R.step(d3, .05, 0, 0); local told; for _, ev in ipairs(d3.events) do if ev.kind == "sky" then told = true end end
+    check("밤이 되면 알림", told and not R.isDay(d3), true); check("시각 저장", Save.decode(Save.encode(d3, 1)).clock, d3.clock)
     -- 미리보기: 팀을 바꾸지 않고, 놓은 뒤 실제 변화와 같다
     u.alv[7] = 40; R.refresh(u); u.hp = u.stats.hp * .5
     local team, hp, before = table.concat(u.team, ","), u.hp, R.teamPower(u)

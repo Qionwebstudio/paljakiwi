@@ -189,6 +189,7 @@ local function shots()
   for _, a in ipairs({ 0, 1, 8, 4, 6 }) do game.alv[a + 1] = math.max(1, game.alv[a + 1]); R.place(game, k, a); k = k + 1 end   -- 子丑 육합, 申子辰 삼합, 子午 충
   game.x, game.y = M.along(4, .62); game.y = game.y - 350; game.island = 4; game.hp, game.scan = game.stats.hp, 0
   run(1.5); V.flash, V.noticeTime = 0, 0; shoot("team-field")
+  game.clock = 700; run(4); V.flash, V.noticeTime = 0, 0; shoot("night"); game.clock = 0; run(4)
   do                                                          -- 대장·부하 함께 때리기: 강함·약함·관련 없음이 섞인 팀(부하 왕 포함)
     local keep = { game.x, game.y, game.island, game.hp }
     local foe; for _, e in ipairs(game.enemies) do if e.kind == "lone" and e.dir == 3 and e.dead <= 0 then foe = e; break end end
