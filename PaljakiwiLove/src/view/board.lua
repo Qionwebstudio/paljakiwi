@@ -750,7 +750,7 @@ local HELP_BTN = { 316, 280, 88, 88 }           -- 명식판 정가운데 위(20
 function B.drawHelpButton()
   local q = HELP_BTN
   local down = ui.button("boardHelp", nil, q[1] - 8, q[2] - 8, q[3] + 16, q[4] + 16) and 4 or 0
-  ui.box(q[1] - 4, q[2] - 4 + down, q[3] + 8, q[4] + 8, { .97, .93, .83 }, 46)   -- 하얀 테두리
+  ui.box(q[1] - 4, q[2] - 4 + down, q[3] + 8, q[4] + 8, { .1, .08, .06 }, 46)   -- 먹색 테두리(하얀 테두리는 전장 메뉴 아이콘에만)
   ui.box(q[1], q[2] + down, q[3], q[4], { .97, .77, .34 }, 44)
   ui.text("!", q[1], q[2] + down + 14, q[3], "center", 72, ui.INK)
 end

@@ -99,7 +99,7 @@ local function cost(slotName, x, y, w, have, need, draw)
 end
 local costArt, costAlpha
 local function drawShard(x, y) love.graphics.setColor(1, 1, 1, costAlpha); Art.center(costArt, x, y, 72) end
-local function drawStone(x, y) love.graphics.setColor(1, 1, 1); Art.icon(K.stoneArt(), x, y, 56, 1, 2) end
+local function drawStone(x, y) love.graphics.setColor(1, 1, 1); Art.icon(K.stoneArt(), x, y, 56) end
 local function big(id, a, x, y, w, h, on, s)
   local dy = K.button(id, a, x, y, w, h) and 4 or 0
   K.box(x, y + 4 + dy, w, h - 16, on and K.GOLD or K.LINE, 12)
@@ -169,7 +169,7 @@ local function skillTab(t, lv)
     local on = st >= 0
     row(36, y, 648, 112, on)
     color(on and GRADE_COLOR[t] or K.LINE); K.prect(50, y + 14, 84, 84, 8); color(K.PANEL); K.prect(54, y + 18, 76, 76, 6)
-    love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-skill"), 92, y + 56, 64, on and 1 or .3, 2)
+    love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-skill"), 92, y + 56, 64, on and 1 or .3)
     K.text(K.memo(key("avsn", k), k, function(v) return "스킬 " .. v end), 154, y + 16, 200, "left", 36, on and K.CREAM or K.DIM)
     if k > n then K.text("이 등급에는 없음", 154, y + 62, 400, "left", 24, K.DIM)
     elseif not on then
@@ -245,10 +245,10 @@ function AV.draw(g, a)
   -- 전투력 · 레벨 · 공격 · 체력(다음 레벨에 오를 만큼 초록)
   local atk, hp, power = R.animalPower(g, a, t, max(1, lv), rank)
   local atk2, hp2 = R.animalPower(g, a, t, lv + (own and lv < R.MAX_ALV and 1 or 0), rank)
-  lg.setColor(1, 1, 1); Art.icon(Art.get("icons/q-power"), 204, 618, 60, 1, 2)
+  lg.setColor(1, 1, 1); Art.icon(Art.get("icons/q-power"), 204, 618, 60)
   K.outlined(K.memo("avpw", floor(power), function(v) return "전투력 " .. K.number(v) end), 246, 594, 420, "left", 48, own and K.GOLD or K.DIM)
   K.text(K.memo("avlv", lv, K.level), 36, 668, 130, "left", 36, K.CREAM)
-  lg.setColor(1, 1, 1); Art.icon(Art.get("icons/q-attack"), 188, 684, 40, 1, 2); Art.icon(Art.get("icons/q-life"), 448, 684, 40, 1, 2)
+  lg.setColor(1, 1, 1); Art.icon(Art.get("icons/q-attack"), 188, 684, 40); Art.icon(Art.get("icons/q-life"), 448, 684, 40)
   K.text(K.memo("avat", floor(atk), K.number), 216, 668, 110, "left", 24, K.CREAM); K.text(K.memo("avat2", floor(atk2) - floor(atk), gain), 316, 668, 110, "left", 24, GREEN)
   K.text(K.memo("avhp", floor(hp), K.number), 476, 668, 110, "left", 24, K.CREAM); K.text(K.memo("avhp2", floor(hp2) - floor(hp), gain), 576, 668, 110, "left", 24, GREEN)
   if AV.tab == 1 then levelTab(g, a, t, e, lv, own) elseif AV.tab == 2 then rankTab(g, a, t, lv, rank) else skillTab(t, lv) end
@@ -256,7 +256,7 @@ function AV.draw(g, a)
     local x, on = 36 + (k - 1) * 220, AV.tab == k
     local dy = K.button("animalTab", k, x, 1126, 208, 126) and 4 or 0
     K.box(x, 1130 + dy, 208, 116, on and K.GOLD or K.CARD, 12)
-    lg.setColor(1, 1, 1); Art.icon(Art.get(TABS[k][2]), x + 104, 1172 + dy, 64, 1, 2)
+    lg.setColor(1, 1, 1); Art.icon(Art.get(TABS[k][2]), x + 104, 1172 + dy, 64)
     K.text(TABS[k][1], x, 1208 + dy, 208, "center", 24, on and K.INK or K.CREAM)
     if k == 1 and R.canUpgrade(g, a, t) or k == 2 and R.canPromote(g, a, t) then AV.arrow(x + 190, 1142 + dy, 12) end
   end

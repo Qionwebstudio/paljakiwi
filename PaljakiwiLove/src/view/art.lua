@@ -202,16 +202,20 @@ function Art.center(a, x, y, size, free)
   love.graphics.draw(a.img, x, y, 0, s, s, a.cx, a.cy)
 end
 
--- 아이콘: 하얀 테두리(그림 모양 그대로 t만큼 둘러싼다) 위에 그림. 반투명(꺼짐)이면 테두리도 옅게
+-- 아이콘: 테두리 없이 그림만(2026-12-31 사용자 결정: 하얀 테두리는 전장 메뉴 아이콘 10개에만)
+function Art.icon(a, x, y, size, alpha)
+  love.graphics.setColor(1, 1, 1, alpha or 1)
+  Art.center(a, x, y, size)
+end
+-- 전장 메뉴 아이콘(왼쪽 위 6개·오른쪽 세로 4개): 그림 모양 그대로 4px 하얀 테두리
 local white
 local AROUND = { -1, 0, 1, 0, 0, -1, 0, 1, -.7, -.7, .7, -.7, -.7, .7, .7, .7 }
-function Art.icon(a, x, y, size, alpha, t, free)   -- free: 정수 배율로 맞추지 않는다(작은 글자 옆 아이콘)
+function Art.menuIcon(a, x, y, size)
   white = white or love.graphics.newShader("vec4 effect(vec4 c, Image i, vec2 t, vec2 s) { return vec4(c.rgb, c.a * step(.5, Texel(i, t).a)); }")
-  alpha, t = alpha or 1, t or 4
-  love.graphics.setShader(white); love.graphics.setColor(1, 1, 1, alpha < 1 and alpha * .4 or 1)
-  for k = 1, #AROUND, 2 do Art.center(a, x + floor(AROUND[k] * t / 2 + .5) * 2, y + floor(AROUND[k + 1] * t / 2 + .5) * 2, size, free) end
-  love.graphics.setShader(); love.graphics.setColor(1, 1, 1, alpha)
-  Art.center(a, x, y, size, free)
+  love.graphics.setShader(white); love.graphics.setColor(1, 1, 1)
+  for k = 1, #AROUND, 2 do Art.center(a, x + floor(AROUND[k] * 2 + .5) * 2, y + floor(AROUND[k + 1] * 2 + .5) * 2, size) end
+  love.graphics.setShader()
+  Art.center(a, x, y, size)
 end
 -- 글자 줄로 만든 작은 픽셀 그림(그림 파일이 없는 아이콘). colors: 글자 → 색
 function Art.glyph(rows, colors)

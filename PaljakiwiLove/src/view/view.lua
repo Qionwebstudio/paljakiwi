@@ -210,7 +210,7 @@ function V.boldOutlined(s, x, y, w, align, c, small)   -- small: 작은 글꼴(�
   for k = 1, small and 16 or #RIM, 2 do lg.printf(s, x + RIM[k], y + RIM[k + 1], w, align) end
   color(c); lg.printf(s, x, y, w, align)
 end
-local function coin(x, y, r) lg.setColor(1, 1, 1); lg.circle("fill", x, y, r + 4); color(GOLD); lg.circle("fill", x, y, r); color(INK, .5); lg.setLineWidth(2); lg.circle("line", x, y, r * .55) end
+local function coin(x, y, r) color(INK); lg.circle("fill", x, y, r + 4); color(GOLD); lg.circle("fill", x, y, r); color(INK, .5); lg.setLineWidth(2); lg.circle("line", x, y, r * .55) end
 -- 다이아: 명식을 다시 뽑고 뒤집는 데 쓴다(규칙 이름은 luck)
 local diamond                                    -- 묶음(지역 변수 200개 제한)
 do
@@ -223,7 +223,6 @@ end
 end
 -- 호리병: 찬 만큼 금빛
 local function gourd(x, y, s, fill)
-  lg.setColor(1, 1, 1); lg.circle("fill", x, y + 13 * s, 21 * s + 4); lg.circle("fill", x, y - 12 * s, 14 * s + 4); lg.rectangle("fill", x - 5 * s - 4, y - 33 * s - 4, 10 * s + 8, 12 * s + 8)
   color(INK); lg.circle("fill", x, y + 13 * s, 21 * s); lg.circle("fill", x, y - 12 * s, 14 * s); lg.rectangle("fill", x - 5 * s, y - 33 * s, 10 * s, 12 * s)
   color({ .55, .36, .24 }); lg.circle("fill", x, y + 13 * s, 18 * s); lg.circle("fill", x, y - 12 * s, 11 * s)
   if fill > 0 then color(GOLD); lg.circle("fill", x, y + 13 * s, 18 * s * min(1, .35 + .65 * fill)); if fill > .8 then lg.circle("fill", x, y - 12 * s, 11 * s) end end
@@ -1452,7 +1451,7 @@ function header(g)
   outlined(memo("expPct", floor(ratio * 10000), percent), 122, 65, 190, "center", 24, WHITE)
   -- 얼굴
   button("profile", nil, 8, 4, 108, 108)
-  lg.setColor(1, 1, 1); lg.circle("fill", 62, 58, 54); color(INK); lg.circle("fill", 62, 58, 50)
+  color(EDGE); lg.circle("fill", 62, 58, 54); color(INK); lg.circle("fill", 62, 58, 50)
   color(EDGE); lg.circle("fill", 62, 58, 48); color(ELEMENT[G.branchElement(g.animal) + 1]); lg.circle("fill", 62, 58, 42); color(PANEL, .5); lg.circle("fill", 62, 58, 42)
   local face = Art.get(ART[t][g.animal + 1])
   lg.setColor(1, 1, 1); Art.center(face, 62, 58, face.pixel and max(74, min(88, max(face.w, face.h))) or 78)
@@ -1487,7 +1486,7 @@ local ABILITY = {
 V.glow = { 0, 0, 0, 0, 0 }
 -- 부적 그림: 종이 부적에 오행 글자
 local function charm(x, y, s, i, on)
-  if on then lg.setColor(1, 1, 1); lg.rectangle("fill", x - 24 * s - 4, y - 34 * s - 4, 48 * s + 8, 68 * s + 8, 5) end
+  if on then color(GOLD); lg.rectangle("fill", x - 24 * s - 4, y - 34 * s - 4, 48 * s + 8, 68 * s + 8, 5) end
   color(INK, on and 1 or .5); lg.rectangle("fill", x - 24 * s, y - 34 * s, 48 * s, 68 * s, 5)
   color(on and CREAM or LINE); lg.rectangle("fill", x - 21 * s, y - 31 * s, 42 * s, 62 * s, 4)
   color(ELEMENT[i], on and 1 or .5); lg.rectangle("fill", x - 21 * s, y - 31 * s, 42 * s, 9 * s); lg.rectangle("fill", x - 21 * s, y + 22 * s, 42 * s, 9 * s)
@@ -1859,8 +1858,8 @@ local function menu(g)
     local id, x, y = m[1], m[4], m[5]
     local dy = button(id, nil, x - 48, y - 2, 96, 102) and 4 or 0
     lg.setColor(1, 1, 1)
-    if m[2] then Art.icon(Art.get(m[2]), x, y + 34 + dy, 60)
-    elseif id == "profile" then local a = Art.get(ART[1][g.animal + 1]); Art.icon(a, x, y + 34 + dy, a.pixel and 74 or 66)      -- 내 동물 얼굴
+    if m[2] then Art.menuIcon(Art.get(m[2]), x, y + 34 + dy, 60)
+    elseif id == "profile" then local a = Art.get(ART[1][g.animal + 1]); Art.menuIcon(a, x, y + 34 + dy, a.pixel and 74 or 66)      -- 내 동물 얼굴
     else                                          -- VIP: 귀인(貴人) 금패. 그림이 오면 바꾼다
       lg.setColor(1, 1, 1); lg.circle("fill", x, y + 34 + dy, 36); color(INK); lg.circle("fill", x, y + 34 + dy, 32); color(GOLD); lg.circle("fill", x, y + 34 + dy, 28)
       color(RED); lg.circle("fill", x, y + 34 + dy, 22); text("貴", x - 30, y + 15 + dy, 60, "center", 36, CREAM)

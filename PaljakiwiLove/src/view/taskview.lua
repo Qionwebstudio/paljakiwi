@@ -23,7 +23,7 @@ local function color(c, a) love.graphics.setColor(c[1], c[2], c[3], a or 1) end
 function TV.giftText(kind, n) return GIFT[kind] .. " +" .. K.number(n) end
 
 function TV.gift(kind, x, y, size, alpha)
-  if kind == "luck" then K.diamond(x, y) else love.graphics.setColor(1, 1, 1); Art.icon(Art.get(ICON[kind]), x, y, size, alpha, 2) end
+  if kind == "luck" then K.diamond(x, y) else love.graphics.setColor(1, 1, 1); Art.icon(Art.get(ICON[kind]), x, y, size, alpha) end
 end
 -- 보상 칸: 그림 + 오른쪽 아래 수
 local function cell(x, y, s, c)
@@ -70,14 +70,14 @@ local function track(g, which, x, y, w)
   local opened = g[boxWhat]
   local from, span = x + 36, w - 84
   K.bar(from, y + 26, span, 28, pts / 100, K.GOLD)
-  love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-point"), x + 34, y + 38, 68, 1, 2)
+  love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-point"), x + 34, y + 38, 68)
   K.outlined(K.memo(key("tvp", which), pts, tostring), x - 6, y + 80, 80, "center", 24, K.GOLD)
   for i = 1, #T.BOX_AT do
     local cx = from + span * T.BOX_AT[i] / 100
     local can, got = T.can(g, boxWhat, i), opened[i] == 1
     local dy = K.button(CLAIM[boxWhat], i, cx - 46, y - 14, 92, 124) and 4 or 0
     if can then color(K.GOLD, .35 + .2 * math.sin(K.time() * 5)); love.graphics.circle("fill", cx, y + 38, 44) end
-    love.graphics.setColor(1, 1, 1); Art.icon(Art.get(got and "icons/q-box-open" or "icons/q-box"), cx, y + 38 + dy, 68, got and .5 or 1, 2)
+    love.graphics.setColor(1, 1, 1); Art.icon(Art.get(got and "icons/q-box-open" or "icons/q-box"), cx, y + 38 + dy, 68, got and .5 or 1)
     K.outlined(K.memo(key("tvb", i), T.BOX_AT[i], tostring), cx - 40, y + 80, 80, "center", 24, got and K.DIM or K.CREAM)
     if can then dot(cx + 34, y + 4) end
   end
@@ -91,7 +91,7 @@ local function group(g, which)
     local done = got[i] == 1
     color(K.INK); K.prect(X, y, W, 124, 12); color(K.CARD); K.prect(X + 4, y + 4, W - 8, 116, 10); color(K.EDGE); K.pframe(X, y, W, 124, 12, 2)
     cell(X + 14, y + 14, 96, PURPLE)
-    love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-point"), X + 62, y + 54, 60, 1, 2)
+    love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-point"), X + 62, y + 54, 60)
     K.outlined(K.memo(key(which, i), q.point, tostring), X + 14, y + 74, 90, "right", 24, K.CREAM)
     giftCell(g, X + 120, y + 14, 96, key(which == "day" and "tvdg" or "tvwg", i), q.gift[1], q.gift[2])
     K.text(q.text, X + 232, y + 18, 300, "left", 24, done and K.DIM or K.CREAM)
@@ -104,7 +104,7 @@ end
 local function achieve(g)
   K.bar(X + 70, 198, W - 76, 40, T.achieved(g) / T.STEPS, K.GOLD)
   K.outlined(K.memo("tvach", T.achieved(g), function(v) return v .. "/" .. T.STEPS end), X + 70, 202, W - 76, "center", 24, K.CREAM)
-  love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-achieve"), X + 36, 218, 68, 1, 2)
+  love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-achieve"), X + 36, 218, 68)
   for i = 1, #T.ACHIEVE do
     local a, y = T.ACHIEVE[i], 276 + (i - 1) * 105
     local step = g.achGot[i] + 1
@@ -127,10 +127,10 @@ local function dungeons(g)
     local locked, left = g.level < d.level, T.DUN_FREE - g.dunUsed[i]
     color(K.INK); K.prect(X, y, W, 196, 14); color(K.CARD); K.prect(X + 4, y + 4, W - 8, 188, 12); color(K.EDGE); K.pframe(X, y, W, 196, 14, 2)
     color(K.INK); K.prect(X + 16, y + 20, 156, 156, 10); color(PURPLE); K.prect(X + 20, y + 24, 148, 148, 8)
-    love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-dungeon"), X + 94, y + 98, 132, 1, 2)
+    love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-dungeon"), X + 94, y + 98, 132)
     K.outlined(d.name, X + 192, y + 16, 150, "left", 48, K.CREAM)
     K.text(K.memo(key("tvdl", i), d.level, K.level), X + 310, y + 30, 130, "left", 24, K.DIM)
-    cell(X + 192, y + 78, 96, BLUE); love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-exp"), X + 240, y + 118, 60, 1, 2)
+    cell(X + 192, y + 78, 96, BLUE); love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-exp"), X + 240, y + 118, 60)
     K.outlined(K.memo(key("tvde", i), R.expNeed(g.level) * d.exp * T.DUN_COUNT * g.stats.exp, K.number), X + 180, y + 138, 104, "right", 24, K.CREAM)
     giftCell(g, X + 300, y + 78, 96, key("tvdc", i), "gold", d.gold)
     if locked then
@@ -161,7 +161,7 @@ function TV.draw(g)
     local x, on = X + (i - 1) * 166, i == tab
     local dy = K.button("taskTab", i, x, 1126, 158, 126) and 4 or 0
     K.box(x, 1130 + dy, 158, 116, on and K.GOLD or K.CARD, 12)
-    love.graphics.setColor(1, 1, 1); Art.icon(Art.get(TABS[i][2]), x + 79, 1172 + dy, 64, 1, 2)
+    love.graphics.setColor(1, 1, 1); Art.icon(Art.get(TABS[i][2]), x + 79, 1172 + dy, 64)
     K.text(TABS[i][1], x, 1208 + dy, 158, "center", 24, on and K.INK or K.CREAM)
     if T.news(g, i) then dot(x + 146, 1138) end
   end
