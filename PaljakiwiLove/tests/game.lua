@@ -455,12 +455,12 @@ return function(check)
     step[i] = math.floor((w.stats[names[i]] - before[i]) * 100 + .5); if i < 5 then w.absorb[i] = 0; R.refresh(w) end
   end
   check("오행마다 맡은 능력", right, true)
-  check("흡수 10: 체력+10·대장 공격+2·초당 회복+1·방어+1(명식 금 글자 둘 ×1.12)·부하 공격+2", table.concat(step, ","), "1000,200,100,112,200")
+  check("흡수 10: 체력+5·대장 공격+1·초당 회복+.1·방어+.5(명식 금 글자 둘 ×1.12)·부하 공격+1", table.concat(step, ","), "500,100,10,56,100")
   -- 골고루(2026-12-31 사용자 결정): 자기 오행 동물이 세지고, 가장 낮은 오행이 조화가 되고, 넘친 만큼은 잠긴다
   do
     local h = R.new(3, rng(11)); local function set(...) h.absorb = { ... }; R.refresh(h); return h.stats end
     local base, one = set(0, 0, 0, 0, 0).atk, nil
-    one = set(20, 0, 0, 0, 0).atk; check("목을 먹으면 목 동물 공격 +.4씩", math.floor((one - base) * 100 + .5), 800)
+    one = set(20, 0, 0, 0, 0).atk; check("목을 먹으면 목 동물 공격 +.2씩", math.floor((one - base) * 100 + .5), 400)
     check("다른 오행은 목 동물 공격에 안 붙음", math.abs(set(0, 0, 20, 0, 0).atk - base) < 1e-9, true)
     local st = set(1000, 1000, 1000, 1000, 1000); local even, ehp = st.atk, st.hp
     st = set(4600, 100, 100, 100, 100); check("몰아 먹으면 훨씬 약함(공격·체력)", st.atk < even * .35 and st.hp < ehp * .45, true)
@@ -762,7 +762,7 @@ return function(check)
   print("모의 흡수 목화토금수: " .. table.concat(s.absorb, " ") .. (" / 공격 %.0f 체력 %.0f 받는 피해 %.0f%% 보스 %.1f배 속도 %.2f배"):format(s.stats.atk, s.stats.hp, s.stats.guard * 100, s.stats.bossDamage, s.stats.haste))
   print("모의 사냥: " .. table.concat(log, " / ") .. (" / 쓰러짐 %d번, %d번째 운"):format(falls, s.era))
   check("1시간 안에는 신수를 못 잡음(2026-12-30 신수·우두머리 훨씬 세게)", bosses, 0)
-  -- 씨앗(PALJA_SEED) 1~9로 재면 20~23, 평균 21.9(2027-01-01 몬스터를 길 따라 세운 뒤. 전에는 18~21, 평균 19.9). 씨앗 0은 난수가 늘 0이라 쓰지 않는다
+  -- 씨앗(PALJA_SEED) 1~9로 재면 18~21, 평균 20.3(2027-01-01 몬스터를 길 따라 세워 21.9로 올랐다가 오행 능력치를 절반으로 낮춘 뒤). 씨앗 0은 난수가 늘 0이라 쓰지 않는다
   check("1시간에 19~25레벨(2~3시간에 30레벨, 2026-12-31 사용자 결정)", s.level >= 19 and s.level <= 25, true)
   check("체력 정상", s.hp == s.hp and s.hp <= s.stats.hp, true)
 
@@ -892,7 +892,7 @@ return function(check)
     check("스킬은 꼭 5대마다", skill == math.floor(bites / 5) and early == 0, true)
     check("숫자 크기·강약 표시(돼지 수 → 관련 없음, 원숭이·닭 없음)", colors.b0 and colors.s0 and true, true)
     local function raise(a) local m = R.new(a, rng(4)); local before = m.stats.atk; m.absorb[4] = 100; R.refresh(m); return math.floor((m.stats.atk - before) * 100 + .5) end
-    check("금만 먹으면 금 대장만 공격이 오르고 한도(30)까지만", raise(8) .. "," .. raise(9) .. "," .. raise(0) .. "," .. raise(2), "1200,1200,0,0")
+    check("금만 먹으면 금 대장만 공격이 오르고 한도(30)까지만", raise(8) .. "," .. raise(9) .. "," .. raise(0) .. "," .. raise(2), "600,600,0,0")
     -- 근거리·원거리: 멈춰야 쏘고, 멀어지면 몬스터가 놓치고, 우두머리만 화난다
     do
       local function duel(leader, kind)

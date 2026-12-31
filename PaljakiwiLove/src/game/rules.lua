@@ -319,15 +319,17 @@ end
 -- 쓸 수 있는 스킬(부적) 수 = 내 동물 단계: 새끼 1 · 성체 2 · 왕 3 · 영수 4(2026-12-29 사용자 결정)
 function R.slots(g) return R.heroTier(g) end
 
-R.EARTH_REGEN = .1   -- 토 1 = 초당 체력 회복 +0.1 (토 10 = 초당 +1)
+R.EARTH_REGEN = .01  -- 토 100 = 초당 체력 회복 +1 (2027-01-01 사용자 요청 "회복이 너무 빠르다": 전 토 10 = +1. 다 차는 데 20~40초 → 1분 40초쯤)
 -- ── 먹은 오행(2026-12-31 사용자 결정: 다섯을 골고루 올려야 강해지고, 서로 물고 물린다) ──
 -- 하나, 먹은 오행 1 = 그 오행 동물의 공격 +R.EAT_OWN(대장·부하 모두). 금 동물로 목 몬스터를 잡으면 목 동물이 세지고 → 토 → 수 → 화 → 금 → 다시 목.
 -- 둘, 오행마다 다른 능력: 목 최대 체력 · 화 대장 공격 · 토 회복 · 금 방어 · 수 부하 공격. 보스 피해와 치명타는 장신구로만(사용자 결정).
--- 셋, 조화 = 다섯 중 가장 낮은 오행. 조화 1 = 모든 동물 공격 +R.EAT_LOW, 최대 체력 +1.
+-- 셋, 조화 = 다섯 중 가장 낮은 오행. 조화 1 = 모든 동물 공격 +R.EAT_LOW, 최대 체력 +R.EAT_HP.
 -- 넷, 한 오행은 가장 낮은 오행의 R.EAT_OVER배(+R.EAT_SPARE)까지만 힘이 된다. 넘친 만큼은 잠겼다가 낮은 오행을 채우면 풀린다(없어지지 않는다).
-R.EAT_OWN, R.EAT_ALL, R.EAT_LOW = .4, .2, .4
+-- 2027-01-01 사용자 요청 "오행 능력치 다 낮춰줘": 모두 절반(전 .4·.2·.4·1, 금 .1)
+R.EAT_OWN, R.EAT_ALL, R.EAT_LOW = .2, .1, .2
+R.EAT_HP = .5                          -- 목 1과 조화 1이 올리는 최대 체력
 R.EAT_OVER, R.EAT_SPARE = 1.5, 30
-R.METAL_ARMOR = .1                    -- 금 10 = 방어 1. 맞는 피해 = 공격 × 공격 ÷ (공격 + 방어): 아무리 올려도 0이 되지 않는다
+R.METAL_ARMOR = .05                   -- 금 20 = 방어 1. 맞는 피해 = 공격 × 공격 ÷ (공격 + 방어): 아무리 올려도 0이 되지 않는다
 -- out = 힘이 되는 양 다섯, out.low = 가장 낮은 오행(1~5), out.min = 그 양(조화), out.cap = 힘이 되는 한도
 function R.eaten(absorb, out)
   out = out or {}
@@ -348,8 +350,8 @@ function R.refresh(g)
   local lb = R.levelBonus(g, s.lvBonus)                          -- 레벨 보너스: 대장 오행 것을 내 능력에, 부하는 부하 오행 것(다섯째)을
   s.lvBonus = lb
   local hl = lb[G.branchElement(g.animal) + 1]
-  -- 흡수한 오행(2026-12-30 사용자 결정: 바로 알아보게 고정 수치로 더한다): 목 1 = 최대 체력 +1, 화 1 = 공격력 +1,
-  -- 토 1 = 초당 회복 +R.EARTH_REGEN. 화·금·수는 R.EAT_*(2026-12-31). 명식 글자는 배율로 같은 능력을 돕는다
+  -- 흡수한 오행(2026-12-30 사용자 결정: 바로 알아보게 고정 수치로 더한다): 목 1 = 최대 체력 +R.EAT_HP,
+  -- 토 1 = 초당 회복 +R.EARTH_REGEN. 화·금·수는 R.EAT_*·R.METAL_ARMOR(2026-12-31). 명식 글자는 배율로 같은 능력을 돕는다
   -- 2026-12-31: 화 = 대장 공격, 수 = 부하 공격. 대장 한 대 = (기본 + 화) × 대장 배율, 부하 한 대 = (기본 + 수) × 그 동물 배율 × 20%
   s.atk = (7 * base * (1 + .06 * L[2]) * (1 + .2 * f[1]) * hl[2] + R.EAT_ALL * A[2] + R.EAT_OWN * A[G.branchElement(g.animal) + 1] + R.EAT_LOW * A.min) * lead
   s.spell = 7 * base * (1 + .06 * L[5]) + R.EAT_ALL * A[5] + R.EAT_LOW * A.min      -- 부하 공격의 바탕(동물 배율 전). 여기에 그 부하의 오행을 먹은 만큼 더한다
@@ -374,7 +376,7 @@ function R.refresh(g)
   s.regenFlat = R.EARTH_REGEN * A[3]                            -- 흡수한 토: 초당 고정 회복
   local syn = g.synergy or R.teamBonus(g)
   local c = syn.count
-  s.hp = s.hp * (1 + R.SYNERGY.pair * (c.pair or 0)) + A[1] + A.min                         -- 육합, 흡수한 목은 그대로 더한다
+  s.hp = s.hp * (1 + R.SYNERGY.pair * (c.pair or 0)) + R.EAT_HP * (A[1] + A.min)                         -- 육합, 흡수한 목은 그대로 더한다
   s.regenSpeed = s.regenSpeed * max(.2, 1 - R.SYNERGY.self * (c.self or 0))        -- 자형
   s.guard0 = 1 + R.SYNERGY.punish * (c.punish or 0)             -- 받는 피해 배율(형). 장신구 옥패가 더 줄인다
   s.critBase = .15 + R.SYNERGY.clash * (c.clash or 0)           -- 치명타 확률(충). 장신구 가락지가 더한다
