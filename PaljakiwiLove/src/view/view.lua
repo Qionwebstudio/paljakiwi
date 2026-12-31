@@ -295,7 +295,7 @@ function V.consume(g, play)
       V.pushDmg(e.c or g, V.number(e.a) .. (e.b and "!" or ""), (e.rel or 0) > 0 and V.STRONG or (e.rel or 0) < 0 and V.WEAK or WHITE, e.b, e.small)
       if not e.small then play("hit") end
     elseif k == "bite" then
-      if not R.isFar(g.animal) then V.lunge, V.lungeX, V.lungeY = 1, e.x - g.x, e.y - g.y end
+      if not R.leadFar(g) then V.lunge, V.lungeX, V.lungeY = 1, e.x - g.x, e.y - g.y end
       V.fx.add(g.animal, e.x, e.y - e.c.size * .4, R.heroTier(g), ELEMENT[G.branchElement(g.animal) + 1], e.x < g.x and -1 or 1, e.b > 0, false)
       if e.b > 0 then V.shake = max(V.shake or 0, 4) end
     elseif k == "shoot" then                      -- 쏠 때: 쏜 동물이 살짝 뒤로 밀린다
@@ -303,9 +303,9 @@ function V.consume(g, play)
     elseif k == "swing" then e.a.lunge = 1
     elseif k == "palCast" then                    -- 부하 한 대: 동물마다 다른 공격 모양, 스킬(b > 0)이면 크게 + 빛줄기
       local p, c = e.a, ELEMENT[e.a.element + 1]
-      p.lunge = R.isFar(p.animal) and 0 or 1
+      p.lunge = R.slotFar(g, p.slot) and 0 or 1
       p.dashX, p.dashY = nil, nil
-      if R.isFar(g.animal) and not R.isFar(p.animal) then p.dashX, p.dashY = e.x - p.x, e.y - p.y end   -- 원거리 대장 곁의 근거리 부하: 튀어나가 때리고 돌아온다
+      if R.leadFar(g) and not R.slotFar(g, p.slot) then p.dashX, p.dashY = e.x - p.x, e.y - p.y end   -- 원거리 대장 곁의 근거리 부하: 튀어나가 때리고 돌아온다
       V.fx.add(p.animal, e.x + (p.slot - 4) * 12, e.y - e.c.size * .45 + (p.slot % 2) * 16, max(1, R.slotGrade(g, p.slot)), c, p.x > e.x and -1 or 1, e.b > 0, true)
       if e.b > 0 then rings[#rings + 1] = { line = true, fx = p.x, fy = p.y, x = e.x, y = e.y, c = c, t = 0, life = .25 } end
     elseif k == "shards" then                     -- 확정으로 조각을 얻으면 소리(무엇을 얼마나는 확정 결과 창)

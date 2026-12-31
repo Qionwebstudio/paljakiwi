@@ -613,7 +613,7 @@ return function(check)
       if R.travel(s, at) then tx, ty = s.x, s.y end
     end
     local mx, my = tx - s.x, ty - s.y
-    if mx * mx + my * my < (R.isFar(s.animal) and not back and s.goal and s.goal.dir == s.island and R.FAR_REACH - 20 or 50) ^ 2 then mx, my = 0, 0 end   -- 원거리는 사거리에서 멈춰 쏜다
+    if mx * mx + my * my < (R.leadFar(s) and not back and s.goal and s.goal.dir == s.island and R.FAR_REACH - 20 or 50) ^ 2 then mx, my = 0, 0 end   -- 원거리는 사거리에서 멈춰 쏜다
     R.step(s, dt, mx, my)
     for _, ev in ipairs(s.events) do
       if ev.kind == "down" then falls = falls + 1 end
@@ -758,7 +758,7 @@ return function(check)
     u.absorb[2] = 100; R.refresh(u); check("화는 대장만", u.stats.atk > a0 and u.stats.palSum == p0, true)
     a0 = u.stats.atk; u.absorb[5] = 100; R.refresh(u); check("수는 부하만", u.stats.atk == a0 and u.stats.palSum > p0, true)
     -- 대장이 한 번 때리면 부하 다섯이 따라 때리고, 5대마다 스킬
-    u.alv2[1] = 10; R.place(u, 1, 0, 2)
+    u.alv2[12] = 10; R.place(u, 1, 11, 2)              -- 돼지 성체(수, 근거리)
     local e; for _, o in ipairs(u.enemies) do if o.kind == "lone" and o.dir ~= M.TOWN and G.branchElement(o.animal) == 0 then e = o; break end end
     for _, o in ipairs(u.enemies) do if o ~= e then o.dead = 1e9 end end
     e.hp, e.maxHp, e.atk, e.evade = 1e12, 1e12, 0, 0
@@ -776,13 +776,13 @@ return function(check)
     end
     check("대장 한 대에 부하 다섯 대(호랑이는 두 번에 한 번)", bites >= 10 and math.abs(pals - bites * 4.5) <= 6, true)
     check("스킬은 꼭 5대마다", skill == math.floor(bites / 5) and early == 0, true)
-    check("숫자 크기·강약 표시(쥐 수 → 관련 없음, 원숭이·닭 없음)", colors.b0 and colors.s0 and true, true)
+    check("숫자 크기·강약 표시(돼지 수 → 관련 없음, 원숭이·닭 없음)", colors.b0 and colors.s0 and true, true)
     local function raise(a) local m = R.new(a, rng(4)); local before = m.stats.atk; m.absorb[4] = 100; R.refresh(m); return math.floor((m.stats.atk - before) * 100 + .5) end
     check("금 100: 금 대장만 공격 +30", raise(8) .. "," .. raise(9) .. "," .. raise(0) .. "," .. raise(2), "3000,3000,0,0")
     -- 근거리·원거리: 멈춰야 쏘고, 멀어지면 몬스터가 놓치고, 우두머리만 화난다
     do
       local function duel(leader, kind)
-        local b = R.new(leader, rng(4)); b.stats.crit = 0; for i = 1, 5 do b.equip[i] = 0 end
+        local b = R.new(leader, rng(4)); b.alv2[leader + 1], b.tgrade[1] = 1, 2; R.refresh(b); b.stats.crit = 0; for i = 1, 5 do b.equip[i] = 0 end      -- 성체
         local o; for _, q in ipairs(b.enemies) do if q.kind == kind and q.dir == 1 then o = q; break end end
         for _, q in ipairs(b.enemies) do if q ~= o then q.dead = 1e9 end end
         o.hp, o.maxHp, o.evade, o.atk = 1e9, 1e9, 0, .01; b.island, b.x, b.y, b.scan = 1, o.x + 200, o.y, 0
@@ -793,15 +793,40 @@ return function(check)
           for _, ev in ipairs(b.events) do if ev.kind == "shoot" then shots = shots + 1 elseif ev.kind == "hit" then hits, sum = hits + 1, sum + ev.a end end; clear(b) end
         return shots, hits, sum end
       local b, o = duel(3, "lone")
+      local cubs, turns = 0, {}
+      for a = 0, 11 do
+        if R.isFar(a, 1) then cubs = cubs + 1 end
+        turns[a + 1] = (R.isFar(a, 2) and 1 or 0) .. (R.isFar(a, 3) and 1 or 0) .. (R.isFar(a, 4) and 1 or 0)
+      end
+      check("새끼는 모두 근거리", cubs, 0)
+      check("진화하면 원거리, 원숭이·양은 다시 근거리", table.concat(turns, " "), "111 000 000 111 011 011 000 100 110 000 000 000")
+      local cub = R.new(3, rng(4)); check("토끼 새끼 대장은 근거리", R.leadFar(cub), false)
+      cub.alv2[4], cub.tgrade[1] = 1, 2; check("토끼 성체 대장은 원거리", R.leadFar(cub), true)
       check("움직이면 못 쏨", (go(b, 1.5, 1, function() b.x, o.x, o.y = o.hx + 200, o.hx, o.hy end)), 0)
       b, o = duel(3, "lone"); check("멈추고 겨누기 전에는 안 쏨", (go(b, R.FAR_STOP - .05)), 0); check("겨누면 쏨", (go(b, .1)), 1)
       check("날아가 맞음", select(2, go(b, .5)) >= 1, true)
       local sums = {}
-      for _, a in ipairs({ 0, 2, 3 }) do b, o = duel(a, "lone"); o.element = G.branchElement(a); b.level = 1; local _, _, sum = go(b, 60, 0, function() b.hp = b.stats.hp; o.x, o.y, o.slow = b.x - 100, b.y, 0 end); sums[a] = sum / b.stats.atk end
-      check("호랑이 초당 피해는 쥐와 비슷, 토끼는 10% 약함", math.abs(sums[2] / sums[0] - 1) < .06 and math.abs(sums[3] / sums[0] - .9) < .06, true)
+      for _, a in ipairs({ 1, 2, 3, 6 }) do b, o = duel(a, "lone"); o.element = G.branchElement(a); b.level = 1; local _, _, sum = go(b, 60, 0, function() b.hp = b.stats.hp; o.x, o.y, o.slow = b.x - 100, b.y, 0 end); sums[a] = sum / b.stats.atk end
+      check("초당 피해: 호랑이는 말과 비슷, 토끼는 소보다 10% 약함", math.abs(sums[2] / sums[6] - 1) < .06 and math.abs(sums[3] / sums[1] - .9) < .06, true)
       b, o = duel(3, "lone"); go(b, 1); o.hp = 5e8; o.x, o.angry = o.hx + 200, 4; b.x = o.x + R.LOSE + 40; go(b, .2)
       check("보통 몬스터는 멀어지면 놓침", o.angry, 0); go(b, 6); check("돌아가 체력을 채움", o.hp > 9e8 and math.abs(o.x - o.hx) < 60, true)
       b, o = duel(3, "lone"); o.x = o.hx + R.LEASH + 5; b.x = o.x + 100; go(b, .1); check("너무 끌려오면 돌아감", o.back, true)
+      -- 쏜 직후 길을 벗어나면 1초에 걸쳐 천천히 느려진다. 쏘지 않았으면 바로 보통 걸음
+      do
+        local onRoad, move, on = M.onRoad, R.move, true
+        M.onRoad = function() return on end; R.move = function(_, x, y, dx, dy) return x + dx, y + dy end
+        local function leave(shot)
+          b = duel(3, "lone"); on = true; go(b, 1, 1); b.shotT = shot; on = false
+          local t, last, drop = {}, nil, 0
+          for i = 1, 90 do local x = b.x; go(b, 1 / 60, 1); local v = (b.x - x) * 60 / b.stats.speed; if last then drop = math.max(drop, last - v) end; last, t[i] = v, v end
+          return t, drop
+        end
+        local v, drop = leave(R.FAR_CALM)
+        check("쏜 뒤 길 밖: 처음엔 빠르고 1초 뒤 보통 걸음", v[1] > 1.9 and v[30] > 1.4 and v[30] < 1.6 and math.abs(v[62] - 1) < .01, true)
+        check("천천히 느려짐(한 번에 뚝 떨어지지 않음)", drop < .04, true)
+        v = leave(0); check("쏘지 않았으면 길 밖은 바로 보통 빠르기", math.abs(v[1] - 1.4) < .01, true)
+        M.onRoad, R.move = onRoad, move
+      end
       b, o = duel(3, "lone"); go(b, 2); check("보통 몬스터는 화나지 않음", o.rage or 0, 0)
       b, o = duel(3, "elite"); go(b, 1.2, 0, function() o.x, o.y = b.x - 200, b.y end); check("우두머리는 못 때리면 빨라짐", o.rage > 30, true)
       go(b, 1, 0, function() o.x, o.y = b.x - 100, b.y end); check("한 대 때리면 처음으로", o.rage < 60, true)

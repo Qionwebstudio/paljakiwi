@@ -196,11 +196,13 @@ function AV.draw(g, a)
   color(el, .2); K.prect(24, 24, 672, 624, 10); color(el, .22); K.prect(24, 440, 672, 208, 0)
   color(K.INK, .45); lg.ellipse("fill", 360, 500, 170, 26)
   -- 등급 고르기
+  AV.reach = AV.reach or { Art.glyph(CLAW, REACH_EDGES), Art.glyph(BOW, REACH_EDGES) }
   for k = 1, 4 do
     local tx, on = 34 + (k - 1) * 144, t == k
     local dy = K.button("grade", k, tx, 28, 136, 72) and 4 or 0
     K.box(tx, 34 + dy, 136, 56, on and GRADE_COLOR[k] or K.LINE, 10)
     K.text(R.TIER_NAMES[k], tx, 46 + dy, 136, "center", 36, on and K.INK or K.CREAM)
+    if R.isFar(a, k) then lg.setColor(1, 1, 1); Art.center(AV.reach[2], tx + 18, 62 + dy, 24, true) end      -- 활 = 이 단계는 원거리
     if R.canUpgrade(g, a, k) or R.canPromote(g, a, k) then AV.arrow(tx + 124, 38 + dy, 10)
     elseif g[R.LV[k]][i] < 1 then color(K.INK, .45); K.prect(tx, 34 + dy, 136, 56, 10) end      -- 아직 없는 등급은 어둡게
   end
@@ -228,16 +230,16 @@ function AV.draw(g, a)
   -- 속성 둘: 음양 · 오행
   local yang = G.isYang(a)
   -- 근거리·원거리(2026-12-31 사용자 요청: 음양·오행 왼쪽에 크게)
-  local far = R.isFar(a)
-  AV.reach = AV.reach or { Art.glyph(CLAW, REACH_EDGES), Art.glyph(BOW, REACH_EDGES) }
+  local far, up, line = R.isFar(a, t), 0, 552
+  if far and e == 4 then up, line = 20, 562 end      -- 세 줄이면 위로 당겨 전투력 숫자와 안 겹치게
   color(K.INK); K.prect(28, 516, 194, 72, 10); color(far and FAR_C or NEAR_C); K.prect(32, 520, 186, 64, 8)
   lg.setColor(1, 1, 1); Art.center(AV.reach[far and 2 or 1], 62, 552, 48, true)
   K.text(far and "원거리" or "근거리", 90, 532, 126, "center", 36, K.INK)
   tag(240, 528, 120, yang and YANG or YIN, yang and "양 陽" or "음 陰", yang and K.INK or K.CREAM)
-  K.text(yang and "낮에 +10%" or "밤에 +10%", 510, 520, 182, "left", 24, R.skyRate(g, a) > 1 and GREEN or K.DIM)
-  if far then K.text("멈추면 쏨", 510, 552, 182, "left", 24, K.CREAM) elseif R.HEAVY[a] then K.text("느리고 세게", 510, 552, 182, "left", 24, K.CREAM) end
+  K.text(yang and "낮에 +10%" or "밤에 +10%", 510, 520 - up, 182, "left", 24, R.skyRate(g, a) > 1 and GREEN or K.DIM)
+  if far then K.text("멈추면 쏨", 510, 552 - up, 182, "left", 24, K.CREAM) elseif R.HEAVY[a] then K.text("느리고 세게", 510, 552, 182, "left", 24, K.CREAM) end
   tag(374, 528, 120, el, K.memo("avel", e, function(v) return G.elementNames[v] .. " " .. G.elementHanja[v] end), K.INK)
-  if e == 4 then K.text("금 → 공격↑", 510, 552, 182, "left", 24, K.CREAM) end     -- 대장일 때(R.METAL_ATTACK)
+  if e == 4 then K.text("금 → 공격↑", 510, line, 182, "left", 24, K.CREAM) end     -- 대장일 때(R.METAL_ATTACK)
   -- 전투력 · 레벨 · 공격 · 체력(다음 레벨에 오를 만큼 초록)
   local atk, hp, power = R.animalPower(g, a, t, max(1, lv), rank)
   local atk2, hp2 = R.animalPower(g, a, t, lv + (own and lv < R.MAX_ALV and 1 or 0), rank)

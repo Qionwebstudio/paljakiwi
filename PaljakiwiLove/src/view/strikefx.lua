@@ -17,8 +17,15 @@ F.SHAPES = {
   { { -.9, -.4, -.5, .1, -.2, -.3, .2, -.3, .5, .1, .9, -.4 }, { -.8, .7, -.4, .3, 0, .7, .4, .3, .8, .7 } }, -- 개: 위아래로 물기
   { { -.8, -.6, -.2, .5, .1, -.7 }, { .2, .8, .6, -.4, .9, .6 } },                                            -- 돼지: 엄니 치받기
 }
--- 날아가는 것(원거리 동물, 픽셀 그림). 오른쪽을 보고 그리고 왼쪽이면 뒤집는다. 토끼 = 새싹 달린 씨앗
-F.SHOTS = { [3] = { { ".kkk...kkk..", ".kggk.kggk..", ".kgggkgggk..", "..kkgGgkk...", "...kkGkk....", "..kbbbbbk...", ".kbobbbbbk..", ".kbobbbbbk..", ".kbbbbbbdk..", ".kbbbbbddk..", "..kbbbddk...", "...kkkkk...." }, { k = INK, b = { .62, .4, .2 }, o = { .86, .64, .36 }, g = { .42, .8, .36 }, G = { .24, .55, .24 }, d = { .44, .26, .13 } } } }
+-- 날아가는 것(원거리 동물, 픽셀 그림). 오른쪽을 보고 그리고 왼쪽이면 뒤집는다. 색은 그 동물의 오행 색
+F.SHOTS = {
+  [0] = { { ".....k......", "....kbk.....", "....kbk.....", "...kbbbk....", "...kbbbk....", "..kbwbbbk...", ".kbwbbbbbk..", ".kbwbbbbdk..", ".kbbbbbddk..", "..kbbbddk...", "...kkkkk...." }, { k = INK, b = { .3, .62, .96 }, w = { .85, .96, 1 }, d = { .18, .4, .78 } } },              -- 쥐: 물방울
+  [4] = { { "...kkkkk....", "..kobbbbkk..", ".kobbbkbbbk.", ".kobbkdbbbk.", "kobbbbbbbddk", "kbbkbbbbkddk", "kbbdkbbbbddk", ".kbbbbbdddk.", ".kkbbbdddk..", "...kkkkkk..." }, { k = INK, b = { .6, .57, .52 }, o = { .8, .77, .7 }, d = { .42, .39, .36 } } },             -- 용: 흙덩이
+  [5] = { { "........kk....", "....kkkkrrk...", ".kkkrrrroork..", "krrrooooyyork.", "kkroooyyywwyk.", ".kkkrrooyyork.", "....kkkrrork..", ".......kkkk..." }, { k = INK, r = { .88, .22, .16 }, o = { .98, .55, .2 }, y = { 1, .85, .35 }, w = { 1, .98, .85 } } },   -- 뱀: 불침
+  [7] = { { "...kkk.kk...", "..kwwwkwwk..", ".kwwwwwwwwk.", ".kwwdwwwdwwk", "kwwwwddwwwwk", "kwwwdwwwdwk.", ".kwwwwwwwwwk", ".kwdwwddwdk.", "..kwwwwwwk..", "...kkkkkk..." }, { k = INK, w = { .97, .94, .86 }, d = { .76, .72, .64 } } },                                 -- 양: 털뭉치
+  [8] = { { "....kkkk....", "..kkoobbkk..", ".koowobbbbk.", ".kowobbbbbk.", "koobbbkbbddk", "kobbbkbbbddk", "kbbbbbbbdddk", ".kbbkbbdddk.", "..kkbdddkk..", "....kkkk...." }, { k = INK, b = { .93, .73, .27 }, o = { 1, .88, .5 }, w = { 1, 1, .9 }, d = { .72, .5, .16 } } },       -- 원숭이: 금빛 돌
+  -- 토끼: 새싹 달린 씨앗
+  [3] = { { ".kkk...kkk..", ".kggk.kggk..", ".kgggkgggk..", "..kkgGgkk...", "...kkGkk....", "..kbbbbbk...", ".kbobbbbbk..", ".kbobbbbbk..", ".kbbbbbbdk..", ".kbbbbbddk..", "..kbbbddk...", "...kkkkk...." }, { k = INK, b = { .62, .4, .2 }, o = { .86, .64, .36 }, g = { .42, .8, .36 }, G = { .24, .55, .24 }, d = { .44, .26, .13 } } } }
 function F.load(Art) F.art = {}; for a, d in pairs(F.SHOTS) do F.art[a] = Art.glyph(d[1], d[2]) end end
 function F.shot(a, x, y, right)
   local art = F.art[a]
