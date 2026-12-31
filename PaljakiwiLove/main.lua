@@ -7,7 +7,7 @@ local STICK = 92                      -- 끌기 최대 길이
 local R, M, Save, V, Sfx
 local game                            -- nil이거나 born이 0이면 내 사주 고르기 화면
 local scale, offsetX, offsetY = 1, 0, 0
-local saveTimer, heldTime, carry = 0, 0, 0
+local saveTimer, heldTime, carry, clockTimer = 0, 0, 0, 1
 local readOnly = false                -- 확인용 실행은 저장하지 않는다
 local oldHand = { -1, -1, -1, -1 }    -- 명식판 연출용: 바꾸기 전 명식(재사용)
 
@@ -19,6 +19,15 @@ local function fit()
   scale = math.min(w / VIEW_W, h / VIEW_H)
   offsetX = math.floor((w - VIEW_W * scale) / 2 + .5)
   offsetY = math.floor((h - VIEW_H * scale) / 2 + .5)
+end
+
+-- 날짜(그 지역 시간): 0시·월요일 0시에 퀘스트를 비우고, 남은 시간을 화면에 넘긴다
+local function clock()
+  local t = os.date("*t")
+  local day = require("src.saju.saju").daysFromCivil(t.year, t.month, t.day)
+  if game then R.Tasks.roll(game, day, math.floor((day + 3) / 7)) end       -- 1970-01-01은 목요일
+  V.tv.dayLeft = 1440 - t.hour * 60 - t.min
+  V.tv.weekLeft = V.tv.dayLeft + (6 - (day + 3) % 7) * 1440
 end
 
 local function choosing() return not game or game.born == 0 end
@@ -119,6 +128,16 @@ local function shots()
     game.island, game.x, game.y, game.hp, game.scan = M.TOWN, at[1], at[2], game.stats.hp, 0; run(.3); V.portal, V.shop, V.noticeTime = false, false, 0; shoot("town" .. n)
   end
   V.quest = true; shoot("quest"); V.quest = false
+  do                                                 -- 퀘스트 창 네 탭 · 던전 안
+    local T = R.Tasks
+    T.roll(game, 100, 14); V.tv.dayLeft, V.tv.weekLeft = 383, 383 + 1440 * 3
+    for i, n in ipairs({ 100, 3, 0, 2, 1, 1, 0 }) do game.dayN[i], game.weekN[i], game.total[i] = n, n * 4, n * 13 end
+    V.tasks = true
+    R.claimTask(game, "day", 1); R.claimTask(game, "day", 2); R.claimTask(game, "dayBox", 1); V.consume(game, quiet); V.noticeTime = 0
+    for tab = 1, 4 do V.tv.tab = tab; shoot("tasks" .. tab) end
+    V.tasks = false
+    R.enterDungeon(game, 1); run(3); V.flash, V.noticeTime = 0, 0; shoot("dungeon"); R.leaveDungeon(game); V.consume(game, quiet); V.flash, V.noticeTime = 0, 0
+  end
   for _, e in ipairs(game.enemies) do                -- 아이템 상자 옆에서 한 장
     if e.kind == "box" and e.dir == 1 then game.island, game.x, game.y, game.scan = 1, e.hx + 180, e.hy + 40, 0; run(.1); V.noticeTime = 0; shoot("box"); break end
   end
@@ -161,7 +180,10 @@ local function shots()
   run(1.5); V.flash, V.noticeTime = 0, 0; shoot("team-field")
   V.team, V.slot = true, 5; shoot("team"); V.filter = 3; shoot("team-filter")
   V.filter = nil; game.shards3[game.animal + 1] = 40; game.alv3[game.animal + 1] = 42; R.refresh(game)
-  V.animal, V.grade = game.animal, 3; shoot("team-animal"); V.grade = 1; shoot("team-animal-cub"); V.animal = nil
+  V.animal, V.grade = game.animal, 3; shoot("team-animal"); V.grade = 1; shoot("team-animal-cub")
+  V.grade = 3; game.stones = 7; V.av.tab = 2; shoot("animal-rank"); V.av.tab = 3; shoot("animal-skill"); V.av.tab = 1
+  for a = 0, 11 do V.animal = a; V.grade = a % 4 + 1; shoot("animal-" .. a) end                -- 십이지 음양·오행 표시 확인
+  V.animal, V.grade = nil, 1
   for a = 1, 12 do game.shards[a] = 1 end; R.trade(game, 1); game.shards[4] = 0; game.holy[2], game.hlv[3] = 3, 2; V.filter = 6; shoot("team-holy"); V.filter = nil; V.swap = true; game.shards[1] = 23; shoot("team-swap"); V.swap = false   -- 신수 칸: 청룡 교환 1번, 주작 레벨 올리기 가능
   V.team, V.filter = false, nil
   -- 돼지 픽셀아트 확인: 내 동물을 돼지로 바꿔 새끼·영수 한 장씩(물 섬, 돼지 무리 곁)
@@ -320,8 +342,9 @@ local function act(id, arg)
     if game.incense < 1 then V.gv.incense = false end
     save()
   elseif id == "buy" then
-    ok = R.buy(game, arg == "incense" and "incense" or "extra", arg ~= "incense" and arg or nil)
-    if ok then V.say(arg == "incense" and "행운 향 +1" or R.Gear.SLOTS[arg].name .. " 실패 한도 +1") elseif not R.inTown(game) then V.say("배꽃 마을에서만") elseif arg ~= "incense" and game.gearGrade[arg] < 1 then V.say("장신구 없음") else V.say("금화 부족") end
+    local item = type(arg) == "string"                 -- 행운 향·축지부는 이름, 매듭은 장신구 칸 번호
+    ok = R.buy(game, item and arg or "extra", not item and arg or nil)
+    if ok then V.say(item and (arg == "incense" and "행운 향 +1" or "축지부 +1") or R.Gear.SLOTS[arg].name .. " 실패 한도 +1") elseif not R.inTown(game) then V.say("배꽃 마을에서만") elseif not item and game.gearGrade[arg] < 1 then V.say("장신구 없음") else V.say("금화 부족") end
     save()
   elseif id == "book" then V.team, V.slot = true, R.teamOpen(game) >= 2 and 2 or 1
   elseif id == "bag" then V.bag = not V.bag
@@ -330,6 +353,30 @@ local function act(id, arg)
   elseif id == "slot" then                       -- 밑 8칸: 열린 칸이면 십이지 창을 열고 그 칸을 고른다
     if arg <= R.teamOpen(game) then V.team, V.slot = true, arg
     else V.say("LV " .. R.TEAM_OPEN[arg]); ok = false end
+  elseif id == "tasks" then                    -- 퀘스트 창: 받을 것이 있는 탭부터(던전은 빼고)
+    V.tasks = not V.tasks
+    if V.tasks then
+      clock()
+      for tab = 4, 2, -1 do if R.Tasks.news(game, tab) then V.tv.tab = tab end end
+    end
+  elseif id == "taskTab" then V.tv.tab = arg
+  elseif id:sub(1, 10) == "taskClaim_" then ok = R.claimTask(game, id:sub(11), arg); save()
+  elseif id == "taskGo" then                   -- 하러 가기
+    if arg == "dungeon" then V.tv.tab = 1
+    elseif arg == "pick" then V.tasks, V.pick = false, true
+    else V.tasks, V.team, V.slot = false, true, 1 end
+  elseif id == "dunEnter" then
+    ok = R.enterDungeon(game, arg)
+    if ok then V.tasks = false else V.say(game.dun and "던전 안" or game.down > 0 and "쓰러짐" or "오늘 입장 끝") end
+    save()
+  elseif id == "dunLeave" then R.leaveDungeon(game); save()
+  elseif id == "swift" then
+    ok = R.useSwift(game)
+    if not ok then V.say(game.swift < 1 and "축지부 없음" or "시간 가득") end
+    save()
+  elseif id == "animalTurn" then V.animal = (V.animal + arg) % 12
+  elseif id == "animalTab" then V.av.tab = arg
+  elseif id == "rankUp" then ok = R.promote(game, arg, V.grade or 1); save()
   elseif id == "pick" then V.animal = arg       -- 동물 창(레벨 업·스킬·소환)
   elseif id == "animal" then V.animal = nil
   elseif id == "summon" then                   -- 고른 칸에 고른 등급으로
@@ -352,7 +399,7 @@ local function act(id, arg)
     love.filesystem.remove(SAVE_FILE); love.filesystem.remove(SAVE_FILE .. ".bak")
     game = nil
     V.settings, V.profile = false, false
-    V.restart, V.team, V.panel, V.pick, V.bag, V.map, V.portal, V.shop, V.gear, V.stick = false, false, false, false, false, false, false, false, false, nil
+    V.restart, V.team, V.panel, V.pick, V.bag, V.map, V.portal, V.shop, V.gear, V.tasks, V.stick = false, false, false, false, false, false, false, false, false, false, nil
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
   elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, R.heroTier(game))
   elseif id == "pTier" then practiceSet(game.animal, arg)
@@ -379,6 +426,8 @@ function love.update(dt)
     end
     if V.practice then game.hp = game.stats.hp end  -- 연습: 쓰러지지 않는다
     V.consume(game, Sfx.play)
+    clockTimer = clockTimer + dt
+    if clockTimer >= 1 then clockTimer = 0; clock() end
     saveTimer = saveTimer + dt
     if saveTimer >= 10 then saveTimer = 0; save() end
   end

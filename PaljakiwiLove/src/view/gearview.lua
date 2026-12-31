@@ -11,6 +11,7 @@ local K                                          -- view.lua가 넘겨준 그리
 local ITEMS = { "ring", "norigae", "shoes", "binyeo", "okpae", "dagger" }   -- assets/art/items, Gear.SLOTS 순서
 local STAT = { "치명", "치명 피해", "회피", "명중", "방어", "보스 피해" }
 local GRADE_COLOR = { { .82, .8, .76 }, { .48, .82, .46 }, { .42, .66, 1 }, { .76, .52, .96 }, { .97, .77, .34 } }   -- 하품~신품
+local GOODS = { { "incense", "행운 향", "다음 강화 +10%" }, { "swift", "축지부", "5분 동안 걸음 +40%" } }   -- 금화로 사는 낱개: 이름은 g의 칸과 같다
 local art = {}
 local W = 720
 
@@ -18,6 +19,7 @@ function GV.init(kit)
   K = kit
   for i = 1, #ITEMS do art[i] = Art.get("items/" .. ITEMS[i]) end
   art.scroll, art.incense, art.knot = Art.get("items/scroll"), Art.get("items/incense"), Art.get("items/knot")
+  art.swift = Art.get("items/swift")
 end
 
 local function pct(v) return ("+%.1f%%"):format(v * 100) end
@@ -123,20 +125,22 @@ function GV.shop(g)
   K.outlined("상점", 0, 110, W, "center", 48, K.GOLD)
   K.coin(560, 150, 16); K.outlined(K.memo("gvgold", floor(g.gold), K.number), 586, 132, 130, "left", 24, K.CREAM)
   K.text(here and "배꽃 마을 상점" or "배꽃 마을에서만 살 수 있음", 0, 196, W, "center", 24, here and K.CREAM or K.RED)
-  -- 행운 향
-  local y = 250
-  K.panel(30, y, 660, 170)
-  lg.setColor(1, 1, 1); Art.icon(art.incense, 100, y + 85, 92)
-  K.text("행운 향", 170, y + 28, 260, "left", 36, K.CREAM)
-  K.text("다음 강화 +10%", 170, y + 76, 300, "left", 24, K.DIM)
-  K.text(K.memo("gvinc", g.incense, function(n) return "가진 것 " .. n end), 170, y + 116, 300, "left", 24, K.DIM)
-  local price = Gear.price(g, "incense")
-  local ok = here and g.gold >= price
-  local dy = K.button("buy", "incense", 480, y + 40, 190, 96) and 4 or 0
-  K.box(480, y + 44 + dy, 190, 84, ok and K.GOLD or K.LINE, 12)
-  K.coin(512, y + 86 + dy, 12); K.text(K.memo("gvpi", price, K.number), 530, y + 68 + dy, 136, "center", 24, ok and K.INK or K.DIM)
+  -- 행운 향 · 축지부
+  for n = 1, #GOODS do
+    local it, y = GOODS[n], 236 + (n - 1) * 144
+    K.panel(30, y, 660, 136)
+    lg.setColor(1, 1, 1); Art.icon(art[it[1]], 96, y + 68, 84)
+    K.text(it[2], 160, y + 14, 200, "left", 36, K.CREAM)
+    K.text(it[3], 160, y + 52, 320, "left", 24, K.DIM)
+    K.text(K.memo(key("gvinc", n), g[it[1]], function(v) return "가진 것 " .. v end), 160, y + 90, 300, "left", 24, K.DIM)
+    local price = Gear.price(g, it[1])
+    local ok = here and g.gold >= price
+    local dy = K.button("buy", it[1], 480, y + 20, 190, 96) and 4 or 0
+    K.box(480, y + 24 + dy, 190, 84, ok and K.GOLD or K.LINE, 12)
+    K.coin(512, y + 66 + dy, 12); K.text(K.memo(key("gvpi", n), price, K.number), 530, y + 48 + dy, 136, "center", 24, ok and K.INK or K.DIM)
+  end
   -- 오색 매듭: 장신구마다 실패 한도 +1
-  y = 450
+  local y = 530
   K.panel(30, y, 660, 470)
   lg.setColor(1, 1, 1); Art.icon(art.knot, 100, y + 70, 84)
   K.text("오색 매듭", 170, y + 26, 300, "left", 36, K.CREAM)
@@ -147,7 +151,7 @@ function GV.shop(g)
     local has = g.gearGrade[i] > 0
     local p = has and Gear.price(g, "extra", i) or 0
     local can = here and has and g.gold >= p
-    dy = K.button("buy", i, x, by, 192, 148) and 4 or 0
+    local dy = K.button("buy", i, x, by, 192, 148) and 4 or 0
     K.box(x, by + dy, 192, 140, can and K.CARD or K.INK, 12)
     lg.setColor(1, 1, 1); Art.icon(art[i], x + 52, by + 56 + dy, 72, has and 1 or .3)
     if has then
@@ -156,11 +160,11 @@ function GV.shop(g)
     else K.text("없음", x + 92, by + 38 + dy, 96, "center", 24, K.DIM) end
   end
   -- 주문서는 팔지 않는다(드랍·의뢰로만)
-  y = 936
+  y = 1012
   lg.setColor(1, 1, 1); Art.icon(art.scroll, 80, y + 30, 52)
-  K.text("주문서: 우두머리·신수·의뢰", 124, y + 14, 560, "left", 24, K.DIM)
-  dy = K.button("shopGear", nil, 250, y + 64, 220, 84) and 4 or 0
-  K.box(250, y + 68 + dy, 220, 64, K.LINE, 12); K.text("장신구", 250, y + 82 + dy, 220, "center", 36, K.CREAM)
+  K.text("주문서는 사냥·의뢰로", 124, y + 14, 400, "left", 24, K.DIM)
+  local dy = K.button("shopGear", nil, 500, y - 8, 190, 84) and 4 or 0
+  K.box(500, y - 2 + dy, 190, 64, K.LINE, 12); K.text("장신구", 500, y + 12 + dy, 190, "center", 36, K.CREAM)
   closeButton("shop", 1110)
 end
 

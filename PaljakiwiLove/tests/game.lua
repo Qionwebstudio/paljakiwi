@@ -624,4 +624,73 @@ return function(check)
   check("항목 빠진 저장", Save.decode("version=1\nanimal=3\n").hand[1], -1)
   local old = Save.decode("version=1\nanimal=3\ngold=5\npouch=7\nx=2000\nbeaten=1,0,1,0\n")
   check("옛 저장 신수", table.concat(old.beaten, ","), "1,0,0,1,0"); check("옛 저장 정기", old.gold, 12); check("옛 저장 자리", old.x, 0); check("옛 저장 섬", old.island, 1); check("옛 저장 사주 없음", old.born, 0)
+
+  -- 퀘스트(2026-12-31)
+  local T = R.Tasks
+  local function near0(n) return 0 end
+  local q = R.new(3, function(n) return math.random(0, n - 1) end)
+  T.roll(q, 100, 14)
+  for _, which in ipairs({ "day", "week" }) do
+    local list, sum = T.group(q, which), 0
+    for i = 1, #list do sum = sum + list[i].point end
+    check(which .. " 점수 합 = 마지막 상자", sum, T.BOX_AT[#T.BOX_AT])
+  end
+  check("일일에 승급석 100%", T.DAILY[1].gift[1], "stones")
+  check("덜 하면 못 받음", R.claimTask(q, "day", 1), false)
+  local foe = { kind = "wild", gold = 0, exp = 0, element = 0, gain = 1, dir = 1, ring = 1, x = 0, y = 0 }
+  for _ = 1, 100 do R.eat(q, foe) end
+  check("잡은 수", q.dayN[1] .. "," .. q.weekN[1] .. "," .. q.total[1], "100,100,100")
+  check("받기", R.claimTask(q, "day", 1), true); check("승급석 +1", q.stones, 1); check("두 번은 못 받음", R.claimTask(q, "day", 1), false)
+  check("20점 상자", R.claimTask(q, "dayBox", 1), true); check("40점 상자는 아직", R.claimTask(q, "dayBox", 2), false)
+  check("업적 1단계", R.claimTask(q, "ach", 2), true); check("업적 2단계는 아직", R.claimTask(q, "ach", 2), false)
+  check("없는 번호", R.claimTask(q, "day", 99) or R.claimTask(q, "dayBox", 9) or R.claimTask(q, "ach", 99) or R.claimTask(q, "x", 1), false)
+  T.roll(q, 101, 14)
+  check("0시: 일일만 비움", q.dayN[1] + q.dayGot[1] + q.dayBox[1] .. "," .. q.weekN[1] .. "," .. q.total[1], "0,100,100")
+  T.roll(q, 105, 15); check("월요일: 주간 비움", q.weekN[1], 0)
+  R.openBoard(q); R.confirmBoard(q); check("명식 확정 셈", q.dayN[T.BOARD], 1)
+  q.swift, q.rank2[4], q.dunUsed[1] = 2, 3, 1
+  local back = Save.decode(Save.encode(q, 1))
+  check("퀘스트 저장", back.swift .. "," .. back.rank2[4] .. "," .. back.dunUsed[1] .. "," .. back.total[1] .. "," .. back.achGot[2] .. "," .. back.taskDay, "2,3,1,100,1,105")
+  local oldTask = Save.decode("version=5\nanimal=3\neaten=5,0,7\n"); R.start(oldTask, near0)
+  check("옛 저장: 먹은 수를 업적에", oldTask.total[1], 12); check("옛 저장: 승급 0", oldTask.rank1[4], 0)
+
+  -- 경험치 던전
+  q.dunUsed[1] = 0; clear(q)
+  q.island, q.x, q.y = 2, 500, 600
+  local many, lv0, xp0 = #q.enemies, q.level, q.exp
+  check("레벨 모자란 던전", R.enterDungeon(q, 4), false); check("입장", R.enterDungeon(q, 1), true); check("겹쳐 입장 못 함", R.enterDungeon(q, 1), false)
+  R.step(q, 1 / 30, 0, 0)
+  check("첫 떼", #q.enemies - many, T.DUN_WAVE)
+  for _ = 1, 300 do R.step(q, 1 / 30, 1, 0) end
+  local A = require("src.game.map").ARENA
+  check("결투장 안", not q.dun or q.x <= A.x + A.w / 2, true)
+  q.absorb[2], q.absorb[1] = 500, 50000; R.refresh(q); q.hp = q.stats.hp
+  local got
+  for tick = 1, 60 * 30 do
+    local e = q.near[1]
+    for i = 1, #q.near do if q.near[i].dun and q.near[i].dead <= 0 then e = q.near[i] end end
+    R.step(q, 1 / 30, e and (e.x - q.x) / 100 or 0, e and (e.y - q.y) / 100 or 0)
+    for _, ev in ipairs(q.events) do if ev.kind == "dunEnd" then got = ev.a end end
+    clear(q)
+    if not q.dun then break end
+  end
+  check("던전 다 잡음", got, T.DUN_COUNT); check("들어온 자리로", q.island == 2 and math.abs(q.x - 500) < 20 and math.abs(q.y - 600) < 20, true); check("던전 괴물 치움", #q.enemies, many)
+  check("경험치 오름", q.level > lv0 or q.exp > xp0, true)
+  R.enterDungeon(q, 1); q.dun.over = true; q.pouch = 5; R.step(q, 1 / 30, 0, 0); check("쓰러져 나와도 호리병 그대로", q.dun == nil and q.pouch == 5 and q.down == 0, true)
+  check("하루 두 번", R.enterDungeon(q, 1), false)
+
+  -- 승급 · 축지부 · 음양
+  q.alv2[4], q.shards2[4], q.stones, q.rank2[4] = 34, 60, 6, 0
+  check("34레벨 승급 못 함", R.promote(q, 3, 2), false); q.alv2[4] = 35
+  check("35레벨 승급", R.promote(q, 3, 2), true); check("드는 것", q.shards2[4] .. "," .. q.stones .. "," .. q.rank2[4], "10,1,1"); check("다음은 못 함", R.promote(q, 3, 2), false)
+  local atk0 = q.stats.atk - q.absorb[2]; R.place(q, 1, 3, 2); q.rank2[4] = 0; R.refresh(q); local a1 = q.stats.atk - q.absorb[2]; q.rank2[4] = 1; R.refresh(q)
+  check("승급 힘 ×1.1", math.abs((q.stats.atk - q.absorb[2]) / a1 - 1.1) < 1e-9, true)
+  check("레벨 보상 표", table.concat({ R.milestone(4, 5) }, ",") .. "/" .. table.concat({ R.milestone(4, 45) }, ",") .. "/" .. table.concat({ R.milestone(4, 55) }, ",") .. "/" .. table.concat({ R.milestone(4, 20) }, ","), "bonus,1/bonus,5/bonus,1/open,2")
+  local st = R.skills(4, 60); check("강화 표 = 규칙", st[3], ({ R.milestone(4, 60) })[3]); check("새끼 10레벨은 없음", R.milestone(1, 10), nil)
+  q.swift = 1; q.swiftT = 0
+  check("축지부 쓰기", R.useSwift(q), true); check("축지부 5분", q.swiftT .. "," .. q.swift, "300,0"); check("없으면 못 씀", R.useSwift(q), false)
+  local function walk(t) q.swiftT, q.island, q.x, q.y, q.boost = t, 1, 0, 90, 0; R.step(q, 1 / 60, .5, 0); return q.x end
+  check("걸음 ×1.4", math.abs(walk(100) / walk(0) - 1.4) < 1e-6, true)
+  local yin = {}; for a = 0, 11 do yin[a + 1] = G.isYang(a) and "양" or "음" end
+  check("지지 음양", table.concat(yin), "양음양음양음양음양음양음")
 end

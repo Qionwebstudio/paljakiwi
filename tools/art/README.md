@@ -47,3 +47,7 @@ GPT 픽셀아트 그림에서 실제 픽셀 간격(색이 바뀌는 자리의 �
 ## tile_cut (LÖVE, 창 없음)
 섬 땅 타일 합본(8칸×5줄) → 게임용 128×80(칸 16×16). 칸은 투영으로 찾고, 경계 32칸은 이어 붙도록 `compose.lua`가 다시 합성한다(무늬·띠 색은 Codex 그림에서).
 `lovec tools/art/tile_cut <합본.png> <게임용.png> [Codex 칸 그대로.png]` (한글 경로는 영문 임시 경로로 복사해서)
+
+## icon_sheet.py (Python, Pillow만)
+투명 아이콘 합본을 칸 경계(`--xs`·`--ys`)로 잘라 긴 변 30칸 픽셀 아이콘으로: 번짐 제거 → 줄이기 → 색 수 → 외곽선.
+- `python -I tools/art/icon_sheet.py 합본.png 저장폴더 이름1,이름2,... --xs 0,322,... --ys 0,320,... [--size 30] [--colors 24]`

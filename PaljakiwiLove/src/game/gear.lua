@@ -48,7 +48,8 @@ function Gear.init(g)
     g[k] = g[k] or {}
     for i = 1, Gear.N do g[k][i] = g[k][i] or 0 end
   end
-  g.scrolls, g.incense, g.stones = g.scrolls or 0, g.incense or 0, g.stones or 0   -- 승급석(아이템 상자, 2026-12-30)
+  g.scrolls, g.incense, g.stones = g.scrolls or 0, g.incense or 0, g.stones or 0
+  g.swift, g.swiftT = g.swift or 0, g.swiftT or 0      -- 축지부 수·남은 초(2026-12-31)   -- 승급석(아이템 상자, 2026-12-30)
   g.quest, g.questHave, g.questNo = g.quest or 0, g.questHave or 0, g.questNo or 0
   if (g.questV or 0) < 2 then g.quest, g.questHave, g.questNo, g.questV = 0, 0, 0, 2 end   -- 옛 저장: 섬 순서 이야기 처음부터(2026-12-30)
   if g.quest < 1 then Gear.nextQuest(g) end
@@ -103,7 +104,7 @@ function Gear.upgrade(g, slot, useIncense)
 end
 
 -- 금화로 사는 것: 행운 향(다음 강화 +10%) · 실패 한도 +1. 값은 호리병 크기(성장에 따라 커짐)에 비례
-Gear.PRICE = { incense = 3, extra = 6 }
+Gear.PRICE = { incense = 3, extra = 6, swift = 2 }          -- swift = 축지부(이동속도, 2026-12-31 임시 값)
 function Gear.price(g, what, slot)
   local p = Gear.PRICE[what] * g.stats.pouch
   if what == "extra" then p = p * (1 + g.gearExtra[slot]) end         -- 늘릴수록 비싸진다
@@ -114,7 +115,7 @@ function Gear.buy(g, what, slot)
   local p = Gear.price(g, what, slot)
   if g.gold < p then return false end
   g.gold = g.gold - p
-  if what == "incense" then g.incense = g.incense + 1 else g.gearExtra[slot] = g.gearExtra[slot] + 1 end
+  if what == "incense" then g.incense = g.incense + 1 elseif what == "swift" then g.swift = g.swift + 1 else g.gearExtra[slot] = g.gearExtra[slot] + 1 end
   return true
 end
 

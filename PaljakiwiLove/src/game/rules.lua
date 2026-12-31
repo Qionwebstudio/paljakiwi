@@ -5,8 +5,9 @@
 local G = require("src.saju.ganji")
 local M = require("src.game.map")
 local Gear = require("src.game.gear")      -- 장신구·주문서 강화·의뢰
+local Tasks = require("src.game.tasks")    -- 퀘스트: 경험치 던전·일일·주간·업적
 local R = {}
-R.Gear = Gear
+R.Gear, R.Tasks = Gear, Tasks
 
 R.RINGS = M.RINGS           -- 멀수록 센 고리 1..6
 R.ROAD, R.BOOST = 1.5, .4     -- 길 위 걸음 배수, 조이스틱을 끝까지 밀었을 때(부스터) 더해지는 빠르기
@@ -158,6 +159,40 @@ function R.elementBonus(n) return .1 * n * (n + 1) / 2 end
 -- g.shards·g.alv = 새끼, shards2·alv2 = 성체, shards3·alv3 = 왕, shards4·alv4 = 영수(동물 12칸씩)
 R.SH = { "shards", "shards2", "shards3", "shards4" }
 R.LV = { "alv", "alv2", "alv3", "alv4" }
+-- ── 승급(2026-12-31, 수치는 모두 임시): 등급마다 따로 3단계. 그 등급 조각 + 승급석(g.stones) ──
+-- 정한 것(CONCEPT): 35레벨부터 3단계, 동물 조각 + 승급석. 승급 전에 레벨이 막히는 규칙은 아직 없다(정할 것)
+R.RANK = { "rank1", "rank2", "rank3", "rank4" }
+R.RANK_STEPS = { { level = 35, shards = 50, stones = 5, mult = 1.1 }, { level = 65, shards = 100, stones = 10, mult = 1.25 }, { level = 95, shards = 200, stones = 20, mult = 1.5 } }
+function R.rankMult(n) return n > 0 and R.RANK_STEPS[n].mult or 1 end     -- 힘(공격·체력·소환 스킬)에 곱한다
+function R.canPromote(g, a, t)
+  local s = R.RANK_STEPS[g[R.RANK[t]][a + 1] + 1]
+  return s ~= nil and g[R.LV[t]][a + 1] >= s.level and g[R.SH[t]][a + 1] >= s.shards and g.stones >= s.stones
+end
+function R.slotRank(g, k)             -- 그 칸 동물·등급의 승급 단계
+  local t = R.slotGrade(g, k)
+  return t > 0 and g[R.RANK[t]][g.team[k] + 1] or 0
+end
+-- 동물 창 숫자: 그 동물을 내 동물로 쓸 때의 기본 공격·체력(명식·흡수·장신구 빼고)과 전투력(공격 × 8 + 체력, 보기용)
+function R.animalPower(g, a, t, lv, rank)
+  local m = 1.088 ^ (g.level - 1) * R.gradeMult(t, lv) * R.rankMult(rank)
+  local hl = g.stats.lvBonus[G.branchElement(a) + 1]
+  local atk, hp = 7 * m * hl[2], 90 * m * hl[1]
+  return atk, hp, atk * 8 + hp
+end
+-- 동물 레벨이 lv에 닿으면 얻는 것: "bonus", 종류 번호 · "open", 스킬 번호 · "up", 스킬 번호, 단계(없으면 nil)
+function R.milestone(t, lv)
+  if lv % 10 == 5 then return "bonus", floor(lv % R.LV_BONUS_CYCLE / 10) + 1 end
+  local n = R.SKILL_COUNT[t]
+  if lv < 1 or lv % 10 ~= 0 or n == 0 then return nil end
+  if lv < R.SKILL_UP then
+    if lv / 10 <= n then return "open", lv / 10 end
+    return nil
+  end
+  local u = (lv - R.SKILL_UP) / R.SKILL_EVERY
+  local k, step = u % n + 1, floor(u / n) + 1
+  if step > R.SKILL_MAX then return nil end
+  return "up", k, step
+end
 function R.grade(g, a)       -- 동물 a(0~11)의 가진 가장 높은 등급(없으면 0)
   for t = 4, 1, -1 do if g[R.LV[t]][a + 1] > 0 then return t end end
   return 0
@@ -225,7 +260,7 @@ function R.refresh(g)
   local hb = R.handBonus(g.hand)
   local L, f, s = hb.letters, g.fortunes, g.stats
   local A = g.absorb
-  local grow = 1.088 ^ (g.level - 1) * hb.all * R.gradeMult(R.heroTier(g), R.slotLevel(g, 1))
+  local grow = 1.088 ^ (g.level - 1) * hb.all * R.gradeMult(R.heroTier(g), R.slotLevel(g, 1)) * R.rankMult(R.slotRank(g, 1))
   local lb = R.levelBonus(g, s.lvBonus)                          -- 레벨 보너스: 내 동물 오행 것을 내 능력에, 주문력은 소환 동물 오행 것을 스킬에
   s.lvBonus = lb
   local hl = lb[G.branchElement(g.animal) + 1]
@@ -309,6 +344,8 @@ end
 function R.start(g, draw)
   g.draw, g.stats, g.events, g.shots, g.choices = draw, {}, {}, {}, {}
   Gear.init(g)                            -- 장신구 칸·주문서·의뢰(옛 저장은 빈 칸)
+  g.dun = nil                             -- 경험치 던전은 저장하지 않는다(중간에 끄면 끝)
+  for t = 1, 4 do local k = R.RANK[t]; g[k] = g[k] or {}; for a = 1, 12 do g[k][a] = g[k][a] or 0 end end
   g.bite, g.calm, g.face, g.down = 0, 9, 1, 0
   g.cool, g.spin = { .3, .3, .3, .3, .3 }, 0
   -- 동물 칸 다듬기(옛 저장 포함): 1번째 칸은 언제나 내 동물. 없는 동물·겹친 동물·닫힌 칸은 비운다
@@ -331,6 +368,7 @@ function R.start(g, draw)
     end
     g.gradeV = 1
   end
+  Tasks.init(g)
   g.team[1] = g.animal
   if R.grade(g, g.animal) < 1 then g.alv[g.animal + 1] = 1 end
   local open = R.teamOpen(g)
@@ -621,6 +659,8 @@ local function eat(g, e)
   emit(g, "eat", e.x, e.y, e, gold)
   if g.pouch >= g.stats.pouch then R.bank(g, 1.1) end        -- 가득 차면 그 자리에서 내 것이 된다(덤 10%)
   local grow = e.exp * g.stats.exp
+  Tasks.kill(g, e.kind)                                           -- 일일·주간·업적
+  if e.dun and g.dun then g.dun.kills, g.dun.exp = g.dun.kills + 1, g.dun.exp + grow end
   local slot, grade, scroll = Gear.roll(g, e.kind)                -- 장신구·주문서: 우두머리·신수만, 아주 낮은 확률
   if slot then emit(g, "gear", e.x, e.y, slot, grade) elseif scroll and scroll > 0 then emit(g, "scroll", e.x, e.y, scroll) end
   if Gear.count(g, e.kind, e.dir) then emit(g, "questDone", g.x, g.y) end   -- 의뢰를 다 채움: 가운데 마을 NPC에게 가면 주문서
@@ -642,10 +682,11 @@ local function eat(g, e)
   else
     if e.animal then
       g.eaten[e.animal + 1] = g.eaten[e.animal + 1] + 1
-      if e.animal == g.animal then grow = grow * 2 end    -- 같은 종은 2배(컨셉 후보: 흡수 성장)
+      if e.animal == g.animal and not e.dun then grow = grow * 2 end    -- 같은 종은 2배(컨셉 후보: 흡수 성장)
     end
     local p = e.pack
-    if p then                                             -- 무리: 마지막 한 마리를 잡아야 시계가 돈다
+    if e.dun then e.dead = R.HOLD
+    elseif p then                                             -- 무리: 마지막 한 마리를 잡아야 시계가 돈다
       e.dead = R.HOLD
       local left = false
       for k = 1, #p.members do if p.members[k].dead <= 0 then left = true end end
@@ -671,11 +712,12 @@ local function strike(g, e, mult, element, spell)
 end
 
 local function hurt(g, damage)
-  if g.down > 0 then return end
+  if g.down > 0 or g.dun and g.dun.over then return end
   if g.stats.evade > 0 and g.draw(1000) < g.stats.evade * 1000 then emit(g, "dodge", g.x, g.y); return end   -- 장신구 꽃신
   damage = damage * g.stats.guard
   g.hp, g.calm = g.hp - damage, 0
   emit(g, "hurt", g.x, g.y, damage)
+  if g.hp <= 0 and g.dun then g.hp, g.dun.over = 1, true; return end   -- 던전에서는 쓰러져도 호리병이 깨지지 않고 나오기만 한다
   if g.hp <= 0 then
     g.hp, g.down = 0, 1.6
     -- 호리병이 깨진다: 들고 있던 정기를 그 자리에 쏟는다(전에 쏟은 것과 합친다)
@@ -793,7 +835,7 @@ local function pals(g, dt, home)
     if not home and g.down <= 0 and p.bite <= 0 then
       local e = nearest(g, R.REACH)
       if e then
-        local power, wide = R.palMult(max(1, R.slotGrade(g, p.slot)), R.slotLevel(g, p.slot)) * s.lvBonus[p.element + 1][5], p.element == 1 or p.element == 2 or p.element == 4
+        local power, wide = R.palMult(max(1, R.slotGrade(g, p.slot)), R.slotLevel(g, p.slot)) * R.rankMult(R.slotRank(g, p.slot)) * s.lvBonus[p.element + 1][5], p.element == 1 or p.element == 2 or p.element == 4
         p.bite = R.PAL_COOL * s.palCool
         emit(g, "palCast", e.x, e.y, p, wide and 100 or 0)
         if wide then around(g, e.x, e.y, 100, power * .8, p.element, nil, true) else strike(g, e, power * 1.3, p.element, true) end
@@ -822,7 +864,7 @@ local function scan(g, dt)
   end
   for i = 1, #g.enemies do
     local e = g.enemies[i]
-    if e.pack and e.dead > 0 then                         -- 무리 시계를 따른다
+    if (e.pack or e.dun) and e.dead > 0 then              -- 무리 시계를 따른다 · 던전 괴물은 다시 나오지 않는다
     elseif e.dead > 0 then
       e.dead = e.dead - .25
       if e.dead <= 0 then e.dead, e.hp, e.x, e.y, e.born, e.angry, e.moved = 0, e.maxHp, e.hx, e.hy, 0, 0, false
@@ -917,6 +959,58 @@ function R.cross(g, to)
   return true
 end
 
+-- ── 경험치 던전(2026-12-31): 가운데 마을 결투장에서 싸운다. 끝나면 들어온 자리로 돌아간다 ──
+function R.enterDungeon(g, i)
+  if g.dun or g.down > 0 or not Tasks.dunOpen(g, i) then return false end
+  local d, A = Tasks.DUNGEONS[i], M.ARENA
+  g.dunUsed[i] = g.dunUsed[i] + 1
+  Tasks.add(g, Tasks.DUNGEON)
+  g.dun = { i = i, time = Tasks.DUN_TIME, kills = 0, born = 0, exp = 0, each = R.expNeed(g.level) * d.exp, island = g.island, x = g.x, y = g.y }
+  g.island, g.x, g.y, g.shots, g.scan, g.pad, g.hp = M.TOWN, A.x, A.y, {}, 0, false, g.stats.hp
+  for k = #g.near, 1, -1 do g.near[k] = nil end
+  for k = #g.waiting, 1, -1 do g.waiting[k] = nil end
+  emit(g, "dunStart", g.x, g.y, i)
+  return true
+end
+local function wave(g)                -- 다음 한 떼: 결투장 가장자리에서 둘러싸고 온다
+  local u, A = g.dun, M.ARENA
+  local d = Tasks.DUNGEONS[u.i]
+  for k = 1, Tasks.DUN_WAVE do
+    local at = (k + g.draw(100) / 100) / Tasks.DUN_WAVE * 2 * pi
+    local animal = g.draw(12)
+    local e = place(g, "wild", d.ring, M.TOWN, A.x + cos(at) * (A.w / 2 - 80), A.y + sin(at) * (A.h / 2 - 60), animal)
+    e.element, e.town, e.dun, e.exp, e.angry = G.branchElement(animal), true, true, u.each, Tasks.DUN_TIME
+    u.born = u.born + 1
+  end
+  g.scan = 0
+end
+function R.leaveDungeon(g)
+  local u = g.dun
+  if not u then return false end
+  g.dun = nil
+  local n = 0
+  for k = 1, #g.enemies do local e = g.enemies[k]; if not e.dun then n = n + 1; g.enemies[n] = e end end
+  for k = #g.enemies, n + 1, -1 do g.enemies[k] = nil end
+  for k = #g.near, 1, -1 do g.near[k] = nil end
+  g.island, g.x, g.y, g.shots, g.scan, g.pad, g.hp = u.island, u.x, u.y, {}, 0, true, max(g.hp, g.stats.hp * .5)   -- pad: 포탈 위에서 들어왔어도 창이 바로 열리지 않게
+  if u.kills >= Tasks.DUN_COUNT then g.gold = g.gold + Tasks.amount(g, "gold", Tasks.DUNGEONS[u.i].gold) end
+  emit(g, "dunEnd", g.x, g.y, u.kills, u.exp)
+  return true
+end
+local function dungeon(g, dt)
+  local u = g.dun
+  u.time = u.time - dt
+  if u.over or u.time <= 0 or u.kills >= Tasks.DUN_COUNT then R.leaveDungeon(g)
+  elseif u.kills >= u.born then wave(g) end
+end
+-- 퀘스트 보상 받기(what·i는 tasks.lua T.can)
+function R.claimTask(g, what, i)
+  local kind, n = Tasks.claim(g, what, i)
+  if not kind then return false end
+  emit(g, "task", g.x, g.y, kind, n)
+  return true
+end
+
 -- dt초 진행. mx, my: 끄는 방향(길이 0..1)
 function R.step(g, dt, mx, my)
   if g.pending > 0 then return end
@@ -926,6 +1020,7 @@ function R.step(g, dt, mx, my)
     g.x, g.y, g.restX, g.restY, g.spill, g.shots = 0, 90, 0, 90, 0, {}
     R.refresh(g); g.hp = g.stats.hp; R.populate(g)
   end
+  if g.dun then dungeon(g, dt) end
   local s = g.stats
   scan(g, dt)
   if g.down > 0 then
@@ -937,12 +1032,17 @@ function R.step(g, dt, mx, my)
   local len = sqrt(mx * mx + my * my)
   if len > 1 then mx, my = mx / len, my / len end
   g.moving = len > .1
+  g.swiftT = max(0, g.swiftT - dt)
   -- 부스터: 끝까지 밀고 있으면 0.4초에 걸쳐 붙고, 놓으면 금방 식는다
   g.boost = len >= .98 and min(1, (g.boost or 0) + dt * 2.5) or max(0, (g.boost or 0) - dt * 5)
   if g.moving then
     g.road = M.onRoad(g.island, g.x, g.y)
-    local v = s.speed * (g.road and R.ROAD or 1) * (1 + R.BOOST * g.boost) * dt       -- 길 위에서는 빠르다
+    local v = s.speed * (g.road and R.ROAD or 1) * (1 + R.BOOST * g.boost) * (g.swiftT > 0 and 1 + R.SWIFT or 1) * dt       -- 길 위에서는 빠르다
     g.x, g.y = R.move(g.island, g.x, g.y, mx * v, my * v)
+    if g.dun then                                                  -- 던전에서는 결투장 밖으로 못 나간다
+      local A = M.ARENA
+      g.x, g.y = max(A.x - A.w / 2 + 40, min(A.x + A.w / 2 - 40, g.x)), max(A.y - A.h / 2 + 40, min(A.y + A.h / 2 - 40, g.y))
+    end
     if math.abs(mx) > .1 then g.face = mx > 0 and 1 or -1 end
   end
   local gate = M.gateAt(g.island, g.x, g.y)
@@ -989,6 +1089,16 @@ function R.step(g, dt, mx, my)
   pals(g, dt, shelter)
   if shelter then g.shots = #g.shots > 0 and {} or g.shots else charms(g, dt) end
   enemies(g, dt, shelter)
+end
+
+-- 축지부(2026-12-31 사용자 요청: 이동속도 올리는 아이템, 수치는 임시): 한 장에 5분 동안 걸음 +40%. 이어 쓰면 시간이 쌓인다(30분까지)
+-- 이름은 먼 길을 줄여 걷는다는 옛이야기 축지법에서 왔다. 효과는 게임이 정한 것
+R.SWIFT, R.SWIFT_TIME, R.SWIFT_MAX = .4, 300, 1800
+function R.useSwift(g)
+  if g.swift < 1 or g.swiftT >= R.SWIFT_MAX then return false end
+  g.swift, g.swiftT = g.swift - 1, min(R.SWIFT_MAX, g.swiftT + R.SWIFT_TIME)
+  emit(g, "swift", g.x, g.y)
+  return true
 end
 
 -- 가운데 마을 상점·의뢰 NPC 곁인가
@@ -1095,6 +1205,7 @@ function R.confirmBoard(g)
     end
   end
   g.rolledMany = false
+  Tasks.add(g, Tasks.BOARD)
   emit(g, "shards", g.x, g.y, sum)
   return sum
 end
@@ -1184,6 +1295,15 @@ function R.upgrade(g, a, t)
   s[i], l[i] = s[i] - R.shardNeed(l[i]), l[i] + 1
   R.refresh(g)
   emit(g, "upgrade", g.x, g.y, a, l[i], t)                   -- 새 등급을 얻어도 칸 등급은 그대로(칸에 넣을 때 고른다)
+  return true
+end
+function R.promote(g, a, t)            -- 승급: 조각 + 승급석
+  if not R.canPromote(g, a, t) then return false end
+  local i, r = a + 1, g[R.RANK[t]]
+  local s = R.RANK_STEPS[r[i] + 1]
+  g[R.SH[t]][i], g.stones, r[i] = g[R.SH[t]][i] - s.shards, g.stones - s.stones, r[i] + 1
+  R.refresh(g)
+  emit(g, "rank", g.x, g.y, a, r[i], t)
   return true
 end
 function R.canUpgradeAny(g, a)         -- 어느 등급이든 올릴 수 있으면(십이지 칸 초록 화살표)

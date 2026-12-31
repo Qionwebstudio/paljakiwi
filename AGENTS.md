@@ -41,7 +41,7 @@
 ```
 /                          git 루트 (AGENTS.md, CLAUDE.md, HANDOFF.md, docs/)
 ├─ docs/                   CONCEPT.md(컨셉) · SAJU.md(사주 개념) · MYEONGSIK.md(명식판)
-├─ tools/art/              그림 분리·측정 도구 (덩어리 분리, 시트 칸 측정·맞춤, README)
+├─ tools/art/              그림 분리·측정 도구 (아이콘 합본 icon_sheet.py, 덩어리 분리, 시트 칸 측정·맞춤, README)
 ├─ ArtConcepts/            그림 보관함 (빌드에 안 들어감)
 │  ├─ references/          화풍·캐릭터 기준 그림 (새끼·성체·왕·영수 12마리 합본, 쥐 4단계)
 │  ├─ <날짜>_<작업명>/       작업별 시안·합본·원본
@@ -50,8 +50,8 @@
 ├─ build/                  .love·APK 결과물 (git 제외)
 └─ PaljakiwiLove/          LÖVE 11.5 게임 (LuaJIT = Lua 5.1). 이 폴더가 .love 파일이 된다
    ├─ conf.lua · main.lua   창 설정 · 시작점(입력·저장·시간 진행)
-   ├─ src/game/             map.lua(오각형 월드·오행 섬 해안·구불길 설계도·쉼터·포탈·건너가기 포탈 자리·언덕·못·땅 무늬) · rules.lua(사냥·오행 흡수·상극·호리병·명식·부적·신수·대운·동물 칸·소환 오각형·소환 관계·명식판 돌리기) · save.lua(저장 글) — 순수 Lua
-   ├─ src/view/             view.lua(화면) · art.lua(그림 불러오기·발끝 맞춤·아이콘 하얀 테두리) · tiles.lua(섬 땅 타일) · gearview.lua(장신구 강화·상점 창) · animalview.lua(동물 창: 레벨 업·스킬·소환) · sfx.lua(코드로 만든 효과음)
+   ├─ src/game/             map.lua(오각형 월드·오행 섬 해안·구불길 설계도·쉼터·포탈·건너가기 포탈 자리·언덕·못·땅 무늬) · tasks.lua(퀘스트: 경험치 던전·일일·주간·업적) · rules.lua(사냥·오행 흡수·상극·호리병·명식·부적·신수·대운·동물 칸·소환 오각형·소환 관계·명식판 돌리기) · save.lua(저장 글) — 순수 Lua
+   ├─ src/view/             view.lua(화면) · art.lua(그림 불러오기·발끝 맞춤·아이콘 하얀 테두리) · tiles.lua(섬 땅 타일) · gearview.lua(장신구 강화·상점 창) · animalview.lua(동물 창: 속성·레벨업·승급·스킬·소환) · taskview.lua(퀘스트 창·던전 표시) · sfx.lua(코드로 만든 효과음)
    ├─ src/saju/             ganji.lua(천간·지지 표·공명·음양 전환·합충형) · saju.lua(생년월일시 → 사주 네 기둥·풀이) — 순수 Lua
    ├─ tests/                run.lua(시험 시작·사주) · game.lua(사냥·저장 시험, 1시간 자동 사냥 모의). .love에는 안 들어감
    └─ assets/               art/ 그림 (cubs/ adults/ kings/ spirits/ 십이지 4단계, divine/ 신수, monsters/ 센 요괴(천명록 적), field/ 섬 장식·집·포탈·장승, icons/ 단추 아이콘, tiles/ 섬 땅 타일, items/ 장신구·강화 아이콘(상점·강화 화면용), animals/ 명식판 동물 칸, ui/ 명식판 부품) · fonts/ Neo둥근모 neodgm(본문, OFL) · Galmuri11(한자 대신 그리기, OFL)

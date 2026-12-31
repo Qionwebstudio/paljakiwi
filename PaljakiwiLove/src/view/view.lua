@@ -264,10 +264,9 @@ local MON = { small = {}, large = {} }               -- 동물 몬스터 그림 
 for size, list in pairs(MON) do
   for a = 1, 12 do list[a] = {}; for k = 1, R.MONSTER_KINDS do list[a][k] = ("monsters/%s/%s-%02d"):format(size, G.animalIds[a], k) end end
 end
--- 아이템 상자·승급석 임시 그림(코드 픽셀, Codex 그림 `docs/CODEX-상자승급석.md`가 오면 바꾼다). 상자는 한 칸 4px
+-- 아이템 상자 임시 그림(코드 픽셀, Codex 그림 `docs/CODEX-상자승급석.md`가 오면 바꾼다). 상자는 한 칸 4px
 local BOX_ROWS = { "..kkkkkkkkkkkk..", ".kwwwwwwwwwwwwk.", "kwbbbbbbbbbbbbwk", "kbbbbbbbbbbbbbbk", "kggggggkkggggggk", "kdddddkyykdddddk",
   "kbbbbbkggkbbbbbk", "kbwbbbbkkbbbbwbk", "kbbbbbbbbbbbbbbk", "kgbbbbbbbbbbbbgk", "kgddddddddddddgk", "kkkkkkkkkkkkkkkk" }
-local STONE_ROWS = { "...kkkk...", "..kwwppk..", ".kwppppdk.", "kwppppppdk", "kpppppppdk", "kppppppddk", ".kppppddk.", "..kpdddk..", "...kkkk..." }
 function V.boxArt()
   if not V.boxImg then
     V.boxImg = Art.glyph(BOX_ROWS, { k = { .15, .1, .12 }, w = { .78, .56, .34 }, b = { .6, .4, .22 }, d = { .42, .27, .15 }, g = { .93, .74, .3 }, y = { 1, .93, .6 } })
@@ -276,8 +275,7 @@ function V.boxArt()
   return V.boxImg
 end
 function V.stoneArt()
-  if not V.stoneImg then V.stoneImg = Art.glyph(STONE_ROWS, { k = { .15, .1, .2 }, w = { .95, .9, 1 }, p = { .68, .45, .95 }, d = { .42, .24, .7 } }) end
-  return V.stoneImg
+  return Art.get("items/stone")                      -- Codex 그림(2026-12-30_상자승급석)
 end
 function enemyArt(e)
   if e.kind == "box" then return V.boxArt() end
@@ -342,6 +340,11 @@ function V.consume(g, play)
     elseif k == "rest" then V.say(M.REGIONS[g.island].name); play("tap")
     elseif k == "era" then V.flash = 1; play("evolve")
     elseif k == "bank" then V.gourd = 1; float("+" .. V.number(e.a), g.x, g.y - 190, GOLD, 48); ring(g.x, g.y - 30, 90, GOLD, .4); play("bank")
+    elseif k == "swift" then V.say("걸음 +" .. floor(R.SWIFT * 100 + .5) .. "%"); play("level")
+    elseif k == "task" then V.say(V.tv.giftText(e.a, e.b)); play("evolve")
+    elseif k == "rank" then V.say(R.TIER_NAMES[e.c] .. " " .. G.animalNames[e.a + 1] .. " 승급 " .. e.b); V.cardGlow, V.cardAnimal = 1, e.a; play("evolve")
+    elseif k == "dunStart" then V.say(R.Tasks.DUNGEONS[e.a].name); V.flash = .7; play("level")
+    elseif k == "dunEnd" then V.say(e.a .. "마리 · 경험치 +" .. V.number(e.b)); V.flash = .7; play("evolve")
     elseif k == "found" then V.say("되찾음"); play("bank")
     elseif k == "down" then V.say("호리병 깨짐"); V.shake = 14; play("down") end
   end
@@ -1726,8 +1729,8 @@ end
 
 -- ── 메뉴: 배경 없이 그림만, 아래에 검은 테두리 흰 글자. 왼쪽 위(설정·우편·프로필·VIP)와 오른쪽 세로(상점·명식·십이지) ──
 local MENU = {                                    -- {단추, 그림, 글자, 가운데 x, 위 y}
-  { "settings", "icons/settings", "설정", 56, 124 }, { "mail", "icons/mail", "우편", 154, 124 }, { "profile", nil, "프로필", 252, 124 }, { "vip", nil, "VIP", 56, 226 }, { "gear", "items/norigae", "장신구", 154, 226 },
-  { "shop", "icons/shop", "상점", 666, 376 }, { "pillars", "icons/pillars", "명식", 666, 482 }, { "book", "icons/book", "십이지", 666, 588 },
+  { "settings", "icons/settings", "설정", 56, 124 }, { "mail", "icons/mail", "우편", 154, 124 }, { "profile", nil, "프로필", 252, 124 }, { "vip", nil, "VIP", 56, 226 }, { "gear", "items/norigae", "장신구", 154, 226 }, { "swift", "items/swift", "축지부", 260, 226 },
+  { "shop", "icons/shop", "상점", 666, 376 }, { "pillars", "icons/pillars", "명식", 666, 482 }, { "book", "icons/book", "십이지", 666, 588 }, { "tasks", "icons/q-quest", "퀘스트", 666, 694 },
 }
 local function menu(g)
   for k = 1, #MENU do
@@ -1741,8 +1744,11 @@ local function menu(g)
       lg.setColor(1, 1, 1); lg.circle("fill", x, y + 34 + dy, 36); color(INK); lg.circle("fill", x, y + 34 + dy, 32); color(GOLD); lg.circle("fill", x, y + 34 + dy, 28)
       color(RED); lg.circle("fill", x, y + 34 + dy, 22); text("貴", x - 30, y + 15 + dy, 60, "center", 36, CREAM)
     end
-    outlined(m[3], x - 60, y + 68 + dy, 120, "center", 24, WHITE)
-    if id == "pillars" and g.luck > 0 or id == "book" and news(g) then
+    if id == "swift" and g.swiftT > 0 then         -- 축지부: 쓰는 중이면 이름 대신 남은 시간
+      outlined(memo("swiftT", math.ceil(g.swiftT), function(v) return ("%d:%02d"):format(floor(v / 60), v % 60) end), x - 60, y + 68 + dy, 120, "center", 24, GOLD)
+    else outlined(m[3], x - 60, y + 68 + dy, 120, "center", 24, WHITE) end
+    if id == "swift" then outlined(memo("swiftN", g.swift, tostring), x, y + 34 + dy, 46, "right", 24, g.swift > 0 and CREAM or DIM) end
+    if id == "pillars" and g.luck > 0 or id == "book" and news(g) or id == "tasks" and V.tv.news(g) then
       color(INK); lg.circle("fill", x + 36, y + 6, 12); color(GOLD); lg.circle("fill", x + 36, y + 6, 8 + sin(V.time * 6) * 2)
     end
   end
@@ -2029,7 +2035,7 @@ local function practicePanel(g)
   lg.pop()
 end
 
-function V.blocked(g) return V.got ~= nil or V.settings or V.profile or V.bag or V.panel or V.pick or V.team or V.restart or V.portal or V.map or V.shop or V.gear or g.pending > 0 end
+function V.blocked(g) return V.got ~= nil or V.settings or V.profile or V.bag or V.panel or V.pick or V.team or V.restart or V.portal or V.map or V.shop or V.gear or V.tasks or g.pending > 0 end
 function V.draw(g)
   count = 0
   world(g)
@@ -2042,6 +2048,7 @@ function V.draw(g)
   guideTo(g, s.x, s.y, "home")
   if g.spill > 0 and g.spillAt == g.island then guideTo(g, g.spillX, g.spillY, "spill") end
   header(g); menu(g); teamBar(g)
+  if g.dun then V.tv.hud(g) end
   if V.practice and not V.team then practicePanel(g) end
   local st = V.stick
   if st then
@@ -2063,6 +2070,7 @@ function V.draw(g)
   if V.got then V.drawGot(g) elseif g.pending > 0 then fortune(g) elseif V.bag then bag(g)
   elseif V.restart then restartMenu() elseif V.settings then settingsMenu() elseif V.profile then profile(g)
   elseif V.shop then V.gv.shop(g) elseif V.gear then V.gv.gear(g) elseif V.quest then V.gv.quest(g)
+  elseif V.tasks then V.tv.draw(g)
   elseif V.portal then portalMenu(g) elseif V.map then (V.world and worldMap or bigMap)(g)
   elseif V.panel then veil(); Board.draw(g)
   elseif V.pick then veil(); Board.drawPick(g)
@@ -2100,10 +2108,18 @@ function V.load()
   for k = 1, 4 do Art.get(HOUSES[k][4]) end
   Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
   V.av = require("src.view.animalview")
-  V.av.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
+  local function close(id)                            -- 창 오른쪽 위 닫기(×)
+    local dy = button(id, nil, 612, 22, 90, 86) and 4 or 0
+    color({ .5, .14, .14 }); prect(624, 38, 64, 64, 10); color(RED); prect(624, 32 + dy, 64, 64, 10); color(INK); pframe(624, 32 + dy, 64, 64, 10, 2)
+    lg.setColor(1, 1, 1); lg.setLineWidth(8); lg.line(642, 50 + dy, 670, 78 + dy); lg.line(670, 50 + dy, 642, 78 + dy)
+  end
+  V.av.init({ close = close, stoneArt = V.stoneArt, RED = RED, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
     grade = function() return V.grade or 1 end, slot = function() return V.slot end,
     ART = ART, ELEMENT = ELEMENT, EDGE = EDGE, PANEL = PANEL, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD })
+  V.tv = require("src.view.taskview")
   V.gv = require("src.view.gearview")
+  V.tv.init({ close = close, time = function() return V.time end, diamond = diamond, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
+    EDGE = EDGE, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED, GREEN = ELEMENT[1] })
   V.gv.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, coin = coin, number = V.number, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED, GREEN = ELEMENT[1] })
   Board.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, diamond = diamond, ELEMENT = ELEMENT, INK = INK })
 end
