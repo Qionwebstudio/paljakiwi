@@ -295,13 +295,17 @@ function V.consume(g, play)
       V.pushDmg(e.c or g, V.number(e.a) .. (e.b and "!" or ""), (e.rel or 0) > 0 and V.STRONG or (e.rel or 0) < 0 and V.WEAK or WHITE, e.b, e.small)
       if not e.small then play("hit") end
     elseif k == "bite" then
-      V.lunge, V.lungeX, V.lungeY = 1, e.x - g.x, e.y - g.y
+      if not R.isFar(g.animal) then V.lunge, V.lungeX, V.lungeY = 1, e.x - g.x, e.y - g.y end
       V.fx.add(g.animal, e.x, e.y - e.c.size * .4, R.heroTier(g), ELEMENT[G.branchElement(g.animal) + 1], e.x < g.x and -1 or 1, e.b > 0, false)
       if e.b > 0 then V.shake = max(V.shake or 0, 4) end
+    elseif k == "shoot" then                      -- 쏠 때: 쏜 동물이 살짝 뒤로 밀린다
+      if e.a == g then V.lunge, V.lungeX, V.lungeY = 1, e.c.x < g.x and 28 or -28, 0; play("hit") else e.a.lunge, e.a.dashX = -1, nil end
     elseif k == "swing" then e.a.lunge = 1
     elseif k == "palCast" then                    -- 부하 한 대: 동물마다 다른 공격 모양, 스킬(b > 0)이면 크게 + 빛줄기
       local p, c = e.a, ELEMENT[e.a.element + 1]
-      p.lunge = 1
+      p.lunge = R.isFar(p.animal) and 0 or 1
+      p.dashX, p.dashY = nil, nil
+      if R.isFar(g.animal) and not R.isFar(p.animal) then p.dashX, p.dashY = e.x - p.x, e.y - p.y end   -- 원거리 대장 곁의 근거리 부하: 튀어나가 때리고 돌아온다
       V.fx.add(p.animal, e.x + (p.slot - 4) * 12, e.y - e.c.size * .45 + (p.slot % 2) * 16, max(1, R.slotGrade(g, p.slot)), c, p.x > e.x and -1 or 1, e.b > 0, true)
       if e.b > 0 then rings[#rings + 1] = { line = true, fx = p.x, fy = p.y, x = e.x, y = e.y, c = c, t = 0, life = .25 } end
     elseif k == "shards" then                     -- 확정으로 조각을 얻으면 소리(무엇을 얼마나는 확정 결과 창)
@@ -371,7 +375,7 @@ function V.update(g, dt)
   V.cardGlow = max(0, (V.cardGlow or 0) - 1.5 * dt); V.slotGlow = max(0, (V.slotGlow or 0) - .7 * dt)
   if g then
     for i = 1, #g.near do local e = g.near[i]; if e.lunge then e.lunge = e.lunge > 0 and e.lunge - 5 * dt or nil end end
-    for i = 1, #g.pals do local p = g.pals[i]; if p.lunge then p.lunge = p.lunge > 0 and p.lunge - 5 * dt or nil end end
+    for i = 1, #g.pals do local p = g.pals[i]; if p.lunge then p.lunge = p.lunge > 0 and p.lunge - (p.dashX and 3 or 5) * dt or nil; if not p.lunge then p.dashX = nil end end end
     if g.moving then V.hint = false end
     V.run(g, dt)
   end
@@ -768,6 +772,7 @@ local function enemyTop(g, e)
     V.gainMark(e, e.x - w / 2 - 6, top - 46)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
     if not e.town then V.matchup(e, e.x + w / 2 + 13, top - 10) end   -- 배꽃 마을 상대는 강·약 없음                -- 체력 막대 바로 오른쪽(한자 가운데 = 체력 숫자 가운데): 이 상대에게 강한 오행(청록)·약한 오행(빨강)
   end
+  if (e.rage or 0) > 40 then outlined("!!", e.x + 4, top - 52 - floor(abs(sin(V.time * 8)) * 3) * 2, 80, "center", 36, RED) end   -- 화남(우두머리·신수): 빨라지는 중
   -- 위험 표시: 몇 대 못 버티는 상대
   if e.kind ~= "boss" and g.stats.hp < e.atk * 7 then
     color(INK); lg.circle("fill", e.x, top - 44, 15); color(RED); lg.circle("fill", e.x, top - 44, 12)
@@ -905,7 +910,9 @@ local function drawPal(g, p)
   local l = p.lunge and max(0, p.lunge) or 0
   local up = max(R.PAL_FLY, floor(V.heroSize(g) * .95)) + floor(sin(V.time * 2.4 + p.slot * 1.3) * 4 + .5) * 2   -- 내 동물이 커지면 더 높이 난다
   lg.setColor(1, 1, 1)
-  Art.stand(Art.get(ART[max(1, R.slotGrade(g, p.slot))][p.animal + 1]), p.x + l * p.face * 14, p.y - up, size, p.face > 0)
+  local x, y, right = p.x + l * p.face * 14, p.y - up, p.face > 0
+  if p.dashX and l > 0 then local w = l * .8; x, y, right = p.x + p.dashX * w, p.y + p.dashY * w - up * (1 - w), p.dashX > 0 end
+  Art.stand(Art.get(ART[max(1, R.slotGrade(g, p.slot))][p.animal + 1]), x, y, size, right)
 end
 
 -- 들판은 절반 크기 화면(Art.PIXEL배 작게)에 그린 뒤 nearest로 키운다: 땅·길·원도 캐릭터와 같은 크기의 픽셀이 된다
@@ -1137,6 +1144,7 @@ local function world(g)
     table.sort(palOrder, V.byY)
     for i = 1, n do drawPal(g, palOrder[i]) end
   end
+  for i = 1, #g.arrows do local a = g.arrows[i]; V.fx.shot(a.animal, a.x, a.y, a.e.x > a.x) end
   for i = 1, #g.shots do
     local s = g.shots[i]
     if s.element == 1 then color(ELEMENT[2]); lg.circle("fill", s.x, s.y, 15); color(GOLD); lg.circle("fill", s.x, s.y, 8)
@@ -2199,6 +2207,7 @@ function V.load()
   for k = 1, 4 do Art.get(HOUSES[k][4]) end
   Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
   V.fx = require("src.view.strikefx")
+  V.fx.load(Art)
   V.sky = require("src.view.sky"); V.sky.load()
   V.av = require("src.view.animalview")
   local function close(id)                            -- 창 오른쪽 위 닫기(×)

@@ -613,7 +613,7 @@ return function(check)
       if R.travel(s, at) then tx, ty = s.x, s.y end
     end
     local mx, my = tx - s.x, ty - s.y
-    if mx * mx + my * my < 50 ^ 2 then mx, my = 0, 0 end
+    if mx * mx + my * my < (R.isFar(s.animal) and not back and s.goal and s.goal.dir == s.island and R.FAR_REACH - 20 or 50) ^ 2 then mx, my = 0, 0 end   -- 원거리는 사거리에서 멈춰 쏜다
     R.step(s, dt, mx, my)
     for _, ev in ipairs(s.events) do
       if ev.kind == "down" then falls = falls + 1 end
@@ -774,11 +774,38 @@ return function(check)
       end
       clear(u)
     end
-    check("대장 한 대에 부하 다섯 대", bites >= 10 and math.abs(pals - bites * 5) <= 5, true)
+    check("대장 한 대에 부하 다섯 대(호랑이는 두 번에 한 번)", bites >= 10 and math.abs(pals - bites * 4.5) <= 6, true)
     check("스킬은 꼭 5대마다", skill == math.floor(bites / 5) and early == 0, true)
     check("숫자 크기·강약 표시(쥐 수 → 관련 없음, 원숭이·닭 없음)", colors.b0 and colors.s0 and true, true)
     local function raise(a) local m = R.new(a, rng(4)); local before = m.stats.atk; m.absorb[4] = 100; R.refresh(m); return math.floor((m.stats.atk - before) * 100 + .5) end
     check("금 100: 금 대장만 공격 +30", raise(8) .. "," .. raise(9) .. "," .. raise(0) .. "," .. raise(2), "3000,3000,0,0")
+    -- 근거리·원거리: 멈춰야 쏘고, 멀어지면 몬스터가 놓치고, 우두머리만 화난다
+    do
+      local function duel(leader, kind)
+        local b = R.new(leader, rng(4)); b.stats.crit = 0; for i = 1, 5 do b.equip[i] = 0 end
+        local o; for _, q in ipairs(b.enemies) do if q.kind == kind and q.dir == 1 then o = q; break end end
+        for _, q in ipairs(b.enemies) do if q ~= o then q.dead = 1e9 end end
+        o.hp, o.maxHp, o.evade, o.atk = 1e9, 1e9, 0, .01; b.island, b.x, b.y, b.scan = 1, o.x + 200, o.y, 0
+        return b, o
+      end
+      local function go(b, secs, mx, each) local shots, hits, sum = 0, 0, 0
+        for i = 1, secs * 60 do if each then each(i) end; R.step(b, 1 / 60, mx or 0, 0)
+          for _, ev in ipairs(b.events) do if ev.kind == "shoot" then shots = shots + 1 elseif ev.kind == "hit" then hits, sum = hits + 1, sum + ev.a end end; clear(b) end
+        return shots, hits, sum end
+      local b, o = duel(3, "lone")
+      check("움직이면 못 쏨", (go(b, 1.5, 1, function() b.x, o.x, o.y = o.hx + 200, o.hx, o.hy end)), 0)
+      b, o = duel(3, "lone"); check("멈추고 겨누기 전에는 안 쏨", (go(b, R.FAR_STOP - .05)), 0); check("겨누면 쏨", (go(b, .1)), 1)
+      check("날아가 맞음", select(2, go(b, .5)) >= 1, true)
+      local sums = {}
+      for _, a in ipairs({ 0, 2, 3 }) do b, o = duel(a, "lone"); o.element = G.branchElement(a); b.level = 1; local _, _, sum = go(b, 60, 0, function() b.hp = b.stats.hp; o.x, o.y, o.slow = b.x - 100, b.y, 0 end); sums[a] = sum / b.stats.atk end
+      check("호랑이 초당 피해는 쥐와 비슷, 토끼는 10% 약함", math.abs(sums[2] / sums[0] - 1) < .06 and math.abs(sums[3] / sums[0] - .9) < .06, true)
+      b, o = duel(3, "lone"); go(b, 1); o.hp = 5e8; o.x, o.angry = o.hx + 200, 4; b.x = o.x + R.LOSE + 40; go(b, .2)
+      check("보통 몬스터는 멀어지면 놓침", o.angry, 0); go(b, 6); check("돌아가 체력을 채움", o.hp > 9e8 and math.abs(o.x - o.hx) < 60, true)
+      b, o = duel(3, "lone"); o.x = o.hx + R.LEASH + 5; b.x = o.x + 100; go(b, .1); check("너무 끌려오면 돌아감", o.back, true)
+      b, o = duel(3, "lone"); go(b, 2); check("보통 몬스터는 화나지 않음", o.rage or 0, 0)
+      b, o = duel(3, "elite"); go(b, 1.2, 0, function() o.x, o.y = b.x - 200, b.y end); check("우두머리는 못 때리면 빨라짐", o.rage > 30, true)
+      go(b, 1, 0, function() o.x, o.y = b.x - 100, b.y end); check("한 대 때리면 처음으로", o.rage < 60, true)
+    end
     -- 낮과 밤: 내 동물만 +10%, 몬스터 공격은 그대로
     local d3 = R.new(0, rng(4)); d3.clock = 0
     check("낮 = 양(쥐), 밤 = 음(소)", R.skyRate(d3, 0) .. "," .. R.skyRate(d3, 1), "1.1,1"); d3.clock = 600

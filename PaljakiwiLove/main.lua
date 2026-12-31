@@ -199,11 +199,23 @@ local function shots()
       for _ = 1, 200 do run(1 / 60); if game.hits == (n == 4 and 0 or n) and game.pals[#game.pals] and game.bite < R.BITE_COOL - (n % 2 == 0 and .27 or .17) then break end end
       V.noticeTime = 0; shoot("fight" .. n)
     end
+    -- 원거리 대장(토끼)·원거리 부하
+    local t, gr = { unpack(game.team) }, { unpack(game.tgrade) }
+    game.alv[4], game.alv2[4], game.alv[3] = 1, 1, 1; R.place(game, 1, 3, 2); R.place(game, 2, 3, 1); R.place(game, 3, 2, 1)
+    game.x, game.y, game.bite, game.hits = foe.x - 215, foe.y + 10, 0, 0
+    for n = 1, 3 do
+      for _ = 1, 200 do run(1 / 60); foe.x, foe.y = game.x + (n == 3 and 170 or 215), game.y + (n == 3 and 90 or -10)
+        if n == 1 and #game.arrows > 1 and game.arrows[1].x > game.x + 60 or n == 2 and game.hits > 1 and game.pals[2].lunge and game.pals[2].lunge > .6 or n == 3 and (foe.rage or 0) > 60 then break end end
+      if n == 2 then foe.kind = "elite" end
+      V.noticeTime, V.flash = 0, 0; shoot("far" .. n)
+    end
+    foe.kind, foe.rage = "lone", 0
+    for k = 1, 6 do game.team[k], game.tgrade[k] = t[k], gr[k] end; game.animal = t[1]; R.pals(game); R.refresh(game)
     game.x, game.y, game.island, game.hp, game.scan = keep[1], keep[2], keep[3], keep[4], 0
   end
   V.team, V.slot = true, 5; shoot("team"); V.filter = 3; shoot("team-filter")
   V.filter = nil; game.shards3[game.animal + 1] = 40; game.alv3[game.animal + 1] = 42; R.refresh(game)
-  V.animal, V.grade, V.place = 9, 1, true; V.av.resetPlace(); shoot("place"); V.animal, V.grade = game.animal, 3; V.av.resetPlace(); shoot("place-king"); V.place = false; shoot("team-animal"); V.grade = 1; V.animal = 8; shoot("team-animal-metal"); V.animal = game.animal; shoot("team-animal-cub")
+  V.animal, V.grade, V.place = 9, 1, true; V.av.resetPlace(); shoot("place"); V.animal, V.grade = game.animal, 3; V.av.resetPlace(); shoot("place-king"); V.place = false; shoot("team-animal"); V.grade = 1; V.animal = 8; shoot("team-animal-metal"); V.animal = 3; shoot("team-animal-far"); V.animal = 2; shoot("team-animal-heavy"); V.animal = game.animal; shoot("team-animal-cub")
   V.grade = 3; game.stones = 7; V.av.tab = 2; shoot("animal-rank"); V.av.tab = 3; shoot("animal-skill"); V.av.tab = 1
   for a = 0, 11 do V.animal = a; V.grade = a % 4 + 1; shoot("animal-" .. a) end                -- 십이지 음양·오행 표시 확인
   V.animal, V.grade = nil, 1

@@ -81,6 +81,10 @@ local function row(x, y, w, h, on)
   color(on and K.CARD or K.INK); K.prect(x, y, w, h, 8)
   color(on and K.GOLD or K.LINE); K.pframe(x, y, w, h, 8, 2)
 end
+local NEAR_C, FAR_C = { .95, .66, .38 }, { .7, .62, .95 }          -- 근거리 살구색 · 원거리 연보라(오행·강약 색과 겹치지 않게)
+local REACH_EDGES = { k = { .09, .08, .12 }, w = { .96, .95, .9 }, b = { .55, .34, .18 }, s = { .68, .7, .78 } }
+local CLAW = { "kk...kk...kk", "kwk..kwk..kw", "kwwk.kwwk.kw", ".kwwk.kwwkkw", "..kwk..kwkkk", "..kwwk.kwwk.", "...kwk..kwk.", "...kwwk.kwwk", "....kwk..kwk", "....kwk..kwk", ".....kk...kk", "............" }
+local BOW = { "....kkkk....", "...kbbbbkk..", "....kkkkbbk.", ".......kkbbk", "..k......kbk", ".kwkkkkkkkkk", "kwwssssssssk", ".kwkkkkkkkkk", "..k......kbk", ".......kkbbk", "....kkkkbbk.", "...kbbbbkk.." }
 local function check(x, y) color(GREEN); love.graphics.setLineWidth(6); love.graphics.line(x - 12, y, x - 4, y + 9, x + 13, y - 10) end
 local function tag(x, y, w, c, s, sc)
   color(K.INK); K.prect(x - 4, y - 4, w + 8, 56, 10); color(c); K.prect(x, y, w, 48, 8)
@@ -223,10 +227,17 @@ function AV.draw(g, a)
   end
   -- 속성 둘: 음양 · 오행
   local yang = G.isYang(a)
-  tag(222, 536, 130, yang and YANG or YIN, yang and "양 陽" or "음 陰", yang and K.INK or K.CREAM)
-  K.text(yang and "낮에 +10%" or "밤에 +10%", 60, 548, 150, "right", 24, R.skyRate(g, a) > 1 and GREEN or K.DIM)
-  tag(368, 536, 130, el, K.memo("avel", e, function(v) return G.elementNames[v] .. " " .. G.elementHanja[v] end), K.INK)
-  if e == 4 then K.text("금 → 공격↑", 510, 548, 180, "left", 24, K.CREAM) end     -- 대장일 때(R.METAL_ATTACK)
+  -- 근거리·원거리(2026-12-31 사용자 요청: 음양·오행 왼쪽에 크게)
+  local far = R.isFar(a)
+  AV.reach = AV.reach or { Art.glyph(CLAW, REACH_EDGES), Art.glyph(BOW, REACH_EDGES) }
+  color(K.INK); K.prect(28, 516, 194, 72, 10); color(far and FAR_C or NEAR_C); K.prect(32, 520, 186, 64, 8)
+  lg.setColor(1, 1, 1); Art.center(AV.reach[far and 2 or 1], 62, 552, 48, true)
+  K.text(far and "원거리" or "근거리", 90, 532, 126, "center", 36, K.INK)
+  tag(240, 528, 120, yang and YANG or YIN, yang and "양 陽" or "음 陰", yang and K.INK or K.CREAM)
+  K.text(yang and "낮에 +10%" or "밤에 +10%", 510, 520, 182, "left", 24, R.skyRate(g, a) > 1 and GREEN or K.DIM)
+  if far then K.text("멈추면 쏨", 510, 552, 182, "left", 24, K.CREAM) elseif R.HEAVY[a] then K.text("느리고 세게", 510, 552, 182, "left", 24, K.CREAM) end
+  tag(374, 528, 120, el, K.memo("avel", e, function(v) return G.elementNames[v] .. " " .. G.elementHanja[v] end), K.INK)
+  if e == 4 then K.text("금 → 공격↑", 510, 552, 182, "left", 24, K.CREAM) end     -- 대장일 때(R.METAL_ATTACK)
   -- 전투력 · 레벨 · 공격 · 체력(다음 레벨에 오를 만큼 초록)
   local atk, hp, power = R.animalPower(g, a, t, max(1, lv), rank)
   local atk2, hp2 = R.animalPower(g, a, t, lv + (own and lv < R.MAX_ALV and 1 or 0), rank)

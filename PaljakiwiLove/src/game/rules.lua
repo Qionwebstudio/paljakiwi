@@ -406,7 +406,7 @@ end
 
 -- 저장하지 않는 상태를 붙인다(새 게임·불러오기 공용)
 function R.start(g, draw)
-  g.draw, g.stats, g.events, g.shots, g.choices = draw, {}, {}, {}, {}
+  g.draw, g.stats, g.events, g.shots, g.arrows, g.choices = draw, {}, {}, {}, {}, {}
   Gear.init(g)                            -- 장신구 칸·주문서·의뢰(옛 저장은 빈 칸)
   g.dun = nil                             -- 경험치 던전은 저장하지 않는다(중간에 끄면 끝)
   for t = 1, 4 do local k = R.RANK[t]; g[k] = g[k] or {}; for a = 1, 12 do g[k][a] = g[k][a] or 0 end end
@@ -523,6 +523,23 @@ R.FIRST_GAP = .08
 R.BITE_COOL, R.FOE_FASTER = .55, .92
 -- 쫓아오기 시작하는 거리: 2026-12-30 사용자 요청으로 전(신수 420 · 110 + 고리×25)의 3/4, 다만 사거리보다는 조금 멀게
 function R.sight(e) return max(R.reach(e) + 15, (e.kind == "boss" and 420 or 110 + e.ring * 25) * .75) end   -- 가까운 고리일수록 순하다
+-- ── 근거리·원거리(2026-12-31 사용자 결정) ── 대장의 거리로 싸운다. 부하는 대장이 때릴 때만 함께 때리므로 사거리도 대장을 따른다.
+-- 원거리 대장: 멈춰서 R.FAR_STOP초를 겨눠야 쏜다. 쏘는 사이에 걸어서 거리를 벌릴 수 있지만(카이팅), 길 밖 보통 걸음으로는 따라잡힌다
+-- → 길 위(×1.5)·꽃신·축지부로 이동속도를 올릴 까닭이 된다. 느리게 쏘는 만큼 한 발이 세고, 안전한 값으로 10% 약하다(대장일 때만)
+R.FAR = { [3] = true }                 -- 토끼. 나머지 원거리(쥐·뱀·용·원숭이)는 토끼·호랑이를 확인한 뒤 켠다
+R.FAR_REACH, R.FAR_STOP, R.FAR_COOL, R.FAR_POWER, R.FAR_SPEED = 250, .4, .9, .9, 760
+R.HEAVY, R.HEAVY_COOL = { [2] = true }, 1.1      -- 호랑이: 2배 느리게, 2배 세게
+-- 원거리 대장을 쫓는 걸음 = 240 + 고리 × 3. 길 밖 보통 걸음(280)보다 조금 느려 쏘면서 벌리기 어렵고, 길 위(420)·빠른 신발이면 쉽다
+-- 쏜 뒤 R.FAR_CALM초 동안 길 밖에서는 부스터(+40%)가 안 붙는다
+R.FAR_CHASE, R.FAR_CALM = 240, 2
+R.LOSE = 420                           -- 이만큼 멀어지면 보통 몬스터는 포기하고 돌아가며 체력을 채운다
+R.LEASH, R.LEASH_BACK, R.BACK_HEAL = 620, 300, .4 -- 제자리에서 이만큼 끌려오면 포기, 이만큼 돌아갈 때까지 안 돌아봄, 돌아가며 초당 회복
+R.RAGE, R.RAGE_MAX = 100, 250          -- 우두머리·신수만: 원거리에게 맞으며 못 때리는 동안 초당 빨라지는 걸음, 한도(한 대 때리면 처음으로)
+function R.isFar(a) return R.FAR[a] == true end
+function R.leadCool(a) return R.FAR[a] and R.FAR_COOL or R.HEAVY[a] and R.HEAVY_COOL or R.BITE_COOL end
+function R.leadReach(a) return R.FAR[a] and R.FAR_REACH or R.REACH end
+-- 대장 한 대의 배율: 느린 만큼 세다(초당 피해가 같게). 원거리만 10% 약하다
+function R.leadPower(a) return R.leadCool(a) / R.BITE_COOL * (R.FAR[a] and R.FAR_POWER or 1) end
 local function place(g, kind, ring, dir, x, y, animal)
   local e = { kind = kind, ring = ring, dir = dir, hx = x, hy = y, animal = animal, size = KIND[kind].size + ((kind == "wild" or kind == "lone") and ring * 5 or 0) }
   e.element = dir - 1                      -- 맵의 오행 = 그 맵 동물 지지의 오행
@@ -906,23 +923,51 @@ function R.palSpot(g, slot)
   return g.x + cos(a) * r, g.y + size * R.PAL_DROP + sin(a) * r * R.PAL_FLAT
 end
 -- 한 대(대장·부하 공용): 차례가 되면 스킬, 아니면 평타. u = 세는 표(hits 때린 수, turn 스킬 차례), palAtk는 부하만
-local function attack(g, u, slot, animal, e, every, palAtk)
+local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 느리게 때리는 만큼의 배율
   local el, power, k = G.branchElement(animal), nil, nil
+  if palAtk then palAtk, rate = palAtk * rate, 1 end
   u.hits = (u.hits or 0) + 1
   if u.hits >= every then
     power, k = R.nextSkill(g, slot, u.turn or 0)
     u.hits, u.turn = 0, (u.turn or 0) + 1
   end
   emit(g, palAtk and "palCast" or "bite", e.x, e.y, u, k or 0, e)
-  if not k then strike(g, e, 1, el, palAtk)
+  if not k then strike(g, e, rate, el, palAtk)
   elseif R.wide(el) then
     local x, y = e.x, e.y
+    power = power * rate
     strike(g, e, power, el, palAtk)
     for i = 1, #g.near do                            -- 둘레: 맞은 상대 말고 가까운 상대에게 절반
       local o = g.near[i]
       if o ~= e and o.dead <= 0 and (o.x - x) ^ 2 + (o.y - y) ^ 2 < R.SKILL_WIDE ^ 2 then strike(g, o, power * .5, el, palAtk) end
     end
-  else strike(g, e, power * 1.2, el, palAtk) end
+  else strike(g, e, power * 1.2 * rate, el, palAtk) end
+end
+-- 부하 한 대. 대장이 느리면 그만큼 세게 친다(초당 피해는 어느 대장이든 같다). 호랑이는 두 번에 한 번, 2배로
+local function palHit(g, p, e)
+  local rate = R.leadCool(g.animal) / R.BITE_COOL * (R.HEAVY[p.animal] and 2 or 1)
+  attack(g, p, p.slot, p.animal, e, g.stats.palHits, g.stats.palAtk[p.slot] * R.skyRate(g, p.animal), rate)
+end
+-- 날아가는 것(원거리 대장·부하): 상대를 따라가 닿으면 때린다
+local function fire(g, u, slot, animal, e, x, y)
+  g.arrows[#g.arrows + 1] = { u = u, slot = slot, animal = animal, e = e, x = x, y = y, life = 1.5 }
+  if slot == 1 then g.shotT = R.FAR_CALM end
+  emit(g, "shoot", x, y, u, slot, e)
+end
+local function arrows(g, dt, shelter)
+  for k = #g.arrows, 1, -1 do
+    local a = g.arrows[k]
+    local e = a.e
+    local tx, ty = e.x, e.y - e.size * .35
+    local dx, dy = tx - a.x, ty - a.y
+    local d, go = max(1, sqrt(dx * dx + dy * dy)), R.FAR_SPEED * dt
+    a.life = a.life - dt
+    if shelter or a.life <= 0 or e.dead > 0 or e.dir ~= g.island or g.team[a.slot] ~= a.animal then table.remove(g.arrows, k)
+    elseif d <= go + 6 then
+      table.remove(g.arrows, k)
+      if a.slot == 1 then attack(g, g, 1, a.animal, e, R.SKILL_HITS, nil, R.leadPower(a.animal)) else palHit(g, a.u, e) end
+    else a.x, a.y, a.vx = a.x + dx / d * go, a.y + dy / d * go, dx end
+  end
 end
 local function pals(g, dt, home)
   local s = g.stats
@@ -939,8 +984,9 @@ local function pals(g, dt, home)
       elseif p.wait <= 0 then
         p.wait = nil
         local e = g.target
-        if not e or e.dead > 0 then e = nearest(g, R.REACH) end      -- 앞에서 쓰러뜨렸으면 다음 상대
-        if e then attack(g, p, p.slot, p.animal, e, s.palHits, s.palAtk[p.slot] * R.skyRate(g, p.animal)) end
+        if not e or e.dead > 0 then e = nearest(g, R.leadReach(g.animal)) end      -- 앞에서 쓰러뜨렸으면 다음 상대
+        if R.HEAVY[p.animal] then p.rest = not p.rest; if not p.rest then e = nil end end
+        if e then if R.isFar(p.animal) then fire(g, p, p.slot, p.animal, e, p.x, p.y - R.PAL_FLY) else palHit(g, p, e) end end
       end
     end
   end
@@ -985,7 +1031,10 @@ local function enemies(g, dt, home)
       e.angry, e.slow = max(0, e.angry - dt), max(0, e.slow - dt)
       local far = (e.x - e.hx) ^ 2 + (e.y - e.hy) ^ 2
       local sight = R.sight(e)
-      local chase = e.kind ~= "box" and not home and g.down <= 0 and (d2 < sight * sight or e.angry > 0) and far < 620 ^ 2   -- 상자는 쫓지 않는다
+      if not e.dun and (e.kind == "wild" or e.kind == "lone") and d2 > R.LOSE ^ 2 then e.angry = 0 end   -- 멀어지면 놓친다
+      if e.back and far < R.LEASH_BACK ^ 2 then e.back = nil elseif far >= R.LEASH ^ 2 then e.back = true end
+      local chase = e.kind ~= "box" and not home and g.down <= 0 and (d2 < sight * sight or e.angry > 0) and not e.back   -- 상자는 쫓지 않는다
+      if (e.kind == "elite" or e.kind == "boss") and chase and e.angry > 0 and R.isFar(g.animal) then e.rage = min(R.RAGE_MAX, (e.rage or 0) + R.RAGE * dt) else e.rage = 0 end
       local d = max(1, sqrt(d2))
       local reach = R.REACH
       if d < reach then
@@ -1006,6 +1055,7 @@ local function enemies(g, dt, home)
         if d < reach and e.swing <= 0 then
           e.swing = R.BITE_COOL / g.stats.haste * R.FOE_FASTER
           emit(g, "swing", e.x, e.y, e)
+          e.rage = 0
           hurt(g, e.atk)
         end
         if e.kind == "boss" then
@@ -1014,10 +1064,10 @@ local function enemies(g, dt, home)
         end
       else
         if far > 100 then local b = sqrt(far); tx, ty = (e.hx - e.x) / b, (e.hy - e.y) / b else e.moved = false end
-        if e.kind ~= "box" then e.hp = min(e.maxHp, e.hp + e.maxHp * .15 * dt) end   -- 상자는 저절로 안 낫는다
+        if e.kind ~= "box" then e.hp = min(e.maxHp, e.hp + e.maxHp * (e.back and R.BACK_HEAL or .15) * dt) end   -- 상자는 저절로 안 낫는다
       end
       if tx ~= 0 or ty ~= 0 then
-        local v = (125 + e.ring * 9) * (e.slow > 0 and .5 or 1) * dt
+        local v = (chase and R.isFar(g.animal) and R.FAR_CHASE + e.ring * 3 + (e.rage or 0) or 125 + e.ring * 9) * (e.slow > 0 and .5 or 1) * dt
         e.x, e.y = R.move(e.dir, e.x, e.y, tx * v, ty * v)
         if math.abs(tx) > .1 then e.face = tx > 0 and 1 or -1 end
         local s = M.safeAt(e.dir, e.x, e.y, 30)                  -- 섬 포탈 자리에는 못 들어온다(가운데 마을 광장은 들어온다)
@@ -1139,7 +1189,8 @@ function R.step(g, dt, mx, my)
   g.moving = len > .1
   g.swiftT = max(0, g.swiftT - dt)
   -- 부스터: 끝까지 밀고 있으면 0.4초에 걸쳐 붙고, 놓으면 금방 식는다
-  g.boost = len >= .98 and min(1, (g.boost or 0) + dt * 2.5) or max(0, (g.boost or 0) - dt * 5)
+  g.shotT = max(0, (g.shotT or 0) - dt)
+  g.boost = len >= .98 and (g.shotT <= 0 or M.onRoad(g.island, g.x, g.y)) and min(1, (g.boost or 0) + dt * 2.5) or max(0, (g.boost or 0) - dt * 5)
   if g.moving then
     g.road = M.onRoad(g.island, g.x, g.y)
     local v = s.speed * (g.road and R.ROAD or 1) * (1 + R.BOOST * g.boost) * (g.swiftT > 0 and 1 + R.SWIFT or 1) * dt       -- 길 위에서는 빠르다
@@ -1178,21 +1229,24 @@ function R.step(g, dt, mx, my)
     g.spill = 0
   end
   -- 물기: 닿는 거리의 가장 가까운 상대를 저절로 문다
+  local far = R.isFar(g.animal)
+  g.aim = g.moving and 0 or (g.aim or 0) + dt               -- 원거리: 멈춰서 겨눈 시간
   g.bite = g.bite - dt * s.haste
-  if g.bite <= 0 and not shelter then
-    local e = nearest(g, R.REACH)
-    if e and e.kind ~= "box" and (e.rangeT or 0) < R.FIRST_GAP then e = nil end   -- 상대가 먼저 친 뒤에 문다
+  if g.bite <= 0 and not shelter and (not far or g.aim >= R.FAR_STOP) then
+    local e = nearest(g, R.leadReach(g.animal))
+    if e and not far and e.kind ~= "box" and (e.rangeT or 0) < R.FIRST_GAP then e = nil end   -- 상대가 먼저 친 뒤에 문다
     if e then
-      g.bite = R.BITE_COOL
+      g.bite = R.leadCool(g.animal)
       g.face = e.x > g.x and 1 or -1
       g.target = e
       for i = 1, #g.pals do g.pals[i].wait = R.PAL_DELAY * i end   -- 부하들이 차례로 따라 때린다
-      attack(g, g, 1, g.animal, e, R.SKILL_HITS)
+      if far then fire(g, g, 1, g.animal, e, g.x, g.y - 40) else attack(g, g, 1, g.animal, e, R.SKILL_HITS, nil, R.leadPower(g.animal)) end
     end
   end
   g.spin = (g.spin + dt * 3.4) % (2 * pi)
   g.orbit = ((g.orbit or 0) + dt * R.PAL_ORBIT) % (2 * pi)
   pals(g, dt, shelter)
+  arrows(g, dt, shelter)
   if shelter then g.shots = #g.shots > 0 and {} or g.shots else charms(g, dt) end
   enemies(g, dt, shelter)
 end
@@ -1545,7 +1599,7 @@ end
 -- 팀 전투력(보기용) = 한 번에 때리는 피해(대장 + 부하, 스킬 평균·치명타·오행 속성) × 8 + 체력 ÷ 받는 피해
 function R.teamPower(g)
   local s = g.stats
-  local hit = s.atk * s.element[G.branchElement(g.animal) + 1] * R.skillAverage(g, 1, R.SKILL_HITS)
+  local hit = s.atk * (R.isFar(g.animal) and R.FAR_POWER or 1) * s.element[G.branchElement(g.animal) + 1] * R.skillAverage(g, 1, R.SKILL_HITS)
   for k = 2, R.TEAM do
     local a = g.team[k]
     if a and a >= 0 then hit = hit + s.palAtk[k] * s.element[G.branchElement(a) + 1] * R.skillAverage(g, k, s.palHits) end

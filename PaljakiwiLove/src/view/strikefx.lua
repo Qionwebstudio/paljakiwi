@@ -17,6 +17,14 @@ F.SHAPES = {
   { { -.9, -.4, -.5, .1, -.2, -.3, .2, -.3, .5, .1, .9, -.4 }, { -.8, .7, -.4, .3, 0, .7, .4, .3, .8, .7 } }, -- 개: 위아래로 물기
   { { -.8, -.6, -.2, .5, .1, -.7 }, { .2, .8, .6, -.4, .9, .6 } },                                            -- 돼지: 엄니 치받기
 }
+-- 날아가는 것(원거리 동물, 픽셀 그림). 오른쪽을 보고 그리고 왼쪽이면 뒤집는다. 토끼 = 새싹 달린 씨앗
+F.SHOTS = { [3] = { { ".kkk...kkk..", ".kggk.kggk..", ".kgggkgggk..", "..kkgGgkk...", "...kkGkk....", "..kbbbbbk...", ".kbobbbbbk..", ".kbobbbbbk..", ".kbbbbbbdk..", ".kbbbbbddk..", "..kbbbddk...", "...kkkkk...." }, { k = INK, b = { .62, .4, .2 }, o = { .86, .64, .36 }, g = { .42, .8, .36 }, G = { .24, .55, .24 }, d = { .44, .26, .13 } } } }
+function F.load(Art) F.art = {}; for a, d in pairs(F.SHOTS) do F.art[a] = Art.glyph(d[1], d[2]) end end
+function F.shot(a, x, y, right)
+  local art = F.art[a]
+  if not art then return end
+  lg.setColor(1, 1, 1); lg.draw(art.img, math.floor(x / 2 + .5) * 2, math.floor(y / 2 + .5) * 2, 0, right and 2 or -2, 2, art.w / 2, art.h / 2)
+end
 local list, free = {}, {}
 F.list = list
 F.LIFE = .24
