@@ -106,7 +106,7 @@ local function shots()
   for _, e in ipairs(game.near) do local d = (e.x - game.x) ^ 2 + (e.y - game.y) ^ 2; if e.dead <= 0 and e.kind ~= "box" and (not nd or d < nd) then near, nd = e, d end end
   for _, e in ipairs({ near }) do
     if e then
-      for n = 1, 6 do V.pushDmg(e, V.number(n * 1234), n == 4 and V.GOLD_DMG or V.CREAM_DMG, n == 4); for _ = 1, 3 do V.dmgUpdate(.04) end end
+      for n = 1, 6 do V.pushDmg(e, V.number(n * 1234), n % 3 == 0 and V.STRONG or n % 3 == 1 and V.WEAK or V.CREAM_DMG, n == 4, n % 2 == 0); for _ = 1, 3 do V.dmgUpdate(.04) end end
       break
     end
   end
@@ -189,9 +189,20 @@ local function shots()
   for _, a in ipairs({ 0, 1, 8, 4, 6 }) do game.alv[a + 1] = math.max(1, game.alv[a + 1]); R.place(game, k, a); k = k + 1 end   -- 子丑 육합, 申子辰 삼합, 子午 충
   game.x, game.y = M.along(4, .62); game.y = game.y - 350; game.island = 4; game.hp, game.scan = game.stats.hp, 0
   run(1.5); V.flash, V.noticeTime = 0, 0; shoot("team-field")
+  do                                                          -- 대장·부하 함께 때리기: 강함·약함·관련 없음이 섞인 팀(부하 왕 포함)
+    local keep = { game.x, game.y, game.island, game.hp }
+    local foe; for _, e in ipairs(game.enemies) do if e.kind == "lone" and e.dir == 3 and e.dead <= 0 then foe = e; break end end
+    foe.hp, foe.maxHp, foe.atk, foe.evade = 1e9, 1e9, 0, 0
+    game.island, game.x, game.y, game.scan, game.bite, V.pals0 = 3, foe.x - 100, foe.y + 10, 0, 0, nil
+    for n = 1, 4 do
+      for _ = 1, 200 do run(1 / 60); if game.hits == (n == 4 and 0 or n) and game.pals[#game.pals] and game.bite < R.BITE_COOL - (n % 2 == 0 and .27 or .17) then break end end
+      V.noticeTime = 0; shoot("fight" .. n)
+    end
+    game.x, game.y, game.island, game.hp, game.scan = keep[1], keep[2], keep[3], keep[4], 0
+  end
   V.team, V.slot = true, 5; shoot("team"); V.filter = 3; shoot("team-filter")
   V.filter = nil; game.shards3[game.animal + 1] = 40; game.alv3[game.animal + 1] = 42; R.refresh(game)
-  V.animal, V.grade = game.animal, 3; shoot("team-animal"); V.grade = 1; shoot("team-animal-cub")
+  V.animal, V.grade, V.place = 9, 1, true; V.av.resetPlace(); shoot("place"); V.animal, V.grade = game.animal, 3; V.av.resetPlace(); shoot("place-king"); V.place = false; shoot("team-animal"); V.grade = 1; shoot("team-animal-cub")
   V.grade = 3; game.stones = 7; V.av.tab = 2; shoot("animal-rank"); V.av.tab = 3; shoot("animal-skill"); V.av.tab = 1
   for a = 0, 11 do V.animal = a; V.grade = a % 4 + 1; shoot("animal-" .. a) end                -- 십이지 음양·오행 표시 확인
   V.animal, V.grade = nil, 1
@@ -391,18 +402,23 @@ local function act(id, arg)
   elseif id == "animalTab" then V.av.tab = arg
   elseif id == "rankUp" then ok = R.promote(game, arg, V.grade or 1); save()
   elseif id == "pick" then V.animal = arg       -- 동물 창(레벨 업·스킬·소환)
-  elseif id == "animal" then V.animal = nil
-  elseif id == "summon" then                   -- 고른 칸에 고른 등급으로
-    ok = R.place(game, V.slot, arg, V.grade or 1)
-    if ok then V.animal = nil elseif game[R.LV[V.grade or 1]][arg + 1] < 1 then V.say("아직 없음") end
+  elseif id == "animal" then V.animal, V.place = nil, false
+  elseif id == "summon" then                   -- 배치 창 열기(어느 칸에 놓을지 ▲▼를 보고 고른다)
+    if game[R.LV[V.grade or 1]][arg + 1] < 1 then V.say("아직 없음") else V.place = true; V.av.resetPlace() end
+  elseif id == "placeClose" then V.place = false
+  elseif id == "summonAt" then
+    ok = V.animal and R.place(game, arg, V.animal, V.grade or 1)
+    if ok then V.slot, V.place, V.animal = arg, false, nil end
     save()
+  elseif id == "autoTeam" then
+    V.say(R.autoTeam(game) and "가장 센 배치" or "이미 가장 셈"); save()
   elseif id == "unslot" then ok = R.place(game, V.slot, -1); save()
   elseif id == "upgrade" then ok = R.upgrade(game, arg, V.grade or 1); save()
   elseif id == "trade" then ok = R.trade(game, arg, V.grade or 1); save()
   elseif id == "holyUp" then ok = R.holyUp(game, arg, V.grade or 1); save()
   elseif id == "holyGrade" then V.grade = arg              -- 신수 칸 등급 고르기
   elseif id == "many" then R.setMany(game, arg == 10)
-  elseif id == "team" then V.team, V.filter, V.animal = false, nil, nil
+  elseif id == "team" then V.team, V.filter, V.animal, V.place = false, nil, nil, false
   elseif id == "filter" then V.filter = arg > 0 and arg or nil; if arg == 6 then V.swap = false end
   elseif id == "restart" then V.restart = true
   elseif id == "restartNo" then V.restart = false

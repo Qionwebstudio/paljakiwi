@@ -30,12 +30,15 @@ local function round(x) return floor(x + .5) end
 
 -- 오행 상극(전통): 목극토·토극수·수극화·화극금·금극목
 function R.beats(a, b) return (a + 2) % 5 == b end
--- 게임 효과(사용자 결정 2026-12-28): 내가 극하는 상대에게 주는 피해 +20%, 그 상대에게 받는 피해 -20%.
--- a: 때리는 쪽 오행, b: 맞는 쪽 오행
+-- 게임 효과(2026-12-31 사용자 결정): 주는 피해는 강한 속성 2배, 약한 속성 10분의 1. a: 때리는 쪽 오행, b: 맞는 쪽 오행
+-- 받는 피해는 전처럼 ±20%(R.hurtRate)
+R.STRONG, R.WEAK = 2, .1
+function R.relation(a, b) return R.beats(a, b) and 1 or R.beats(b, a) and -1 or 0 end   -- 1 강함 · 0 관련 없음 · -1 약함
 function R.elementRate(a, b)
-  if R.beats(a, b) then return 1.2 elseif R.beats(b, a) then return .8 end
-  return 1
+  local k = R.relation(a, b)
+  return k > 0 and R.STRONG or k < 0 and R.WEAK or 1
 end
+function R.hurtRate(a, b) return 1 + .2 * R.relation(a, b) end
 
 -- ── 동물 칸(사용자 결정 2026-12-28) ──
 -- 화면 밑 칸: 1번째 칸 = 내가 움직이는 동물, 2~6번째 칸 = 소환 동물 5마리(내 둘레 땅 위 오각형 꼭짓점에 선다, 돌지 않음).
@@ -53,7 +56,7 @@ function R.teamOpen(g)
   return n
 end
 -- 소환 동물끼리의 지지 관계(전통 이름)마다 효과 하나(게임 효과, 2026-12-29 사용자 요청: 관계마다 효과를 하나씩).
--- 삼합(세 지지가 한 오행으로 모임) = 그 오행 속성 공격력 +50% · 방합(같은 계절 셋) = 소환 스킬 대기 -20%
+-- 삼합(세 지지가 한 오행으로 모임) = 그 오행 속성 공격력 +50% · 방합(같은 계절 셋) = 부하 스킬이 5대 → 4대마다
 -- 육합(두 지지의 짝) = 쌍마다 최대 체력 +10% · 충(정면으로 부딪침) = 쌍마다 치명타 확률 +8%p
 -- 형(형벌) = 쌍마다 받는 피해 +10% · 자형(같은 지지 둘) = 쌍마다 체력 회복 -20%
 R.SYNERGY = { trio = .5, season = .2, pair = .1, clash = .08, punish = .1, self = .2 }
@@ -104,11 +107,14 @@ end
 R.GRADE_BASE = { 1, 1.1, 1.2, 1.3 }
 R.GRADE_GROW = { .1, .13, .17, .22 }
 function R.gradeMult(t, lv) return R.GRADE_BASE[t] * (1 + R.GRADE_GROW[t] * (max(1, lv) - 1)) end   -- 1번째 칸 동물: 공격·체력
-function R.palMult(t, lv) return .3 * R.gradeMult(t, lv) end   -- 소환 동물 스킬 한 번 = 소환 주문력(수) × 이 값
+-- 대장(1번째 칸)·부하(2~6번째 칸) (2026-12-31 사용자 결정): 동물의 공격력·체력·스킬은 어디에 놓아도 같고, 자리가 쓰는 비율을 정한다.
+-- 대장 100%, 부하 20%(공격은 대장이 때릴 때마다 함께, 체력은 내 체력에 보탠다). 부하 다섯 = 대장 하나라 피해가 반반
+R.PAL_SHARE = .2
+R.PAL_DELAY = .05          -- 대장이 때린 뒤 부하가 차례로 따라 때리는 간격(초)
 -- 레벨 보너스(2026-12-30 사용자 결정): 5 체력 · 15 공격 · 25 회복 · 35 보스·대인 · 45 주문력, 50레벨마다 되풀이(55 체력, 65 공격 …)
 -- 한 번에 +5%, 그 동물 오행의 모든 동물에게. 같은 동물의 다른 등급 보너스는 따로 쌓인다
 R.LV_BONUS = { 5, 15, 25, 35, 45 }
-R.LV_BONUS_NAMES = { "체력", "공격", "회복", "보스", "주문력" }
+R.LV_BONUS_NAMES = { "체력", "공격", "회복", "보스", "부하" }   -- 다섯째 = 부하일 때 공격
 R.LV_BONUS_STEP, R.LV_BONUS_CYCLE = .05, 50
 function R.levelBonusCount(lv, k)
   local m = R.LV_BONUS[k]
@@ -137,11 +143,16 @@ function R.levelBonus(g, out)
   for e = 1, 5 do for k = 1, 5 do out[e][k] = 1 + R.LV_BONUS_STEP * out[e][k] end end
   return out
 end
--- 동물 고유 스킬(2026-12-30 사용자 결정, 스킬 내용은 아직 정하지 않음): 새끼 0 · 성체 1 · 왕 2 · 영수 3개.
+-- 동물 고유 스킬(2026-12-30 사용자 결정): 새끼 0 · 성체 1 · 왕 2 · 영수 3개.
 -- 10·20·30레벨에 하나씩 열리고, 40레벨부터 10레벨마다 첫째·둘째·셋째 … 차례로 한 단계 강화(스킬마다 5단계까지)
 R.SKILL_COUNT = { 0, 1, 2, 3 }
 R.SKILL_OPEN = { 10, 20, 30 }
 R.SKILL_UP, R.SKILL_EVERY, R.SKILL_MAX = 40, 10, 5
+-- 스킬은 5대마다 평타 대신 나간다(2026-12-31 사용자 결정). 열린 스킬을 첫째부터 차례로 쓴다.
+-- 피해 = 그 자리의 평타 × 배율(첫째·둘째·셋째) + 강화 한 단계마다 +.3. 모양은 오행으로: 목·금 한 상대, 화·토·수 둘레까지(임시)
+R.SKILL_HITS, R.SKILL_POWER, R.SKILL_STEP, R.SKILL_WIDE = 5, { 2.5, 3, 3.5 }, .3, 100
+function R.skillPower(k, step) return R.SKILL_POWER[k] + R.SKILL_STEP * step end
+function R.wide(element) return element == 1 or element == 2 or element == 4 end
 -- out[k] = -1 잠김(그 등급에 없거나 아직), 0~5 강화 단계
 function R.skills(t, lv, out)
   out = out or {}
@@ -152,6 +163,22 @@ function R.skills(t, lv, out)
     else out[k] = min(R.SKILL_MAX, ups >= k and floor((ups - k) / n) + 1 or 0) end
   end
   return out
+end
+local skillBuf = {}
+-- 그 자리 동물이 이번에 쓸 스킬 배율(turn번째 스킬 차례). 열린 스킬이 없으면 nil
+function R.nextSkill(g, slot, turn)
+  R.skills(max(1, R.slotGrade(g, slot)), R.slotLevel(g, slot), skillBuf)
+  local n = 0
+  for k = 1, 3 do if skillBuf[k] >= 0 then n = n + 1 end end
+  if n < 1 then return nil end
+  local k = turn % n + 1
+  return R.skillPower(k, skillBuf[k]), k
+end
+function R.skillAverage(g, slot, every)   -- 평타 한 대로 고른 평균 배율(전투력 계산용)
+  R.skills(max(1, R.slotGrade(g, slot)), R.slotLevel(g, slot), skillBuf)
+  local n, sum = 0, 0
+  for k = 1, 3 do if skillBuf[k] >= 0 then n, sum = n + 1, sum + R.skillPower(k, skillBuf[k]) end end
+  return n < 1 and 1 or (every - 1 + sum / n) / every
 end
 -- 소환 동물 오행 보너스: 같은 오행 소환 동물이 n마리면 그 오행 속성 공격력 +10%×n(n+1)/2 (1 → 10%, 3 → 60%, 5 → 150%)
 function R.elementBonus(n) return .1 * n * (n + 1) / 2 end
@@ -272,16 +299,29 @@ function R.refresh(g)
   local hb = R.handBonus(g.hand)
   local L, f, s = hb.letters, g.fortunes, g.stats
   local A = g.absorb
-  local grow = 1.088 ^ (g.level - 1) * hb.all * R.gradeMult(R.heroTier(g), R.slotLevel(g, 1)) * R.rankMult(R.slotRank(g, 1))
-  local lb = R.levelBonus(g, s.lvBonus)                          -- 레벨 보너스: 내 동물 오행 것을 내 능력에, 주문력은 소환 동물 오행 것을 스킬에
+  local base = 1.088 ^ (g.level - 1) * hb.all                    -- 사냥 레벨 × 명식
+  local lead = R.gradeMult(R.heroTier(g), R.slotLevel(g, 1)) * R.rankMult(R.slotRank(g, 1))   -- 대장 동물 배율
+  local lb = R.levelBonus(g, s.lvBonus)                          -- 레벨 보너스: 대장 오행 것을 내 능력에, 부하는 부하 오행 것(다섯째)을
   s.lvBonus = lb
   local hl = lb[G.branchElement(g.animal) + 1]
   -- 흡수한 오행(2026-12-30 사용자 결정: 바로 알아보게 고정 수치로 더한다): 목 1 = 최대 체력 +1, 화 1 = 공격력 +1,
   -- 토 1 = 초당 회복 +R.EARTH_REGEN, 금 1 = 보스 피해 +1%, 수 1 = 주문력 +1. 명식 글자는 배율로 같은 능력을 돕는다
-  -- 공격력 = 물기(나·동료), 주문력 = 부적
-  s.atk = 7 * grow * (1 + .06 * L[2]) * (1 + .2 * f[1]) * hl[2] + A[2]
-  s.spell = 7 * grow * (1 + .06 * L[5]) + A[5]
-  s.hp = 90 * grow * (1 + .06 * L[1]) * (1 + .2 * f[2]) * hl[1]
+  -- 2026-12-31: 화 = 대장 공격, 수 = 부하 공격. 대장 한 대 = (기본 + 화) × 대장 배율, 부하 한 대 = (기본 + 수) × 그 동물 배율 × 20%
+  s.atk = (7 * base * (1 + .06 * L[2]) * (1 + .2 * f[1]) * hl[2] + A[2]) * lead
+  s.spell = 7 * base * (1 + .06 * L[5]) + A[5]                  -- 부하 공격의 바탕(동물 배율 전)
+  s.palAtk = s.palAtk or {}
+  s.palSum = 0
+  local body = lead * hl[1]                                     -- 체력: 대장 100% + 부하마다 20%
+  for k = 2, R.TEAM do
+    local a = g.team[k]
+    if a and a >= 0 then
+      local m, b = R.gradeMult(max(1, R.slotGrade(g, k)), R.slotLevel(g, k)) * R.rankMult(R.slotRank(g, k)), lb[G.branchElement(a) + 1]
+      s.palAtk[k] = s.spell * m * b[5] * R.PAL_SHARE
+      s.palSum = s.palSum + s.palAtk[k]
+      body = body + m * b[1] * R.PAL_SHARE
+    else s.palAtk[k] = 0 end
+  end
+  s.hp = 90 * base * (1 + .06 * L[1]) * (1 + .2 * f[2]) * body
   s.pouch = round(40 * 1.1 ^ (g.level - 1) * 4 ^ (g.era - 1))   -- 호리병 크기: 가득 차면 저절로 담긴다
   s.speed = 280 * (1 + .06 * min(f[6], 5))
   -- 초당 최대 체력 비율(토 배율 전). 3초 동안 안 맞으면 2배. 걸으며 다 차는 데 약 2분 47초(2026-12-30 사용자 요청: 8배 느리게), 쉼터는 그대로 빠름
@@ -294,7 +334,7 @@ function R.refresh(g)
   s.regenSpeed = s.regenSpeed * max(.2, 1 - R.SYNERGY.self * (c.self or 0))        -- 자형
   s.guard0 = 1 + R.SYNERGY.punish * (c.punish or 0)             -- 받는 피해 배율(형). 장신구 옥패가 더 줄인다
   s.critBase = .15 + R.SYNERGY.clash * (c.clash or 0)           -- 치명타 확률(충). 장신구 가락지가 더한다
-  s.palCool = max(.4, 1 - R.SYNERGY.season * (c.season or 0))  -- 방합: 소환 스킬 대기
+  s.palHits = max(2, round(R.SKILL_HITS * (1 - R.SYNERGY.season * (c.season or 0))))   -- 방합: 부하 스킬이 더 자주(5대 → 4대마다)
   s.element = s.element or {}                                   -- 오행 속성 공격력 배율: 삼합 + 같은 오행 소환 동물 수
   for e = 1, 5 do
     local n = 0
@@ -713,15 +753,18 @@ local function eat(g, e)
 end
 
 R.eat = eat                                       -- 시험용
--- spell: 소환 동물 스킬이면 주문력(수), 아니면 공격력(화: 내 평타·부적 스킬). 오행 속성 공격력 보너스를 곱한다
-local function strike(g, e, mult, element, spell)
+-- palAtk: 부하가 때리면 그 부하의 한 대 피해(s.palAtk), 아니면 대장 공격력(평타·스킬·부적). 오행 속성 공격력 보너스를 곱한다
+local function strike(g, e, mult, element, palAtk)
   if e.dead > 0 then return end
   if e.evade > g.stats.accuracy and g.draw(1000) < (e.evade - g.stats.accuracy) * 1000 then emit(g, "miss", e.x, e.y - e.size * .8); return end
   local crit = g.draw(1000) < g.stats.crit * 1000
-  local damage = (spell and g.stats.spell or g.stats.atk) * mult * g.stats.element[element + 1] * (e.town and 1 or R.elementRate(element, e.element)) *   -- 배꽃 마을 상대는 상극 없음(2026-12-30 사용자 결정)
+  local rel = e.town and 0 or R.relation(element, e.element)
+  local damage = (palAtk or g.stats.atk) * mult * g.stats.element[element + 1] * (e.town and 1 or R.elementRate(element, e.element)) *   -- 배꽃 마을 상대는 상극 없음(2026-12-30 사용자 결정)
      (crit and g.stats.critDamage or 1) * ((e.kind == "elite" or e.kind == "boss") and g.stats.bossDamage or 1)
   e.hp, e.angry = e.hp - damage, 4
   emit(g, "hit", e.x, e.y - e.size * .8, damage, crit, e)
+  local ev = g.events[#g.events]
+  ev.rel, ev.small = rel, palAtk ~= nil              -- 숫자 색 = 강약, 숫자 크기 = 대장·부하
   if e.hp <= 0 then eat(g, e) end
 end
 
@@ -754,12 +797,12 @@ local function nearestTo(g, x, y, range)
   return best
 end
 local function nearest(g, range) return nearestTo(g, g.x, g.y, range) end
-local function around(g, x, y, r, mult, element, inner, spell)
+local function around(g, x, y, r, mult, element, inner, palAtk)
   for i = 1, #g.near do
     local e = g.near[i]
     if e.dead <= 0 then
       local d = sqrt((e.x - x) ^ 2 + (e.y - y) ^ 2)
-      if d < r + e.size * .25 and d > (inner or -1) then strike(g, e, mult, element, spell) end
+      if d < r + e.size * .25 and d > (inner or -1) then strike(g, e, mult, element, palAtk) end
     end
   end
 end
@@ -808,8 +851,8 @@ local function charms(g, dt)
   end
 end
 
--- ── 소환 동물: 2~6번째 칸. 내 둘레 땅 위 오각형 꼭짓점에 선다(돌지 않음, 2026-12-29 사용자 결정). 물지 않고 스킬로만 친다(2026-12-29 사용자 결정) ──
--- 스킬은 동물의 오행으로: 목(덩굴)·금(칼) 한 상대 세게, 화(불)·토(흙)·수(물) 상대 둘레를 넓게. 피해 = 소환 주문력(수) × 동물 레벨 배율
+-- ── 소환 동물: 2~6번째 칸. 내 둘레 땅 위 오각형 꼭짓점에 선다(돌지 않음, 2026-12-29 사용자 결정) ──
+-- 2026-12-31 사용자 결정: 부하도 평타를 친다. 대장이 때릴 때마다 0.05초 간격으로 같은 상대를 함께 때리고, 5대마다 고유 스킬이 나간다
 -- 칸에 넣은 동물로 소환 목록을 다시 만든다. 같은 칸의 같은 동물은 자리를 이어 받는다
 function R.pals(g)
   local old, list = g.pals or {}, {}
@@ -818,7 +861,7 @@ function R.pals(g)
     if a and a >= 0 then
       local p
       for i = 1, #old do if old[i].slot == k and old[i].animal == a then p = old[i] end end
-      p = p or { pal = true, slot = k, animal = a, x = g.x, y = g.y, face = 1, bite = .5 + k * .25 }
+      p = p or { pal = true, slot = k, animal = a, x = g.x, y = g.y, face = 1, hits = 0, turn = 0 }
       p.element = G.branchElement(a)
       list[#list + 1] = p
     end
@@ -835,7 +878,25 @@ function R.palSpot(g, slot)
   local r = size * R.PAL_SPREAD
   return g.x + cos(a) * r, g.y + size * R.PAL_DROP + sin(a) * r * R.PAL_FLAT
 end
-R.PAL_COOL = 1.8   -- 사거리는 내 동물과 같은 R.REACH, 하늘을 돌아도 내 동물에서 잰다(2026-12-30 사용자 결정)
+-- 한 대(대장·부하 공용): 차례가 되면 스킬, 아니면 평타. u = 세는 표(hits 때린 수, turn 스킬 차례), palAtk는 부하만
+local function attack(g, u, slot, animal, e, every, palAtk)
+  local el, power, k = G.branchElement(animal), nil, nil
+  u.hits = (u.hits or 0) + 1
+  if u.hits >= every then
+    power, k = R.nextSkill(g, slot, u.turn or 0)
+    u.hits, u.turn = 0, (u.turn or 0) + 1
+  end
+  emit(g, palAtk and "palCast" or "bite", e.x, e.y, u, k or 0, e)
+  if not k then strike(g, e, 1, el, palAtk)
+  elseif R.wide(el) then
+    local x, y = e.x, e.y
+    strike(g, e, power, el, palAtk)
+    for i = 1, #g.near do                            -- 둘레: 맞은 상대 말고 가까운 상대에게 절반
+      local o = g.near[i]
+      if o ~= e and o.dead <= 0 and (o.x - x) ^ 2 + (o.y - y) ^ 2 < R.SKILL_WIDE ^ 2 then strike(g, o, power * .5, el, palAtk) end
+    end
+  else strike(g, e, power * 1.2, el, palAtk) end
+end
 local function pals(g, dt, home)
   local s = g.stats
   for k = 1, #g.pals do
@@ -845,15 +906,15 @@ local function pals(g, dt, home)
     if dx * dx + dy * dy > 300 ^ 2 then p.x, p.y = tx, ty            -- 포탈·깨어남: 바로 제자리로
     else local f = min(1, dt * 26); p.x, p.y = p.x + dx * f, p.y + dy * f end
     if math.abs(dx) > .5 then p.face = dx > 0 and 1 or -1 else p.face = g.face end   -- 서 있으면 나와 같은 쪽을 본다
-    p.bite = p.bite - dt * s.haste
-    if not home and g.down <= 0 and p.bite <= 0 then
-      local e = nearest(g, R.REACH)
-      if e then
-        local power, wide = R.palMult(max(1, R.slotGrade(g, p.slot)), R.slotLevel(g, p.slot)) * R.rankMult(R.slotRank(g, p.slot)) * s.lvBonus[p.element + 1][5], p.element == 1 or p.element == 2 or p.element == 4
-        p.bite = R.PAL_COOL * s.palCool
-        emit(g, "palCast", e.x, e.y, p, wide and 100 or 0)
-        if wide then around(g, e.x, e.y, 100, power * .8, p.element, nil, true) else strike(g, e, power * 1.3, p.element, true) end
-      else p.bite = .2 end
+    if p.wait then                                   -- 대장을 따라 때릴 차례
+      p.wait = p.wait - dt
+      if home or g.down > 0 then p.wait = nil
+      elseif p.wait <= 0 then
+        p.wait = nil
+        local e = g.target
+        if not e or e.dead > 0 then e = nearest(g, R.REACH) end      -- 앞에서 쓰러뜨렸으면 다음 상대
+        if e then attack(g, p, p.slot, p.animal, e, s.palHits, s.palAtk[p.slot]) end
+      end
     end
   end
 end
@@ -918,7 +979,7 @@ local function enemies(g, dt, home)
         if d < reach and e.swing <= 0 then
           e.swing = R.BITE_COOL / g.stats.haste * R.FOE_FASTER
           emit(g, "swing", e.x, e.y, e)
-          hurt(g, e.atk * (e.town and 1 or R.elementRate(e.element, G.branchElement(g.animal))))
+          hurt(g, e.atk * (e.town and 1 or R.hurtRate(e.element, G.branchElement(g.animal))))
         end
         if e.kind == "boss" then
           e.wait = e.wait - dt
@@ -1094,8 +1155,9 @@ function R.step(g, dt, mx, my)
     if e then
       g.bite = R.BITE_COOL
       g.face = e.x > g.x and 1 or -1
-      emit(g, "bite", e.x, e.y)
-      strike(g, e, 1, G.branchElement(g.animal))
+      g.target = e
+      for i = 1, #g.pals do g.pals[i].wait = R.PAL_DELAY * i end   -- 부하들이 차례로 따라 때린다
+      attack(g, g, 1, g.animal, e, R.SKILL_HITS)
     end
   end
   g.spin = (g.spin + dt * 3.4) % (2 * pi)
@@ -1444,6 +1506,104 @@ function R.place(g, slot, a, gr)
   R.pals(g)
   R.refresh(g)
   return true
+end
+
+-- ── 팀 전투력·미리보기·자동 배치(2026-12-31) ──
+-- 팀 전투력(보기용) = 한 번에 때리는 피해(대장 + 부하, 스킬 평균·치명타·오행 속성) × 8 + 체력 ÷ 받는 피해
+function R.teamPower(g)
+  local s = g.stats
+  local hit = s.atk * s.element[G.branchElement(g.animal) + 1] * R.skillAverage(g, 1, R.SKILL_HITS)
+  for k = 2, R.TEAM do
+    local a = g.team[k]
+    if a and a >= 0 then hit = hit + s.palAtk[k] * s.element[G.branchElement(a) + 1] * R.skillAverage(g, k, s.palHits) end
+  end
+  return hit * (1 + min(1, s.crit) * (s.critDamage - 1)) * 8 + s.hp / max(.1, s.guard)
+end
+-- 팀을 잠깐 바꿔 재고 그대로 되돌린다. fn 안에서는 g.team·g.tgrade·g.animal만 바꾼다
+local keepT, keepG, keepE = {}, {}, {}
+local function trial(g, fn)
+  for k = 1, R.TEAM do keepT[k], keepG[k] = g.team[k], g.tgrade[k] end
+  for k = 1, 5 do keepE[k] = g.equip[k] end
+  local animal, hp = g.animal, g.hp
+  local out = fn()
+  for k = 1, R.TEAM do g.team[k], g.tgrade[k] = keepT[k], keepG[k] end
+  for k = 1, 5 do g.equip[k] = keepE[k] end
+  g.animal = animal
+  R.teamBonus(g); R.refresh(g)
+  g.hp = hp
+  return out
+end
+local function measure(g)
+  g.animal = g.team[1]
+  R.teamBonus(g); R.refresh(g)
+  return R.teamPower(g)
+end
+-- 동물 a(등급 t)를 칸마다 놓으면 팀 전투력이 얼마나 바뀌나: out[k] = 차이(닫힌 칸·못 놓는 칸은 false)
+function R.previewTeam(g, a, t, out)
+  out = out or {}
+  local open, own = R.teamOpen(g), g[R.LV[t]][a + 1] > 0
+  for k = 1, R.TEAM do out[k] = false end
+  if not own then return out end
+  trial(g, function()
+    local now = measure(g)
+    for k = 1, open do
+      local oa, ot = g.team[k], g.tgrade[k]
+      g.team[k], g.tgrade[k] = a, t
+      out[k] = measure(g) - now
+      g.team[k], g.tgrade[k] = oa, ot
+    end
+  end)
+  return out
+end
+-- 자동 배치: 동물마다 가장 센 등급으로, 한 칸씩 바꿔 보며 팀 전투력이 더 오르지 않을 때까지. 서로 다른 동물만 넣는다
+function R.autoTeam(g)
+  local list, best = {}, {}
+  for a = 0, 11 do
+    local top, tt = 0, 0
+    for t = 1, 4 do
+      local lv = g[R.LV[t]][a + 1]
+      local m = lv > 0 and R.gradeMult(t, lv) * R.rankMult(g[R.RANK[t]][a + 1]) or 0
+      if m > top then top, tt = m, t end
+    end
+    if tt > 0 then list[#list + 1] = { a = a, t = tt, m = top } end
+  end
+  table.sort(list, function(p, q) if p.m ~= q.m then return p.m > q.m end return p.a < q.a end)
+  local open = min(R.teamOpen(g), #list)
+  trial(g, function()
+    for k = 1, R.TEAM do local c = k <= open and list[k]; g.team[k], g.tgrade[k] = c and c.a or -1, c and c.t or 0 end
+    local top = measure(g)
+    for _ = 1, 6 do
+      local better = false
+      for k = 1, open do
+        for i = 1, #list do
+          local c, at = list[i], nil
+          local oa, ot = g.team[k], g.tgrade[k]
+          if c.a ~= oa then
+            for j = 1, open do if g.team[j] == c.a then at = j end end
+            g.team[k], g.tgrade[k] = c.a, c.t
+            if at then g.team[at], g.tgrade[at] = oa, ot end             -- 이미 있으면 자리를 맞바꾼다
+            local p = measure(g)
+            if p > top * 1.000001 then top, better = p, true
+            else
+              g.team[k], g.tgrade[k] = oa, ot
+              if at then g.team[at], g.tgrade[at] = c.a, c.t end
+            end
+          end
+        end
+      end
+      if not better then break end
+    end
+    for k = 1, R.TEAM do best[k] = { g.team[k], g.tgrade[k] } end
+  end)
+  local changed, before = false, R.heroTier(g)
+  for k = 1, R.TEAM do
+    if g.team[k] ~= best[k][1] or best[k][1] >= 0 and g.tgrade[k] ~= best[k][2] then changed = true end
+    g.team[k], g.tgrade[k] = best[k][1], best[k][2]
+  end
+  if g.team[1] == g.animal and R.heroTier(g) > before then emit(g, "evolve", g.x, g.y) end
+  if g.animal ~= g.team[1] then g.animal = g.team[1]; emit(g, "swap", g.x, g.y, g.team[1]) end
+  R.pals(g); R.refresh(g)
+  return changed
 end
 
 -- 대운: 서로 다른 카드 3장 중 1장

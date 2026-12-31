@@ -1,0 +1,66 @@
+-- 공격 모양(2026-12-31): 십이지 동물마다 하나씩 12가지. 대장·부하의 평타와 스킬에 같이 쓴다. 등급이 높을수록 크고 줄이 굵다.
+-- 선 끝점은 상대 가운데 기준(-1~1). 한 획 = { x1, y1, x2, y2, ... }. 색은 동물 오행 색(view.lua가 넘긴다)
+local F = {}
+local lg = love.graphics
+local INK = { .09, .08, .12 }
+F.SHAPES = {
+  { { -.7, -.5, -.35, -.1, 0, -.5, .35, -.1, .7, -.5 }, { -.5, .45, 0, .1, .5, .45 } },                       -- 쥐: 앞니로 갉기
+  { { -.9, -.7, -.6, .1, 0, .4, .6, .1, .9, -.7 }, { 0, .4, 0, .9 } },                                        -- 소: 뿔 들이받기
+  { { -.7, -.9, -.2, .9 }, { -.1, -1, .3, .9 }, { .5, -.9, .8, .8 } },                                        -- 호랑이: 세 줄 할퀴기
+  { { 0, -.9, 0, .9 }, { -.9, 0, .9, 0 }, { -.55, -.55, .55, .55 }, { -.55, .55, .55, -.55 } },               -- 토끼: 뒷발차기 별
+  { { -.9, .6, -.5, -.3, 0, .3, .4, -.6, .9, -.2 }, { -.7, .9, -.2, .2, .2, .8, .7, .1 } },                   -- 용: 굽이치는 숨결
+  { { -.5, -.9, -.35, .5 }, { .5, -.9, .35, .5 }, { -.8, .8, -.3, .6, .3, .9, .8, .6 } },                     -- 뱀: 독니 두 줄
+  { { -.6, .8, -.7, -.2, -.35, -.8, .35, -.8, .7, -.2, .6, .8 } },                                            -- 말: 발굽 자국
+  { { -.8, .1, -.4, -.7, .4, -.7, .8, .1 }, { -.45, .4, 0, -.1, .45, .4 }, { 0, .3, 0, .9 } },                -- 양: 박치기
+  { { -.9, .9, .9, -.9 }, { -.2, -.9, .3, -.7 }, { .2, .9, .8, .5 } },                                        -- 원숭이: 막대 휘두르기
+  { { -.9, -.6, .1, 0, -.9, .6 }, { .3, -.7, .8, -.9 }, { .4, 0, .95, 0 }, { .3, .7, .8, .9 } },              -- 닭: 부리 쪼기
+  { { -.9, -.4, -.5, .1, -.2, -.3, .2, -.3, .5, .1, .9, -.4 }, { -.8, .7, -.4, .3, 0, .7, .4, .3, .8, .7 } }, -- 개: 위아래로 물기
+  { { -.8, -.6, -.2, .5, .1, -.7 }, { .2, .8, .6, -.4, .9, .6 } },                                            -- 돼지: 엄니 치받기
+}
+local list, free = {}, {}
+F.list = list
+F.LIFE = .24
+function F.add(animal, x, y, grade, c, face, big, small)
+  local f = table.remove(free) or {}
+  f.a, f.x, f.y, f.c, f.face, f.t = animal + 1, x, y, c, face, 0
+  f.r = (small and 24 or 36) + grade * (small and 4 or 7)
+  f.w = 2 + grade
+  f.big = big
+  if big then f.r = f.r * 1.7 end
+  if #list > 40 then free[#free + 1] = table.remove(list, 1) end
+  list[#list + 1] = f
+end
+function F.update(dt)
+  for i = #list, 1, -1 do
+    local f = list[i]
+    f.t = f.t + dt
+    if f.t >= F.LIFE * (f.big and 1.5 or 1) then free[#free + 1] = table.remove(list, i) end
+  end
+end
+local pts = {}
+function F.draw()
+  lg.setLineStyle("rough")
+  for i = 1, #list do
+    local f = list[i]
+    local p = f.t / (F.LIFE * (f.big and 1.5 or 1))
+    local r = f.r * (.6 + .4 * math.min(1, p * 4))              -- 확 커졌다가
+    local w = f.w * 2 * math.max(.25, 1 - p * p)                -- 가늘어지며 사라진다
+    if f.big then
+      lg.setLineWidth(math.max(2, w)); lg.setColor(f.c[1], f.c[2], f.c[3]); lg.circle("line", f.x, f.y, f.r * (.5 + p * .9))
+    end
+    for pass = 1, 2 do
+      if pass == 1 then lg.setColor(INK); lg.setLineWidth(w + 6)
+      elseif p < .25 then lg.setColor(1, 1, 1); lg.setLineWidth(w + 2)
+      else lg.setColor(f.c[1], f.c[2], f.c[3]); lg.setLineWidth(w) end
+      local s = F.SHAPES[f.a]
+      for k = 1, #s do
+        local q = s[k]
+        for j = 1, #q, 2 do pts[j], pts[j + 1] = f.x + q[j] * r * f.face, f.y + q[j + 1] * r end
+        for j = #pts, #q + 1, -1 do pts[j] = nil end
+        lg.line(pts)
+      end
+    end
+  end
+  lg.setColor(1, 1, 1)
+end
+return F

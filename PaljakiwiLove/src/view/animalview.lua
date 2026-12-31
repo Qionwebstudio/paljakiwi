@@ -112,7 +112,7 @@ local function milestones(e, t, lv)
   local at = max(5, min(R.MAX_ALV - 20, floor(lv / 5) * 5))      -- 방금 얻은 것 하나부터
   while #list < 5 and at <= R.MAX_ALV do
     local kind, n, step = R.milestone(t, at)
-    if kind == "bonus" then list[#list + 1] = { at, "LV " .. at, G.elementNames[e] .. " 동물 " .. R.LV_BONUS_NAMES[n] .. " +5%" }
+    if kind == "bonus" then list[#list + 1] = { at, "LV " .. at, G.elementNames[e] .. " 동물 " .. (n == 5 and "부하 공격" or R.LV_BONUS_NAMES[n]) .. " +5%" }
     elseif kind == "open" then list[#list + 1] = { at, "LV " .. at, "스킬 " .. n .. " 열림" }
     elseif kind == "up" then list[#list + 1] = { at, "LV " .. at, "스킬 " .. n .. " 강화 " .. step .. "단" } end
     at = at + 5
@@ -171,7 +171,7 @@ local function skillTab(t, lv)
     elseif not on then
       K.text(K.memo(key("avso", k), R.SKILL_OPEN[k], function(v) return "LV " .. v .. " 열림" end), 154, y + 62, 300, "left", 24, K.DIM); K.lock(650, y + 50, .5)
     else
-      K.text("효과 준비 중", 154, y + 62, 300, "left", 24, K.DIM)
+      K.text(K.memo(key("avsp", k), k * 10 + st, function() return R.SKILL_HITS .. "대마다 피해 ×" .. R.skillPower(k, st) end), 154, y + 62, 380, "left", 24, K.CREAM)
       for p = 1, R.SKILL_MAX do color(p <= st and K.GOLD or K.LINE); K.prect(544 + (p - 1) * 24, y + 48, 16, 16, 0) end
     end
   end
@@ -217,11 +217,10 @@ function AV.draw(g, a)
     color(K.GOLD); lg.polygon("fill", cx + way * 20, 332 + dy, cx - way * 14, 303 + dy, cx - way * 14, 361 + dy)
   end
   -- 칸에 넣기
-  local slot = K.slot()
-  local placed = slot and g.team[slot] == a and R.slotGrade(g, slot) == t
-  local okSlot = own and slot and slot <= R.teamOpen(g) and not placed
-  if placed then K.outlined("소환 중", 500, 128, 180, "center", 36, GREEN)
-  else big("summon", a, 508, 112, 172, 84, okSlot, slot == 1 and "내 동물로" or "소환") end
+  big("summon", a, 508, 112, 172, 84, own, "배치")
+  for k = 1, R.TEAM do
+    if g.team[k] == a and R.slotGrade(g, k) == t then K.outlined(k == 1 and "대장" or "부하", 508, 200, 172, "center", 24, GREEN); break end
+  end
   -- 속성 둘: 음양 · 오행
   local yang = G.isYang(a)
   tag(222, 536, 130, yang and YANG or YIN, yang and "양 陽" or "음 陰", yang and K.INK or K.CREAM)
@@ -244,6 +243,58 @@ function AV.draw(g, a)
     K.text(TABS[k][1], x, 1208 + dy, 208, "center", 24, on and K.INK or K.CREAM)
     if k == 1 and R.canUpgrade(g, a, t) or k == 2 and R.canPromote(g, a, t) then AV.arrow(x + 190, 1142 + dy, 12) end
   end
+end
+
+-- ── 배치 창(2026-12-31): 칸마다 팀 전투력이 얼마나 바뀌는지 ▲▼로 보여 주고, 칸을 누르면 거기 놓는다 ──
+local diff, diffKey, diffAt = {}, nil, 0
+local function delta(v) return (v >= 0 and "+" or "-") .. K.number(math.abs(v)) end
+local function tri(x, y, up, c)
+  local s = up and -1 or 1
+  color(c); love.graphics.polygon("fill", x - 11, y - s * 8, x + 11, y - s * 8, x, y + s * 9)
+end
+local PLACE = {}                                   -- 칸 자리: 대장 크게 가운데 위, 부하 다섯 아래
+for k = 1, R.TEAM do PLACE[k] = k == 1 and { 276, 432, 168 } or { 40 + (k - 2) * 132, 744, 112 } end
+function AV.resetPlace() diffKey = nil end
+function AV.drawPlace(g, a)
+  local lg, t = love.graphics, K.grade()
+  if diffKey ~= a * 10 + t or K.time() - diffAt > .5 then
+    diffKey, diffAt = a * 10 + t, K.time()
+    R.previewTeam(g, a, t, diff)
+  end
+  local best
+  for k = 1, R.TEAM do if diff[k] and diff[k] > .5 and (not best or diff[k] > diff[best]) then best = k end end
+  K.button("placeClose", nil, 0, 0, W, 1280)
+  color(K.INK, .7); lg.rectangle("fill", 0, 0, W, 1280)
+  K.button("panel", nil, 20, 270, 680, 720)
+  K.panel(20, 270, 680, 720, 1); color(K.EDGE); K.pframe(26, 276, 668, 708, 10, 2)
+  lg.setColor(1, 1, 1); Art.center(Art.get(K.ART[t][a + 1]), 90, 332, 90)
+  K.outlined("어디에 놓을까요?", 140, 306, 440, "center", 48, K.GOLD)
+  K.text("대장: 공격·체력 100%", 40, 392, 640, "center", 24, K.CREAM)
+  K.text(K.memo("avshare", R.PAL_SHARE, function(v) return "부하: 공격·체력 " .. floor(v * 100 + .5) .. "%씩 함께" end), 40, 704, 640, "center", 24, K.CREAM)
+  for k = 1, R.TEAM do
+    local q = PLACE[k]
+    local x, y, s = q[1], q[2], q[3]
+    local open, o = k <= R.teamOpen(g), g.team[k]
+    if open then K.button("summonAt", k, x - 6, y - 8, s + 12, s + 74) end
+    color(open and K.CARD or K.INK); K.prect(x, y, s, s, 10)
+    color(best == k and GREEN or k == 1 and K.GOLD or K.LINE); K.pframe(x - 2, y - 2, s + 4, s + 4, 12, best == k and 6 or 4)
+    if k == 1 then K.crown(x + 32, y + 24, 54) end
+    if not open then
+      K.lock(x + s / 2, y + s * .3, .5); K.text(K.memo(key("avpl", k), R.TEAM_OPEN[k], K.level), x, y + s - 40, s, "center", 24, K.DIM)
+    elseif o >= 0 then
+      lg.setColor(1, 1, 1); Art.center(Art.get(K.ART[max(1, R.slotGrade(g, k))][o + 1]), x + s / 2, y + s / 2, s * .8)
+    else K.text("빈 칸", x, y + s / 2 - 16, s, "center", 24, K.DIM) end
+    local d = diff[k]
+    if open and d then
+      if o == a and R.slotGrade(g, k) == t then K.outlined("지금", x - 20, y + s + 14, s + 40, "center", 24, K.CREAM)
+      else
+        local c = d >= .5 and GREEN or d <= -.5 and K.RED or K.DIM
+        if math.abs(d) >= .5 then tri(x + s / 2, y + s + 14, d > 0, c) end
+        K.outlined(K.memo(key("avpd", k), floor(d + .5), delta), x - 20, y + s + 26, s + 40, "center", 24, c)
+      end
+    end
+  end
+  K.text("숫자 = 팀 전투력 변화", 40, 920, 640, "center", 24, K.DIM)
 end
 
 return AV

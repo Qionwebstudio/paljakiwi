@@ -59,12 +59,13 @@ local SYN_COLOR = { trio = { .97, .77, .34 }, season = { .97, .77, .34 }, pair =
 local SYN_KEYS = {}
 local SYN_FMT = {}
 -- 관계마다 효과 하나(rules R.SYNERGY). v = 개수(삼합은 개수 × 10 + 오행 번호)
-local SYN_TEXT = { season = "대기-%d%%", pair = "체력+%d%%", clash = "치명+%d%%", punish = "받는피해+%d%%", self = "회복-%d%%" }
+local SYN_TEXT = { pair = "체력+%d%%", clash = "치명+%d%%", punish = "받는피해+%d%%", self = "회복-%d%%" }
 for i = 1, #SYN do
   local kind = SYN[i][1]
   SYN_KEYS[i] = "syn" .. kind
   SYN_FMT[i] = function(v)
     if kind == "trio" then return "삼합 " .. G.elementHanja[v % 10 + 1] .. "+50%" end
+    if kind == "season" then return "방합 스킬 자주" end
     return SYN[i][2] .. " " .. SYN_TEXT[kind]:format(floor(R.SYNERGY[kind] * 100 * v + .5))
   end
 end
@@ -290,14 +291,19 @@ function V.consume(g, play)
   for i = 1, #g.events do
     local e = g.events[i]
     local k = e.kind
-    if k == "hit" then V.pushDmg(e.c or g, V.number(e.a), e.b and GOLD or CREAM, e.b); play("hit")
-    elseif k == "bite" then V.lunge, V.lungeX, V.lungeY = 1, e.x - g.x, e.y - g.y
+    if k == "hit" then                            -- 색 = 강약(강함 청록 · 약함 빨강 · 관련 없음 하양), 크기 = 대장 크게·부하 작게, 치명타 한 단계 크게 + "!"
+      V.pushDmg(e.c or g, V.number(e.a) .. (e.b and "!" or ""), (e.rel or 0) > 0 and V.STRONG or (e.rel or 0) < 0 and V.WEAK or WHITE, e.b, e.small)
+      if not e.small then play("hit") end
+    elseif k == "bite" then
+      V.lunge, V.lungeX, V.lungeY = 1, e.x - g.x, e.y - g.y
+      V.fx.add(g.animal, e.x, e.y - e.c.size * .4, R.heroTier(g), ELEMENT[G.branchElement(g.animal) + 1], e.x < g.x and -1 or 1, e.b > 0, false)
+      if e.b > 0 then V.shake = max(V.shake or 0, 4) end
     elseif k == "swing" then e.a.lunge = 1
-    elseif k == "palCast" then                    -- 소환 동물 스킬: 그 오행 빛줄기(+ 넓으면 고리)
+    elseif k == "palCast" then                    -- 부하 한 대: 동물마다 다른 공격 모양, 스킬(b > 0)이면 크게 + 빛줄기
       local p, c = e.a, ELEMENT[e.a.element + 1]
       p.lunge = 1
-      rings[#rings + 1] = { line = true, fx = p.x, fy = p.y, x = e.x, y = e.y, c = c, t = 0, life = .25 }
-      if e.b > 0 then ring(e.x, e.y - 30, e.b, c, .3) end
+      V.fx.add(p.animal, e.x + (p.slot - 4) * 12, e.y - e.c.size * .45 + (p.slot % 2) * 16, max(1, R.slotGrade(g, p.slot)), c, p.x > e.x and -1 or 1, e.b > 0, true)
+      if e.b > 0 then rings[#rings + 1] = { line = true, fx = p.x, fy = p.y, x = e.x, y = e.y, c = c, t = 0, life = .25 } end
     elseif k == "shards" then                     -- 확정으로 조각을 얻으면 소리(무엇을 얼마나는 확정 결과 창)
       if e.a > 0 then play("evolve") end
     elseif k == "trade" then V.say(R.TIER_NAMES[V.grade or 1] .. " " .. R.HOLY[e.a].name .. " 조각 +" .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("level")
@@ -355,7 +361,7 @@ local TIMERS = { "lunge", "heroFlash", "gulp", "gourd" }
 function V.update(g, dt)
   V.time, V.dt = V.time + dt, dt
   if g then Board.update(g, dt, V.panel) end
-  fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt); V.dmgUpdate(dt)
+  fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt); V.dmgUpdate(dt); V.fx.update(dt)
   V.shake = max(0, V.shake - 30 * dt)
   V.noticeTime = max(0, V.noticeTime - dt)
   for i = 1, #TIMERS do local k = TIMERS[i]; V[k] = max(0, (V[k] or 0) - 6 * dt) end
@@ -908,12 +914,15 @@ local heroZ = 0
 -- ── 피해 숫자(2026-12-30 사용자 결정): 맞은 몬스터·내 동물의 체력 막대 바로 위에 쌓인다. 새 숫자가 맨 아래에 터지듯 커졌다 줄고,
 -- 먼저 뜬 숫자는 한 줄씩 위로 밀려 올라간다. 5줄까지 보이고 그 위는 지운다. 치명타는 크게(금색), 내가 받은 피해는 빨강
 V.stacks = setmetatable({}, { __mode = "k" })     -- 맞은 대상 → 숫자 목록(새것이 1번)
-V.DMG_LINES, V.DMG_LIFE = 5, 1.1
+V.DMG_LINES, V.DMG_LIFE = 8, .9
 V.GOLD_DMG, V.CREAM_DMG, V.RED_DMG = GOLD, CREAM, RED   -- 스크린샷용
-function V.pushDmg(owner, s, c, crit)
+-- small: 부하의 숫자(작게). f 22 = V.hpFont
+function V.pushDmg(owner, s, c, crit, small)
   local list = V.stacks[owner]
   if not list then list = {}; V.stacks[owner] = list end
-  table.insert(list, 1, { s = s, c = c, f = crit and 48 or 24, h = crit and 40 or 28, t = 0, at = -(crit and 40 or 28) * .5 })
+  local f, h = crit and 48 or 24, crit and 40 or 28
+  if small then f, h = crit and 24 or 22, crit and 26 or 20 end
+  table.insert(list, 1, { s = s, c = c, f = f, h = h, t = 0, at = -h * .5 })
   for k = #list, V.DMG_LINES + 1, -1 do list[k] = nil end
 end
 function V.dmgUpdate(dt)
@@ -946,7 +955,7 @@ function V.drawStacks(g)
         local a = min(1, (V.DMG_LIFE - d.t) * 5)
         local cy = base - z - d.at - d.h * .5
         lg.push(); lg.translate(o.x + floor(sin(d.t * 90) * 5 * pop + .5), cy); lg.scale(sc, sc)   -- 터질 때 좌우로 떨린다
-        outlined(d.s, -200, -(d.f == 48 and 24 or 16), 400, "center", d.f, pop > .6 and CREAM or d.c, a)
+        outlined(d.s, -200, -(d.f == 48 and 24 or d.f == 22 and 11 or 16), 400, "center", d.f, pop > .6 and CREAM or d.c, a)
         lg.pop()
       end
     end
@@ -1133,6 +1142,7 @@ local function world(g)
       lg.line(sx, sy, mx, my, r.x, r.y - 30); lg.circle("fill", r.x, r.y - 30, 22 * (1 - p))
     else lg.setLineWidth(14 * (1 - p) + 2); lg.circle("line", r.x, r.y, r.r * (.4 + .6 * p)); color(r.c, .25 * (1 - p)); lg.circle("fill", r.x, r.y, r.r * (.4 + .6 * p)) end
   end
+  V.fx.draw()                                      -- 대장·부하 공격 모양
   for i = 1, #sparks do
     local s = sparks[i]
     local p = min(1, s.t / s.life)
@@ -1436,7 +1446,7 @@ local ABILITY = {
   { "공격", function(s) return s.atk end, function(v) return V.number(v) end },
   { "회복", function(s) return s.hp * s.regen * s.regenSpeed + s.regenFlat end, function(v) return V.number(v) .. "/초" end },
   { "보스", function(s) return s.bossDamage end, function(v) return ("%d%%"):format(v * 100 + .5) end },
-  { "주문", function(s) return s.spell end, function(v) return V.number(v) end },
+  { "부하", function(s) return s.palSum end, function(v) return V.number(v) end },
 }
 V.glow = { 0, 0, 0, 0, 0 }
 -- 부적 그림: 종이 부적에 오행 글자
@@ -1518,12 +1528,28 @@ local function lock(x, y, a)
   color(CREAM, a); lg.rectangle("fill", x - 12, y, 24, 18, 3)
   lg.setLineWidth(4); lg.arc("line", "open", x, y, 8, pi, 2 * pi)
 end
+function V.crown(x, y, w)
+  V.crownArt = V.crownArt or Art.glyph({ "k...k...k", "kk.kyk.kk", "kykkykkyk", "kyyyyyyyk", "kyoyoyoyk", "kkkkkkkkk" }, { k = INK, y = GOLD, o = RED })
+  lg.setColor(1, 1, 1); Art.icon(V.crownArt, x, y, w)
+end
+function V.canFill(g)                              -- 팀에 없는 동물을 가졌나
+  for a = 0, 11 do
+    if R.grade(g, a) > 0 then
+      local used = false
+      for k = 1, R.TEAM do if g.team[k] == a then used = true end end
+      if not used then return true end
+    end
+  end
+  return false
+end
+-- 칸 자리: 대장은 크게(112), 부하 다섯은 작게(96)
+function V.slotBox(k) if k == 1 then return 18, 1098, 112 end return 152 + (k - 2) * 111, 1112, 96 end
 -- 한 칸. picked: 십이지 창에서 고른 칸
 local function slot(g, k, x, y, size, picked)
   local open, a = k <= R.teamOpen(g), g.team[k]
   button("slot", k, x, y, size, size)
   box(x, y, size, size, open and CARD or INK, 12, open and .95 or .75)
-  if k == 1 then color(CREAM); lg.setLineWidth(4); lg.rectangle("line", x - 3, y - 3, size + 6, size + 6, 14) end   -- 나
+  if k == 1 then color(GOLD); lg.setLineWidth(6); lg.rectangle("line", x - 3, y - 3, size + 6, size + 6, 14) end   -- 대장: 금테 + 왕관
   if not open then
     lock(x + size / 2, y + size * .3, .4)
     text(memo(SLOT_KEYS[k], R.TEAM_OPEN[k], level), x, y + size - 30, size, "center", 24, DIM)
@@ -1534,7 +1560,9 @@ local function slot(g, k, x, y, size, picked)
     lg.setColor(1, 1, 1); Art.center(Art.get(ART[max(1, R.slotGrade(g, k))][a + 1]), x + size / 2, y + size / 2 - 6, size * .78)
     outlined(memo(SLOT_KEYS[k], R.slotLevel(g, k), level), x, y + size - 28, size, "center", 24, CREAM)
   end
-  if picked then color(GOLD, .7 + .3 * sin(V.time * 6)); lg.setLineWidth(5); lg.rectangle("line", x - 5, y - 5, size + 10, size + 10, 15) end
+  if k == 1 then V.crown(x + 24, y + 18, 40) end
+  if k > 1 and open and a < 0 and V.canFill(g) then color(GOLD, .45 + .45 * sin(V.time * 5)); lg.setLineWidth(5); lg.rectangle("line", x - 3, y - 3, size + 6, size + 6, 14) end   -- 넣을 동물이 있는 빈 칸
+  if picked then color(WHITE, .7 + .3 * sin(V.time * 6)); lg.setLineWidth(5); lg.rectangle("line", x - 5, y - 5, size + 10, size + 10, 15) end
 end
 local function news(g)          -- 강화할 수 있으면 십이지 단추에 금빛 점
   for a = 0, 11 do if R.canUpgradeAny(g, a) then return true end end
@@ -1543,8 +1571,9 @@ end
 local function teamBar(g, picked)       -- picked: 십이지 창에서 고른 칸(창에서도 같은 자리에 그린다)
   local y = 1108
   panel(8, y - 14, W - 16, SLOT_SIZE + 28, .75)
-  for k = 1, R.TEAM do slot(g, k, slotX(k), y, SLOT_SIZE, k == picked) end
-  if V.slotGlow > 0 then local x = slotX(R.teamOpen(g)); color(GOLD, V.slotGlow); lg.setLineWidth(6); lg.rectangle("line", x - 6, y - 6, SLOT_SIZE + 12, SLOT_SIZE + 12, 15) end
+  for k = 1, R.TEAM do local sx, sy, sz = V.slotBox(k); slot(g, k, sx, sy, sz, k == picked) end
+  if V.slotGlow > 0 then local x, sy, sz = V.slotBox(R.teamOpen(g)); color(GOLD, V.slotGlow); lg.setLineWidth(6); lg.rectangle("line", x - 6, sy - 6, sz + 12, sz + 12, 15) end
+  if not picked and #g.pals == 0 and R.teamOpen(g) > 1 and V.canFill(g) then outlined("부하를 넣어 보세요", 0, y - 56, W, "center", 24, GOLD) end
   -- 소환 동물 관계: 칸 위에 관계 이름과 효과
   local s, bx = g.synergy, 24
   for i = 1, #SYN do
@@ -1566,13 +1595,13 @@ local teamPanel                                    -- 파일 하나의 지역 �
 do
 local EDGES = { k = INK, w = { .95, .96, 1 }, s = { .68, .72, .82 }, b = { .6, .38, .22 }, y = GOLD, r = RED, p = { 1, .68, .62 }, g = ELEMENT[1], h = { .72, .93, .72 } }
 local STAT = {                                   -- {그림, 이름, 값, 표기}
-  { { "..........kkk", ".........kwwk", "........kwwsk", ".......kwwsk.", "......kwwsk..", ".....kwwsk...", ".kk.kwwsk....", ".kykwwsk.....", "..kyysk......", "..kyyk.......", ".kbkkyk......", "kbk..kk......", "kk..........." }, "공격", ABILITY[2] },
+  { { "..........kkk", ".........kwwk", "........kwwsk", ".......kwwsk.", "......kwwsk..", ".....kwwsk...", ".kk.kwwsk....", ".kykwwsk.....", "..kyysk......", "..kyyk.......", ".kbkkyk......", "kbk..kk......", "kk..........." }, "대장 공격", ABILITY[2] },
   { { ".kkk...kkk.", "krrrk.krrrk", "krpprkrrrrk", "krprrrrrrrk", "krrrrrrrrrk", ".krrrrrrrk.", "..krrrrrk..", "...krrrk...", "....krk....", ".....k....." }, "최대 체력", ABILITY[1] },
   { { ".kkk...kkk.", "kgggk.kgggk", "kghggkggggk", "kgggwwwgggk", "kgggwwwgggk", ".kwwwwwwwk.", "..kgwwwgk..", "...kwwwk...", "....kgk....", ".....k....." }, "회복", ABILITY[3] },
 }
 for i = 1, #STAT do STAT[i].art = false end
 -- 능력치 판: 공격·체력·회복, 그 아래 목화토금수 흡수량과 올려 주는 능력, 여섯째 칸은 동물 관계 배율
-local RAISE = { "체력", "공격", "회복", "보스", "소환" }
+local RAISE = { "체력", "대장", "회복", "보스", "부하" }   -- 화 = 대장 공격, 수 = 부하 공격
 local function stats(g, x, y, w, h)
   color(CREAM); prect(x, y, w, h, 10); color(EDGE); pframe(x, y, w, h, 10, 4)
   text("능력치", x, y + 8, w, "center", 24, INK)
@@ -1738,13 +1767,15 @@ function teamPanel(g)
     lg.line(664, 52 + dy, 692, 80 + dy); lg.line(692, 52 + dy, 664, 80 + dy)
   end
   -- 들판과 같은 자리의 동물 칸. 칸을 고르고 위에서 동물을 누르면 들어간다
-  color(EDGE); prect(20, 1028, 250, 2, 0); prect(450, 1028, 250, 2, 0)
-  outlined("소환 중", 260, 1014, 200, "center", 24, ELEMENT[1])
+  color(EDGE); prect(20, 1028, 176, 2, 0); prect(524, 1028, 176, 2, 0)
+  outlined(memo("teamPw", floor(R.teamPower(g)), function(v) return "팀 전투력 " .. V.number(v) end), 200, 1014, 320, "center", 24, GOLD)
   teamBar(g, V.slot)
   local s = V.slot
+  dy = button("autoTeam", nil, 190, 1220, 220, 60) and 2 or 0
+  box(190, 1226 + dy, 220, 46, GOLD); text("자동 배치", 190, 1231 + dy, 220, "center", 36, INK)
   if s and s > 1 and g.team[s] >= 0 then
-    dy = button("unslot", nil, 250, 1222, 220, 58) and 2 or 0
-    box(250, 1226 + dy, 220, 48, CARD); text("빼기", 250, 1230 + dy, 220, "center", 36, CREAM)
+    dy = button("unslot", nil, 430, 1220, 140, 60) and 2 or 0
+    box(430, 1226 + dy, 140, 46, CARD); text("빼기", 430, 1231 + dy, 140, "center", 36, CREAM)
   end
 end
 end
@@ -2002,11 +2033,11 @@ function V.birthGuide(p, keep, home)
   local lx, vx, vw = 192, 282, 396                -- 줄마다 두 줄 자리(64)
   local day = p[3]
   text("띠", lx, 836, 70, "left", 24, GOLD)
-  text(G.branches[p[1] % 12 + 1] .. " → 기본 동물 " .. G.animalNames[animal + 1], vx, 836, vw, "left", 24, CREAM)
+  text(G.branches[p[1] % 12 + 1] .. " → 첫 대장 " .. G.animalNames[animal + 1], vx, 836, vw, "left", 24, CREAM)
   text("일간", lx, 900, 70, "left", 24, GOLD)
   text(G.stems[day % 10 + 1] .. "(" .. G.elementNames[home] .. ") = 나 → " .. M.REGIONS[home].name .. "에서 시작", vx, 900, vw, "left", 24, CREAM)
   text("오행", lx, 964, 70, "left", 24, GOLD)
-  text("글자마다 그 오행 동물 공격력·주문력 ×" .. (1 + R.NATAL_PER), vx, 964, vw, "left", 24, CREAM)
+  text("글자마다 그 오행 동물 공격력 ×" .. (1 + R.NATAL_PER), vx, 964, vw, "left", 24, CREAM)
   text("시주", lx, 1028, 70, "left", 24, GOLD)
   text(V.birth.hour < 0 and "시 모름 → 무작위. 모름을 다시 고르면 새로" or "태어난 시로 정함", vx, 1028, vw, "left", 24, CREAM)
 end
@@ -2096,7 +2127,7 @@ function V.draw(g)
   elseif V.portal then portalMenu(g) elseif V.map then (V.world and worldMap or bigMap)(g)
   elseif V.panel then veil(); Board.draw(g)
   elseif V.pick then veil(); Board.drawPick(g)
-  elseif V.team then teamPanel(g); if V.animal then V.av.draw(g, V.animal) end end
+  elseif V.team then teamPanel(g); if V.animal then V.av.draw(g, V.animal); if V.place then V.av.drawPlace(g, V.animal) end end end
   if V.noticeTime > 0 then outlined(V.notice, 0, 300, W, "center", 48, GOLD, min(1, V.noticeTime * 2)) end
 end
 
@@ -2112,6 +2143,7 @@ function V.load()
   end
   -- 체력 막대 숫자·능력치 숫자(2026-12-30 사용자 요청으로 작게)
   V.hpFont = lg.newFont("assets/fonts/neodgm.ttf", 22, "mono"); V.hpFont:setFilter("nearest", "nearest")
+  font[22] = V.hpFont                                -- 부하 피해 숫자
   V.hanjaArt()   -- 강·약 한자 그림(체력 막대와 함께 0.8배)
   buildIslands(); buildRelief()
   V.tiles = require("src.view.tiles"); V.tiles.load()
@@ -2129,6 +2161,7 @@ function V.load()
   for k = 1, #MENU do if MENU[k][2] then Art.get(MENU[k][2]) end end
   for k = 1, 4 do Art.get(HOUSES[k][4]) end
   Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
+  V.fx = require("src.view.strikefx")
   V.av = require("src.view.animalview")
   local function close(id)                            -- 창 오른쪽 위 닫기(×)
     local dy = button(id, nil, 612, 22, 90, 86) and 4 or 0
@@ -2136,7 +2169,7 @@ function V.load()
     lg.setColor(1, 1, 1); lg.setLineWidth(8); lg.line(642, 50 + dy, 670, 78 + dy); lg.line(670, 50 + dy, 642, 78 + dy)
   end
   V.av.init({ close = close, stoneArt = V.stoneArt, RED = RED, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
-    grade = function() return V.grade or 1 end, slot = function() return V.slot end,
+    grade = function() return V.grade or 1 end, slot = function() return V.slot end, crown = V.crown, time = function() return V.time end,
     ART = ART, ELEMENT = ELEMENT, EDGE = EDGE, PANEL = PANEL, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD })
   V.tv = require("src.view.taskview")
   V.gv = require("src.view.gearview")

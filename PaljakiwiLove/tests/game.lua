@@ -27,7 +27,7 @@ return function(check)
   check("여덟 글자", sum, 8)
 
   -- 상극 피해: 극하는 쪽 +20%, 극당하는 쪽에게 받는 피해 -20%
-  check("목이 토를 침", R.elementRate(0, 2), 1.2); check("토가 목을 침", R.elementRate(2, 0), .8); check("상극 아님", R.elementRate(0, 1), 1)
+  check("강한 속성 2배", R.elementRate(0, 2), 2); check("약한 속성 10분의 1", R.elementRate(2, 0), .1); check("관련 없음", R.elementRate(0, 1), 1); check("받는 피해는 ±20%", R.hurtRate(0, 2) * 100 + R.hurtRate(2, 0) * 10, 128)
 
   -- 동물 칸: 1번째 칸은 시작 동물, 칸은 레벨로 열림, 명식판 돌리기 → 조각 → 강화 → 칸에 넣기
   local t = R.new(6, rng(9))
@@ -196,7 +196,11 @@ return function(check)
   t.alv2[7] = 5; R.refresh(t)
   local hp5 = t.stats.hp
   t.alv2[7] = 1; R.refresh(t)
-  check("LV5 체력 보너스 +1번(새끼 LV40이 이미 1번: 1.10/1.05)", math.floor(hp5 / t.stats.hp / (R.gradeMult(2, 5) / R.gradeMult(2, 1)) * 1000 + .5), 1048)
+  local a2, p2 = t.team[2], 0                                        -- 부하 체력 20%씩 보탬(같은 오행 부하면 보너스도 함께)
+  p2 = R.gradeMult(R.slotGrade(t, 2), R.slotLevel(t, 2)) * R.PAL_SHARE
+  local same = G.branchElement(a2) == G.branchElement(6)
+  local function body(lv, b) return R.gradeMult(2, lv) * b + p2 * (same and b or R.levelBonus(t)[G.branchElement(a2) + 1][1]) end
+  check("LV5 체력 보너스 +1번(새끼 LV40이 이미 1번)", math.abs((hp5 - t.absorb[1]) / (t.stats.hp - t.absorb[1]) - body(5, 1.1) / body(1, 1.05)) < 1e-9, true)
   local lb = R.levelBonus({ alv = { 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv2 = { 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv3 = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv4 = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } })
   check("다른 등급 보너스는 따로 쌓임(목 체력 +10%)", math.floor(lb[1][1] * 100 + .5) * 10 + math.floor(lb[2][1] * 100 + .5) - 100, 1100)
   -- 스킬: 새끼 0 · 성체 1 · 왕 2 · 영수 3, 10·20·30에 열림, 40부터 10마다 차례로 강화(5단계까지)
@@ -216,7 +220,7 @@ return function(check)
   t.island, t.x, t.y, t.scan = e2.dir, e2.x - 90, e2.y, 0
   local bit = false
   for _ = 1, 300 do R.step(t, 1 / 60, 0, 0); for _, ev in ipairs(t.events) do if ev.kind == "palCast" then bit = true end end; clear(t) end
-  check("소환 동물 스킬", bit, true)
+  check("부하도 함께 때림", bit, true)
   -- 무리마다 시계 하나: 다 잡아야 돈다
   local pk = e2.pack
   for _, m in ipairs(pk.members) do if m.dead <= 0 then m.hp = 1e-9; t.island, t.x, t.y, t.scan = m.dir, m.x - 60, m.y, 0; for _ = 1, 120 do if m.dead > 0 then break end; t.hp, t.down = t.stats.hp, 0; R.step(t, 1 / 60, 0, 0); clear(t) end end end   -- 4번째 고리 무리라 세서 체력을 채워 둔다
@@ -237,7 +241,7 @@ return function(check)
   for k, a in ipairs({ 0, 1, 8, 4, 6 }) do R.place(syn, k + 1, a) end
   local sb, st = syn.synergy, syn.stats
   check("관계 개수", sb.count.pair .. "," .. sb.count.clash .. "," .. sb.count.trio, "1,1,1"); check("관계 선", #sb.pairs, 2)
-  check("육합 → 체력 +10%", math.floor(st.hp / hp0 * 100 + .5), 110); check("충 → 치명 +8%p", math.floor((st.crit - crit0) * 100 + .5), 8)
+  check("육합 → 체력 +10%, 부하 다섯이 체력 100% 보탬", math.floor(st.hp / hp0 * 100 + .5), 220); check("충 → 치명 +8%p", math.floor((st.crit - crit0) * 100 + .5), 8)
   -- 수 속성: 삼합 수국 +50%, 소환 수 동물 子·辰? (子 수, 辰 토) → 수 동물 1마리 +10%
   check("삼합 수국 + 수 소환 1마리", math.floor(st.element[5] * 100 + .5), 160)
   check("토 소환 2마리(丑·辰) +30%", math.floor(st.element[3] * 100 + .5), 130)
@@ -510,7 +514,7 @@ return function(check)
   -- 다섯 신수를 모두 먹으면 다음 운
 
   local n = R.new(0, rng(3))
-  n.level = 90; R.refresh(n)
+  n.level = 125; R.refresh(n)                                -- 쥐(수) 혼자라 토 신수는 10분의 1만 들어간다
   for i = 1, 5 do
     n.island = i
     n.x, n.y, n.scan, n.hp = n.bosses[i].x - 80, n.bosses[i].y, 0, n.stats.hp
@@ -585,9 +589,10 @@ return function(check)
       if tick % 30 == 1 or not s.goal or s.goal.dead > 0 then
         local best, score
         for _, e in ipairs(s.enemies) do
-          if e.dead <= 0 and e.dir ~= M.TOWN and s.stats.hp / e.atk > (e.kind == "wild" and 14 or 16) and e.maxHp / s.stats.atk < (e.kind == "wild" and 8 or 45) then
+          local rate = R.elementRate(G.branchElement(s.animal), e.element)      -- 사람처럼 강한 상대를 고르고 약한 상대는 피한다
+          if e.dead <= 0 and e.dir ~= M.TOWN and s.stats.hp / e.atk > (e.kind == "wild" and 14 or 16) and e.maxHp / s.stats.atk / rate < (e.kind == "wild" and 8 or 45) then
             local way = e.dir == s.island and ((e.x - s.x) ^ 2 + (e.y - s.y) ^ 2) ^ .5 or (e.x ^ 2 + e.y ^ 2) ^ .5 + (s.x ^ 2 + s.y ^ 2) ^ .5 + 600
-            local v = e.exp / (way / 280 + e.hp / s.stats.atk * .3 + .5)
+            local v = e.exp / (way / 280 + e.hp / s.stats.atk / rate * .3 + .5)
             if not score or v > score then best, score = e, v end
           end
         end
@@ -727,8 +732,58 @@ return function(check)
     end
   end
   check("관문 레벨:승급", table.concat(gates, " "), "45:6 55:9 65:12 75:15 85:18 95:21"); check("100레벨까지", q.alv2[4], 100)
-  local atk0 = q.stats.atk - q.absorb[2]; R.place(q, 1, 3, 2); q.rank2[4], q.alv2[4] = 0, 35; R.refresh(q); local a1 = q.stats.atk - q.absorb[2]; q.rank2[4] = 1; R.refresh(q)
-  check("승급 힘 +3%", math.abs((q.stats.atk - q.absorb[2]) / a1 - 1.03) < 1e-9, true)
+  R.place(q, 1, 3, 2); q.rank2[4], q.alv2[4] = 0, 35; R.refresh(q); local a1 = q.stats.atk; q.rank2[4] = 1; R.refresh(q)
+  check("승급 힘 +3%", math.abs(q.stats.atk / a1 - 1.03) < 1e-9, true)
+
+  -- 대장·부하(2026-12-31)
+  do
+    local u = R.new(0, rng(77)); u.level = 25; u.natal = { -1, -1, -1, -1 }
+    for a = 1, 12 do u.alv[a] = 10 end
+    for i = 1, 4 do u.hand[i] = -1 end
+    R.refresh(u); local solo = u.stats.hp
+    u.absorb[2], u.absorb[5] = 50, 50
+    for k = 2, 6 do R.place(u, k, k - 1) end
+    check("부하 다섯의 한 대 = 대장 한 대(같은 레벨·화 = 수)", math.abs(u.stats.palSum / u.stats.atk - 1) < 1e-9, true)
+    check("부하 하나 = 대장의 20%", math.abs(u.stats.palAtk[2] / u.stats.atk - .2) < 1e-9, true)
+    local a0, p0 = u.stats.atk, u.stats.palSum
+    u.absorb[2] = 100; R.refresh(u); check("화는 대장만", u.stats.atk > a0 and u.stats.palSum == p0, true)
+    a0 = u.stats.atk; u.absorb[5] = 100; R.refresh(u); check("수는 부하만", u.stats.atk == a0 and u.stats.palSum > p0, true)
+    -- 대장이 한 번 때리면 부하 다섯이 따라 때리고, 5대마다 스킬
+    u.alv2[1] = 10; R.place(u, 1, 0, 2)
+    local e; for _, o in ipairs(u.enemies) do if o.kind == "lone" and o.dir ~= M.TOWN and G.branchElement(o.animal) == 0 then e = o; break end end
+    for _, o in ipairs(u.enemies) do if o ~= e then o.dead = 1e9 end end
+    e.hp, e.maxHp, e.atk, e.evade = 1e12, 1e12, 0, 0
+    u.island, u.x, u.y, u.scan, u.bite = e.dir, e.x - 80, e.y, 0, 0
+    clear(u)
+    local bites, pals, skill, early, colors = 0, 0, 0, 0, {}
+    for _ = 1, 60 * 6 do
+      R.step(u, 1 / 60, 0, 0)
+      for _, ev in ipairs(u.events) do
+        if ev.kind == "bite" then bites = bites + 1; if ev.b > 0 then skill = skill + 1; if bites % 5 ~= 0 then early = early + 1 end end
+        elseif ev.kind == "palCast" then pals = pals + 1
+        elseif ev.kind == "hit" then colors[(ev.small and "s" or "b") .. ev.rel] = true end
+      end
+      clear(u)
+    end
+    check("대장 한 대에 부하 다섯 대", bites >= 10 and math.abs(pals - bites * 5) <= 5, true)
+    check("스킬은 꼭 5대마다", skill == math.floor(bites / 5) and early == 0, true)
+    check("숫자 크기·강약 표시(쥐 수 → 관련 없음, 원숭이·닭 없음)", colors.b0 and colors.s0 and true, true)
+    -- 미리보기: 팀을 바꾸지 않고, 놓은 뒤 실제 변화와 같다
+    u.alv[7] = 40; R.refresh(u); u.hp = u.stats.hp * .5
+    local team, hp, before = table.concat(u.team, ","), u.hp, R.teamPower(u)
+    local d = R.previewTeam(u, 6, 1)
+    check("미리보기는 팀·체력을 안 바꿈", table.concat(u.team, ",") == team and u.hp == hp and R.teamPower(u) == before, true)
+    R.place(u, 1, 6, 1); check("미리보기 = 실제", math.abs(R.teamPower(u) - before - d[1]) < 1e-6 * before, true)
+    check("센 동물은 대장 칸에서 더 오름", d[1] > d[2] and d[1] > 0, true)
+    check("없는 등급은 미리보기 없음", R.previewTeam(u, 6, 4)[1], false)
+    local p1 = R.teamPower(u); R.autoTeam(u); local seen, dup = {}, false
+    for k = 1, 6 do if seen[u.team[k]] then dup = true end; seen[u.team[k]] = true end
+    check("자동 배치: 약해지지 않고 겹치지 않음", R.teamPower(u) >= p1 and not dup and u.team[1] == u.animal, true)
+    check("다시 누르면 그대로", R.autoTeam(u), false)
+    u.level = 1; for k = 2, 6 do u.team[k] = -1 end; R.pals(u); R.autoTeam(u); check("닫힌 칸은 비움", u.team[2], -1)
+    local s = R.new(0, rng(1)); s.level = 30; for a = 1, 12 do s.alv[a] = 1 end
+    for k, a in ipairs({ 2, 3, 4 }) do R.place(s, k + 1, a) end; check("방합: 부하 스킬 4대마다", s.stats.palHits, 4)
+  end
   check("레벨 보상 표", table.concat({ R.milestone(4, 5) }, ",") .. "/" .. table.concat({ R.milestone(4, 45) }, ",") .. "/" .. table.concat({ R.milestone(4, 55) }, ",") .. "/" .. table.concat({ R.milestone(4, 20) }, ","), "bonus,1/bonus,5/bonus,1/open,2")
   local st = R.skills(4, 60); check("강화 표 = 규칙", st[3], ({ R.milestone(4, 60) })[3]); check("새끼 10레벨은 없음", R.milestone(1, 10), nil)
   q.swift = 1; q.swiftT = 0
