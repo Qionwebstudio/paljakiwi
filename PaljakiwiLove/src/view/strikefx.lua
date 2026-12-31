@@ -24,12 +24,15 @@ F.SHOTS = {
   [5] = { { "........kk....", "....kkkkrrk...", ".kkkrrrroork..", "krrrooooyyork.", "kkroooyyywwyk.", ".kkkrrooyyork.", "....kkkrrork..", ".......kkkk..." }, { k = INK, r = { .88, .22, .16 }, o = { .98, .55, .2 }, y = { 1, .85, .35 }, w = { 1, .98, .85 } } },   -- 뱀: 불침
   [7] = { { "...kkk.kk...", "..kwwwkwwk..", ".kwwwwwwwwk.", ".kwwdwwwdwwk", "kwwwwddwwwwk", "kwwwdwwwdwk.", ".kwwwwwwwwwk", ".kwdwwddwdk.", "..kwwwwwwk..", "...kkkkkk..." }, { k = INK, w = { .97, .94, .86 }, d = { .76, .72, .64 } } },                                 -- 양: 털뭉치
   [8] = { { "....kkkk....", "..kkoobbkk..", ".koowobbbbk.", ".kowobbbbbk.", "koobbbkbbddk", "kobbbkbbbddk", "kbbbbbbbdddk", ".kbbkbbdddk.", "..kkbdddkk..", "....kkkk...." }, { k = INK, b = { .93, .73, .27 }, o = { 1, .88, .5 }, w = { 1, 1, .9 }, d = { .72, .5, .16 } } },       -- 원숭이: 금빛 돌
+  [9] = { { "......kkkkk.", "...kkkwwyyyk", "..kwwwyyyydk", ".kwwyyyyddk.", "kwyyddddkk..", "kyddkkkk....", "kdkk........", "kk.........." }, { k = INK, w = { 1, .98, .82 }, y = { .98, .78, .28 }, d = { .76, .52, .16 } } },                     -- 닭: 황금 깃털(세 장)
+  [11] = { { "..kkk.......", ".kbbbkkkk...", "kbwwbbbbbkk.", "kwwcccbbbbbk", "kbwwccccccwk", "kwwcccbbbbbk", "kbwwbbbbbkk.", ".kbbbkkkk...", "..kkk......." }, { k = INK, b = { .3, .5, .92 }, c = { .6, .85, 1 }, w = { .92, .98, 1 } } },                            -- 돼지: 물줄기
   -- 토끼: 새싹 달린 씨앗
   [3] = { { ".kkk...kkk..", ".kggk.kggk..", ".kgggkgggk..", "..kkgGgkk...", "...kkGkk....", "..kbbbbbk...", ".kbobbbbbk..", ".kbobbbbbk..", ".kbbbbbbdk..", ".kbbbbbddk..", "..kbbbddk...", "...kkkkk...." }, { k = INK, b = { .62, .4, .2 }, o = { .86, .64, .36 }, g = { .42, .8, .36 }, G = { .24, .55, .24 }, d = { .44, .26, .13 } } } }
 function F.load(Art) F.art = {}; for a, d in pairs(F.SHOTS) do F.art[a] = Art.glyph(d[1], d[2]) end end
-function F.shot(a, x, y, right)
+function F.shot(a, x, y, right, one)
   local art = F.art[a]
   if not art then return end
+  if a == 9 and not one then F.shot(a, x + (right and -14 or 14), y - 18, right, true); F.shot(a, x + (right and -14 or 14), y + 18, right, true) end
   lg.setColor(1, 1, 1); lg.draw(art.img, math.floor(x / 2 + .5) * 2, math.floor(y / 2 + .5) * 2, 0, right and 2 or -2, 2, art.w / 2, art.h / 2)
 end
 local list, free = {}, {}

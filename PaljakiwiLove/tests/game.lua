@@ -241,7 +241,7 @@ return function(check)
   for k, a in ipairs({ 0, 1, 8, 4, 6 }) do R.place(syn, k + 1, a) end
   local sb, st = syn.synergy, syn.stats
   check("관계 개수", (sb.count.pair or 0) .. "," .. sb.count.clash .. "," .. sb.count.trio, "0,1,1"); check("관계 선", #sb.pairs, 1)
-  check("육합은 뺌, 부하 다섯이 체력 100% 보탬", math.floor(st.hp / hp0 * 100 + .5), 200); check("충 → 치명 +8%p", math.floor((st.crit - crit0) * 100 + .5), 8)
+  check("육합은 뺌, 부하 다섯이 체력 100% 보탬(소는 1.5배)", math.floor(st.hp / hp0 * 100 + .5), 210); check("충 → 치명 +8%p", math.floor((st.crit - crit0) * 100 + .5), 8)
   -- 수 속성: 삼합 수국 +50%, 소환 수 동물 子·辰? (子 수, 辰 토) → 수 동물 1마리 +10%
   check("삼합 수국 + 수 소환 1마리", math.floor(st.element[5] * 100 + .5), 160)
   check("토 소환 2마리(丑·辰) +30%", math.floor(st.element[3] * 100 + .5), 130)
@@ -356,18 +356,33 @@ return function(check)
   sg.draw = function() return 0 end                 -- 확률 뽑기가 늘 맞게
   for _, e in ipairs(sg.enemies) do if e.kind == "box" then R.eat(sg, e); check("상자를 부수면 승급석(확률)·다시 나오기 3분", sg.stones .. "/" .. e.dead, "1/" .. R.BOX_RESPAWN); break end end
   -- 오행 흡수: 표시된 만큼, 맡은 능력만 오른다
-  local w = R.new(0, rng(11))
-  local names, right = { "hp", "atk", "regenFlat", "bossDamage", "spell" }, true
+  local w = R.new(0, rng(11))                             -- 쥐(수): 수는 대장 공격도 올린다(자기 오행)
+  local names, right = { "hp", "atk", "regenFlat", "def", "spell" }, true
   local step = {}
   for i = 1, 5 do
     local before = {}
     for k, name in ipairs(names) do before[k] = w.stats[name] end
     w.absorb[i] = w.absorb[i] + 10; R.refresh(w)
-    for k, name in ipairs(names) do if (w.stats[name] > before[k]) ~= (k == i) then right = false end end
-    step[i] = math.floor((i == 4 and w.stats.bossDamage / before[4] or w.stats[names[i]] - before[i]) * 100 + .5)
+    for k, name in ipairs(names) do if (w.stats[name] > before[k]) ~= (k == i or i == 5 and k == 2) then right = false end end
+    step[i] = math.floor((w.stats[names[i]] - before[i]) * 100 + .5); if i < 5 then w.absorb[i] = 0; R.refresh(w) end
   end
   check("오행마다 맡은 능력", right, true)
-  check("흡수 10: 체력+10·공격+10·초당 회복+1·보스 피해 1.1배(0→10)·주문+10", table.concat(step, ","), "1000,1000,100,110,1000")
+  check("흡수 10: 체력+10·대장 공격+2·초당 회복+1·방어+1(명식 금 글자 둘 ×1.12)·부하 공격+2", table.concat(step, ","), "1000,200,100,112,200")
+  -- 골고루(2026-12-31 사용자 결정): 자기 오행 동물이 세지고, 가장 낮은 오행이 조화가 되고, 넘친 만큼은 잠긴다
+  do
+    local h = R.new(3, rng(11)); local function set(...) h.absorb = { ... }; R.refresh(h); return h.stats end
+    local base, one = set(0, 0, 0, 0, 0).atk, nil
+    one = set(20, 0, 0, 0, 0).atk; check("목을 먹으면 목 동물 공격 +.4씩", math.floor((one - base) * 100 + .5), 800)
+    check("다른 오행은 목 동물 공격에 안 붙음", math.abs(set(0, 0, 20, 0, 0).atk - base) < 1e-9, true)
+    local st = set(1000, 1000, 1000, 1000, 1000); local even, ehp = st.atk, st.hp
+    st = set(4600, 100, 100, 100, 100); check("몰아 먹으면 훨씬 약함(공격·체력)", st.atk < even * .35 and st.hp < ehp * .45, true)
+    check("넘친 만큼 잠김: 한도 = 가장 낮은 것 × 1.5 + 30", st.eat.cap .. "," .. st.eat[1] .. "," .. h.absorb[1], "180,180,4600")
+    st = set(500, 400, 90, 400, 400); check("모자란 오행을 알려 줌", st.eat.low .. "," .. st.eat.min, "3,90")
+    check("모자란 것을 채우면 풀림", set(500, 400, 400, 400, 400).atk > set(500, 400, 90, 400, 400).atk * 2, true)
+    check("방어는 0이 되지 않음", R.armor(100, 1e6) > 0 and R.armor(100, 100) == 50, true)
+    local ring = true; for e = 0, 4 do local prey = ({ 2, 3, 4, 0, 1 })[e + 1]; if not R.beats(e, prey) then ring = false end end
+    check("물고 물림: 목→토→수→화→금→목", ring, true)
+  end
   check("흡수량", R.absorbAmount(1, "wild") .. "," .. R.absorbAmount(2, "elite") .. "," .. R.absorbAmount(6, "boss"), "1,10,150"); check("요괴 흡수량", R.absorbAmount(2, "lone"), 6)
   check("길 한가운데는 안전", road, true); check("바다에 놓인 상대 없음", sea, false)
 
@@ -750,13 +765,14 @@ return function(check)
     for a = 1, 12 do u.alv[a] = 10 end
     for i = 1, 4 do u.hand[i] = -1 end
     R.refresh(u); local solo = u.stats.hp
-    u.absorb[2], u.absorb[5] = 50, 50
+    for i = 1, 5 do u.absorb[i] = 50 end
     for k = 2, 6 do R.place(u, k, k - 1) end
-    check("부하 다섯의 한 대 = 대장 한 대(같은 레벨·화 = 수)", math.abs(u.stats.palSum / u.stats.atk - 1) < 1e-9, true)
+    check("부하 다섯의 한 대 = 대장 한 대(같은 레벨·오행 골고루)", math.abs(u.stats.palSum / u.stats.atk - 1) < 1e-9, true)
     check("부하 하나 = 대장의 20%", math.abs(u.stats.palAtk[2] / u.stats.atk - .2) < 1e-9, true)
     local a0, p0 = u.stats.atk, u.stats.palSum
-    u.absorb[2] = 100; R.refresh(u); check("화는 대장만", u.stats.atk > a0 and u.stats.palSum == p0, true)
-    a0 = u.stats.atk; u.absorb[5] = 100; R.refresh(u); check("수는 부하만", u.stats.atk == a0 and u.stats.palSum > p0, true)
+    local p2, p6 = u.stats.palAtk[2], u.stats.palAtk[6]
+    u.absorb[2] = 100; R.refresh(u); check("화는 대장과 화 부하(뱀)만", u.stats.atk > a0 and u.stats.palAtk[2] == p2 and u.stats.palAtk[6] > p6, true)
+    a0 = u.stats.atk; u.absorb[5] = 100; R.refresh(u); check("수는 부하 모두와 수 대장(쥐)", u.stats.atk > a0 and u.stats.palAtk[2] > p2, true)
     -- 대장이 한 번 때리면 부하 다섯이 따라 때리고, 5대마다 스킬
     u.alv2[12] = 10; R.place(u, 1, 11, 2)              -- 돼지 성체(수, 근거리)
     local e; for _, o in ipairs(u.enemies) do if o.kind == "lone" and o.dir ~= M.TOWN and G.branchElement(o.animal) == 0 then e = o; break end end
@@ -778,7 +794,7 @@ return function(check)
     check("스킬은 꼭 5대마다", skill == math.floor(bites / 5) and early == 0, true)
     check("숫자 크기·강약 표시(돼지 수 → 관련 없음, 원숭이·닭 없음)", colors.b0 and colors.s0 and true, true)
     local function raise(a) local m = R.new(a, rng(4)); local before = m.stats.atk; m.absorb[4] = 100; R.refresh(m); return math.floor((m.stats.atk - before) * 100 + .5) end
-    check("금 100: 금 대장만 공격 +30", raise(8) .. "," .. raise(9) .. "," .. raise(0) .. "," .. raise(2), "3000,3000,0,0")
+    check("금만 먹으면 금 대장만 공격이 오르고 한도(30)까지만", raise(8) .. "," .. raise(9) .. "," .. raise(0) .. "," .. raise(2), "1200,1200,0,0")
     -- 근거리·원거리: 멈춰야 쏘고, 멀어지면 몬스터가 놓치고, 우두머리만 화난다
     do
       local function duel(leader, kind)
@@ -799,7 +815,7 @@ return function(check)
         turns[a + 1] = (R.isFar(a, 2) and 1 or 0) .. (R.isFar(a, 3) and 1 or 0) .. (R.isFar(a, 4) and 1 or 0)
       end
       check("새끼는 모두 근거리", cubs, 0)
-      check("진화하면 원거리, 원숭이·양은 다시 근거리", table.concat(turns, " "), "111 000 000 111 011 011 000 100 110 000 000 000")
+      check("진화하면 원거리, 원숭이·양은 다시 근거리", table.concat(turns, " "), "111 000 000 111 011 011 000 100 110 001 000 001")
       local cub = R.new(3, rng(4)); check("토끼 새끼 대장은 근거리", R.leadFar(cub), false)
       cub.alv2[4], cub.tgrade[1] = 1, 2; check("토끼 성체 대장은 원거리", R.leadFar(cub), true)
       check("움직이면 못 쏨", (go(b, 1.5, 1, function() b.x, o.x, o.y = o.hx + 200, o.hx, o.hy end)), 0)
@@ -811,6 +827,29 @@ return function(check)
       b, o = duel(3, "lone"); go(b, 1); o.hp = 5e8; o.x, o.angry = o.hx + 200, 4; b.x = o.x + R.LOSE + 40; go(b, .2)
       check("보통 몬스터는 멀어지면 놓침", o.angry, 0); go(b, 6); check("돌아가 체력을 채움", o.hp > 9e8 and math.abs(o.x - o.hx) < 60, true)
       b, o = duel(3, "lone"); o.x = o.hx + R.LEASH + 5; b.x = o.x + 100; go(b, .1); check("너무 끌려오면 돌아감", o.back, true)
+      -- 동물마다 특징: 초당 피해는 비슷하고, 저마다 다른 일이 일어난다
+      do
+        local lo, hi, names = 9, 0, {}
+        for a = 0, 11 do
+          b, o = duel(a, "lone"); o.element = G.branchElement(a); b.level = 1; b.stats.crit = .15
+          local _, _, sum = go(b, 60, 0, function() b.hp = b.stats.hp; o.x, o.y, o.slow, b.clock = b.x - 100, b.y, 0, G.isYang(a) and 0 or 700 end)
+          local v = sum / b.stats.atk / 60 * R.BITE_COOL / R.SKY_POWER / 1.15; lo, hi = math.min(lo, v), math.max(hi, v); names[a + 1] = ("%s %.2f"):format(G.animalNames[a + 1], v)
+          check("특징 이름 " .. a, type(R.TRAIT[a]), "string")
+        end
+        print("특징 초당 피해: " .. table.concat(names, " · "))
+        check("초당 피해는 서로 비슷(±17%)", lo > .83 and hi < 1.17, true)
+        local function mark(b, kind, secs, each) local n = 0
+          for _ = 1, secs * 60 do if each then each() end; R.step(b, 1 / 60, 0, 0); for _, ev in ipairs(b.events) do if ev.kind == kind then n = n + 1 end end; clear(b) end
+          return n end
+        b, o = duel(7, "lone"); b.x = o.x + 100; b.tgrade[1] = 1; local far = 0
+        local n = mark(b, "push", 6, function() b.hp = b.stats.hp; far = math.max(far, b.x - o.x) end); check("양은 밀어낸다", n >= 1 and far > 130, true)
+        b, o = duel(7, "elite"); b.x = o.x + 100; b.tgrade[1] = 1; check("우두머리는 안 밀림", mark(b, "push", 6, function() b.hp = b.stats.hp end), 0)
+        b, o = duel(11, "lone"); b.x = o.x + 100; b.hp = b.stats.hp * .5; check("돼지는 때리면 회복", mark(b, "heal", 3) >= 4, true)
+        b, o = duel(5, "lone"); b.x = o.x + 100; mark(b, "hit", 2); local hp = o.hp; b.x = o.x + 380; b.pecks = {}; mark(b, "hit", 1); check("뱀의 독은 떨어져도 남는다", o.hp < hp, true)
+        b, o = duel(6, "lone"); b.x = o.x + 100; b.runT = 2; go(b, .3); check("말은 달려온 첫 방만 세게", b.charge == true and select(2, go(b, 1)) >= 1 and b.charge == false, true)
+        b, o = duel(3, "lone"); b.x = o.x + 100; b.tgrade[1] = 1; go(b, .5); check("토끼는 때리면 빨라짐", b.hopT > 0 and b.hop == R.HOP[1], true)
+        local ox, pig = R.new(1, rng(4)), R.new(11, rng(4)); check("소는 가장 튼튼", ox.stats.hp > pig.stats.hp * 1.1, true)
+      end
       -- 쏜 직후 길을 벗어나면 1초에 걸쳐 천천히 느려진다. 쏘지 않았으면 바로 보통 걸음
       do
         local onRoad, move, on = M.onRoad, R.move, true

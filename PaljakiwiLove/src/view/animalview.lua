@@ -211,6 +211,10 @@ function AV.draw(g, a)
   K.outlined(R.TIER_NAMES[t], 40, 112, 220, "left", 72, GRADE_COLOR[t])
   K.outlined(K.memo("avname", a, function() return G.branches[i] .. " " .. G.animalNames[i] end), 40, 184, 260, "left", 36, K.CREAM)
   if rank > 0 then K.outlined(K.memo("avrk", rank, rankName), 40, 226, 200, "left", 36, K.GOLD) end
+  -- 동물마다 하나뿐인 특징(R.TRAIT)
+  local ty = rank > 0 and 266 or 230
+  color(K.INK, .8); K.prect(28, ty, 212, 36, 8)
+  K.text(R.TRAIT[a], 28, ty + 5, 212, "center", 24, K.GOLD)
   -- 큰 그림: 없으면 그림자
   if own then lg.setColor(1, 1, 1) else lg.setColor(.05, .05, .1, .85) end
   Art.center(costArt, 360, 336, 330)
@@ -230,16 +234,14 @@ function AV.draw(g, a)
   -- 속성 둘: 음양 · 오행
   local yang = G.isYang(a)
   -- 근거리·원거리(2026-12-31 사용자 요청: 음양·오행 왼쪽에 크게)
-  local far, up, line = R.isFar(a, t), 0, 552
-  if far and e == 4 then up, line = 20, 562 end      -- 세 줄이면 위로 당겨 전투력 숫자와 안 겹치게
+  local far = R.isFar(a, t)
   color(K.INK); K.prect(28, 516, 194, 72, 10); color(far and FAR_C or NEAR_C); K.prect(32, 520, 186, 64, 8)
   lg.setColor(1, 1, 1); Art.center(AV.reach[far and 2 or 1], 62, 552, 48, true)
   K.text(far and "원거리" or "근거리", 90, 532, 126, "center", 36, K.INK)
   tag(240, 528, 120, yang and YANG or YIN, yang and "양 陽" or "음 陰", yang and K.INK or K.CREAM)
-  K.text(yang and "낮에 +10%" or "밤에 +10%", 510, 520 - up, 182, "left", 24, R.skyRate(g, a) > 1 and GREEN or K.DIM)
-  if far then K.text("멈추면 쏨", 510, 552 - up, 182, "left", 24, K.CREAM) elseif R.HEAVY[a] then K.text("느리고 세게", 510, 552, 182, "left", 24, K.CREAM) end
+  K.text(yang and "낮에 +10%" or "밤에 +10%", 510, 520, 182, "left", 24, R.skyRate(g, a) > 1 and GREEN or K.DIM)
+  if far then K.text("멈추면 쏨", 510, 552, 182, "left", 24, K.CREAM) end
   tag(374, 528, 120, el, K.memo("avel", e, function(v) return G.elementNames[v] .. " " .. G.elementHanja[v] end), K.INK)
-  if e == 4 then K.text("금 → 공격↑", 510, line, 182, "left", 24, K.CREAM) end     -- 대장일 때(R.METAL_ATTACK)
   -- 전투력 · 레벨 · 공격 · 체력(다음 레벨에 오를 만큼 초록)
   local atk, hp, power = R.animalPower(g, a, t, max(1, lv), rank)
   local atk2, hp2 = R.animalPower(g, a, t, lv + (own and lv < R.MAX_ALV and 1 or 0), rank)

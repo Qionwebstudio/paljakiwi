@@ -115,7 +115,7 @@ R.PAL_DELAY = .05          -- 대장이 때린 뒤 부하가 차례로 따라 �
 -- 레벨 보너스(2026-12-30 사용자 결정): 5 체력 · 15 공격 · 25 회복 · 35 보스·대인 · 45 주문력, 50레벨마다 되풀이(55 체력, 65 공격 …)
 -- 한 번에 +5%, 그 동물 오행의 모든 동물에게. 같은 동물의 다른 등급 보너스는 따로 쌓인다
 R.LV_BONUS = { 5, 15, 25, 35, 45 }
-R.LV_BONUS_NAMES = { "체력", "공격", "회복", "보스", "부하" }   -- 다섯째 = 부하일 때 공격
+R.LV_BONUS_NAMES = { "체력", "공격", "회복", "방어", "부하" }   -- 다섯째 = 부하일 때 공격
 R.LV_BONUS_STEP, R.LV_BONUS_CYCLE = .05, 50
 function R.levelBonusCount(lv, k)
   local m = R.LV_BONUS[k]
@@ -218,7 +218,7 @@ end
 function R.animalPower(g, a, t, lv, rank)
   local m = 1.088 ^ (g.level - 1) * R.gradeMult(t, lv) * R.rankMult(rank)
   local hl = g.stats.lvBonus[G.branchElement(a) + 1]
-  local atk, hp = 7 * m * hl[2], 90 * m * hl[1]
+  local atk, hp = 7 * m * hl[2], 90 * m * hl[1] * (a == 1 and R.OX_HP[1] or 1)
   return atk, hp, atk * 8 + hp
 end
 -- 동물 레벨이 lv에 닿으면 얻는 것: "bonus", 종류 번호 · "open", 스킬 번호 · "up", 스킬 번호, 단계(없으면 nil)
@@ -304,32 +304,49 @@ end
 function R.slots(g) return R.heroTier(g) end
 
 R.EARTH_REGEN = .1   -- 토 1 = 초당 체력 회복 +0.1 (토 10 = 초당 +1)
--- 금 동물이 대장이면 금 1 = 공격력 +0.3(2026-12-31). 금은 공격력을 주는 화 몬스터에게 피해가 10분의 1이라 혼자 느리게 크던 것을 맞춘다
-R.METAL_ATTACK = .3
+-- ── 먹은 오행(2026-12-31 사용자 결정: 다섯을 골고루 올려야 강해지고, 서로 물고 물린다) ──
+-- 하나, 먹은 오행 1 = 그 오행 동물의 공격 +R.EAT_OWN(대장·부하 모두). 금 동물로 목 몬스터를 잡으면 목 동물이 세지고 → 토 → 수 → 화 → 금 → 다시 목.
+-- 둘, 오행마다 다른 능력: 목 최대 체력 · 화 대장 공격 · 토 회복 · 금 방어 · 수 부하 공격. 보스 피해와 치명타는 장신구로만(사용자 결정).
+-- 셋, 조화 = 다섯 중 가장 낮은 오행. 조화 1 = 모든 동물 공격 +R.EAT_LOW, 최대 체력 +1.
+-- 넷, 한 오행은 가장 낮은 오행의 R.EAT_OVER배(+R.EAT_SPARE)까지만 힘이 된다. 넘친 만큼은 잠겼다가 낮은 오행을 채우면 풀린다(없어지지 않는다).
+R.EAT_OWN, R.EAT_ALL, R.EAT_LOW = .4, .2, .4
+R.EAT_OVER, R.EAT_SPARE = 1.5, 30
+R.METAL_ARMOR = .1                    -- 금 10 = 방어 1. 맞는 피해 = 공격 × 공격 ÷ (공격 + 방어): 아무리 올려도 0이 되지 않는다
+-- out = 힘이 되는 양 다섯, out.low = 가장 낮은 오행(1~5), out.min = 그 양(조화), out.cap = 힘이 되는 한도
+function R.eaten(absorb, out)
+  out = out or {}
+  local low = 1
+  for i = 2, 5 do if absorb[i] < absorb[low] then low = i end end
+  out.low, out.min, out.cap = low, absorb[low], floor(absorb[low] * R.EAT_OVER) + R.EAT_SPARE
+  for i = 1, 5 do out[i] = min(absorb[i], out.cap) end
+  return out
+end
+function R.armor(damage, def) return damage * damage / (damage + def) end
 function R.refresh(g)
   local hb = R.handBonus(g.hand)
   local L, f, s = hb.letters, g.fortunes, g.stats
-  local A = g.absorb
+  local A = R.eaten(g.absorb, s.eat)                             -- 힘이 되는 만큼만(넘치면 잠김)
+  s.eat = A
   local base = 1.088 ^ (g.level - 1) * hb.all                    -- 사냥 레벨 × 명식
   local lead = R.gradeMult(R.heroTier(g), R.slotLevel(g, 1)) * R.rankMult(R.slotRank(g, 1))   -- 대장 동물 배율
   local lb = R.levelBonus(g, s.lvBonus)                          -- 레벨 보너스: 대장 오행 것을 내 능력에, 부하는 부하 오행 것(다섯째)을
   s.lvBonus = lb
   local hl = lb[G.branchElement(g.animal) + 1]
   -- 흡수한 오행(2026-12-30 사용자 결정: 바로 알아보게 고정 수치로 더한다): 목 1 = 최대 체력 +1, 화 1 = 공격력 +1,
-  -- 토 1 = 초당 회복 +R.EARTH_REGEN, 금 1 = 보스 피해 +1%, 수 1 = 주문력 +1. 명식 글자는 배율로 같은 능력을 돕는다
+  -- 토 1 = 초당 회복 +R.EARTH_REGEN. 화·금·수는 R.EAT_*(2026-12-31). 명식 글자는 배율로 같은 능력을 돕는다
   -- 2026-12-31: 화 = 대장 공격, 수 = 부하 공격. 대장 한 대 = (기본 + 화) × 대장 배율, 부하 한 대 = (기본 + 수) × 그 동물 배율 × 20%
-  s.atk = (7 * base * (1 + .06 * L[2]) * (1 + .2 * f[1]) * hl[2] + A[2] + (G.branchElement(g.animal) == 3 and A[4] * R.METAL_ATTACK or 0)) * lead
-  s.spell = 7 * base * (1 + .06 * L[5]) + A[5]                  -- 부하 공격의 바탕(동물 배율 전)
+  s.atk = (7 * base * (1 + .06 * L[2]) * (1 + .2 * f[1]) * hl[2] + R.EAT_ALL * A[2] + R.EAT_OWN * A[G.branchElement(g.animal) + 1] + R.EAT_LOW * A.min) * lead
+  s.spell = 7 * base * (1 + .06 * L[5]) + R.EAT_ALL * A[5] + R.EAT_LOW * A.min      -- 부하 공격의 바탕(동물 배율 전). 여기에 그 부하의 오행을 먹은 만큼 더한다
   s.palAtk = s.palAtk or {}
   s.palSum = 0
-  local body = lead * hl[1]                                     -- 체력: 대장 100% + 부하마다 20%
+  local body = lead * hl[1] * (g.animal == 1 and R.OX_HP[1] or 1)      -- 체력: 대장 100% + 부하마다 20%
   for k = 2, R.TEAM do
     local a = g.team[k]
     if a and a >= 0 then
       local m, b = R.gradeMult(max(1, R.slotGrade(g, k)), R.slotLevel(g, k)) * R.rankMult(R.slotRank(g, k)), lb[G.branchElement(a) + 1]
-      s.palAtk[k] = s.spell * m * b[5] * R.PAL_SHARE
+      s.palAtk[k] = (s.spell + R.EAT_OWN * A[G.branchElement(a) + 1]) * m * b[5] * R.PAL_SHARE * (g.animal == 10 and R.DOG[1] or 1) * (a == 10 and R.DOG[2] or 1)
       s.palSum = s.palSum + s.palAtk[k]
-      body = body + m * b[1] * R.PAL_SHARE
+      body = body + m * b[1] * R.PAL_SHARE * (a == 1 and R.OX_HP[2] or 1)
     else s.palAtk[k] = 0 end
   end
   s.hp = 90 * base * (1 + .06 * L[1]) * (1 + .2 * f[2]) * body
@@ -341,7 +358,7 @@ function R.refresh(g)
   s.regenFlat = R.EARTH_REGEN * A[3]                            -- 흡수한 토: 초당 고정 회복
   local syn = g.synergy or R.teamBonus(g)
   local c = syn.count
-  s.hp = s.hp * (1 + R.SYNERGY.pair * (c.pair or 0)) + A[1]                         -- 육합, 흡수한 목은 그대로 더한다
+  s.hp = s.hp * (1 + R.SYNERGY.pair * (c.pair or 0)) + A[1] + A.min                         -- 육합, 흡수한 목은 그대로 더한다
   s.regenSpeed = s.regenSpeed * max(.2, 1 - R.SYNERGY.self * (c.self or 0))        -- 자형
   s.guard0 = 1 + R.SYNERGY.punish * (c.punish or 0)             -- 받는 피해 배율(형). 장신구 옥패가 더 줄인다
   s.critBase = .15 + R.SYNERGY.clash * (c.clash or 0)           -- 치명타 확률(충). 장신구 가락지가 더한다
@@ -356,7 +373,8 @@ function R.refresh(g)
   end
   s.natal = R.natalCounts(g.natal, s.natal)                     -- 타고난 명식 글자: 그 오행 동물 공격력·주문력 ×1.01씩 곱
   for e = 1, 5 do s.element[e] = s.element[e] * R.natalMult(s.natal[e]) end
-  s.bossDamage = (1 + .01 * A[4]) * (1 + .06 * L[4]) * hl[4]          -- 금: 신수·우두머리에게 주는 피해 배율(대인은 상대가 생기면 같이 쓴다)
+  s.def = R.METAL_ARMOR * A[4] * (1 + .06 * L[4]) * hl[4]        -- 금: 방어(명식 금 글자·레벨 보너스 넷째도)
+  s.bossDamage = 1                                              -- 보스·대인 피해는 장신구(은장도)로만 오른다(2026-12-31 사용자 결정)
   Gear.apply(g, s)                                              -- 장신구: 치명타 확률·치명타 피해(기본 2배에 더함)·회피·명중·방어·보스 피해
   s.haste = 1                                                   -- 공격속도(수에서 뺐다. 지금은 고정)
   s.gold, s.exp = 1 + .25 * f[3], 1 + .25 * f[4]
@@ -411,6 +429,7 @@ function R.start(g, draw)
   g.dun = nil                             -- 경험치 던전은 저장하지 않는다(중간에 끄면 끝)
   for t = 1, 4 do local k = R.RANK[t]; g[k] = g[k] or {}; for a = 1, 12 do g[k][a] = g[k][a] or 0 end end
   g.bite, g.calm, g.face, g.down = 0, 9, 1, 0
+  g.pecks, g.hopT, g.hop, g.runT = {}, 0, 0, 0
   g.cool, g.spin = { .3, .3, .3, .3, .3 }, 0
   -- 동물 칸 다듬기(옛 저장 포함): 1번째 칸은 언제나 내 동물. 없는 동물·겹친 동물·닫힌 칸은 비운다
   g.spins = g.spins or 0
@@ -476,8 +495,9 @@ local function emit(g, kind, x, y, a, b, c) g.events[#g.events + 1] = { kind = k
 -- ── 맵 채우기 ──
 local KIND = {
   wild  = { hp = 1, atk = 1, gold = 1, exp = 1, size = 92, evade = 0 },
-  elite = { hp = 15, atk = 3, gold = 6, exp = 6, size = 150, evade = .1 },   -- 우두머리(중간보스): 2026-12-30 사용자 요청으로 체력 3배·공격 2배(전 5, 1.5)
-  boss  = { hp = 56, atk = 4, gold = 25, exp = 25, size = 250, evade = .15 },  -- 신수: 같은 요청으로 체력 4배·공격 약 2.2배(전 14, 1.8)
+  -- 2026-12-31: 금의 보스 피해(1마다 +1%, 1시간이면 10배)를 없앤 만큼 체력을 낮춰 첫 신수를 잡는 때를 전과 비슷하게 맞췄다(우두머리 15 → 6, 신수 56 → 16)
+  elite = { hp = 6, atk = 3, gold = 6, exp = 6, size = 150, evade = .1 },   -- 우두머리(중간보스): 2026-12-30 사용자 요청으로 체력 3배·공격 2배(전 5, 1.5)
+  boss  = { hp = 16, atk = 4, gold = 25, exp = 25, size = 250, evade = .15 },  -- 신수: 같은 요청으로 체력 4배·공격 약 2.2배(전 14, 1.8)
   lone  = { hp = 4, atk = 1.5, gold = 5, exp = 5, size = 140, evade = .05 },   -- 혼자 다니는 센 요괴(천명록 적 그림, 2026-12-28)
   box   = { hp = 3, atk = 0, gold = 3, exp = 2, size = 90, evade = 0 },       -- 아이템 상자(2026-12-30): 움직이지·때리지 않음, 부수면 승급석 확률
 }
@@ -533,10 +553,24 @@ R.FAR = {
   [4] = { 0, 0, 1, 1 },                -- 용: 흙 숨결
   [5] = { 0, 0, 1, 1 },                -- 뱀: 불침
   [7] = { 0, 1, 0, 0 },                -- 양: 털뭉치를 던지다가 왕부터 박치기
-  [8] = { 0, 1, 1, 0 },                -- 원숭이: 돌을 던지다가 영수는 막대로
+  [8] = { 0, 1, 1, 0 },                -- 원숭이: 돌을 던지다가 영수는 다시 근거리
+  [9] = { 0, 0, 0, 1 },                -- 닭: 영수가 되면 황금 깃털
+  [11] = { 0, 0, 0, 1 },               -- 돼지: 영수가 되면 물줄기
 }
 R.FAR_REACH, R.FAR_STOP, R.FAR_COOL, R.FAR_POWER, R.FAR_SPEED = 250, .4, .9, .9, 760
-R.HEAVY, R.HEAVY_COOL = { [2] = true }, 1.1      -- 호랑이: 2배 느리게, 2배 세게
+-- ── 동물마다 하나씩 특징(2026-12-31 사용자 결정) ── 새끼부터 영수까지 같다. 부하일 때도 작게 붙는다. 한 대의 세기를 맞춰 초당 피해는 서로 비슷하다
+R.TRAIT = { [0] = "약하지만 빠름", "가장 튼튼", "느리고 세게", "때리면 빨라짐", "여럿을 함께", "독이 남음", "달려와 세게", "밀어내기", "4번째 치명타", "세 번 연달아", "부하가 세짐", "때리면 회복" }
+R.PACE = { [0] = .5, [2] = 2 }                       -- 쥐는 2배 빠르게 반만큼, 호랑이는 2배 느리게 2배만큼
+R.OX_HP = { 1.15, 1.5 }                              -- 소: 대장일 때 체력, 부하일 때 보태는 체력
+R.HOP, R.HOP_TIME = { .15, .05 }, 1                  -- 토끼: 때린 뒤 1초 동안 걸음(대장, 부하). 쏜 뒤 길 밖에서는 안 붙는다(길 밖 카이팅은 어렵게)
+R.SPLASH, R.SPLASH_N = { .9, .4 }, 2                 -- 용: 한 상대 .9배 + 둘레 둘까지 .4배
+R.VENOM, R.VENOM_TICK = { .7, .4 }, .5               -- 뱀: 바로 .7배 + 뒤에 독으로 .4배(.5초마다 남은 독의 1/3)
+R.CHARGE, R.CHARGE_TIME = 1.6, 1                     -- 말: 1초 넘게 달린 뒤 첫 한 방
+R.PUSH, R.PUSH_EVERY, R.DAZE, R.DAZE_REST = 45, 4, .7, 2.5   -- 양: 4번째마다 밀고 잠깐 멈추게(우두머리·신수·상자는 안 밀림), 다시 밀릴 때까지
+R.SURE, R.SURE_EVERY = .92, 4                        -- 원숭이: 4번째마다 꼭 치명타
+R.PECK = 3                                           -- 닭: 한 번에 세 번
+R.DOG = { 1.2, 1.1 }                                 -- 개: 대장일 때 부하 공격, 부하일 때 자기 공격
+R.PIG = { .006, .0015 }                              -- 돼지: 한 대마다 최대 체력의 이만큼 회복
 -- 원거리 대장을 쫓는 걸음 = 215 + 고리 × 3. 길 밖 보통 걸음(280)보다 조금 느려 쏘면서 벌리기 어렵고, 길 위(420)·빠른 신발이면 쉽다
 -- 쏜 뒤 R.FAR_CALM초 동안 길 밖에서는 부스터(+40%)가 안 붙는다
 R.FAR_CHASE, R.FAR_CALM = 215, 2
@@ -548,7 +582,7 @@ R.RAGE, R.RAGE_MAX = 100, 250          -- 우두머리·신수만: 원거리에�
 function R.isFar(a, t) return R.FAR[a] ~= nil and R.FAR[a][t] == 1 end      -- 동물 a의 등급 t(1~4)가 원거리인가
 function R.slotFar(g, k) return R.isFar(g.team[k], R.slotGrade(g, k)) end
 function R.leadFar(g) return R.isFar(g.animal, R.heroTier(g)) end
-function R.leadCool(g) return R.leadFar(g) and R.FAR_COOL or R.HEAVY[g.animal] and R.HEAVY_COOL or R.BITE_COOL end
+function R.leadCool(g) return (R.leadFar(g) and R.FAR_COOL or R.BITE_COOL) * (R.PACE[g.animal] or 1) end
 function R.leadReach(g) return R.leadFar(g) and R.FAR_REACH or R.REACH end
 -- 대장 한 대의 배율: 느린 만큼 세다(초당 피해가 같게). 원거리만 10% 약하다
 function R.leadPower(g) return R.leadCool(g) / R.BITE_COOL * (R.leadFar(g) and R.FAR_POWER or 1) end
@@ -810,10 +844,10 @@ R.DAY_TIME, R.SKY_POWER = 600, 1.1                  -- 낮 10분, 밤 10분
 function R.isDay(g) return (g.clock or 0) < R.DAY_TIME end
 function R.skyLeft(g) return R.DAY_TIME - (g.clock or 0) % R.DAY_TIME end     -- 바뀔 때까지 남은 초
 function R.skyRate(g, a) return G.isYang(a) == R.isDay(g) and R.SKY_POWER or 1 end
-local function strike(g, e, mult, element, palAtk)
+local function strike(g, e, mult, element, palAtk, sure)      -- sure: 꼭 치명타. 돌려주는 값 = 준 피해
   if e.dead > 0 then return end
   if e.evade > g.stats.accuracy and g.draw(1000) < (e.evade - g.stats.accuracy) * 1000 then emit(g, "miss", e.x, e.y - e.size * .8); return end
-  local crit = g.draw(1000) < g.stats.crit * 1000
+  local crit = g.draw(1000) < g.stats.crit * 1000 or sure
   local rel = e.town and 0 or R.relation(element, e.element)
   local damage = (palAtk or g.stats.atk * R.skyRate(g, g.animal)) * mult * g.stats.element[element + 1] * (e.town and 1 or R.elementRate(element, e.element)) *   -- 배꽃 마을 상대는 상극 없음(2026-12-30 사용자 결정)
      (crit and g.stats.critDamage or 1) * ((e.kind == "elite" or e.kind == "boss") and g.stats.bossDamage or 1)
@@ -821,13 +855,14 @@ local function strike(g, e, mult, element, palAtk)
   emit(g, "hit", e.x, e.y - e.size * .8, damage, crit, e)
   local ev = g.events[#g.events]
   ev.rel, ev.small = rel, palAtk ~= nil              -- 숫자 색 = 강약, 숫자 크기 = 대장·부하
-  if e.hp <= 0 then eat(g, e) end
+  if e.hp <= 0 then e.venom, e.venomT = nil, nil; eat(g, e) end
+  return damage, rel
 end
 
 local function hurt(g, damage)
   if g.down > 0 or g.dun and g.dun.over then return end
   if g.stats.evade > 0 and g.draw(1000) < g.stats.evade * 1000 then emit(g, "dodge", g.x, g.y); return end   -- 장신구 망토
-  damage = damage * g.stats.guard
+  damage = R.armor(damage, g.stats.def) * g.stats.guard            -- 금 방어, 그다음 장신구 옥패(비율)
   g.hp, g.calm = g.hp - damage, 0
   emit(g, "hurt", g.x, g.y, damage)
   if g.hp <= 0 and g.dun then g.hp, g.dun.over = 1, true; return end   -- 던전에서는 쓰러져도 호리병이 깨지지 않고 나오기만 한다
@@ -943,8 +978,38 @@ local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 
     power, k = R.nextSkill(g, slot, u.turn or 0)
     u.hits, u.turn = 0, (u.turn or 0) + 1
   end
+  local n = palAtk and 2 or 1                       -- 특징 표의 자리: 대장, 부하
+  if animal == 3 then g.hopT, g.hop = R.HOP_TIME, max(g.hopT > 0 and g.hop or 0, R.HOP[n])
+  elseif animal == 11 then
+    local heal = min(g.stats.hp * R.PIG[n], g.stats.hp - g.hp)
+    if heal > 0 then g.hp = g.hp + heal; if not palAtk then emit(g, "heal", g.x, g.y, heal) end end
+  end
+  u.count = (u.count or 0) + 1
+  local sure = animal == 8 and u.count % R.SURE_EVERY == 0
+  if animal == 8 then rate = rate * R.SURE
+  elseif animal == 6 and g.charge then rate = rate * R.CHARGE end
   emit(g, palAtk and "palCast" or "bite", e.x, e.y, u, k or 0, e)
-  if not k then strike(g, e, rate, el, palAtk)
+  if animal == 7 and u.count % R.PUSH_EVERY == 0 and (e.dazeCd or 0) <= 0 and (e.kind == "wild" or e.kind == "lone") then
+    local dx, dy = e.x - g.x, e.y - g.y
+    local d = max(1, sqrt(dx * dx + dy * dy))
+    e.pushX, e.pushY, e.daze, e.dazeCd = dx / d, dy / d, R.DAZE, R.DAZE_REST
+    emit(g, "push", e.x, e.y, e)
+  end
+  if not k and animal == 9 or palAtk and not k and animal == 0 then      -- 닭 세 번 · 부하 쥐 두 번: 첫 대는 지금, 나머지는 잠깐 뒤
+    local many = animal == 9 and R.PECK or 2
+    strike(g, e, rate / many, el, palAtk)
+    g.pecks[#g.pecks + 1] = { e = e, n = many - 1, t = .08, rate = rate / many, el = el, atk = palAtk }
+  elseif not k and animal == 4 then                 -- 용: 둘레까지
+    local x, y, left = e.x, e.y, R.SPLASH_N
+    strike(g, e, rate * R.SPLASH[1], el, palAtk)
+    for i = 1, #g.near do
+      local o = g.near[i]
+      if left > 0 and o ~= e and o.dead <= 0 and o.kind ~= "box" and (o.x - x) ^ 2 + (o.y - y) ^ 2 < R.SKILL_WIDE ^ 2 then left = left - 1; strike(g, o, rate * R.SPLASH[2], el, palAtk) end
+    end
+  elseif not k and animal == 5 then                 -- 뱀: 독이 남는다
+    local dealt, rel = strike(g, e, rate * R.VENOM[1], el, palAtk)
+    if dealt and e.dead <= 0 then e.venom, e.venomRel, e.venomT = (e.venom or 0) + dealt * R.VENOM[2] / R.VENOM[1], rel, e.venomT or R.VENOM_TICK end
+  elseif not k then strike(g, e, rate, el, palAtk, sure)
   elseif R.wide(el) then
     local x, y = e.x, e.y
     power = power * rate
@@ -953,11 +1018,36 @@ local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 
       local o = g.near[i]
       if o ~= e and o.dead <= 0 and (o.x - x) ^ 2 + (o.y - y) ^ 2 < R.SKILL_WIDE ^ 2 then strike(g, o, power * .5, el, palAtk) end
     end
-  else strike(g, e, power * 1.2 * rate, el, palAtk) end
+  else strike(g, e, power * 1.2 * rate, el, palAtk, sure) end
+end
+local function pecks(g, dt)
+  for i = #g.pecks, 1, -1 do
+    local p = g.pecks[i]
+    p.t = p.t - dt
+    if p.t <= 0 then
+      if p.e.dir == g.island then strike(g, p.e, p.rate, p.el, p.atk) end
+      p.n, p.t = p.n - 1, p.t + .08
+      if p.n <= 0 or p.e.dead > 0 then table.remove(g.pecks, i) end
+    end
+  end
+end
+-- 뱀의 독: .5초마다 남은 독의 1/3씩, 조금 남으면 한꺼번에
+local function venom(g, e, dt)
+  e.venomT = e.venomT - dt
+  if e.venomT > 0 then return end
+  local d = e.venom / 3
+  if d < e.maxHp * .002 then d = e.venom end
+  e.venom, e.venomT = e.venom - d, R.VENOM_TICK
+  if e.venom <= 0 then e.venom, e.venomT = nil, nil end
+  e.hp = e.hp - d
+  emit(g, "hit", e.x, e.y - e.size * .8, d, false, e)
+  local ev = g.events[#g.events]
+  ev.rel, ev.small = e.venomRel or 0, true
+  if e.hp <= 0 then e.venom, e.venomT = nil, nil; eat(g, e) end
 end
 -- 부하 한 대. 대장이 느리면 그만큼 세게 친다(초당 피해는 어느 대장이든 같다). 호랑이는 두 번에 한 번, 2배로
 local function palHit(g, p, e)
-  local rate = R.leadCool(g) / R.BITE_COOL * (R.HEAVY[p.animal] and 2 or 1)
+  local rate = R.leadCool(g) / R.BITE_COOL * (p.animal == 2 and 2 or 1)
   attack(g, p, p.slot, p.animal, e, g.stats.palHits, g.stats.palAtk[p.slot] * R.skyRate(g, p.animal), rate)
 end
 -- 날아가는 것(원거리 대장·부하): 상대를 따라가 닿으면 때린다
@@ -997,7 +1087,7 @@ local function pals(g, dt, home)
         p.wait = nil
         local e = g.target
         if not e or e.dead > 0 then e = nearest(g, R.leadReach(g)) end      -- 앞에서 쓰러뜨렸으면 다음 상대
-        if R.HEAVY[p.animal] then p.rest = not p.rest; if not p.rest then e = nil end end
+        if p.animal == 2 then p.rest = not p.rest; if not p.rest then e = nil end end
         if e then if R.slotFar(g, p.slot) then fire(g, p, p.slot, p.animal, e, p.x, p.y - R.PAL_FLY) else palHit(g, p, e) end end
       end
     end
@@ -1030,7 +1120,7 @@ local function scan(g, dt)
       if e.dead <= 0 then e.dead, e.hp, e.x, e.y, e.born, e.angry, e.moved = 0, e.maxHp, e.hx, e.hy, 0, 0, false
       elseif e.dir == g.island and (e.hx - g.x) ^ 2 + (e.hy - g.y) ^ 2 < R.NEAR ^ 2 then waiting[#waiting + 1] = e end   -- 다시 나올 자리 표시용
     elseif e.dir == g.island and (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 < R.NEAR ^ 2 then near[#near + 1] = e
-    elseif e.moved or e.hp < e.maxHp then e.x, e.y, e.hp, e.moved, e.angry, e.cast = e.hx, e.hy, e.maxHp, false, 0, 0 end
+    elseif e.moved or e.hp < e.maxHp then e.x, e.y, e.hp, e.moved, e.angry, e.cast = e.hx, e.hy, e.maxHp, false, 0, 0; e.venom, e.venomT = nil, nil end
   end
 end
 local function enemies(g, dt, home)
@@ -1042,6 +1132,8 @@ local function enemies(g, dt, home)
       local dx, dy = g.x - e.x, g.y - e.y
       local d2 = dx * dx + dy * dy
       e.angry, e.slow = max(0, e.angry - dt), max(0, e.slow - dt)
+      if e.dazeCd then e.dazeCd = e.dazeCd > dt and e.dazeCd - dt or nil end
+      if e.venom then if e.back then e.venom, e.venomT = nil, nil else venom(g, e, dt) end end
       local far = (e.x - e.hx) ^ 2 + (e.y - e.hy) ^ 2
       local sight = R.sight(e)
       if not e.dun and (e.kind == "wild" or e.kind == "lone") and d2 > R.LOSE ^ 2 then e.angry = 0 end   -- 멀어지면 놓친다
@@ -1061,6 +1153,10 @@ local function enemies(g, dt, home)
           emit(g, "slam", e.cx, e.cy, R.CAST_RADIUS)
           if (g.x - e.cx) ^ 2 + (g.y - e.cy) ^ 2 < R.CAST_RADIUS ^ 2 then hurt(g, e.atk * 2) end
         end
+      elseif (e.daze or 0) > 0 then                       -- 양에게 밀린 동안: 뒤로 미끄러지고 잠깐 멈춘다
+        local go = min(dt, max(0, e.daze - (R.DAZE - .15))) / .15 * R.PUSH
+        if go > 0 then e.x, e.y = R.move(e.dir, e.x, e.y, e.pushX * go, e.pushY * go) end
+        e.daze, e.moved = e.daze - dt, true
       elseif chase then
         e.moved = true
         if d > reach - 8 then tx, ty = dx / d, dy / d end   -- 사거리 안쪽까지 다가온다
@@ -1203,13 +1299,14 @@ function R.step(g, dt, mx, my)
   g.swiftT = max(0, g.swiftT - dt)
   -- 부스터: 끝까지 밀고 있으면 0.4초에 걸쳐 붙고, 놓으면 금방 식는다
   g.shotT = max(0, (g.shotT or 0) - dt)
+  g.hopT, g.runT = max(0, g.hopT - dt), g.moving and g.runT + dt or max(0, g.runT - dt * 3)      -- 토끼 걸음 · 말이 달린 시간
   local road, was = M.onRoad(g.island, g.x, g.y), g.roadT or 0
   g.roadT = road and 1 or (was < 1 or g.shotT > 0) and max(0, was - dt / R.ROAD_FADE) or 0      -- 1 = 길 위, 0 = 길 밖
   if len >= .98 and (road or g.shotT <= 0) then g.boost = min(1, (g.boost or 0) + dt * 2.5)
   else g.boost = max(0, (g.boost or 0) - dt * (len >= .98 and g.roadT > 0 and 1 / R.ROAD_FADE or 5)) end
   if g.moving then
     g.road = road
-    local v = s.speed * (1 + (R.ROAD - 1) * g.roadT) * (1 + R.BOOST * g.boost) * (g.swiftT > 0 and 1 + R.SWIFT or 1) * dt       -- 길 위에서는 빠르다
+    local v = s.speed * (1 + (R.ROAD - 1) * g.roadT) * (1 + R.BOOST * g.boost) * (g.swiftT > 0 and 1 + R.SWIFT or 1) * (g.hopT > 0 and (g.shotT <= 0 or g.roadT > 0) and 1 + g.hop or 1) * dt       -- 길 위에서는 빠르다
     g.x, g.y = R.move(g.island, g.x, g.y, mx * v, my * v)
     if g.dun then                                                  -- 던전에서는 결투장 밖으로 못 나간다
       local A = M.ARENA
@@ -1255,6 +1352,7 @@ function R.step(g, dt, mx, my)
       g.bite = R.leadCool(g)
       g.face = e.x > g.x and 1 or -1
       g.target = e
+      g.charge = g.runT >= R.CHARGE_TIME; g.runT = 0
       for i = 1, #g.pals do g.pals[i].wait = R.PAL_DELAY * i end   -- 부하들이 차례로 따라 때린다
       if far then fire(g, g, 1, g.animal, e, g.x, g.y - 40) else attack(g, g, 1, g.animal, e, R.SKILL_HITS, nil, R.leadPower(g)) end
     end
@@ -1263,6 +1361,7 @@ function R.step(g, dt, mx, my)
   g.orbit = ((g.orbit or 0) + dt * R.PAL_ORBIT) % (2 * pi)
   pals(g, dt, shelter)
   arrows(g, dt, shelter)
+  pecks(g, dt)
   if shelter then g.shots = #g.shots > 0 and {} or g.shots else charms(g, dt) end
   enemies(g, dt, shelter)
 end
@@ -1620,7 +1719,7 @@ function R.teamPower(g)
     local a = g.team[k]
     if a and a >= 0 then hit = hit + s.palAtk[k] * s.element[G.branchElement(a) + 1] * R.skillAverage(g, k, s.palHits) end
   end
-  return hit * (1 + min(1, s.crit) * (s.critDamage - 1)) * 8 + s.hp / max(.1, s.guard)
+  return hit * (1 + min(1, s.crit) * (s.critDamage - 1)) * 8 + s.hp / max(.1, s.guard) + s.def * 15
 end
 -- 팀을 잠깐 바꿔 재고 그대로 되돌린다. fn 안에서는 g.team·g.tgrade·g.animal만 바꾼다
 local keepT, keepG, keepE = {}, {}, {}

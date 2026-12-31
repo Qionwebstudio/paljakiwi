@@ -296,10 +296,12 @@ function V.consume(g, play)
       if not e.small then play("hit") end
     elseif k == "bite" then
       if not R.leadFar(g) then V.lunge, V.lungeX, V.lungeY = 1, e.x - g.x, e.y - g.y end
-      V.fx.add(g.animal, e.x, e.y - e.c.size * .4, R.heroTier(g), ELEMENT[G.branchElement(g.animal) + 1], e.x < g.x and -1 or 1, e.b > 0, false)
+      V.fx.add(g.animal, e.x, e.y - e.c.size * .4, R.heroTier(g), ELEMENT[G.branchElement(g.animal) + 1], e.x < g.x and -1 or 1, e.b > 0 or g.charge and g.animal == 6, false)      -- 말이 달려와 친 첫 방은 크게
       if e.b > 0 then V.shake = max(V.shake or 0, 4) end
     elseif k == "shoot" then                      -- 쏠 때: 쏜 동물이 살짝 뒤로 밀린다
       if e.a == g then V.lunge, V.lungeX, V.lungeY = 1, e.c.x < g.x and 28 or -28, 0; play("hit") else e.a.lunge, e.a.dashX = -1, nil end
+    elseif k == "heal" then V.pushDmg(g, "+" .. V.number(max(1, e.a)), ELEMENT[1], false, true)      -- 돼지: 때리면 회복
+    elseif k == "push" then ring(e.x, e.y, 60, CREAM, .25)      -- 양: 밀어내기
     elseif k == "swing" then e.a.lunge = 1
     elseif k == "palCast" then                    -- 부하 한 대: 동물마다 다른 공격 모양, 스킬(b > 0)이면 크게 + 빛줄기
       local p, c = e.a, ELEMENT[e.a.element + 1]
@@ -334,7 +336,9 @@ function V.consume(g, play)
       end
       local a = e.a.element + 1
       V.glow[a] = 1
-      float(G.elementHanja[a] .. " +" .. e.a.gain, g.x, g.y - V.heroSize(g) - 80, ELEMENT[a], 36)
+      local over = g.absorb[a] > g.stats.eat.cap            -- 넘쳐서 잠긴 오행: 어느 오행을 먼저 먹을지 알려 준다
+      float(G.elementHanja[a] .. " +" .. e.a.gain .. (over and " 잠김" or ""), g.x, g.y - V.heroSize(g) - 80, over and DIM or ELEMENT[a], 36)
+      if over and (V.noticeTime or 0) <= 0 then V.say(G.elementHanja[g.stats.eat.low] .. " 먼저 먹기") end
       V.gulp = 1; play("eat")
     elseif k == "vine" then rings[#rings + 1] = { line = true, x = e.x, y = e.y, c = ELEMENT[1], t = 0, life = .25 }
     elseif k == "quake" then ring(e.x, e.y, e.a, ELEMENT[3])
@@ -1476,7 +1480,7 @@ local ABILITY = {
   { "체력", function(s) return s.hp end, function(v) return V.number(v) end },
   { "공격", function(s) return s.atk end, function(v) return V.number(v) end },
   { "회복", function(s) return s.hp * s.regen * s.regenSpeed + s.regenFlat end, function(v) return V.number(v) .. "/초" end },
-  { "보스", function(s) return s.bossDamage end, function(v) return ("%d%%"):format(v * 100 + .5) end },
+  { "방어", function(s) return s.def end, function(v) return V.number(v) end },
   { "부하", function(s) return s.palSum end, function(v) return V.number(v) end },
 }
 V.glow = { 0, 0, 0, 0, 0 }
@@ -1645,10 +1649,15 @@ local STAT = {                                   -- {그림, 이름, 값, 표기
 }
 for i = 1, #STAT do STAT[i].art = false end
 -- 능력치 판: 공격·체력·회복, 그 아래 목화토금수 흡수량과 올려 주는 능력, 여섯째 칸은 동물 관계 배율
-local RAISE = { "체력", "대장", "회복", "보스", "부하" }   -- 화 = 대장 공격, 수 = 부하 공격
+local RAISE = { "체력", "대장", "회복", "방어", "부하" }   -- 화 = 대장 공격, 수 = 부하 공격
+local PREY = { "土 이김", "金 이김", "水 이김", "木 이김", "火 이김" }      -- 물고 물리는 고리(목 → 토 → 수 → 화 → 금 → 목)
+local LOCK = { ".kkkk.", "kw..wk", "kw..wk", "kkkkkk", "kyyyyk", "kykkyk", "kyyyyk", "kkkkkk" }
+local function harmony(v) return "조화 " .. V.number(floor(v / 8)) .. " · " .. G.elementHanja[v % 8] .. " 먼저" end
 local function stats(g, x, y, w, h)
   color(CREAM); prect(x, y, w, h, 10); color(EDGE); pframe(x, y, w, h, 10, 4)
-  text("능력치", x, y + 8, w, "center", 24, INK)
+  -- 조화 = 가장 낮은 오행(2026-12-31 사용자 결정: 골고루 올려야 강해진다). 그 오행을 먹으라고 알려 준다
+  local eat = g.stats.eat
+  text(memo("harmony", eat.min * 8 + eat.low, harmony), x, y + 8, w, "center", 24, INK)
   for i = 1, 3 do
     local s, sx = STAT[i], x + 16 + (i - 1) * 216
     s.art = s.art or Art.glyph(s[1], EDGES)
@@ -1662,10 +1671,14 @@ local function stats(g, x, y, w, h)
     if i <= 5 then
       if V.glow[i] > 0 then color(ELEMENT[i], .45 * V.glow[i]); prect(cx, cy, 208, 66, 8) end
       box(cx + 8, cy + 9, 48, 48, ELEMENT[i], 8); text(G.elementHanja[i], cx + 8, cy + 14, 48, "center", 36, INK)
-      text(num("abs" .. i, g.absorb[i]), cx + 64, cy + 14, 90, "left", 36, ELEMENT[i])
-      text(RAISE[i], cx + 130, cy + 8, 70, "right", 24, DIM)
-      if i > 3 then text(memo("abl" .. i, ABILITY[i][2](g.stats), ABILITY[i][3]), cx + 120, cy + 34, 80, "right", 24, CREAM)
-      else color(GOLD); lg.polygon("fill", cx + 180, cy + 54, cx + 189, cy + 40, cx + 198, cy + 54) end
+      text(num("abs" .. i, g.absorb[i]), cx + 62, cy + 1, 90, "left", 36, ELEMENT[i])
+      text(RAISE[i], cx + 130, cy + 5, 70, "right", 24, DIM)
+      text(PREY[i], cx + 62, cy + 35, 138, "right", 24, V.STRONG)
+      if g.absorb[i] > eat.cap then                 -- 넘친 만큼은 잠김
+        V.lockImg = V.lockImg or Art.glyph(LOCK, { k = INK, w = { .8, .82, .9 }, y = GOLD })
+        lg.setColor(1, 1, 1); Art.icon(V.lockImg, cx + 52, cy + 52, 24)
+      end
+      if i == eat.low then color(GOLD); pframe(cx, cy, 208, 66, 8, 4) end
     else
       local best = 1                              -- 소환 동물로 가장 크게 오른 오행 속성 공격력
       for e = 2, 5 do if g.stats.element[e] > g.stats.element[best] then best = e end end
