@@ -27,7 +27,7 @@ return function(check)
   check("여덟 글자", sum, 8)
 
   -- 상극 피해: 극하는 쪽 +20%, 극당하는 쪽에게 받는 피해 -20%
-  check("강한 속성 2배", R.elementRate(0, 2), 2); check("약한 속성 10분의 1", R.elementRate(2, 0), .1); check("관련 없음", R.elementRate(0, 1), 1); check("받는 피해는 ±20%", R.hurtRate(0, 2) * 100 + R.hurtRate(2, 0) * 10, 128)
+  check("강한 속성 2배", R.elementRate(0, 2), 2); check("약한 속성 10분의 1", R.elementRate(2, 0), .1); check("관련 없음", R.elementRate(0, 1), 1)
 
   -- 동물 칸: 1번째 칸은 시작 동물, 칸은 레벨로 열림, 명식판 돌리기 → 조각 → 강화 → 칸에 넣기
   local t = R.new(6, rng(9))
@@ -247,7 +247,11 @@ return function(check)
   check("토 소환 2마리(丑·辰) +30%", math.floor(st.element[3] * 100 + .5), 130)
   for k = 2, 6 do R.place(syn, k, -1) end
   for k = 2, 6 do R.place(syn, k, 4) end                    -- 辰 다섯: 辰辰은 자형(子子는 자형이 아니다)
-  check("같은 오행 다섯 → +150%", math.floor(syn.stats.element[3] * 100 + .5), 250); check("辰辰 자형 → 회복 줄어듦", (syn.synergy.count.self or 0) > 0 and syn.stats.regenSpeed < R.new(0, rng(1)).stats.regenSpeed, true)
+  check("같은 오행 다섯 → +150%, 셋 모임 2배", math.floor(syn.stats.element[3] * 100 + .5), 500); check("辰辰 자형 → 회복 줄어듦", (syn.synergy.count.self or 0) > 0 and syn.stats.regenSpeed < R.new(0, rng(1)).stats.regenSpeed, true)
+  for k = 2, 6 do R.place(syn, k, -1) end
+  R.place(syn, 2, 0); check("쥐 둘은 셋 모임 아님", math.floor(syn.stats.element[5] * 100 + .5), 110)
+  R.place(syn, 3, 11); check("대장까지 수 셋 → (1 + 30%) × 2", math.floor(syn.stats.element[5] * 100 + .5), 260)
+  R.place(syn, 3, 0); check("같은 동물 셋도 됨", math.floor(syn.stats.element[5] * 100 + .5), 260)
   for k = 2, 6 do R.place(syn, k, -1) end
   R.place(syn, 2, 2); R.place(syn, 3, 5); check("형 → 받는 피해 +10%", math.floor(syn.stats.guard * 100 + .5), 110)
   check("소환 다섯", R.TEAM - 1, 5)
@@ -776,9 +780,11 @@ return function(check)
     R.place(u, 1, 6, 1); check("미리보기 = 실제", math.abs(R.teamPower(u) - before - d[1]) < 1e-6 * before, true)
     check("센 동물은 대장 칸에서 더 오름", d[1] > d[2] and d[1] > 0, true)
     check("없는 등급은 미리보기 없음", R.previewTeam(u, 6, 4)[1], false)
-    local p1 = R.teamPower(u); R.autoTeam(u); local seen, dup = {}, false
-    for k = 1, 6 do if seen[u.team[k]] then dup = true end; seen[u.team[k]] = true end
-    check("자동 배치: 약해지지 않고 겹치지 않음", R.teamPower(u) >= p1 and not dup and u.team[1] == u.animal, true)
+    local p1 = R.teamPower(u); R.autoTeam(u); local most = 0
+    for e = 1, 5 do most = math.max(most, u.stats.same[e]) end
+    if os.getenv("PALJA_TEAM") then print("팀", table.concat(u.team, ","), p1, R.teamPower(u)) end
+    local still = true; for a = 0, 11 do for t = 1, 4 do local d2 = R.previewTeam(u, a, t); for k = 1, 6 do if d2[k] and d2[k] > 1 then still = false end end end end
+    check("자동 배치: 약해지지 않고, 셋 모임을 쓰고, 한 칸 바꿔 더 세지지 않음", R.teamPower(u) >= p1 and most >= 3 and still and u.team[1] == u.animal, true)
     check("다시 누르면 그대로", R.autoTeam(u), false)
     u.level = 1; for k = 2, 6 do u.team[k] = -1 end; R.pals(u); R.autoTeam(u); check("닫힌 칸은 비움", u.team[2], -1)
     local s = R.new(0, rng(1)); s.level = 30; for a = 1, 12 do s.alv[a] = 1 end

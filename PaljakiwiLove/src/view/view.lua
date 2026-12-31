@@ -1568,6 +1568,8 @@ local function news(g)          -- 강화할 수 있으면 십이지 단추에 �
   for a = 0, 11 do if R.canUpgradeAny(g, a) then return true end end
   return false
 end
+local SET_KEYS, SET_FMT = {}, {}
+for e = 1, 5 do SET_KEYS[e] = "set" .. e; SET_FMT[e] = function(n) return G.elementHanja[e] .. " " .. n .. "마리 ×" .. R.SET_POWER end end
 local function teamBar(g, picked)       -- picked: 십이지 창에서 고른 칸(창에서도 같은 자리에 그린다)
   local y = 1108
   panel(8, y - 14, W - 16, SLOT_SIZE + 28, .75)
@@ -1576,6 +1578,16 @@ local function teamBar(g, picked)       -- picked: 십이지 창에서 고른 �
   if not picked and #g.pals == 0 and R.teamOpen(g) > 1 and V.canFill(g) then outlined("부하를 넣어 보세요", 0, y - 56, W, "center", 24, GOLD) end
   -- 소환 동물 관계: 칸 위에 관계 이름과 효과
   local s, bx = g.synergy, 24
+  for e = 1, 5 do                                 -- 셋 모임: 같은 오행 3마리 이상
+    local n = g.stats.same[e]
+    if n >= R.SET_NEED then
+      local label = memo(SET_KEYS[e], n, SET_FMT[e])
+      local w = font[24]:getWidth(label) + 20
+      box(bx, y - 58, w, 36, INK, 8, .85); color(ELEMENT[e]); lg.setLineWidth(3); lg.rectangle("line", bx, y - 58, w, 36, 8)
+      text(label, bx, y - 54, w, "center", 24, ELEMENT[e])
+      bx = bx + w + 8
+    end
+  end
   for i = 1, #SYN do
     local kind = SYN[i][1]
     local n = s.count[kind] or 0
