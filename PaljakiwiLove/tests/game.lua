@@ -60,12 +60,23 @@ return function(check)
   check("×10: 다이아 10개, 확정 조각 10배", t.luck * 1000 + total(1), 100)
   R.openBoard(t); zero(); R.reroll(t, 1); R.setMany(t, true); board({ wc, wc, ws, ws }); R.confirmBoard(t)
   check("×10 리롤 없이 ×10만 고르고 확정하면 1배", total(1), 10)
-  check("등급 뽑기: 공명 1개 처음은 새끼, 공명 4개 끝은 영수", R.rollGrade(1, 0) * 10 + R.rollGrade(4, 999), 14)
-  check("등급 뽑기: 공명이 많을수록 영수 확률이 크다", R.GRADE_ODDS[4][4] > R.GRADE_ODDS[1][4] * 10, true)
+  check("등급 뽑기: 공명 1개 처음은 새끼, 공명 4개 끝은 영수", R.rollGrade(1, 0) * 10 + R.rollGrade(4, R.ODDS_SIDES - 1), 14)
+  for _, odds in ipairs({ R.GRADE_ODDS, R.HOLY_ODDS }) do                -- 확률표를 고쳐도 지켜야 할 것(2026-12-31 사용자: 누가 뽑든 낮은 등급이 압도적으로 많게)
+    for n = 1, #odds do
+      local o, seen = odds[n], { 0, 0, 0, 0 }
+      check("확률 합 100% " .. n, math.floor((o[1] + o[2] + o[3] + o[4]) * 1000 + .5), 100000)
+      check("새끼 > 성체 > 왕 > 영수 " .. n, o[1] > o[2] and o[2] > o[3] and o[3] > o[4], true)
+      check("공명이 많다고 높은 등급이 줄지 않음 " .. n, n == 1 or o[1] <= odds[n - 1][1] and o[4] >= odds[n - 1][4], true)
+      for r = 0, R.ODDS_SIDES - 1 do local k = R.rollGrade(n, r, odds); seen[k] = seen[k] + 1 end
+      check("표대로 뽑힘 " .. n, table.concat(seen, ","), ("%d,%d,%d,%d"):format(o[1] * 1000 + .5, o[2] * 1000 + .5, o[3] * 1000 + .5, o[4] * 1000 + .5))
+    end
+  end
   do                                                                  -- 같은 판을 많이 확정하면 높은 등급도 나온다
     local seen = { 0, 0, 0, 0 }
-    for _ = 1, 300 do R.openBoard(t); board({ ws, ws, ws, ws }); R.confirmBoard(t); for i = 1, 4 do local p = t.boardGot[i]; seen[p.grade] = seen[p.grade] + 1 end end
-    check("공명 4개 판: 네 등급이 다 나옴", seen[1] > 0 and seen[2] > 0 and seen[3] > 0 and seen[4] > 0, true)
+    for _ = 1, 300 do R.openBoard(t); board({ ws, ws, ws, ws }); R.confirmBoard(t); for i = 1, 4 do for k = 1, 4 do seen[k] = seen[k] + t.boardGot[i].by[k] end end end
+    check("공명 4개 판 300번: 조각마다 따로 뽑혀 표 비율과 비슷", seen[1] + seen[2] + seen[3] + seen[4] == 300 * 64 and math.abs(seen[1] / 192 - R.GRADE_ODDS[4][1]) < 2 and seen[2] > seen[3] and seen[3] > seen[4] and seen[4] > 0, true)
+    R.openBoard(t, true); zero(); board({ wc, ws, ws, ws }); R.confirmBoard(t); local p = t.boardGot
+    check("한 기둥에 여러 등급이 섞여도 합은 조각 수, 공명 안 한 기둥은 모두 새끼", p[2].by[1] + p[2].by[2] + p[2].by[3] + p[2].by[4] .. "/" .. p[1].by[1] .. "/" .. total(1), "80/10/250")
   end
   zero()
   R.openBoard(t); R.setMany(t, true); t.luck = 9; check("×10: 다이아 모자라면 못 함", R.reroll(t, 1), false)
@@ -93,22 +104,21 @@ return function(check)
     a0 = animals(); R.confirmBoard(u); check("단추를 안 켜면 원래대로 동물 조각", (animals() - a0) * 10 + holies(), 40)
     check("확정 뒤에는 못 켬", R.toggleHoly(u), false)
     R.openBoard(u); put(pig, rab, goat, pig); check("단추 켬", R.toggleHoly(u) and u.holyPick, 1)
-    a0 = animals(); R.confirmBoard(u); check("공명 0개: 새끼 청룡 1개, 동물 조각 없음", (animals() - a0) * 100 + holies() * 10 + u.holy[1], 11)
+    a0 = animals(); R.confirmBoard(u); check("공명 0개: 새끼 청룡 1개, 남은 돼지 기둥은 새끼 1개", (animals() - a0) * 100 + holies() * 10 + u.holy[1], 111)
     R.openBoard(u); put(pig, rab, goat, tig); R.toggleHoly(u); R.toggleHoly(u); check("다시 누르면 꺼짐", u.holyPick, nil)
-    -- 공명 1·2·3·4개 → ×2·×4·×8·×16: 寅卯辰 봄(甲寅·乙卯·戊辰 모두 공명)
+    -- 조합에 든 세 기둥의 공명 1·2·3개 → ×2·×4·×8, 남은 기둥은 혼자(공명이면 ×2): 寅卯辰 봄(甲寅·乙卯·戊辰 모두 공명)
     local yin, mao, chen, mao0 = G.index(0, 2), G.index(1, 3), G.index(4, 4), G.index(3, 3)
     local chen0, yin0 = G.index(0, 4), G.index(2, 2)
-    for _, c in ipairs({ { 2, yin, mao0, chen0, chen0 }, { 4, yin, mao, chen0, chen0 }, { 8, yin, mao, chen, chen0 }, { 16, yin, mao, chen, chen } }) do
-      R.openBoard(u); put(c[2], c[3], c[4], c[5]); R.toggleHoly(u); n0 = holies(); R.confirmBoard(u)
-      check("봄 조각 ×" .. c[1], (holies() - n0) * 10 + u.boardGot.holy.h, c[1] * 10 + 5)
+    for _, c in ipairs({ { 2, yin, mao0, chen0, chen0, 1 }, { 4, yin, mao, chen0, chen0, 1 }, { 8, yin, mao, chen, chen0, 1 }, { 8, yin, mao, chen0, chen, 1 }, { 8, yin, mao, chen, chen, 2 }, { 4, yin, mao, yin, chen0, 2 } }) do
+      R.openBoard(u); put(c[2], c[3], c[4], c[5]); R.toggleHoly(u); n0, a0 = holies(), animals(); R.confirmBoard(u)
+      check("봄 조각 ×" .. c[1] .. " + 남은 기둥 ×" .. c[6], (holies() - n0) * 100 + (animals() - a0) * 10 + u.boardGot.holy.h, c[1] * 100 + c[6] * 10 + 5)
     end
     R.openBoard(u, true); put(yin, mao, chen0, chen0); R.toggleHoly(u); n0 = holies(); R.confirmBoard(u); check("×10이면 신수 조각도 10배", holies() - n0, 40)
     R.openBoard(u); put(yin, mao, chen0, chen0); R.toggleHoly(u); u.hand[2] = pig; u.luck = 99; R.flip(u, 4); check("조합이 깨지면 단추 꺼짐", u.holyPick, nil)
     R.openBoard(u); put(yin, mao, chen0, chen0); R.toggleHoly(u); R.closeBoard(u); check("닫으면 단추 꺼짐", u.holyPick, nil)
     local seen = { 0, 0, 0, 0 }
-    for _ = 1, 600 do R.openBoard(u); put(yin, mao, chen, chen); R.toggleHoly(u); R.confirmBoard(u); local q = u.boardGot.holy; seen[q.grade] = seen[q.grade] + 1 end
-    check("공명 4개: 신수도 네 등급이 다 나옴", seen[1] > seen[4] and seen[2] > 0 and seen[3] > 0 and seen[4] > 0, true)
-    for n = 1, 4 do local s = 0; for k = 1, 4 do s = s + R.HOLY_ODDS[n][k] end; check("신수 확률 합 " .. n, s, 1000) end
+    for _ = 1, 600 do R.openBoard(u); put(yin, mao, chen, chen); R.toggleHoly(u); R.confirmBoard(u); local q = u.boardGot.holy; for k = 1, 4 do seen[k] = seen[k] + q.by[k] end end
+    check("공명 4개: 신수도 네 등급이 다 나옴", seen[1] > seen[2] and seen[2] > seen[3] and seen[3] > seen[4] and seen[4] > 0, true)
   end
   R.confirmBoard(t); board(hand0); t.luck = luck0              -- 아래 시험을 위해 명식을 되돌린다
   t.shards[1] = 6

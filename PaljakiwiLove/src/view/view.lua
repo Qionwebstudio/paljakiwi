@@ -189,19 +189,19 @@ end
 -- 체력 막대: 네모, 검은 테두리, 체력 숫자는 막대 안에
 -- 체력 막대: 굵은 검정 테두리 + 채움(입체감은 2026-12-30 사용자 결정으로 없앰). 숫자는 막대 위아래 가운데, 테두리 4px
 V.HP_FONT_TOP = 10                                -- 체력 막대 숫자 글꼴(22px)에서 숫자 그림 가운데까지
-V.GAIN_TOP, V.GAIN_DIGIT = 14, 24                  -- 능력치 숫자: 체력 막대 숫자와 같은 글꼴(숫자 20px, 4~24줄), 아이콘 높이 = 숫자 + 먹색 테두리(24px, 2026-12-30 사용자 요청)
+V.GAIN_TOP, V.GAIN_DIGIT = 9, 22                   -- 능력치 숫자: 체력 막대 숫자와 같은 글꼴(V.barFont, 숫자 18px), 아이콘 높이 = 숫자 + 먹색 테두리(22px, 2026-12-31 사용자 요청: 모두 2px 작게)
 V.BAR_W = 128                                      -- 모든 체력 막대 안쪽 길이(새끼 내 동물 막대 크기, 2026-12-30 사용자 결정)
 function V.barW(e)
   if e.kind == "boss" or e.kind == "elite" then return floor(V.BAR_W * e.size / 108 / 4 + .5) * 4 end   -- 우두머리 약 1.4배 · 신수 약 2.3배
   return V.BAR_W
 end
-local function hpBar(x, y, w, h, ratio, c, s, hero)   -- hero: 내 동물 막대(테두리 4px, 숫자 20px, 2026-12-30 사용자가 준 참고 크기)
+local function hpBar(x, y, w, h, ratio, c, s, hero)   -- hero: 들판 막대(테두리 4px, 숫자 18px)
   local b = hero and 4 or 6
   lg.setColor(0, 0, 0); lg.rectangle("fill", x - b, y - b, w + b * 2, h + b * 2)
   lg.setColor(.2, .18, .22); lg.rectangle("fill", x, y, w, h)
   ratio = max(0, min(1, ratio))
   if ratio > 0 then lg.setColor(c[1], c[2], c[3]); lg.rectangle("fill", x, y, floor(w * ratio + .5), h) end
-  V.boldOutlined(s, x - 40, y + floor(h / 2) - (hero and 14 or V.HP_FONT_TOP), w + 80, "center", CREAM, hero and font[24] or true)
+  V.boldOutlined(s, x - 40, y + floor(h / 2) - (hero and 9 or V.HP_FONT_TOP), w + 80, "center", CREAM, hero and V.barFont or true)
 end
 -- 체력 숫자: 먹색 테두리 4px(2px 여덟 방향 + 4px 네 방향)
 local RIM = { -2, -2, 0, -2, 2, -2, -2, 0, 2, 0, -2, 2, 0, 2, 2, 2, -4, 0, 4, 0, 0, -4, 0, 4 }
@@ -771,10 +771,10 @@ end
 local function enemyTop(g, e)
   local top = e.y - e.size - 52
   do                                             -- 상대 체력은 언제나 빨간색
-    -- 크기(2026-12-30 사용자 결정): 내 동물·몬스터·상자 모두 같은 막대(V.BAR_W × 24, 테두리 4, 숫자 20px). 우두머리·신수만 몸 크기에 맞춰 길게
+    -- 크기(2026-12-30 사용자 결정): 내 동물·몬스터·상자 모두 같은 막대(V.BAR_W × 24, 테두리 4, 숫자 18px). 우두머리·신수만 몸 크기에 맞춰 길게
     local w = V.barW(e)
     hpBar(e.x - w / 2, top - 10, w, 24, e.hp / e.maxHp, RED, hpText(e), true)
-    V.gainMark(e, e.x - w / 2 - 6, top - 46)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
+    V.gainMark(e, e.x - w / 2 - 6, top - 40)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
     if not e.town then V.matchup(e, e.x + w / 2 + 13, top - 10) end   -- 배꽃 마을 상대는 강·약 없음                -- 체력 막대 바로 오른쪽(한자 가운데 = 체력 숫자 가운데): 이 상대에게 강한 오행(청록)·약한 오행(빨강)
   end
   if (e.rage or 0) > 40 then outlined("!!", e.x + 4, top - 52 - floor(abs(sin(V.time * 8)) * 3) * 2, 80, "center", 36, RED) end   -- 화남(우두머리·신수): 빨라지는 중
@@ -788,9 +788,9 @@ end
 V.GAIN_ICON = { "icons/stat-wood", "icons/stat-fire", "icons/stat-earth", "icons/stat-metal", "icons/stat-water" }
 function V.gainMark(e, x, y)
   if not e.label then e.label = tostring(e.gain) end
-  -- 숫자는 체력 막대 숫자와 같은 글꼴·테두리(숫자 20px), 아이콘은 숫자+테두리 높이(24px)로 미리 줄인 그림을 1배로: 위아래 길이를 맞추고 바로 붙인다
-  local w = font[24]:getWidth(e.label)
-  V.boldOutlined(e.label, x, y, w + 8, "left", CREAM, font[24])
+  -- 숫자는 체력 막대 숫자와 같은 글꼴·테두리(숫자 18px), 아이콘은 숫자+테두리 높이(22px)로 미리 줄인 그림을 1배로: 위아래 길이를 맞추고 바로 붙인다
+  local w = V.barFont:getWidth(e.label)
+  V.boldOutlined(e.label, x, y, w + 8, "left", CREAM, V.barFont)
   local k = e.element + 1
   local path = V.GAIN_ICON[k]
   if V.gainArt == nil then V.gainArt = love.filesystem.getInfo("assets/art/" .. path .. ".png") and true or false end
@@ -799,7 +799,7 @@ function V.gainMark(e, x, y)
     local a = Art.get(path)
     local k = V.GAIN_DIGIT / a.h
     lg.setColor(1, 1, 1); lg.draw(a.img, x + w + 4 + floor(a.w * k / 2), y + V.GAIN_TOP, 0, k, k, a.cx, a.cy)
-  else outlined(G.elementHanja[k], x + w + 4, y, 60, "left", 24, ELEMENT[k]) end
+  else outlined(G.elementHanja[k], x + w + 4, y - 5, 60, "left", 24, ELEMENT[k]) end
 end
 -- 상극 표시(2026-12-30 사용자 결정): 이 상대를 이기는 오행 공격은 강하고(청록, 피해 ×1.2), 이 상대가 이기는 오행 공격은 약하다(빨강, ×0.8).
 -- 예) 수 몬스터: 토극수라 土 청록, 수극화라 火 빨강. 얇은 한자가 잘 안 보여서 2px 겹쳐 굵게 + 먹색 테두리로 그린다
@@ -2210,6 +2210,7 @@ function V.load()
     font[size] = f
   end
   -- 체력 막대 숫자·능력치 숫자(2026-12-30 사용자 요청으로 작게)
+  V.barFont = require("src.view.barfont")()
   V.hpFont = lg.newFont("assets/fonts/neodgm.ttf", 22, "mono"); V.hpFont:setFilter("nearest", "nearest")
   font[22] = V.hpFont                                -- 부하 피해 숫자
   V.hanjaArt()   -- 강·약 한자 그림(체력 막대와 함께 0.8배)
