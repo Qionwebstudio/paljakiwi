@@ -240,8 +240,8 @@ return function(check)
   local hp0, crit0 = syn.stats.hp, syn.stats.crit
   for k, a in ipairs({ 0, 1, 8, 4, 6 }) do R.place(syn, k + 1, a) end
   local sb, st = syn.synergy, syn.stats
-  check("관계 개수", sb.count.pair .. "," .. sb.count.clash .. "," .. sb.count.trio, "1,1,1"); check("관계 선", #sb.pairs, 2)
-  check("육합 → 체력 +10%, 부하 다섯이 체력 100% 보탬", math.floor(st.hp / hp0 * 100 + .5), 220); check("충 → 치명 +8%p", math.floor((st.crit - crit0) * 100 + .5), 8)
+  check("관계 개수", (sb.count.pair or 0) .. "," .. sb.count.clash .. "," .. sb.count.trio, "0,1,1"); check("관계 선", #sb.pairs, 1)
+  check("육합은 뺌, 부하 다섯이 체력 100% 보탬", math.floor(st.hp / hp0 * 100 + .5), 200); check("충 → 치명 +8%p", math.floor((st.crit - crit0) * 100 + .5), 8)
   -- 수 속성: 삼합 수국 +50%, 소환 수 동물 子·辰? (子 수, 辰 토) → 수 동물 1마리 +10%
   check("삼합 수국 + 수 소환 1마리", math.floor(st.element[5] * 100 + .5), 160)
   check("토 소환 2마리(丑·辰) +30%", math.floor(st.element[3] * 100 + .5), 130)
@@ -815,7 +815,8 @@ return function(check)
     check("다시 누르면 그대로", R.autoTeam(u), false)
     u.level = 1; for k = 2, 6 do u.team[k] = -1 end; R.pals(u); R.autoTeam(u); check("닫힌 칸은 비움", u.team[2], -1)
     local s = R.new(0, rng(1)); s.level = 30; for a = 1, 12 do s.alv[a] = 1 end
-    for k, a in ipairs({ 2, 3, 4 }) do R.place(s, k + 1, a) end; check("방합: 부하 스킬 4대마다", s.stats.palHits, 4)
+    for k, a in ipairs({ 2, 3, 4 }) do R.place(s, k + 1, a) end; check("방합은 뺌: 부하 스킬 5대마다", s.stats.palHits, 5)
+    s.alv[9] = 1; for k = 2, 6 do R.place(s, k, -1) end; R.place(s, 2, 5); R.place(s, 3, 8); check("뱀·원숭이(육합이자 형)는 효과 없음", (s.synergy.count.punish or 0) + (s.synergy.count.pair or 0), 0)
   end
   check("레벨 보상 표", table.concat({ R.milestone(4, 5) }, ",") .. "/" .. table.concat({ R.milestone(4, 45) }, ",") .. "/" .. table.concat({ R.milestone(4, 55) }, ",") .. "/" .. table.concat({ R.milestone(4, 20) }, ","), "bonus,1/bonus,5/bonus,1/open,2")
   local st = R.skills(4, 60); check("강화 표 = 규칙", st[3], ({ R.milestone(4, 60) })[3]); check("새끼 10레벨은 없음", R.milestone(1, 10), nil)

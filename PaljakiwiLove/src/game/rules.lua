@@ -59,6 +59,8 @@ end
 -- 육합(두 지지의 짝) = 쌍마다 최대 체력 +10% · 충(정면으로 부딪침) = 쌍마다 치명타 확률 +8%p
 -- 형(형벌) = 쌍마다 받는 피해 +10% · 자형(같은 지지 둘) = 쌍마다 체력 회복 -20%
 R.SYNERGY = { trio = .5, season = .2, pair = .1, clash = .08, punish = .1, self = .2 }
+-- 육합·방합은 전투에서 일단 뺐다(2026-12-31 사용자 결정). true로 바꾸면 돌아온다. 명식판의 방합(계절 동물 조각)은 따로라 그대로다
+R.SYNERGY_ON = { pair = false, season = false }
 R.TRIO_ELEMENT = { 0, 1, 3, 4 }   -- G.trios 순서: 亥卯未 목국 · 寅午戌 화국 · 巳酉丑 금국 · 申子辰 수국
 function R.teamBonus(g)
   local t, has = g.team, {}
@@ -79,7 +81,7 @@ function R.teamBonus(g)
       for j = 2, i - 1 do
         local b = t[j]
         if b and b >= 0 then
-          if G.sixPair(a, b) then add("pair", i, j)
+          if G.sixPair(a, b) then if R.SYNERGY_ON.pair then add("pair", i, j) end     -- 꺼도 巳申이 형으로 바뀌지 않게 여기서 거른다
           elseif G.clash(a, b) then add("clash", i, j)
           elseif G.selfPunish(a, b) then add("self", i, j)
           elseif G.punish(a, b) then add("punish", i, j) end
@@ -90,7 +92,7 @@ function R.teamBonus(g)
   for n = 1, 4 do
     local tr, se = G.trios[n], G.seasons[n]
     if has[tr[1]] and has[tr[2]] and has[tr[3]] then add("trio"); s.trio[R.TRIO_ELEMENT[n] + 1] = 1 end
-    if has[se[1]] and has[se[2]] and has[se[3]] then add("season") end
+    if R.SYNERGY_ON.season and has[se[1]] and has[se[2]] and has[se[3]] then add("season") end
   end
   g.synergy = s
   return s
