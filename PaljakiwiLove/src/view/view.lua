@@ -2254,7 +2254,7 @@ function V.load()
   V.tv.init({ close = close, time = function() return V.time end, diamond = diamond, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
     EDGE = EDGE, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED, GREEN = ELEMENT[1] })
   V.gv.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, coin = coin, number = V.number, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED, GREEN = ELEMENT[1] })
-  Board.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, diamond = diamond, ELEMENT = ELEMENT, INK = INK })
+  Board.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, diamond = diamond, coin = coin, ELEMENT = ELEMENT, INK = INK })
 end
 
 return V

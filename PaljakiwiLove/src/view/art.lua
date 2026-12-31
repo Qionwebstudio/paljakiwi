@@ -83,7 +83,7 @@ end
 -- 불러온 그림 중 픽셀아트가 아닌 것(긴 변 160 넘음)의 경로 목록. --shot이 찍고 나서 알린다(전부 픽셀풍인지 확인)
 function Art.smooth()
   local list = {}
-  for path, a in pairs(cache) do if not a.pixel and not path:find("%-pixel/") then list[#list + 1] = path end end   -- 명식판 픽셀 부품(큰 판)은 뺀다
+  for path, a in pairs(cache) do if not a.pixel then list[#list + 1] = path end end   -- 명식판 창의 손그림은 board.lua가 따로 불러와 여기 없다
   table.sort(list)
   return list
 end

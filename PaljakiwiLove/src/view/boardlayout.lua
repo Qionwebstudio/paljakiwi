@@ -57,14 +57,6 @@ L.tune = {
   rerollBranches = { x = 0, y = 0, scale = 1 },
 }
 
--- 픽셀풍 손질(2026-12-29): 픽셀 글꼴은 12칸(화면 24px)보다 작게 못 쓰므로 한자를 조금 줄이고 알약·딱지를 키운다.
--- 그림 크기는 tools/art/board_pixel.py가 같은 값으로 만든다(바꾸면 둘 다 고친다)
-L.pixel = {
-  stemHanja = { x = 32, y = -6, size = 100 }, branchHanja = { x = 0, y = -4, size = 100 },
-  stemName = { x = 34, y = 26 }, branchName = { x = -7, y = 18 },
-  pillScale = 1.3, badgeScale = 1.3,
-}
-
 -- 확정 단추(팔자키우기, 2026-12-29 사용자 요청): 판 밑 리롤 비용 칸 오른쪽. 옻칠 단추 색을 쓴다
 L.confirm = { rect = { 1096, 857, 300, 140 }, radius = 34, edge = 5, depth = 10, size = 63 }
 
