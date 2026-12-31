@@ -690,8 +690,9 @@ return function(check)
   end
   -- 자동 사냥꾼: 지금 힘에 맞는 가까운 상대를 찾아다닌다. 다치면 물러나 저절로 낫는다.
   -- 마을 몬스터는 고르지 않는다(마을은 돌담 순례길이라 곧장 걸어가면 막힌다)
+  -- 가다가 쓰러지면 사람처럼 그 상대는 10분 동안 피한다(전에는 센 몬스터 뒤의 상자로 끝없이 되돌아가 죽어, 씨앗에 따라 성장이 멈췄다)
   local s = R.new(2, rng(tonumber(os.getenv("PALJA_SEED")) or 20261228))
-  local dt, log, falls, back, bosses = 1 / 30, {}, 0, false, 0
+  local dt, log, falls, back, bosses, avoid = 1 / 30, {}, 0, false, 0, {}
   for tick = 1, 60 * 60 * 30 do
     local tx, ty, at = s.x, s.y, s.island
     if s.hp < s.stats.hp * .35 then back = true elseif s.hp > s.stats.hp * .9 then back = false end
@@ -701,7 +702,7 @@ return function(check)
         local best, score
         for _, e in ipairs(s.enemies) do
           local rate = R.elementRate(G.branchElement(s.animal), e.element)      -- 사람처럼 강한 상대를 고르고 약한 상대는 피한다
-          if e.dead <= 0 and e.dir ~= M.TOWN and s.stats.hp / e.atk > (e.kind == "wild" and 14 or 16) and e.maxHp / s.stats.atk / rate < (e.kind == "wild" and 8 or 45) then
+          if e.dead <= 0 and e.dir ~= M.TOWN and (avoid[e] or 0) < tick and s.stats.hp / e.atk > (e.kind == "wild" and 14 or 16) and e.maxHp / s.stats.atk / rate < (e.kind == "wild" and 8 or 45) then
             local way = e.dir == s.island and ((e.x - s.x) ^ 2 + (e.y - s.y) ^ 2) ^ .5 or (e.x ^ 2 + e.y ^ 2) ^ .5 + (s.x ^ 2 + s.y ^ 2) ^ .5 + 600
             local v = e.exp / (way / 280 + e.hp / s.stats.atk / rate * .3 + .5)
             if not score or v > score then best, score = e, v end
@@ -719,7 +720,10 @@ return function(check)
     if mx * mx + my * my < (R.leadFar(s) and not back and s.goal and s.goal.dir == s.island and R.FAR_REACH - 20 or 50) ^ 2 then mx, my = 0, 0 end   -- 원거리는 사거리에서 멈춰 쏜다
     R.step(s, dt, mx, my)
     for _, ev in ipairs(s.events) do
-      if ev.kind == "down" then falls = falls + 1 end
+      if ev.kind == "down" then
+        falls = falls + 1
+        if s.goal then avoid[s.goal], s.goal = tick + 18000, nil end
+      end
       if ev.kind == "evolve" then log[#log + 1] = ("%s %d분"):format(R.TIER_NAMES[R.heroTier(s)], tick / 1800) end
       if ev.kind == "boss" then bosses = bosses + 1; log[#log + 1] = ("신수%d %d분"):format(bosses, tick / 1800) end
     end
@@ -758,7 +762,7 @@ return function(check)
   print("모의 흡수 목화토금수: " .. table.concat(s.absorb, " ") .. (" / 공격 %.0f 체력 %.0f 받는 피해 %.0f%% 보스 %.1f배 속도 %.2f배"):format(s.stats.atk, s.stats.hp, s.stats.guard * 100, s.stats.bossDamage, s.stats.haste))
   print("모의 사냥: " .. table.concat(log, " / ") .. (" / 쓰러짐 %d번, %d번째 운"):format(falls, s.era))
   check("1시간 안에는 신수를 못 잡음(2026-12-30 신수·우두머리 훨씬 세게)", bosses, 0)
-  -- 씨앗(PALJA_SEED) 7개로 재면 19~22, 평균 20.1이라 한 씨앗만 보는 이 시험은 19부터 받는다
+  -- 씨앗(PALJA_SEED) 1~9로 재면 20~23, 평균 21.9(2027-01-01 몬스터를 길 따라 세운 뒤. 전에는 18~21, 평균 19.9). 씨앗 0은 난수가 늘 0이라 쓰지 않는다
   check("1시간에 19~25레벨(2~3시간에 30레벨, 2026-12-31 사용자 결정)", s.level >= 19 and s.level <= 25, true)
   check("체력 정상", s.hp == s.hp and s.hp <= s.stats.hp, true)
 

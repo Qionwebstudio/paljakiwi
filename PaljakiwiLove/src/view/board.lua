@@ -723,7 +723,7 @@ B.help, B.page = false, 1                         -- 1 = 동물 조각, 2 = 삼�
 local HELP_ODDS = {}                              -- B.init에서 확률표(R.GRADE_ODDS)로 한 번 만든다: [공명 기둥 수][등급]
 local function pct(v) return ("%g%%"):format(v) end
 local PAGES = { "동물 조각", "삼합 방합" }
-local HW, HH, HX = 340, { 464, 420 }, 20          -- 설명서 칸 크기(쪽마다 높이), 화면 왼쪽
+local HW, HH, HX = 340, { 458, 420 }, 20          -- 설명서 칸 크기(쪽마다 높이), 화면 왼쪽
 local DIMC, SLOT = { .62, .61, .68 }, { .2, .19, .27 }
 local function head(s, y) text(s, HW / 2, y, small, 1, 1, C.resonance) end
 local function arrow(x, y, both)                    -- 글꼴에 없는 화살표는 직접 그린다
@@ -739,14 +739,14 @@ end
 local function pillar(stem, branch, x, y, on, k)  -- 진짜 칸으로 그린 기둥 하나(k = 줄이기). on = 공명 빛 + 가운데 공명 딱지. 돌려주는 값: 폭, 높이
   k = k or 1
   local tw, th, bh = cTOP[1][3], cTOP[1][4], cBOTTOM[1][4]
-  local gap = k < 1 and 14 or 2                    -- 줄인 기둥은 사이를 띄워 딱지가 글자를 덮지 않게
+  local gap = 2
   lg.push(); lg.translate(x, y); lg.scale(k)
   face(1, 0, stem, 0, 0, tw, th); face(1, 1, branch, 0, th + gap, tw, bh)
   if on then glow({ 0, 0, tw, th }, true); glow({ 0, th + gap, tw, bh }, true) end
   lg.pop()
-  if on then                                       -- 딱지는 글자가 읽히게 칸보다 덜 줄인다
-    local r, q = cRES[1], k < 1 and .76 or 1
-    resBadge({ x + (tw * k - r[3] * q) / 2, y + (th + gap / 2) * k - r[4] * q / 2, r[3] * q, r[4] * q })
+  if on then                                       -- 딱지도 칸과 같은 비율로 줄인다(글자가 안 읽혀도 된다, 2027-01-01 사용자 결정)
+    local r = cRES[1]
+    resBadge({ x + (tw - r[3]) / 2 * k, y + (th + gap / 2 - r[4] / 2) * k, r[3] * k, r[4] * k })
   end
   return tw * k, (th + gap + bh) * k
 end
@@ -757,7 +757,11 @@ local function oddsTable(y)                       -- 위: 등급 넷의 초상�
     card(RAT[t], x - 17, y, 34, GRADE_FRAME[t]); text(R.TIER_NAMES[t], x, y + 43, small, 1, 1, GRADE_FRAME[t])
     for n = 1, 4 do text(HELP_ODDS[n][t], x, y + 45 + n * 19, big, 1, 1, GRADE_FRAME[t]) end
   end
-  for n = 1, 4 do pips(20, y + 45 + n * 19, n, 4) end
+  text("공명", 36.5, y + 43, small, 1, 1, C.resonance)
+  for n = 1, 4 do
+    pips(20, y + 45 + n * 19, n, 4)
+    round(SLOT, 14, y + 35.2 + n * 19, HW - 28, .8, 0)   -- 줄 사이 가는 선
+  end
 end
 local function pageShards()                       -- 1쪽: 공명 → 같은 동물 공명 수 = 배수 → 확률표 하나
   local y = 47
@@ -789,9 +793,10 @@ local function pageShards()                       -- 1쪽: 공명 → 같은 동
 end
 -- 12동물을 시계처럼 둥글게(쥐 = 12시, 시계 방향) 놓고 조합을 보인다(2027-01-01 사용자 요청).
 -- 왼쪽 원 = 삼합: 네 칸씩 떨어진 셋을 세모로, 오른쪽 원 = 방합: 나란한 셋을 띠로. 색 = 그 조합의 오행.
+-- 동물 칸은 이중 원(2027-01-01 사용자 요청): 바깥 = 조합의 오행, 안 = 그 동물의 타고난 오행(寅卯 목, 巳午 화, 辰戌丑未 토, 申酉 금, 亥子 수)
 -- 네 조합이 차례로 환해지고, 그때 얻는 것이 한가운데에 크게 뜬다. 아래 줄은 네 이름
 local WHEEL = { { .40, .80, .42 }, { .95, .42, .30 }, { .66, .66, .7 }, { .95, .76, .30 }, { .36, .62, 1 } }
-local WR, NODE = 64, 14.5                          -- 원 반지름, 동물 칸 반지름
+local WR, NODE = 64, 15.4                          -- 원 반지름, 동물 칸 반지름
 local SPIN = {}                                    -- 지지 번호 → 방향
 for v = 0, 11 do SPIN[v + 1] = { cos(v * pi / 6 - pi / 2), sin(v * pi / 6 - pi / 2) } end
 local GROUP = {}                                   -- 지지 → 조합 번호: [1] 삼합, [2] 방합
@@ -826,8 +831,10 @@ local function wheel(cx, cy, q)
     local h, p = GROUP[q][v + 1], SPIN[v + 1]
     local on, x, y = h == pick, cx + p[1] * WR, cy + p[2] * WR
     shade(WHEEL[R.HOLY[h].element + 1], on and 1 or .6); lg.circle("fill", x, y, NODE, 40)
-    lg.setColor(.13, .11, .18); lg.circle("fill", x, y, NODE - (on and 2 or 1.3), 40)
-    fit(ANIMAL[v + 1], x, y, on and 24 or 21, on and 24 or 21)
+    lg.setColor(.13, .11, .18); lg.circle("fill", x, y, NODE - (on and 2 or 1.4), 40)
+    shade(WHEEL[G.branchElement(v) + 1], on and 1 or .8); lg.circle("fill", x, y, NODE - 3, 40)   -- 안쪽 원 = 그 동물의 타고난 오행
+    lg.setColor(.13, .11, .18); lg.circle("fill", x, y, NODE - 4.8, 40)
+    fit(ANIMAL[v + 1], x, y, on and 19 or 18, on and 19 or 18)
   end
   local d = R.HOLY[pick]                           -- 한가운데: 지금 환한 조합으로 얻는 것(계절 동물은 그림이 아직 없어 이름)
   local c = WHEEL[d.element + 1]

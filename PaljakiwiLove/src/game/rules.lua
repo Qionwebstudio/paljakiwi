@@ -630,9 +630,28 @@ local function harden(g)
     b.hp = b.maxHp
   end
 end
+-- 큰길을 여섯 토막으로 나눈 자리(길을 따라 간 거리 7개). 고르게 나눈 것과 마을에서 먼 정도(M.ring)로 나눈 것의 가운데
+function R.roadCuts(dir)
+  local main = M.paths[dir][1]
+  local last = M.roadAt(main) - 420                       -- 신수 터 앞에서 멈춘다
+  local first, cut, top = nil, {}, 1
+  for d = 0, last, 20 do
+    local x, y = M.roadAt(main, d)
+    if not first and x * x + y * y > (M.START + 40) ^ 2 then first = d; cut[1] = d end
+    local ring = M.ring(x, y)
+    while first and top < ring do top = top + 1; cut[top] = d end
+  end
+  for k = 2, R.RINGS do cut[k] = ((cut[k] or last) + first + (last - first) * (k - 1) / R.RINGS) / 2 end
+  cut[R.RINGS + 1] = last
+  return cut
+end
 function R.populate(g)
   g.enemies, g.bosses, g.near, g.scan, g.timed, g.waiting, g.packs = {}, {}, {}, 0, {}, {}, {}
   local function open(dir, x, y) return M.inside(dir, x, y, 260 * M.S) and not M.safeAt(dir, x, y, 420 * M.S) and not M.lakeAt(dir, x, y, 270 * M.S) and M.forest(dir, x, y) < M.FOREST end   -- 숲 속에는 두지 않는다(가려짐)
+  local function apart(spots, x, y, gap)                    -- 이미 놓은 자리들과 gap 넘게 떨어졌나
+    for k = 1, #spots, 2 do if (x - spots[k]) ^ 2 + (y - spots[k + 1]) ^ 2 < gap * gap then return false end end
+    return true
+  end
   -- 무리 하나: 서너 마리. 길 바로 옆에는 두지 않아 길 위는 비교적 안전하다
   -- 무리(p)는 다시 나오기 시계 하나와 땅 표시 자리(가운데)를 가진다
   local function pack(dir, ring, x, y)
@@ -654,39 +673,59 @@ function R.populate(g)
       local a, r = (g.draw(3000) / 3000 - .5) * pi, from + g.draw(ring == R.RINGS and floor(2400 * M.K) or M.RING)
       local x, y = M.world(dir, r * cos(a), r * sin(a))
       if open(dir, x, y) then
-        local ok = true
-        for k = 1, #spots, 2 do if (x - spots[k]) ^ 2 + (y - spots[k + 1]) ^ 2 < gap * gap then ok = false; break end end
-        if ok then
+        if apart(spots, x, y, gap) then
           local road = M.roadGap(dir, x, y)
           if road >= near and road <= far then spots[#spots + 1] = x; spots[#spots + 1] = y; return x, y end
         end
       end
     end
   end
+  -- 2027-01-01 사용자 요청: 몬스터를 길 가까이, 잡을 차례가 보이게. 큰길을 여섯 토막(고리)으로 나눠 약한 것부터 차례로 세운다(마릿수는 그대로):
+  --   토막마다 혼자 있는 몬스터 3(길 왼쪽·오른쪽 번갈아) → 센 몬스터 1(토막 끝 문지기, 짝수 토막은 우두머리 바로 앞 샛길 위) → 샛길 끝 우두머리, 큰길 끝 신수
+  -- 길 p를 d만큼 간 자리에서 옆으로 off 떨어진 곳. 막히면 앞뒤로 흔들고 반대편도 보고 차츰 넓힌다
+  local function beside(dir, p, d, side, off, slack, gap, spots)
+    for try = 0, 59 do
+      local px, py, dx, dy = M.roadAt(p, d + (g.draw(201) - 100) / 100 * (30 + slack * try / 30))
+      local s = (try % 6 < 3 and 1 or -1) * side * (off > 0 and off + g.draw(40) + try * 2 or 0)
+      local x, y = px - dy * s, py + dx * s
+      local ok = x * x + y * y > M.START * M.START
+      if off == 0 then ok = ok and M.inside(dir, x, y, 260 * M.S) and not M.safeAt(dir, x, y, 420 * M.S)   -- 길 위
+      else ok = ok and open(dir, x, y) and M.roadGap(dir, x, y) >= off - 25 end
+      if ok and apart(spots, x, y, gap) then spots[#spots + 1] = x; spots[#spots + 1] = y; return x, y end
+    end
+  end
   for dir = 1, 5 do
     local spots = { M.bosses[dir].x, M.bosses[dir].y }
     for k = 1, 3 do spots[#spots + 1] = M.elites[dir][k].x; spots[#spots + 1] = M.elites[dir][k].y end
     for k = 1, 2 do spots[#spots + 1] = M.gates[dir][k].x; spots[#spots + 1] = M.gates[dir][k].y end
+    local main, animals = M.paths[dir][1], M.REGIONS[dir].animals
+    local cut = R.roadCuts(dir)
     for ring = 1, R.RINGS do
-      local near = (330 + ring * 25) * M.S
-      -- 2026-12-29 사용자 결정: 몬스터는 웬만하면 혼자, 무리는 가끔. 무리 3개(서너 마리) 먼저 자리 잡고, 나머지는 혼자
-      local animals = M.REGIONS[dir].animals
-      -- 2026-12-29 사용자 요청: 섬이 작아지고 몬스터는 듬성듬성. 2026-12-30 더 듬성하게: 섬이 다시 절반: 고리마다 혼자 3 + 센 몬스터 1, 무리는 섬마다 하나(4번째 고리), 거리는 M.S배
-      if ring == 4 then                                     -- 무리는 가끔(2026-12-30: 섬마다 4번째 고리에 하나)
-        local x0, y0 = spot(dir, ring, near, 9999, 700 * M.S, spots)
-        if x0 then pack(dir, ring, x0, y0) end
+      local from, long = cut[ring], cut[ring + 1] - cut[ring]
+      local off = max(205, R.sight({ kind = "wild", ring = ring }) + 30)   -- 길 한가운데로 걸으면 먼저 덤비지 않는 거리
+      -- 2026-12-29 사용자 결정: 몬스터는 웬만하면 혼자, 무리는 가끔(섬마다 4번째 토막에 하나). 2026-12-30: 듬성듬성(토막마다 혼자 3 + 센 몬스터 1)
+      if ring == 4 then
+        local x, y = beside(dir, main, from + long * .5, 1, off + 110, long * .5, 380, spots)
+        if not x then x, y = spot(dir, ring, off, 9999, 380, spots) end
+        if x then pack(dir, ring, x, y) end
       end
-      for k = 1, 3 do                                       -- 혼자 있는 동물 몬스터: 길가와 길에서 먼 곳
-        local x, y = spot(dir, ring, near, k % 2 == 0 and near + 260 * M.S or 9999, 600 * M.S, spots)
+      for k = 1, 3 do
+        local x, y = beside(dir, main, from + long * ({ .14, .42, .7 })[k], (ring + k) % 2 == 0 and 1 or -1, off, long * .3, 260, spots)
+        if not x then x, y = spot(dir, ring, off, off + 220, 260, spots) end
+        if not x then x, y = spot(dir, ring, off, 9999, 260, spots) end
         if x then place(g, "wild", ring, dir, x, y, animals[g.draw(#animals) + 1]) end
       end
-      for _ = 1, 1 do                                       -- 혼자 다니는 센 몬스터(큰 그림)
-        local x, y = spot(dir, ring, 500 * M.S, 1600 * M.S, 380 * M.S, spots)
-        if x then place(g, "lone", ring, dir, x, y, animals[g.draw(#animals) + 1]) end
+      local x, y
+      if ring % 2 == 0 then                                 -- 우두머리 바로 앞 샛길 위(큰길에서는 떨어져 있어 지나가는 사람에게 덤비지 않는다)
+        local side = M.paths[dir][ring / 2 + 1]
+        x, y = beside(dir, side, M.roadAt(side) - 330, 1, 0, 60, 260, spots)
       end
+      if not x then x, y = beside(dir, main, from + long * .94, ring % 2 == 0 and 1 or -1, off, long * .3, 260, spots) end
+      if not x then x, y = spot(dir, ring, off, off + 220, 260, spots) end
+      if not x then x, y = spot(dir, ring, off, 1600 * M.S, 260, spots) end
+      if x then place(g, "lone", ring, dir, x, y, animals[g.draw(#animals) + 1]) end
       if ring % 2 == 0 then
         local at = M.elites[dir][ring / 2]
-        local animals = M.REGIONS[dir].animals
         local e = place(g, "elite", ring, dir, at.x, at.y, animals[ring / 2 % #animals + 1])
         g.timed[#g.timed + 1] = e
       end
@@ -723,14 +762,22 @@ function R.populate(g)
     end
   end
   -- 아이템 상자: 섬마다 큰길 옆(길에서 조금 비켜), 가운데 마을은 아무 데나. 길 위·못 안에는 놓지 않는다
+  -- 상자를 부수는 동안 옆의 몬스터가 덤비지 않게, 알아채는 거리(R.sight) 밖에 둔다. 자리가 없으면 차츰 좁힌다
+  local function quiet(i, x, y, less)
+    for k = 1, #g.enemies do
+      local e = g.enemies[k]
+      if e.dir == i and e.kind ~= "box" and (x - e.hx) ^ 2 + (y - e.hy) ^ 2 < max(170, R.sight(e) + 150 - less) ^ 2 then return false end
+    end
+    return true
+  end
   for i = 1, 5 do
     for b = 1, R.BOX_PER_ISLE do
       local t = (b - .5) / R.BOX_PER_ISLE
-      for _ = 1, 30 do
-        local x, y = M.along(i, t + (g.draw(40) - 20) / 1000)
+      for try = 1, 90 do
+        local x, y = M.along(i, t + (g.draw(40) - 20) / 1000 * (1 + try / 15))
         local a = g.draw(3600) / 3600 * 2 * pi
         x, y = x + cos(a) * (220 + g.draw(160)), y + sin(a) * (220 + g.draw(160))
-        if x * x + y * y > M.START * M.START and M.inside(i, x, y, 150) and not M.onRoad(i, x, y) and not M.lakeAt(i, x, y, 60) and not M.safeAt(i, x, y, 80) then   -- 섬 마을 가까이는 비운다
+        if x * x + y * y > M.START * M.START and M.inside(i, x, y, 150) and not M.onRoad(i, x, y) and not M.lakeAt(i, x, y, 60) and not M.safeAt(i, x, y, 80) and quiet(i, x, y, max(0, try - 30) * 3) then   -- 섬 마을 가까이는 비운다
           place(g, "box", max(1, min(R.RINGS, math.ceil(t * R.RINGS))), i, x, y)
           break
         end
