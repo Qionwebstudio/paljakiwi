@@ -192,6 +192,38 @@ local function shots()
   for _, a in ipairs({ 0, 1, 8, 4, 6 }) do game.alv[a + 1] = math.max(1, game.alv[a + 1]); R.place(game, k, a); k = k + 1 end   -- 申子辰 삼합, 子午 충
   game.x, game.y = M.along(4, .62); game.y = game.y - 350; game.island = 4; game.hp, game.scan = game.stats.hp, 0
   run(1.5); V.flash, V.noticeTime = 0, 0; shoot("team-field")
+  -- 동물 칸 손짓: 후보 줄(많음·대장 칸), 끌기(되는 칸·안 되는 칸), 프리셋
+  R.savePreset(game, 1); game.presetA[8], game.presetA[7], game.presetT[7], game.presetT[8] = 0, game.animal, 3, 1
+  V.strip.open(game, 3); V.strip.pop(9); shoot("bench"); V.strip.open(game, 1); shoot("bench-lead"); V.strip.close()
+  V.strip.press(game, "slot", 3, 320, 1160); V.strip.move(130, 1150); shoot("slot-drag"); V.strip.cancel()
+  V.strip.press(game, "slot", 1, 110, 1160); V.strip.move(330, 1130); game.team[3] = -1; shoot("slot-drag-no"); game.team[3] = 1; V.strip.cancel()
+  do                                                          -- 손짓 전체를 입력 함수로: 누르기 → 후보 줄 → 바꾸기, 끌기, 넘기기, 프리셋
+    local keepT, keepG, lv, animal, bad = {}, {}, {}, game.animal, 0
+    for k = 1, 6 do keepT[k], keepG[k] = game.team[k], game.tgrade[k] end
+    for a = 1, 12 do lv[a] = game.alv2[a]; game.alv2[a] = math.max(1, lv[a]) end
+    local function at(x, y) return x * scale + offsetX, y * scale + offsetY end
+    local function touch(x, y, x2, y2)
+      shoot("touch"); local a, b = at(x, y); love.mousepressed(a, b, 1)
+      if x2 then for i = 1, 5 do a, b = at(x + (x2 - x) * i / 5, y + (y2 - y) * i / 5); love.mousemoved(a, b) end end
+      love.mousereleased(a, b, 1)
+    end
+    local function want(name, ok) if not ok then bad = bad + 1; print("손짓 실패: " .. name) end end
+    touch(230, 1160); want("칸 누르면 후보 줄", V.strip.slot == 2 and #V.strip.list == 12)
+    touch(600, 1030, 200, 1030); want("줄을 끌면 넘기기만", V.strip.slot == 2 and game.team[2] == keepT[2]); shoot("bench-scroll")
+    touch(230, 1160); want("같은 칸을 또 누르면 닫힘", V.strip.slot == nil)
+    touch(230, 1160); local c = V.strip.list[1]; touch(60, 1020); want("맨 왼쪽 = 가장 센 동물로 바뀜", game.team[2] == c.a and game.tgrade[2] == c.t and V.strip.slot == nil)
+    local a2, a1 = game.team[2], game.team[1]
+    touch(230, 1160, 120, 1150); want("부하를 대장 칸으로", game.animal == a2 and game.team[2] == a1)
+    touch(84, 1072); want("프리셋 1", R.presetOn(game, 1) and game.animal == animal)
+    touch(230, 1160); touch(360, 900); want("다른 곳을 누르면 닫힘", V.strip.slot == nil and game.team[2] == keepT[2])
+    touch(228, 1072); want("빈 프리셋은 그대로", R.presetOn(game, 1))
+    V.team, V.slot = true, 2; touch(560, 1072); want("저장 단추", V.strip.saving); touch(228, 1072); want("3번에 저장", R.presetOn(game, 3) and not V.strip.saving)
+    touch(700 - 372, 1160); want("창에서는 칸 고르기", V.slot == 3 and not V.strip.slot); V.team = false
+    print(bad == 0 and "손짓 확인 통과" or "손짓 확인 실패 " .. bad)
+    for a = 1, 12 do game.alv2[a] = lv[a] end
+    for k = 1, 6 do game.team[k], game.tgrade[k] = keepT[k], keepG[k] end
+    game.animal = animal; R.pals(game); R.refresh(game); V.noticeTime, V.flash = 0, 0
+  end
   game.clock = 700; run(4); V.flash, V.noticeTime = 0, 0; shoot("night"); game.clock = 0; run(4)
   do                                                          -- 대장·부하 함께 때리기: 강함·약함·관련 없음이 섞인 팀(부하 왕 포함)
     local keep = { game.x, game.y, game.island, game.hp }
@@ -224,7 +256,7 @@ local function shots()
     for k = 1, 6 do game.team[k], game.tgrade[k] = t[k], gr[k] end; game.animal = t[1]; R.pals(game); R.refresh(game)
     game.x, game.y, game.island, game.hp, game.scan = keep[1], keep[2], keep[3], keep[4], 0
   end
-  V.team, V.slot = true, 5; shoot("team"); V.filter = 3; shoot("team-filter")
+  V.team, V.slot = true, 5; shoot("team"); V.strip.saving = true; shoot("team-preset"); V.strip.saving = false; V.filter = 3; shoot("team-filter")
   V.filter = nil; game.shards3[game.animal + 1] = 40; game.alv3[game.animal + 1] = 42; R.refresh(game)
   V.animal, V.grade, V.place = 9, 1, true; V.av.resetPlace(); shoot("place"); V.animal, V.grade = game.animal, 3; V.av.resetPlace(); shoot("place-king"); V.place = false; shoot("team-animal"); V.grade = 1; V.animal = 8; shoot("team-animal-metal"); V.animal, V.grade = 3, 2; shoot("team-animal-far"); V.animal = 8; shoot("team-animal-far-metal"); V.grade = 4; shoot("team-animal-back"); V.grade = 1; V.animal = 2; shoot("team-animal-heavy"); V.animal = 0; shoot("team-animal-trait0"); V.animal = 9; shoot("team-animal-trait9"); V.animal = game.animal; shoot("team-animal-cub")
   V.grade = 3; game.stones = 7; V.av.tab = 2; shoot("animal-rank"); V.av.tab = 3; shoot("animal-skill"); V.av.tab = 1
@@ -398,9 +430,28 @@ local function act(id, arg)
   elseif id == "bag" then V.bag = not V.bag
   elseif id == "charm" then ok = R.toggleCharm(game, arg)
   elseif id == "fortune" then ok = R.chooseFortune(game, arg); save()
-  elseif id == "slot" then                       -- 밑 8칸: 열린 칸이면 십이지 창을 열고 그 칸을 고른다
-    if arg <= R.teamOpen(game) then V.team, V.slot = true, arg
-    else V.say("LV " .. R.TEAM_OPEN[arg]); ok = false end
+  elseif id == "slot" then                       -- 동물 칸: 전장에서는 바로 위에 후보 줄을 열고 닫고, 십이지 창에서는 그 칸을 고른다
+    if arg > R.teamOpen(game) then V.say("LV " .. R.TEAM_OPEN[arg]); ok = false
+    elseif V.team then V.slot = arg
+    elseif V.strip.slot == arg then V.strip.close()
+    elseif not V.strip.open(game, arg) then V.say("다른 동물 없음"); ok = false end
+  elseif id == "slotSwap" then                   -- 끌어다 놓기: 십의 자리 = 끈 칸, 일의 자리 = 놓은 칸
+    local to = arg % 10
+    ok = R.swapSlots(game, math.floor(arg / 10), to)
+    if ok then
+      V.strip.close(); V.strip.pop(to); save()
+      if V.team then V.slot = to end
+    else V.say(to > R.teamOpen(game) and "LV " .. R.TEAM_OPEN[to] or "대장 칸은 비울 수 없음") end
+  elseif id == "bench" then                      -- 후보 동물: 누르면 바로 그 칸에 들어간다
+    local c, k = V.strip.list[arg], V.strip.slot
+    ok = c and k and R.place(game, k, c.a, c.t) or false
+    V.strip.close()
+    if ok then V.strip.pop(k); save() end
+  elseif id == "preset" then
+    if V.strip.saving then V.strip.saving = false; R.savePreset(game, arg); V.say(arg .. "번에 저장"); save()
+    elseif not R.presetUsed(game, arg) then V.say(V.team and "저장을 먼저 누르기" or "십이지에서 저장"); ok = false
+    else ok = R.usePreset(game, arg); if ok then V.strip.pop(0); save() end end
+  elseif id == "presetSave" then V.strip.saving = not V.strip.saving
   elseif id == "tasks" then                    -- 퀘스트 창: 받을 것이 있는 탭부터(던전은 빼고)
     V.tasks = not V.tasks
     if V.tasks then
@@ -511,11 +562,13 @@ function love.mousepressed(x, y, b)
   if b ~= 1 or not V then return end
   local vx, vy = (x - offsetX) / scale, (y - offsetY) / scale
   local id, arg = V.hit(vx, vy)
+  if not choosing() and V.strip.press(game, id, arg, vx, vy) then return end       -- 동물 칸·후보 줄은 손을 뗄 때 정한다
   if id == "mapDrag" then V.drag = { x = vx, y = vy, px = V.panX or 0, py = V.panY or 0 }   -- 지도를 눌러 끌면 카메라가 옮겨 간다
   elseif id then V.held, V.heldArg, heldTime = id, arg, 0; act(id, arg)
   elseif not choosing() then V.stick = { x = vx, y = vy, mx = 0, my = 0 } end
 end
 function love.mousemoved(x, y)
+  if V and V.strip.move((x - offsetX) / scale, (y - offsetY) / scale) then return end
   local d = V and V.drag
   if d then                                        -- 지도 끌기: 끈 만큼 지도가 따라 움직인다(끝없이 가지 않게 ±500px)
     local vx, vy = (x - offsetX) / scale, (y - offsetY) / scale
@@ -530,8 +583,13 @@ function love.mousemoved(x, y)
   if len > 1 then dx, dy = dx / len, dy / len end
   s.mx, s.my = dx, dy
 end
-local function release() V.held, V.heldArg, V.stick, V.drag = nil, nil, nil, nil end
-function love.mousereleased() if V then release() end end
+local function release() V.held, V.heldArg, V.stick, V.drag = nil, nil, nil, nil; V.strip.cancel() end
+function love.mousereleased(_, _, b)
+  if b ~= 1 or not V then return end
+  local id, arg = V.strip.release()
+  release()
+  if id then act(id, arg) end
+end
 function love.keypressed(key)
   if key == "escape" then love.event.quit() end
   if V and V.practice and game then                -- 연습: Q·E 동물, 1~4 단계

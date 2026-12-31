@@ -179,6 +179,41 @@ return function(check)
   R.exchange(t, 0, 1); check("새끼 5는 못 바꿈", R.exchange(t, 0, 1), false)
   t.shards4[1] = 99; check("영수는 더 위가 없음", R.exchange(t, 0, 4), false)
   check("봄 얻기", R.holyUp(t, 5), true); check("봄 LV1", t.hlv[5], 1); check("봄 조각 씀", t.holy[5], 3 - R.shardNeed(0))
+  -- 전장 아래 동물 칸(2026-12-31): 끌어서 자리 바꾸기 · 후보 줄 · 프리셋
+  do
+    local s = R.start(Save.decode("version=5\nanimal=11\nlevel=30\ngradeV=1\nalv=3,1,0,0,2,0,0,0,0,0,0,5\nalv2=1,0,0,0,0,0,0,0,0,0,0,0\nteam=11,0,1,-1,-1,-1\ntgrade=1,1,1,0,0,0\n"), rng(3))
+    local function team() local o = {}; for k = 1, 6 do o[k] = s.team[k] .. ":" .. s.tgrade[k] end return table.concat(o, " ") end
+    check("시작 팀", team(), "11:1 0:1 1:1 -1:0 -1:0 -1:0")
+    local p2 = s.pals[1]; p2.x = p2.x + 77; local x2 = p2.x
+    check("부하끼리 맞바꿈", R.swapSlots(s, 2, 3) and team(), "11:1 1:1 0:1 -1:0 -1:0 -1:0")
+    check("부하는 선 자리에서 새 칸으로", s.pals[2].animal == 0 and s.pals[2].slot == 3 and s.pals[2].x, x2)
+    check("부하를 대장 칸으로 → 대장이 바뀜", R.swapSlots(s, 3, 1) and s.animal .. " " .. team(), "0 0:1 1:1 11:1 -1:0 -1:0 -1:0")
+    check("대장을 부하 칸으로 → 되돌아옴", R.swapSlots(s, 1, 3) and s.animal, 11)
+    check("부하를 빈 칸으로 옮김", R.swapSlots(s, 3, 6) and team(), "11:1 1:1 -1:0 -1:0 -1:0 0:1")
+    check("대장은 빈 칸으로 못 감", R.swapSlots(s, 1, 4), false)
+    check("빈 칸은 못 끌고, 제자리·칸 밖도 안 됨", R.swapSlots(s, 4, 2) or R.swapSlots(s, 2, 2) or R.swapSlots(s, 2, 7), false)
+    s.level = 10; R.refresh(s); check("닫힌 칸에는 못 놓음", R.swapSlots(s, 2, 5), false); s.level = 30; R.refresh(s)
+    local b = R.bench(s)
+    local seen, down = {}, true
+    for i = 1, #b do seen[i] = b[i].a .. ":" .. b[i].t; if i > 1 and b[i].power > b[i - 1].power then down = false end end
+    check("후보 = 소환 안 한 동물(쥐는 안 쓰는 성체), 센 차례", table.concat(seen, " "), "0:2 4:1"); check("후보는 전투력 내림차순", down, true)
+    local _, _, pw = R.animalPower(s, 4, 1, 2, 0); check("후보 전투력 = 동물 창 전투력", b[2].power, pw)
+    check("후보를 누르면 그 칸에", R.place(s, 2, b[2].a, b[2].t) and team(), "11:1 4:1 -1:0 -1:0 -1:0 0:1")
+    -- 프리셋
+    check("처음에는 모두 빈 프리셋", R.presetUsed(s, 1) or R.presetUsed(s, 5) or R.usePreset(s, 1), false)
+    local one = team(); R.savePreset(s, 1); check("저장하면 지금 팀과 같음", R.presetOn(s, 1), true)
+    R.place(s, 1, 0, 2); R.place(s, 3, 1); local two = team(); R.savePreset(s, 5)
+    check("팀을 바꾸면 1번과 다름", R.presetOn(s, 1), false)
+    check("1번 누르기 → 그대로 돌아옴", R.usePreset(s, 1) and team() .. " " .. s.animal .. " " .. #s.pals, one .. " 11 2")
+    check("같은 프리셋을 또 누르면 그대로", R.usePreset(s, 1), false)
+    check("5번 누르기", R.usePreset(s, 5) and team() .. " " .. s.animal, two .. " 0")
+    local power = R.teamPower(s); R.usePreset(s, 1); R.usePreset(s, 5); check("오가도 능력은 그대로", math.abs(R.teamPower(s) - power) < 1e-6, true)
+    s.hp = 5; R.usePreset(s, 1); check("프리셋을 바꿔도 체력은 차지 않음", s.hp, 5)
+    local again = R.start(Save.decode(Save.encode(s, 1)), rng(3))
+    check("프리셋 저장·읽기", R.usePreset(again, 5) and again.team[1] .. ":" .. again.tgrade[1] .. " " .. again.team[3], "0:2 1")
+    again.presetA[1] = 9; R.fixPresets(again); check("가지지 않은 동물이 적힌 프리셋은 비움", R.presetUsed(again, 1), false)
+    check("옛 저장은 빈 프리셋", R.presetUsed(R.start(Save.decode("version=5\nanimal=1\nlevel=3\n"), rng(1)), 1), false)
+  end
   local tk = Save.decode(Save.encode(t, 1))
   t.holy4[8], t.hlv3[2] = 7, 2; local t4 = Save.decode(Save.encode(t, 1)); check("등급별 신수 조각·레벨 저장", t4.holy4[8] * 10 + t4.hlv3[2], 72); t.holy4[8], t.hlv3[2] = 0, 0
   check("신수 조각·레벨 저장", tk.holy[1] * 10 + tk.hlv[5], t.holy[1] * 10 + 1)

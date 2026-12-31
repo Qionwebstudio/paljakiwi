@@ -70,7 +70,7 @@ for i = 1, #SYN do
     return SYN[i][2] .. " " .. SYN_TEXT[kind]:format(floor(R.SYNERGY[kind] * 100 * v + .5))
   end
 end
-local SLOT_SIZE, SLOT_GAP = 96, 114
+local SLOT_GAP = 114
 local function slotX(k) return 24 + (k - 1) * SLOT_GAP end
 for a = 1, 12 do CARD_KEYS[a] = { "clv" .. a, "csh" .. a } end
 for h = 1, 8 do CARD_KEYS[12 + h] = { "hlv" .. h, "hsh" .. h } end   -- 신수·계절 동물 카드
@@ -1227,7 +1227,7 @@ end
 local function guideTo(g, x, y, kind)
   local dx, dy = x - g.x, y - g.y
   if abs(dx) < 330 and dy > -430 and dy < 560 then return end
-  local s = min((dx > 0 and 150 or 200) / max(1, abs(dx)), (dy < 0 and 370 or 480) / max(1, abs(dy)))
+  local s = min((dx > 0 and 150 or 200) / max(1, abs(dx)), (dy < 0 and 370 or 380) / max(1, abs(dy)))
   local px, py, a = CX + dx * s, CY + dy * s, math.atan2(dy, dx)
   if kind == "home" then V.guideX, V.guideY = px, py
   elseif abs(px - V.guideX) < 80 and abs(py - V.guideY) < 80 then px = px + (px > CX and -90 or 90) end
@@ -1577,8 +1577,8 @@ function V.canFill(g)                              -- 팀에 없는 동물을 �
   end
   return false
 end
--- 칸 자리: 대장은 크게(112), 부하 다섯은 작게(96)
-function V.slotBox(k) if k == 1 then return 18, 1098, 112 end return 152 + (k - 2) * 111, 1112, 96 end
+-- 칸 자리: 대장은 크게(96), 부하 다섯은 작게(84). 2026-12-31 사용자 요청으로 줄임(전 112·96)
+function V.slotBox(k) if k == 1 then return 70, 1110, 96 end return 182 + (k - 2) * 96, 1120, 84 end
 -- 한 칸. picked: 십이지 창에서 고른 칸
 local function slot(g, k, x, y, size, picked)
   local open, a = k <= R.teamOpen(g), g.team[k]
@@ -1587,15 +1587,16 @@ local function slot(g, k, x, y, size, picked)
   if k == 1 then color(GOLD); lg.setLineWidth(6); lg.rectangle("line", x - 3, y - 3, size + 6, size + 6, 14) end   -- 대장: 금테 + 왕관
   if not open then
     lock(x + size / 2, y + size * .3, .4)
-    text(memo(SLOT_KEYS[k], R.TEAM_OPEN[k], level), x, y + size - 30, size, "center", 24, DIM)
+    text(memo(SLOT_KEYS[k], R.TEAM_OPEN[k], level), x - 10, y + size - 32, size + 20, "center", 24, DIM)
   elseif a < 0 then
     color(CREAM, .55); lg.rectangle("fill", x + size / 2 - 4, y + size / 2 - 18, 8, 36); lg.rectangle("fill", x + size / 2 - 18, y + size / 2 - 4, 36, 8)
   else
     color(ELEMENT[G.branchElement(a) + 1]); lg.setLineWidth(4); lg.rectangle("line", x + 2, y + 2, size - 4, size - 4, 10)
-    lg.setColor(1, 1, 1); Art.center(Art.get(ART[max(1, R.slotGrade(g, k))][a + 1]), x + size / 2, y + size / 2 - 6, size * .78)
-    outlined(memo(SLOT_KEYS[k], R.slotLevel(g, k), level), x, y + size - 28, size, "center", 24, CREAM)
+    local away = V.strip.lifted(k)                  -- 끌려 나간 동물은 흐리게
+    lg.setColor(1, 1, 1, away and .3 or 1); V.strip.portrait(Art.get(ART[max(1, R.slotGrade(g, k))][a + 1]), x, y, size)
+    if not away then outlined(memo(SLOT_KEYS[k], R.slotLevel(g, k), level), x - 10, y + size - 28, size + 20, "center", 24, CREAM) end
   end
-  if k == 1 then V.crown(x + 24, y + 18, 40) end
+  if k == 1 then V.crown(x + 22, y + 16, 40) end
   if open and a >= 0 then V.sky.mark(g, a, x + size - 16, y + 18, V.time) end   -- 해 = 양, 달 = 음. 지금 세진 때면 밝다
   if k > 1 and open and a < 0 and V.canFill(g) then color(GOLD, .45 + .45 * sin(V.time * 5)); lg.setLineWidth(5); lg.rectangle("line", x - 3, y - 3, size + 6, size + 6, 14) end   -- 넣을 동물이 있는 빈 칸
   if picked then color(WHITE, .7 + .3 * sin(V.time * 6)); lg.setLineWidth(5); lg.rectangle("line", x - 5, y - 5, size + 10, size + 10, 15) end
@@ -1609,10 +1610,12 @@ for e = 1, 5 do SET_KEYS[e] = "set" .. e; SET_FMT[e] = function(n) return G.elem
 V.PAIR_LABEL = {}                        -- 음양 짝: "木 음양 ×1.6"
 for e = 1, 5 do V.PAIR_LABEL[e] = G.elementHanja[e] .. " 음양 ×" .. R.YINYANG_POWER end
 local function teamBar(g, picked)       -- picked: 십이지 창에서 고른 칸(창에서도 같은 자리에 그린다)
-  local y = 1108
-  panel(8, y - 14, W - 16, SLOT_SIZE + 28, .75)
+  panel(56, 1100, 608, 116, .75)
   for k = 1, R.TEAM do local sx, sy, sz = V.slotBox(k); slot(g, k, sx, sy, sz, k == picked) end
   if V.slotGlow > 0 then local x, sy, sz = V.slotBox(R.teamOpen(g)); color(GOLD, V.slotGlow); lg.setLineWidth(6); lg.rectangle("line", x - 6, sy - 6, sz + 12, sz + 12, 15) end
+  if not picked and V.strip.slot then return end   -- 후보 줄이 열리면 그 자리(프리셋·관계 줄)를 덮는다
+  V.strip.presets(g, picked ~= nil)
+  local y = 1072                                   -- 관계 줄(y - 58)은 프리셋 바로 위
   if not picked and #g.pals == 0 and R.teamOpen(g) > 1 and V.canFill(g) then outlined("부하를 넣어 보세요", 0, y - 56, W, "center", 24, GOLD) end
   -- 소환 동물 관계: 칸 위에 관계 이름과 효과
   local s, bx = g.synergy, 24
@@ -1770,7 +1773,7 @@ local function holyCard(g, h, x, y)
 end
 function teamPanel(g)
   veil()
-  local x, y, w, h = 8, 60, 704, 944
+  local x, y, w, h = 8, 60, 704, 920
   button("panel", nil, x, y, w, h)
   panel(x, y, w, h, .97)
   color(EDGE); pframe(x + 6, y + 6, w - 12, h - 12, 10, 2)
@@ -1834,9 +1837,9 @@ function teamPanel(g)
     lg.line(664, 52 + dy, 692, 80 + dy); lg.line(692, 52 + dy, 664, 80 + dy)
   end
   -- 들판과 같은 자리의 동물 칸. 칸을 고르고 위에서 동물을 누르면 들어간다
-  color(EDGE); prect(20, 1028, 176, 2, 0); prect(524, 1028, 176, 2, 0)
-  outlined(memo("teamPw", floor(R.teamPower(g)), function(v) return "팀 전투력 " .. V.number(v) end), 200, 1014, 320, "center", 24, GOLD)
-  teamBar(g, V.slot)
+  color(EDGE); prect(20, 996, 176, 2, 0); prect(524, 996, 176, 2, 0)
+  outlined(memo("teamPw", floor(R.teamPower(g)), function(v) return "팀 전투력 " .. V.number(v) end), 200, 981, 320, "center", 24, GOLD)
+  teamBar(g, V.slot or 0)
   local s = V.slot
   dy = button("autoTeam", nil, 190, 1220, 220, 60) and 2 or 0
   box(190, 1226 + dy, 220, 46, GOLD); text("자동 배치", 190, 1231 + dy, 220, "center", 36, INK)
@@ -2167,7 +2170,8 @@ function V.draw(g)
   local s = nearestSafe(g)
   guideTo(g, s.x, s.y, "home")
   if g.spill > 0 and g.spillAt == g.island then guideTo(g, g.spillX, g.spillY, "spill") end
-  header(g); menu(g); teamBar(g)
+  if V.blocked(g) then V.strip.close(); if not V.team then V.strip.cancel() end end    -- 다른 창이 뜨면 후보 줄·끌기는 그만둔다
+  header(g); menu(g); teamBar(g); V.strip.draw(g)
   if g.dun then V.tv.hud(g) end
   if V.practice and not V.team then practicePanel(g) end
   local st = V.stick
@@ -2195,6 +2199,7 @@ function V.draw(g)
   elseif V.panel then veil(); Board.draw(g)
   elseif V.pick then veil(); Board.drawPick(g)
   elseif V.team then teamPanel(g); if V.animal then V.av.draw(g, V.animal); if V.place then V.av.drawPlace(g, V.animal) end end end
+  if not V.animal and (V.team or not V.blocked(g)) then V.strip.drawDrag(g) end
   if V.noticeTime > 0 then outlined(V.notice, 0, 300, W, "center", 48, GOLD, min(1, V.noticeTime * 2)) end
 end
 
@@ -2241,6 +2246,9 @@ function V.load()
   V.av.init({ close = close, stoneArt = V.stoneArt, RED = RED, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
     grade = function() return V.grade or 1 end, slot = function() return V.slot end, crown = V.crown, time = function() return V.time end,
     ART = ART, ELEMENT = ELEMENT, EDGE = EDGE, PANEL = PANEL, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD })
+  V.strip = require("src.view.teamstrip")          -- 전장 아래 동물 칸: 끌기·후보 줄·프리셋
+  V.strip.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, number = V.number, prect = prect, pframe = pframe, level = level,
+    slotBox = V.slotBox, time = function() return V.time end, ART = ART, ELEMENT = ELEMENT, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED })
   V.tv = require("src.view.taskview")
   V.gv = require("src.view.gearview")
   V.tv.init({ close = close, time = function() return V.time end, diamond = diamond, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,

@@ -491,6 +491,7 @@ function R.start(g, draw)
     end
   end
   for k = R.TEAM + 1, #g.tgrade do g.tgrade[k] = nil end
+  R.fixPresets(g)
   -- 옛 저장: 돈으로 올리던 기둥 레벨은 없앴다(2026-12-28) → 쓴 정기를 돌려준다. 빈 기둥에는 내 간지를 새긴다
   for i = 1, 4 do
     for lv = 0, g.pillars[i] - 1 do g.gold = g.gold + oldPillarCost(lv) end
@@ -1736,6 +1737,13 @@ function R.holyUp(g, h, t)
   emit(g, "holyUp", g.x, g.y, h, l[h])
   return true
 end
+-- 팀 칸이 바뀐 뒤 마무리: 내 동물·부하·능력치를 다시 맞춘다. before = 바꾸기 전 대장 등급
+local function settle(g, before)
+  if g.team[1] == g.animal and R.heroTier(g) > before then emit(g, "evolve", g.x, g.y) end   -- 내 동물을 높은 등급으로 바꿈
+  if g.animal ~= g.team[1] then g.animal = g.team[1]; emit(g, "swap", g.x, g.y, g.team[1]) end
+  R.pals(g)
+  R.refresh(g)
+end
 -- slot 칸에 동물 a를 등급 gr(없으면 가진 가장 높은 등급)로 넣는다(a = -1이면 뺀다). 1번째 칸을 바꾸면 내 동물이 바뀐다
 function R.place(g, slot, a, gr)
   if not slot or slot < 1 or slot > R.teamOpen(g) then return false end
@@ -1753,11 +1761,78 @@ function R.place(g, slot, a, gr)
     if from then t[from], g.tgrade[from] = t[slot], R.slotGrade(g, slot) end
     t[slot], g.tgrade[slot] = a, gr
   end
-  if t[1] == g.animal and R.heroTier(g) > before then emit(g, "evolve", g.x, g.y) end   -- 내 동물을 높은 등급으로 바꿈
-  if g.animal ~= t[1] then g.animal = t[1]; emit(g, "swap", g.x, g.y, t[1]) end
-  R.pals(g)
-  R.refresh(g)
+  settle(g, before)
   return true
+end
+-- ── 전장 아래 동물 칸(2026-12-31 사용자 요청): 끌어서 자리 바꾸기 · 눌러서 바꿔 넣기 · 프리셋 다섯 ──
+-- i번째 칸 동물을 j번째 칸으로 끌어다 놓기: 서로 자리를 바꾸고, 빈 칸이면 옮긴다. 대장 칸은 비울 수 없다
+function R.swapSlots(g, i, j)
+  local t = g.team
+  if i == j or j < 1 or j > R.teamOpen(g) or not t[i] or t[i] < 0 or i == 1 and t[j] < 0 then return false end
+  for k = 1, #g.pals do                          -- 부하끼리는 지금 선 자리에서 새 자리로 날아간다
+    local p = g.pals[k]
+    if p.slot == i then p.slot = j elseif p.slot == j then p.slot = i end
+  end
+  return R.place(g, j, t[i], R.slotGrade(g, i))
+end
+-- 지금 소환하지 않은 동물들: 동물 창의 전투력(R.animalPower)이 높은 차례. 동물마다 한 장(쓰지 않는 등급 가운데 가장 센 것)
+function R.bench(g)
+  local out = {}
+  for a = 0, 11 do
+    local c
+    for t = 1, 4 do
+      local lv = g[R.LV[t]][a + 1]
+      if lv > 0 and not R.usedAt(g, a, t) then
+        local _, _, power = R.animalPower(g, a, t, lv, g[R.RANK[t]][a + 1])
+        if not c or power > c.power then c = { a = a, t = t, lv = lv, power = power } end
+      end
+    end
+    out[#out + 1] = c
+  end
+  table.sort(out, function(p, q) if p.power ~= q.power then return p.power > q.power end return p.a < q.a end)
+  return out
+end
+-- 프리셋 1~5: 여섯 칸의 동물·등급을 그대로 적어 두고 한 번에 바꾼다. g.presetA(동물)·g.presetT(등급)에 여섯 개씩 이어 적는다
+R.PRESETS = 5
+function R.presetUsed(g, n) return g.presetA[(n - 1) * R.TEAM + 1] >= 0 end
+function R.presetOn(g, n)                         -- 지금 팀이 그 프리셋 그대로인가
+  local at = (n - 1) * R.TEAM
+  for k = 1, R.TEAM do
+    local a = g.presetA[at + k]
+    if a ~= g.team[k] or a >= 0 and g.presetT[at + k] ~= R.slotGrade(g, k) then return false end
+  end
+  return true
+end
+function R.savePreset(g, n)
+  if n < 1 or n > R.PRESETS then return false end
+  local at = (n - 1) * R.TEAM
+  for k = 1, R.TEAM do g.presetA[at + k], g.presetT[at + k] = g.team[k], R.slotGrade(g, k) end
+  return true
+end
+function R.usePreset(g, n)
+  if n < 1 or n > R.PRESETS or not R.presetUsed(g, n) or R.presetOn(g, n) then return false end
+  local at, before, open = (n - 1) * R.TEAM, R.heroTier(g), R.teamOpen(g)
+  for k = 1, R.TEAM do
+    local a, t = g.presetA[at + k], g.presetT[at + k]
+    if a < 0 or k > open then a, t = -1, 0 end
+    g.team[k], g.tgrade[k] = a, t
+  end
+  settle(g, before)
+  return true
+end
+-- 저장을 읽은 뒤: 옛 저장은 빈 프리셋으로 채우고, 가지지 않은 동물이 적힌 프리셋은 비운다
+function R.fixPresets(g)
+  g.presetA, g.presetT = g.presetA or {}, g.presetT or {}
+  for n = 1, R.PRESETS do
+    local at, bad = (n - 1) * R.TEAM, false
+    for k = 1, R.TEAM do
+      local a, t = g.presetA[at + k] or -1, g.presetT[at + k] or 0
+      if a < 0 then a, t = -1, 0; if k == 1 then bad = true end
+      elseif a > 11 or t < 1 or t > 4 or g[R.LV[t]][a + 1] < 1 then bad = true end
+      g.presetA[at + k], g.presetT[at + k] = a, t
+    end
+    if bad then for k = 1, R.TEAM do g.presetA[at + k], g.presetT[at + k] = -1, 0 end end
+  end
 end
 
 -- ── 팀 전투력·미리보기·자동 배치(2026-12-31) ──
@@ -1876,9 +1951,7 @@ function R.autoTeam(g)
     if g.team[k] ~= best[k][1] or best[k][1] >= 0 and g.tgrade[k] ~= best[k][2] then changed = true end
     g.team[k], g.tgrade[k] = best[k][1], best[k][2]
   end
-  if g.team[1] == g.animal and R.heroTier(g) > before then emit(g, "evolve", g.x, g.y) end
-  if g.animal ~= g.team[1] then g.animal = g.team[1]; emit(g, "swap", g.x, g.y, g.team[1]) end
-  R.pals(g); R.refresh(g)
+  settle(g, before)
   return changed
 end
 
