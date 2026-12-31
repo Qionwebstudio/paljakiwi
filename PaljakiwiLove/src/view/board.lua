@@ -19,7 +19,8 @@ local PK = require("src.view.pixelkit")
 local ELEMENT_NAME = { "wood", "fire", "earth", "metal", "water" }
 local ANIMAL_NAME = { "rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig" }
 -- 같은 동물 공명 1·2·3·4개 딱지: 기둥마다 조각 ×2·×4·×8·×16(2026-12-30 사용자 결정)
-local TIER_TEXT = { "×2", "×4", "×8", "×16" }
+local TIER_TEXT = {}                              -- "×2"·"×4"·"×8"·"×16"(R.TIMES)
+for n = 1, 4 do TIER_TEXT[n] = "×" .. R.TIMES[n] end
 local TIER_COLOR = { C.resonance, C.tierAdult, C.tierKing, C.tierSpirit }
 local GOLD, RED = { .97, .77, .34 }, { .9, .33, .3 }
 
@@ -608,10 +609,10 @@ end
 -- 규칙 설명서: 판 위 느낌표 단추를 누르면 뜨고, 아무 곳이나 누르면 닫힌다.
 -- 글 대신 그림으로 설명한다(2026-12-31 사용자 요청). 진짜 명식판 칸·동물 그림·딱지를 그대로 써서 작은 캔버스(한 칸 = 화면 2px)에 그린다
 B.help, B.page = false, 1                         -- 1 = 동물 조각, 2 = 삼합·방합
-local HELP_ODDS, HOLY_ODDS = {}, {}               -- B.init에서 확률표(R.GRADE_ODDS·R.HOLY_ODDS)로 한 번 만든다
+local HELP_ODDS = {}                              -- B.init에서 확률표(R.GRADE_ODDS)로 한 번 만든다
 local function pct(v) return ("%g%%"):format(v) end
 local PAGES = { "동물 조각", "삼합·방합" }
-local HW, HH, HX = 340, { 533, 491 }, 20          -- 설명서 칸 크기(쪽마다 높이), 화면 왼쪽
+local HW, HH, HX = 340, { 463, 412 }, 20          -- 설명서 칸 크기(쪽마다 높이), 화면 왼쪽
 local helpCanvas
 local DIMC, SLOT = { .62, .61, .68 }, { .2, .19, .27 }
 local function head(s, y) text(s, HW / 2, y, small, 1, 1, C.resonance) end
@@ -639,21 +640,18 @@ local function pillar(stem, branch, x, y, on)     -- 진짜 칸으로 그린 기
   end
   return tw, th + 2 + bh
 end
-local function oddsTable(odds, first, y, x0, step)
-  local all = #odds
-  for r = first, all do
-    if r % 2 == first % 2 then rect({ 1, 1, 1 }, 10, y - 8, HW - 20, 17, .05) end
-    if r == odds.base then text("보통", 41, y, small, 1, 1, DIMC) else pips(24, y, r, all) end
-    for k = 1, 4 do text(odds[r][k + 1], x0 + (k - 1) * step, y, big, 1, 1, GRADE_FRAME[k]) end
-    y = y + 17
+local function oddsRow(y)                         -- 등급 넷의 초상화·이름·확률 한 줄(높이 81). 공명 수와 상관없이 하나뿐이다
+  for t = 1, 4 do
+    local x = 53 + (t - 1) * 78
+    card(RAT[t], x - 17, y, 34, GRADE_FRAME[t]); text(R.TIER_NAMES[t], x, y + 43, small, 1, 1, GRADE_FRAME[t]); text(HELP_ODDS[t], x, y + 60, big, 1, 1, GRADE_FRAME[t])
   end
 end
-local function pageShards()                       -- 1쪽: 공명 → 같은 동물 공명 수 → 조각마다 등급 뽑기 → 확률
+local function pageShards()                       -- 1쪽: 공명 → 같은 동물 공명 수 = 배수 → 조각마다 등급 뽑기 → 확률표 하나
   local y = 47
   head("천간·지지 오행이 같으면 공명", y); y = y + 12
   local w, h = pillar(8, 0, 22, y, true)           -- 壬子: 수·수
   local my = y + floor(h / 2)
-  arrow(22 + w + 13, my); card(RAT[1], 22 + w + 26, my - 17, 34, GRADE_FRAME[1]); text("×2", 22 + w + 43, my + 27, big, 1, 1, B.timesColor(2))
+  arrow(22 + w + 13, my); card(RAT[1], 22 + w + 26, my - 17, 34, GRADE_FRAME[1]); text(TIER_TEXT[1], 22 + w + 43, my + 27, big, 1, 1, B.timesColor(2))
   pillar(0, 0, 188, y, false)                      -- 甲子: 목·수
   arrow(188 + w + 13, my); card(RAT[1], 188 + w + 26, my - 17, 34, GRADE_FRAME[1]); text("×1", 188 + w + 43, my + 27, big, 1, 1, C.paper)
   y = y + h + 14
@@ -669,19 +667,12 @@ local function pageShards()                       -- 1쪽: 공명 → 같은 동
     text(TIER_TEXT[n], x + 34, y + 70, big, 1, 1, B.timesColor(2 ^ n))
   end
   y = y + 92
-  head("공명 기둥마다 하나는 공명 조각 ★, 나머지는 보통", y); y = y + 13
-  text("×8", 26, y + 14, big, 1, 1, B.timesColor(8)); arrow(49, y + 14)
-  rect(C.resonance, 63, y - 4, 36, 36); rect({ .1, .07, .05 }, 65, y - 2, 32, 32)       -- 공명 조각: 금빛 테두리와 별, 높은 등급이 잘 나온다
-  rect({ .3, .21, .1 }, 67, y, 28, 28); text("?", 81, y + 14, big, 1, 1, C.resonance); text("★", 96, y - 1, small, 1, 1, C.resonance)
-  for k = 2, 8 do local t = k == 6 and 2 or 1; card(RAT[t], 74 + (k - 1) * 31, y, 28, GRADE_FRAME[t]) end
+  head("조각은 하나씩 따로 뽑음", y); y = y + 13
+  text(TIER_TEXT[3], 26, y + 14, big, 1, 1, B.timesColor(8)); arrow(49, y + 14)
+  for k = 1, 8 do local t = k == 6 and 2 or 1; card(RAT[t], 70 + (k - 1) * 31, y, 28, GRADE_FRAME[t]) end
   y = y + 46
-  head("공명 개수에 따른 등급 소환 확률 (같은 동물 한정)", y); y = y + 11
-  for t = 1, 4 do
-    local x = 110 + (t - 1) * 64
-    card(RAT[t], x - 17, y, 34, GRADE_FRAME[t]); text(R.TIER_NAMES[t], x, y + 43, small, 1, 1, GRADE_FRAME[t])
-  end
-  y = y + 62
-  oddsTable(HELP_ODDS, 0, y, 110, 64); y = y + 5 * 17 + 4
+  head("공명하면 나오는 등급 확률", y); y = y + 11
+  oddsRow(y); y = y + 81
   local pw = IMG.pill[1]:getWidth()
   blit(IMG.pill[1], 84, y); blit(IMG.pill[2], 84 + pw + 26, y)          -- 음양 뒤집기는 무료
   local ph = IMG.pill[1]:getHeight()
@@ -725,13 +716,13 @@ local function pageHoly()                          -- 2쪽: 어떤 띠 셋이 �
     else for q = 1, 4 do card(R.TIER_DIRS[1] .. "/" .. ANIMAL_NAME[({ 12, 4, 8, 3 })[q]], 212 + (q - 1) * 30, qy + 2, 28, GRADE_FRAME[1]) end end
   end
   y = y + 84
-  head("공명 기둥마다 하나는 공명 조각 ★, 나머지는 보통", y); y = y + 16
-  head("셋의 공명 수에 따른 조각 수와 등급 확률", y); y = y + 18
-  text("조각", 92, y, small, 1, 1, C.paper)
-  for t = 1, 4 do text(R.TIER_NAMES[t], 140 + (t - 1) * 54, y, small, 1, 1, GRADE_FRAME[t]) end
-  y = y + 17
-  oddsTable(HOLY_ODDS, -1, y, 140, 54)
-  for r = 0, 3 do text(r == 0 and "×1" or TIER_TEXT[r], 92, y + (r + 1) * 17, big, 1, 1, r == 0 and C.paper or B.timesColor(2 ^ r)) end
+  head("셋의 공명이 많을수록 조각 더 많이", y); y = y + 18
+  for r = 0, 3 do                                  -- 공명 0~3개 → 배수
+    local x = 53 + r * 78
+    pips(x - 11, y, r, 3); text(r == 0 and "×1" or TIER_TEXT[r], x, y + 17, big, 1, 1, r == 0 and C.paper or B.timesColor(2 ^ r))
+  end
+  y = y + 38
+  head("등급 확률은 동물 조각과 같음", y)
 end
 function B.drawHelp()
   local h = HH[B.page]
@@ -761,16 +752,7 @@ function B.allText(v) return ("×%.2f"):format(v) end
 
 function B.init(t)
   ui = t
-  local base = R.BASE_ODDS
-  HELP_ODDS[0], HELP_ODDS.base = { "보통", pct(base[1]), pct(base[2]), pct(base[3]), pct(base[4]) }, 0      -- base = 보통 조각 줄 번호
-  HOLY_ODDS[-1], HOLY_ODDS.base = HELP_ODDS[0], -1
-  HOLY_ODDS[0] = { "0개", "100%", "0%", "0%", "0%" }
-  for r = 1, 4 do
-    local o = R.GRADE_ODDS[r]
-    HELP_ODDS[r] = { r .. "개", pct(o[1]), pct(o[2]), pct(o[3]), pct(o[4]) }
-    o = R.HOLY_ODDS[r]
-    if o then HOLY_ODDS[r] = { r .. "개", pct(o[1]), pct(o[2]), pct(o[3]), pct(o[4]) } end
-  end
+  for t = 1, 4 do HELP_ODDS[t] = pct(R.GRADE_ODDS[t]) end
   small = lg.newFont("assets/fonts/Galmuri11.ttf", 12, "mono"); small:setFilter("nearest", "nearest")
   big = lg.newFont("assets/fonts/neodgm.ttf", 16, "mono"); big:setFilter("nearest", "nearest")
   big:setFallbacks(small)
