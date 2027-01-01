@@ -421,6 +421,7 @@ function V.update(g, dt)
   if g then
     for i = 1, #g.near do local e = g.near[i]; if e.lunge then e.lunge = e.lunge > 0 and e.lunge - 5 * dt or nil end end
     V.pv.update(g, dt)
+    if g.animal == 3 then V.bugs.update(g.x, g.y, g.face > 0, dt) end
     V.gain.update(dt, V.blocked(g))
     if g.moving then V.hint = false end
     V.run(g, dt)
@@ -920,7 +921,9 @@ local function drawHero(g)
   local puff = 1 + .16 * (V.gulp or 0)
   local red = (V.heroFlash or 0) * .6
   lg.setColor(1, 1 - red, 1 - red)
-  Art.stand(art, x, y, Art.fixed(art, size), g.face > 0 and not turned, puff, puff, tilt)
+  local bugs = g.animal == 3 and R.heroTier(g) == 4      -- 토끼 영수: 나비 두 마리는 몸과 따로 날며 따라온다
+  Art.stand(bugs and V.bugs.body(art) or art, x, y, Art.fixed(art, size), g.face > 0 and not turned, puff, puff, tilt)
+  if bugs then lg.setColor(1, 1, 1); V.bugs.draw(g.face > 0 and not turned, V.time) end
 end
 local function heroTop(g)
   local ratio = g.hp / g.stats.hp
@@ -1022,6 +1025,7 @@ function V.run(g, dt)
   if boost > .5 and ghostTime > .05 then
     ghostTime = 0
     local art, turned = lookArt(R.heroTier(g), g.animal + 1, V.heroLook.look or "side")
+    if g.animal == 3 and R.heroTier(g) == 4 then art = V.bugs.body(art) end
     ghosts[#ghosts + 1] = { art = art, flip = g.face > 0 and not turned, x = g.x, y = g.y, z = heroZ, t = 0 }
   end
   if (g.road or boost > .3) and dustTime > (boost > .5 and .035 or .09) then
@@ -2131,6 +2135,7 @@ function V.load()
   V.levelFx = require("src.view.levelfx"); V.levelFx.load()      -- 레벨 업 이펙트
   V.fx = require("src.view.strikefx")
   V.fx.load(Art)
+  V.bugs = require("src.view.flutter")
   V.pv = require("src.view.palview"); V.pv.init({ ART = ART, ELEMENT = ELEMENT, fx = V.fx })      -- 소환 동물(요정)
   V.sx = require("src.view.skillfx"); V.sx.init({ Art = Art, pv = V.pv })      -- 호랑이·토끼·뱀·말의 공격 모습
   V.sky = require("src.view.sky"); V.sky.load()

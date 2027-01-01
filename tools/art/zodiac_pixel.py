@@ -5,9 +5,10 @@ import os, sys
 import numpy as np, cv2
 from PIL import Image
 NAMES = dict(쥐="rat", 소="ox", 호랑이="tiger", 토끼="rabbit", 용="dragon", 뱀="snake", 말="horse", 양="goat", 원숭이="monkey", 닭="rooster", 개="dog", 돼지="pig")
-# 줄이면서 뭉개진 눈을 칸으로 다시 찍는다: 그림 → (왼쪽 위 칸, 줄마다 색 글자). 그 그림을 새로 그리면 자리를 다시 잡는다
-INKS = dict(A=(14, 5, 0), W=(253, 253, 252), G=(100, 160, 28), I=(96, 152, 29), C=(253, 241, 205))
-TOUCH = {"토끼3": ((31, 35), ("IAWAWWI", "IAAAWWA", "CAGGWWA", "CCAA..."))}
+# 줄이면서 뭉개진 곳(토끼 왕의 눈, 토끼 영수의 작은 나비)을 칸으로 다시 찍는다: 그림 → (왼쪽 위 칸, 줄마다 색 글자. . 그대로, _ 투명). 그 그림을 새로 그리면 자리를 다시 잡는다
+INKS = dict(A=(14, 5, 0), W=(253, 253, 252), G=(100, 160, 28), I=(96, 152, 29), C=(253, 241, 205), Y=(255, 225, 0), L=(255, 240, 110), O=(247, 165, 0))
+TOUCH = {"토끼3": ((31, 35), ("IAWAWWI", "IAAAWWA", "CAGGWWA", "CCAA...")),
+         "토끼4": ((66, 28), ("________AAA__", "__A_A__ALYYA_", "___A_AALLYYA_", "____AAYYYYAA_", "___AWAYYYYYYA", "___AAAYYYOOYA", "____AAAOOOOA_", "_____AAAAAA__"))}
 DIRS, AREA, COLORS = ("cubs", "adults", "kings", "spirits"), (748, 1685, 3094, 3274), (20, 24, 28, 28)
 
 def palette(a, k):
@@ -62,6 +63,7 @@ def main(src, dst, *only):
                 (x0, y0), rows = TOUCH[n]
                 for y, r in enumerate(rows):
                     for x, c in enumerate(r):
-                        if c != ".": im.putpixel((x0 + x, y0 + y), (*INKS[c], 255))
+                        if c == "_": im.putpixel((x0 + x, y0 + y), (0, 0, 0, 0))
+                        elif c != ".": im.putpixel((x0 + x, y0 + y), (*INKS[c], 255))
             im.save(os.path.join(dst, DIRS[t], en + ".png")); print(n, im.size, got, "칸")
 if __name__ == "__main__": main(*sys.argv[1:])
