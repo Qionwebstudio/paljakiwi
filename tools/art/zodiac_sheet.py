@@ -1,16 +1,17 @@
-# 12동물 × 4단계를 한 장에 모은다: 분리/<동물><단계>.png(투명)를 같은 한지 바탕에 크기 차례로 놓고 컨셉 이름을 단다.
-#   python tools/art/zodiac_sheet.py 분리폴더 결과.png
+# 12동물 × 4단계를 한 장에 모은다: 최종/<동물><단계>.png(투명)를 같은 한지 바탕에 크기 차례로 놓고 컨셉 이름을 단다.
+#   python tools/art/zodiac_sheet.py 최종폴더 결과.png
 import os, sys
 from PIL import Image, ImageDraw, ImageFont
 ROWS = [("쥐", "이슬 쥐,물결꼬리 쥐,물의 지휘자,한밤의 밀물"), ("소", "성돌 송아지,성벽 소,산을 진 임금,산맥을 두른 소"),
- ("호랑이", "아기 호랑이,젊은 호랑이,큰송곳니 임금,산신 호랑이"), ("토끼", "클로버 토끼,새순 활 토끼,민들레 의원,숲의 정령"),
- ("용", "돌알 아기용,돌비늘 용,모래바람 임금,날개 돋은 응룡"), ("뱀", "꼬마 불뱀,불갈기 뱀,불꽃관 임금,불구슬 흰 뱀"),
+ ("호랑이", "아기 호랑이,젊은 호랑이,큰송곳니 임금,산신 호랑이"), ("토끼", "클로버 토끼,새순 활 토끼,민들레 의원,봄나비 토끼"),
+ ("용", "돌알 아기용,돌비늘 용,모래바람 임금,날개 돋은 응룡"), ("뱀", "불씨 뱀,숯불 코브라,화로 임금,불구슬 흰 뱀"),
  ("말", "불똥 망아지,불갈기 말,불칼 장군,별똥별 말"), ("양", "솜돌 양,털뭉치 양,바위갑옷 임금,깨어난 돌거인"),
  ("원숭이", "금방울 원숭이,금치장 멋쟁이,상모 곡예왕,금종 도사"), ("닭", "금깃 병아리,쇠깃털 닭,쌍칼 춤꾼,황금 표창 닌자"),
- ("개", "흙발 강아지,흙벽 개,뼈다귀 문지기,하늘 돌문"), ("돼지", "분홍 아기 돼지,고드름 멧돼지,우물 임금,물고래")]
+ ("개", "흙발 강아지,흙벽 개,뼈다귀 문지기,액막이 삽살개"), ("돼지", "분홍 아기 돼지,고드름 멧돼지,우물 임금,물고래")]
 TALL = [250, 400, 560, 640]                                   # 단계마다 키(칸 높이 820 기준). 옆으로 긴 그림은 너비로 맞춘다
 WIDE = [330, 480, 640, 760]
-FLOAT = {"소4", "용4", "말4", "원숭이4", "닭4", "돼지4", "뱀4"}       # 떠 있는 영수
+FLOAT = set()                                                 # 떠 있는 그림(2027-01-01부터 모두 땅에 선다)
+FAR = dict(쥐="0111", 소="0000", 호랑이="0000", 토끼="0111", 용="0011", 뱀="0011", 말="0000", 양="0100", 원숭이="0110", 닭="0001", 개="0000", 돼지="0001")   # 1 = 원거리(rules.lua R.FAR)
 W, H, GAP = 2200, 820, 12
 def main(src, out):
     font = lambda s: ImageFont.truetype("PaljakiwiLove/assets/fonts/jua-board.ttf", s)
@@ -31,7 +32,9 @@ def main(src, out):
             cx, half = x + p.width / 2, p.width * (.36 if up else .44)
             d.ellipse((cx - half, 704 - 20, cx + half, 704 + 20), fill=(176, 134, 98))
             im.paste(p, (round(x), 712 - up - p.height), p)
-            t = labels.split(",")[k]; f = font(36); d.text((cx, 775), t, font=f, fill=(92, 58, 36), anchor="mm")
+            t = labels.split(",")[k]; f = font(36); far = FAR[name][k] == "1"; left = cx - (d.textlength(t, font=f) + 54) / 2
+            d.rounded_rectangle((left, 754, left + 46, 796), 12, fill=(66, 122, 190) if far else (196, 78, 52)); d.text((left + 23, 775), "원" if far else "근", font=font(30), fill=(255, 250, 235), anchor="mm")
+            d.text((left + 54, 775), t, font=f, fill=(92, 58, 36), anchor="lm")
             x += p.width + gap
         d.rounded_rectangle((18, 16, 18 + 46 * len(name) + 44, 86), 20, fill=(150, 84, 46)); d.text((18 + (46 * len(name) + 44) / 2, 51), name, font=font(46), fill=(255, 244, 220), anchor="mm")
         sheet.paste(im, (GAP + r % 2 * (W + GAP), GAP + r // 2 * (H + GAP)))

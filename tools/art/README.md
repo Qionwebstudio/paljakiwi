@@ -83,4 +83,8 @@ VfxSmith "Level up" 시트(`ArtConcepts/2027-01-01_레벨업이펙트/`)에서 �
 ## cut_sheet.py · zodiac_sheet.py (Python, Pillow·numpy·opencv)
 동물 디자인 시안용. `cut_sheet.py`는 한지 바탕(또는 `--green` 초록 바탕) 시안에서 동물을 한 마리씩 떼어 투명 PNG로 만들고(바닥 그림자도 지움, `확인-*.png`로 눈으로 본다), `zodiac_sheet.py`는 그 48장을 한 장에 모아 컨셉 이름을 단다.
 - `python tools/art/cut_sheet.py 시트.png 결과폴더 쥐1 쥐2 쥐3 쥐4` (저장하지 않을 마리는 `-`, 바탕과 비슷한 색이 깎이면 `--tight`)
-- `python tools/art/zodiac_sheet.py 분리폴더 결과.png`
+- 초록 바탕은 `--green`, 초록 동물은 자홍 바탕에 그려 `--magenta`.
+- `python tools/art/paper_gap.py 그림.png [x,y ...]`: 한지 시안에서 뗀 그림의 다리·꼬리 사이에 남은 종이색을 지운다.
+- `python tools/art/line_even.py 분리폴더 최종폴더`: 바깥 외곽선 굵기를 모두 같게 맞추고 떠다니는 조각을 뺀다(기준은 사용자의 소·호랑이).
+- `python tools/art/style_check.py 최종폴더 [동물 ...]`: 외곽선 굵기·색·가로세로 비율을 잰다. 3:4를 넘으면 ★.
+- `python tools/art/zodiac_sheet.py 최종폴더 결과.png`

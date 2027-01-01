@@ -1,6 +1,6 @@
 # 한지 바탕(또는 초록 바탕) 시안에서 동물을 한 마리씩 떼어 투명 PNG로 저장한다. 바닥 그림자도 지운다.
 #   python tools/art/cut_sheet.py 시트.png 결과폴더 이름1 이름2 이름3 이름4 [--hole x,y x,y ...] [--keep x,y ...]
-#   이름은 왼쪽부터. '-'이면 그 마리는 저장하지 않는다. --green 이면 초록(#00FF00) 바탕 한 마리.
+#   이름은 왼쪽부터. '-'이면 그 마리는 저장하지 않는다. --green 이면 초록(#00FF00), --magenta 이면 자홍(#FF00FF) 바탕.
 #   --hole: 바탕이 몸에 둘러싸여 안 지워진 곳의 점. 확인용으로 결과폴더/확인-<시트>.png(자홍 바탕)를 남긴다.
 import os, sys
 import numpy as np, cv2
@@ -33,14 +33,17 @@ def paper(img, holes, d0=3):
 def green(img):
     b, g, r = [img[..., k].astype(int) for k in range(3)]
     return (g > 110) & (g > r + 45) & (g > b + 45)
+def magenta(img):
+    b, g, r = [img[..., k].astype(int) for k in range(3)]
+    return (r > 130) & (b > 110) & (r > g + 70) & (b > g + 70) & (abs(r - b) < 90)
 def main(a):
-    isgreen = "--green" in a; a = [x for x in a if x != "--green"]
+    pink = "--magenta" in a; isgreen = pink or "--green" in a; a = [x for x in a if x not in ("--green", "--magenta")]
     tight = "--tight" in a; a = [x for x in a if x != "--tight"]      # 모래바람처럼 바탕과 비슷한 색이 깎일 때
     holes = []
     if "--hole" in a:
         i = a.index("--hole"); holes = [tuple(map(int, p.split(","))) for p in a[i + 1:]]; a = a[:i]
     src, out, names = a[0], a[1], a[2:]
-    img = load(src); bg = green(img) if isgreen else paper(img, holes, 2 if tight else 3)
+    img = load(src); bg = magenta(img) if pink else green(img) if isgreen else paper(img, holes, 2 if tight else 3)
     fg = cv2.morphologyEx((~bg).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) & (~bg).astype(np.uint8)
     n, lab, st, _ = cv2.connectedComponentsWithStats(fg, connectivity=8)
     big = sorted(range(1, n), key=lambda k: -st[k, 4])[:len(names)]
@@ -63,7 +66,10 @@ def main(a):
         m = (who == i + 1).astype(np.uint8) * 255
         ys, xs = np.nonzero(m); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
         c = img[y0:y1, x0:x1].copy()
-        if isgreen: c[..., 1] = np.minimum(c[..., 1], np.maximum(c[..., 0], c[..., 2]))      # 초록 번짐 지우기
+        if pink:                                         # 자홍 번짐: 가장자리에서 빨강·파랑이 초록보다 함께 튀면 누른다
+            edge = cv2.erode(m[y0:y1, x0:x1], np.ones((9, 9), np.uint8)) == 0; v = c.astype(int); over = np.maximum(0, np.minimum(v[..., 0], v[..., 2]) - v[..., 1]) * edge
+            v[..., 0] -= over; v[..., 2] -= over; c = np.clip(v, 0, 255).astype(np.uint8)
+        elif isgreen: c[..., 1] = np.minimum(c[..., 1], np.maximum(c[..., 0], c[..., 2]))      # 초록 번짐 지우기
         alpha = cv2.GaussianBlur(cv2.erode(m[y0:y1, x0:x1], np.ones((3, 3), np.uint8)), (3, 3), 0)
         save(os.path.join(out, name + ".png"), cv2.copyMakeBorder(np.dstack([c, alpha]), 6, 6, 6, 6, cv2.BORDER_CONSTANT))
         print(name, x1 - x0, y1 - y0, x0, y0)
