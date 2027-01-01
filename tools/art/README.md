@@ -79,3 +79,8 @@ VfxSmith "Level up" 시트(`ArtConcepts/2027-01-01_레벨업이펙트/`)에서 �
 ## rocks.py · week_icon.py (Python, Pillow·numpy)
 - `python tools/art/rocks.py [확인용.png]`: 바위 깨기 원본 두 장을 덩어리별로 잘라 `assets/art/rocks/1~12.png`로.
 - `python tools/art/week_icon.py`: `icon_sheet.py`로 줄인 던전 아이콘(`icons/week.png`)의 해·달 장식과 보석을 또렷하게 다시 찍는다.
+
+## cut_sheet.py · zodiac_sheet.py (Python, Pillow·numpy·opencv)
+동물 디자인 시안용. `cut_sheet.py`는 한지 바탕(또는 `--green` 초록 바탕) 시안에서 동물을 한 마리씩 떼어 투명 PNG로 만들고(바닥 그림자도 지움, `확인-*.png`로 눈으로 본다), `zodiac_sheet.py`는 그 48장을 한 장에 모아 컨셉 이름을 단다.
+- `python tools/art/cut_sheet.py 시트.png 결과폴더 쥐1 쥐2 쥐3 쥐4` (저장하지 않을 마리는 `-`, 바탕과 비슷한 색이 깎이면 `--tight`)
+- `python tools/art/zodiac_sheet.py 분리폴더 결과.png`
