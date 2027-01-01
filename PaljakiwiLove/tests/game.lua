@@ -1211,8 +1211,8 @@ return function(check)
         if R.isFar(a, 1) then cubs = cubs + 1 end
         turns[a + 1] = (R.isFar(a, 2) and 1 or 0) .. (R.isFar(a, 3) and 1 or 0) .. (R.isFar(a, 4) and 1 or 0)
       end
-      check("새끼는 닭만 원거리", cubs == 1 and R.isFar(9, 1), true)
-      check("쥐·토끼·용·뱀은 성체부터 원거리, 닭은 왕만 근거리", table.concat(turns, " "), "111 000 000 111 111 111 000 000 000 101 000 000")
+      check("새끼는 모두 근거리", cubs, 0)
+      check("쥐·토끼·용·뱀은 성체부터, 닭은 성체와 영수, 원숭이는 영수만 원거리", table.concat(turns, " "), "111 000 000 111 111 111 000 000 001 101 000 000")
       local cub = R.new(3, rng(4)); check("토끼 새끼 대장은 근거리", R.leadFar(cub), false)
       cub.alv2[4], cub.tgrade[1] = 1, 2; check("토끼 성체 대장은 원거리", R.leadFar(cub), true)
       check("움직이면 못 쏨", (go(b, 1.5, 1, function() b.x, o.x, o.y = o.hx + 200, o.hx, o.hy end)), 0)
@@ -1308,7 +1308,7 @@ return function(check)
         b, o = ready(0, 4); R.place(b, 2, 1, 1); R.pals(b); go(b, .6); check("쥐의 응원: 부하가 빨라짐", b.cheer, R.CHEER[1]); go(b, 4.5, 0, function() b.hits = 0 end); check("응원은 4초 뒤 끝남", b.cheer, nil)
         b, o = ready(10, 6); go(b, .4); check("개의 호통: 쫓아내고 흙벽", b.x - o.x > 180 and (b.wall or 0) >= 1, true)
         b, o = ready(4, 5); local fell = mark(b, "boom", 1); check("용의 산: 떨어져 맞고 멈춤", (o.root or 0) > 0 and fell, 1)
-        b, o = ready(4, 6); go(b, .8); local pearl; for _, f in ipairs(b.fields) do if f.kind == "pearl" then pearl = f end end; local hp0 = o.hp; b.bite = 9; go(b, 1.1, 0, function() b.bite, o.angry = 9, 9 end); check("용의 여의주: 나를 따라 돌며 계속 아픔", pearl and pearl.x == b.x and o.hp < hp0, true); go(b, 4, 0, function() b.bite = 9 end); check("여의주는 4초 뒤 사라짐", #b.fields, 0)
+        b, o = ready(4, 6); go(b, .8); local pearl; for _, f in ipairs(b.fields) do if f.kind == "tremor" then pearl = f end end; local hp0 = o.hp; b.bite = 9; go(b, 1.1, 0, function() b.bite, o.angry = 9, 9 end); check("용의 지진: 나를 따라다니며 계속 아픔", pearl and pearl.x == b.x and o.hp < hp0, true); go(b, 4, 0, function() b.bite = 9 end); check("여의주는 4초 뒤 사라짐", #b.fields, 0)
         end)()
         -- 등급마다 정해진 스킬이 차례로 나가고(대장·부하) 오류가 없다
         ;(function() local b

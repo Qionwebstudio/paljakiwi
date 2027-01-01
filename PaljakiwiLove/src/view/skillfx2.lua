@@ -42,13 +42,6 @@ return function(X, T)
       local v = (x * 7 + y * 11) % 17
       return v < 2 and "d" or (x < 33 and x > 20 or x < 14 or x > 42 and x < 51) and "l" or v < 9 and "b" or "d"
     end, C.STONE, Art)
-    G.pearl = shape(17, 17, function(x, y)            -- 여의주
-      local dx, dy = x - 9, y - 9
-      local r = sqrt(dx * dx + dy * dy)
-      if r > 7.4 then return end
-      if (dx + 2.5) ^ 2 + (dy + 2.5) ^ 2 < 4 then return "w" end
-      return abs(sin(atan2(dy, dx) * 1.5 + r * .6)) > .82 and "d" or dx + dy < 0 and "w" or "l"
-    end, C.STONE, Art)
     G.shard = shape(11, 24, function(x, y)            -- 떨어지는 수정: 위아래가 뾰족
       local dx = x - 6
       local half = y < 8 and y * .55 or (24 - y) * .3
@@ -232,7 +225,7 @@ return function(X, T)
     return k ~= "bone" and k ~= "carrot" and k ~= "shard"
   end
 
-  -- 땅에 남는 것: 모래 늪 · 여의주 · 용오름(여의주와 물기둥은 몸 위에도 그린다)
+  -- 땅에 남는 것: 모래 늪 · 지진 · 용오름(지진과 물기둥은 몸 위에도 그린다)
   function X.sand(f, y0, left)
     local time = T.time()
     local open = min(1, f.t * 5, left * 4)
@@ -247,13 +240,17 @@ return function(X, T)
     for i = 1, #g.fields do
       local f = g.fields[i]
       local left = f.life - f.t
-      if f.kind == "pearl" then
-        for k = 1, 3 do
-          local a = time * 4 + k * 2 * pi / 3
-          local r = f.r * .72 * min(1, f.t * 4, left * 4)
-          put(G.clod[1], g.x + cos(a - .35) * r, g.y - 26 + sin(a - .35) * r * .55, 2); put(G.clod[1], g.x + cos(a - .6) * r, g.y - 26 + sin(a - .6) * r * .55, 1)
-          put(G.pearl, g.x + cos(a) * r, g.y - 30 + sin(a) * r * .55, 2)
+      if f.kind == "tremor" then                       -- 지진: 돌기둥이 물결치듯 솟고, 바위가 튀고, 흔들림이 고리로 번진다
+        local open = min(1, f.t * 4, left * 4)
+        for k = 1, 14 do
+          local q = sqrt((k + .5) / 15) * f.r * open
+          local a, h = k * 2.4, sin(time * 7 - q * .03)
+          local x, y = f.x + cos(a) * q, f.y + sin(a) * q * .6
+          if h > .05 and q > 34 then grow(G.pillar, x, y + 10, k % 3 == 0 and 2 or 1, h * 1.3) end
+          if k % 3 == 1 then put(G.boulder[1], x + 16, y - max(0, h) * 34, 2, floor(time * 5 + k) * pi / 2) else put(G.clod[k % 2 + 1], x - 12, y - max(0, h) * 24, 2, k) end
         end
+        local wave = time * 1.4 % 1
+        for k = 1, 20 do local a = k * pi / 10; put(G.clod[1], f.x + cos(a) * f.r * wave * open, f.y + sin(a) * f.r * .6 * wave * open, wave > .8 and 1 or 2) end
       elseif f.kind == "spout" then                    -- 용오름: 위로 갈수록 넓은 물기둥
         local h = min(1, f.t * 4, left * 4)
         for k = 1, 9 do

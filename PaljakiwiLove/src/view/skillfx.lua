@@ -197,6 +197,21 @@ function X.init3(Art)                               -- 쥐·소·용·양·닭
     end, STONE, Art)
   end
   G.rock = { rock(11, 10, 1), rock(17, 15, 2), rock(31, 29, 4) }
+  -- 용의 바위: 모난 바위에 호박빛 금. 작은 것부터 넷
+  local AMBER = { k = INK, d = { .34, .33, .34 }, b = { .52, .51, .5 }, l = { .71, .7, .67 }, w = { .9, .89, .85 }, a = { 1, .7, .2 }, y = { 1, .9, .45 } }
+  local function boulder(n)
+    local c, sides = (n + 1) / 2, { { 0, .96 }, { .9, .88 }, { 1.75, .98 }, { 2.7, .86 }, { 3.6, .97 }, { 4.5, .9 }, { 5.4, .93 } }
+    return shape(n, n, function(x, y)
+      local dx, dy, face = (x - c) / (c - 1), (y - c) / (c - 1), 0
+      for i = 1, #sides do if cos(sides[i][1]) * dx + sin(sides[i][1]) * dy > sides[i][2] * .9 then return end end
+      local zig = math.abs((dy * 1.6 + 2) % 1 - .5) * .7 - .17                 -- 번개처럼 꺾인 금 한 줄
+      if math.abs(dx - zig) * (c - 1) < (n > 20 and 1.6 or n > 15 and 1.1 or .8) and math.abs(dy) < .74 then return dx < zig and "y" or "a" end
+      face = dx * .7 + dy
+      return face < -.75 and "w" or face < -.15 and "l" or face < .6 and "b" or "d"
+    end, AMBER, Art)
+  end
+  G.boulder = { boulder(13), boulder(19), boulder(29), boulder(43) }
+  G.star = Art.glyph({ "....k....", "...kwk...", "...kyk...", ".kkwydkk.", "kwyykyydk", ".kkydykk.", "...kyk...", "...kdk...", "....k...." }, GOLD)      -- 닭의 네 갈래 별 표창
   G.pillar = shape(16, 34, function(x, y)           -- 땅에서 솟는 모난 돌기둥: 왼쪽 면이 밝다
     local dx = x - 8.5
     local top = 3 + math.abs(dx + 1.5) * 1.1
@@ -314,7 +329,8 @@ function X.hit(g, u, animal, e, k, tier)
   elseif animal == 8 then
     if k == 2 then local f = add("rod", .34, fx, fy); f.a, f.small, f.to = a, not lead, u
     elseif k == 3 then local f = add("bell", .5, g.x, g.y - R.heroSize(g) - 84); f.n = 1; local r = add("ring3", .5, g.x, g.y); r.n = 200
-    elseif tier == 1 or tier == 4 then local f = add(tier == 4 and "swing" or "poke", tier == 4 and .26 or .18, fx, fy); f.a, f.small, f.to, f.n = a, not lead, u, x < fx and -1 or 1 end
+    elseif tier == 4 then local r = add("ring3", .3, x, y + 10); r.n = lead and 62 or 36                                    -- 영수: 종소리가 닿아 울려 퍼진다
+    elseif tier == 1 then local f = add("poke", .18, fx, fy); f.a, f.small, f.to, f.n = a, not lead, u, x < fx and -1 or 1 end
     local sure = (u.count or 0) % R.SURE_EVERY == 0
     for i = 1, lead and (sure and 7 or 3) or 2 do local f = add("glint", sure and .42 or .26, x + cos(i * 2.2) * (sure and 34 or 20), y + sin(i * 2.2) * (sure and 30 or 16)); f.n = i end
   elseif animal == 11 then
@@ -344,8 +360,9 @@ function X.hit(g, u, animal, e, k, tier)
     elseif k == 3 then
       for i = 1, lead and 26 or 12 do local r = sqrt(i / 26) * 285; local q = i * 2.4; local f = add("slab", .5, g.x + cos(q) * r, g.y + sin(q) * r * .6); f.t, f.n, f.small = -r / 285 * .16, i, not lead end
     else
-      if lead and tier < 3 then local f = add("dig", .26, fx, fy); f.to, f.n = e, 5 + tier end
+      if not R.isFar(4, tier) then local f = add("dig", .26, fx, fy); f.to, f.n, f.small = e, lead and 6 or 3, not lead end      -- 새끼: 흙을 끼얹는다
       local c = add("clods", .34, x, y); c.n, c.big, c.a = lead and 10 or 4, lead, lead and 92 or nil
+      if lead and tier > 1 then local r = add("ring2", .34, e.x, e.y); r.n = 40 + tier * 16 end      -- 떨어진 자리의 땅울림
     end
   elseif animal == 7 then
     if k == 2 then local f = add("roll", .5, fx, fy + 8); f.a, f.small = a, not lead
@@ -362,8 +379,10 @@ function X.hit(g, u, animal, e, k, tier)
       local f = add("dawn", .7, g.x, g.y); f.small = not lead
       local r = add("ring3", .5, g.x, g.y); r.n = 210; local q = add("ring3", .5, g.x, g.y); q.n, q.t = 210, -.14
     else
+      local far = R.isFar(9, tier)                    -- 원거리 등급은 별 표창, 왕은 날개 칼, 새끼는 콕콕 쪼기만
+      if tier == 3 then local f = add("claw", .28, x, y); f.a, f.n, f.big, f.small, f.gold = x < fx and -1 or 1, 2, 1.1, not lead, true end
       for i = 1, lead and R.PECK or 2 do
-        if not (lead and tier == 4 and i == 1) then local f = add("dart", .1, fx, fy + (i - 2) * 12); f.to, f.n, f.small, f.t, f.a = e, 2, not lead, -(i - 1) * .08, i - 2 end
+        if far and not (lead and i == 1) then local f = add("dart", .1, fx, fy + (i - 2) * 12); f.to, f.n, f.small, f.t, f.a = e, 2, not lead, -(i - 1) * .08, i - 2 end
         local s = add("glint", .22, x + (i - 2) * 16, y + (i % 2) * 18 - 8); s.n, s.t = 1, -(i - 1) * .08 - .05
       end
     end
@@ -496,8 +515,20 @@ local function bow(g)
   lg.draw(G.bow.img, x, y, a, 2, 2, G.bow.w / 2, G.bow.h / 2)
   if pull > .25 then lg.draw(G.arrow.img, sx, sy, a, 2, 2, 2, G.arrow.h / 2) end
 end
-function X.shot(a)                                  -- 날아가는 새순 화살
+function X.shot(a, g)                               -- 날아가는 새순 화살 · 하늘에서 떨어지는 용의 바위
   local e = a.e
+  if a.animal == 4 then                              -- 머리 위에서 떠올라 크게 호를 그리고 상대에게 내리꽂힌다
+    local lead, x, y = a.slot == 1, body(e)
+    local tier = g.tgrade[a.slot] or 2
+    local far = sqrt((x - a.x) ^ 2 + (y - a.y) ^ 2)
+    if not a.full then a.full, a.fx, a.fy = max(far, 60), a.x, a.y - (lead and 30 + tier * 14 or 0) end
+    local p = 1 - min(1, far / a.full)
+    local turn = (x < a.fx and -1 or 1) * floor(p * 5) * pi / 2             -- 90도씩만 돌려 픽셀이 뭉개지지 않게
+    local qx, qy = a.fx + (x - a.fx) * p, a.fy + (y - a.fy) * p * p - sin(p * pi) * (40 + a.full * .22)
+    put(G.boulder[lead and tier or 1], qx, qy, 2, turn)
+    if lead and tier > 2 then for k = -1, 1, 2 do put(G.boulder[1], qx + k * (30 + tier * 7), qy - 10 + k * 12, 2, turn * k) end end
+    return
+  end
   local art = a.slot == 1 and G.arrow or G.arrow2
   lg.setColor(1, 1, 1)
   lg.draw(art.img, a.x, a.y, atan2(e.y - e.size * .35 - a.y, e.x - a.x), 2, 2, art.w / 2, art.h / 2)
@@ -582,10 +613,10 @@ function X.over(g)
       for k = 1, 16 do local a, q = k * pi / 8, f.n * (.3 + .7 * (1 - (1 - p) ^ 2)); fire(p < .6 and 3 or p < .85 and 2 or 1, f.x + cos(a) * q, f.y + sin(a) * q * .6, 2, k, true) end
     elseif f.t < 0 then                               -- 아직 차례가 아니다
     elseif X.draw2[kind] then X.draw2[kind](f, p)
-    elseif kind == "dart" then                        -- 날아가 꽂히는 것: 물방울(1) · 쇠깃털(2)
+    elseif kind == "dart" then                        -- 날아가 꽂히는 것: 물방울(1) · 별 표창(2)
       local x, y = body(f.to)
       y = y + (f.a or 0) * 9
-      local art = f.n == 1 and (f.small and G.drop or G.drop2) or f.n == 2 and (f.small and G.feather2 or G.feather)
+      local art = f.n == 1 and (f.small and G.drop or G.drop2) or G.star
       put(art, f.x + (x - f.x) * p, f.y + (y - f.y) * p - (f.n == 1 and sin(p * pi) * 14 or 0), 2, atan2(y - f.y, x - f.x) + (f.n == 1 and pi / 2 or 0))
     elseif kind == "fan" then
       local d = 24 + 216 * (1 - (1 - p) ^ 2) * (f.small and .8 or 1)
@@ -598,7 +629,7 @@ function X.over(g)
       lg.setColor(1, 1, 1); lg.draw(art.img, G.cut2, floor(f.x / 2) * 2, floor(f.y / 2) * 2 - rows * q, 0, q, q, art.w / 2, 0)
       put(G.clod[1], f.x - 14 * s / 2 - p * 12, f.y - sin(p * pi) * 16, 2); put(G.clod[1], f.x + 14 * s / 2 + p * 12, f.y - sin(p * pi) * 20, 2)
     elseif kind == "drop" then                        -- 하늘에서 떨어지는 돌, 땅에 닿으면 부서진다
-      if p < .6 then put(G.rock[f.small and 1 or f.n + 1 > 2 and 2 or f.n], f.x + (1 - p / .6) * 50, f.y - (1 - (p / .6) ^ 2) * 320, 2, p * 5)
+      if p < .6 then put(G.boulder[f.small and 1 or f.n], f.x + (1 - p / .6) * 50, f.y - (1 - (p / .6) ^ 2) * 320, 2, floor(p * 7) * pi / 2)
       else local q = (p - .6) / .4; for k = 1, 4 do local a = k * 1.57 + .7; put(G.clod[1], f.x + cos(a) * (8 + q * 26), f.y + sin(a) * (4 + q * 12) - sin(q * pi) * 16, 2, k) end end
     elseif kind == "gust" then                        -- 소용돌이: 흙덩이가 돌며 안으로 모인다
       for k = 1, f.small and 14 or 30 do

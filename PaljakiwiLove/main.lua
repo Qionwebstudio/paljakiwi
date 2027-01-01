@@ -393,6 +393,11 @@ local function shots()
       end
       for k = 1, 3 do stage(a, k + 1, ({ 0, 1, 2 })[k]); game.hits = 4; till(k, a == 3 and k == 3 and .9 or a == 11 and k > 1 and .26 or a == 8 and k == 1 and .2 or a == 0 and k == 3 and .25 or a == 1 and k == 2 and .22 or a == 4 and .2 or a == 7 and k == 2 and .25 or a == 9 and k == 3 and .25 or .12); shoot("style-" .. a .. "-k" .. k) end
     end
+    for _, q in ipairs({ { 4, 2 }, { 4, 3 }, { 4, 4 }, { 8, 4 }, { 9, 2 }, { 0, 4 } }) do      -- 쏜 것이 날아가는(떨어지는) 중
+      stage(q[1], q[2]); foes[1].hx = game.x + 210; foes[1].x = foes[1].hx
+      for _ = 1, 400 do run(STEP); if #game.arrows > 0 then break end end
+      run(.1); V.flash, V.noticeTime = 0, 0; shoot("style-" .. q[1] .. "-fly" .. q[2])
+    end
     stage(6, 3); game.y = game.y; for _, e in ipairs(foes) do e.dead = 1e9 end; run(1.6, -1, .3); shoot("style-6-run")
     for _, e in ipairs(foes) do e.dead = 0 end
     stage(0, 1); R.place(game, 2, 2, 4); R.place(game, 3, 3, 4); R.place(game, 4, 5, 4); R.place(game, 5, 6, 4); run(2.3); V.flash, V.noticeTime = 0, 0; shoot("style-pals")

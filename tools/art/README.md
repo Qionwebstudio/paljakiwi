@@ -86,5 +86,5 @@ VfxSmith "Level up" 시트(`ArtConcepts/2027-01-01_레벨업이펙트/`)에서 �
 - 초록 바탕은 `--green`, 초록 동물은 자홍 바탕에 그려 `--magenta`.
 - `python tools/art/paper_gap.py 그림.png [x,y ...]`: 한지 시안에서 뗀 그림의 다리·꼬리 사이에 남은 종이색을 지운다.
 - `python tools/art/line_even.py 분리폴더 최종폴더`: 바깥 외곽선 굵기를 모두 같게 맞추고 떠다니는 조각을 뺀다(기준은 사용자의 소·호랑이).
-- `python tools/art/style_check.py 최종폴더 [동물 ...]`: 외곽선 굵기·색·가로세로 비율을 잰다. 3:4를 넘으면 ★.
+- `python tools/art/style_check.py 최종폴더 [동물 ...]`: 외곽선 굵기·색·가로세로 비율을 잰다. 3:4를 넘으면 ★. "잔무늬"(안쪽 선의 빽빽함, 31 넘으면 ☆)와 "얼룩"(색면의 흔들림)이 다른 동물보다 튀면 그림체가 다른 것이다.
 - `python tools/art/zodiac_sheet.py 최종폴더 결과.png`

@@ -1187,7 +1187,7 @@ local function world(g)
     end
     for i = 1, n do V.pv.draw(g, palOrder[i]) end
   end
-  for i = 1, #g.arrows do local a = g.arrows[i]; if a.animal == 3 then V.sx.shot(a) else V.fx.shot(a.animal, a.x, a.y, a.e.x > a.x) end end
+  for i = 1, #g.arrows do local a = g.arrows[i]; if a.animal == 3 or a.animal == 4 then V.sx.shot(a, g) else V.fx.shot(a.animal, a.x, a.y, a.e.x > a.x) end end
   for i = 1, #rings do
     local r = rings[i]
     local p = max(0, r.t / r.life)
