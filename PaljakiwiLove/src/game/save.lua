@@ -32,7 +32,7 @@ function Save.decode(text)
   if not tonumber(raw.version) or not tonumber(raw.animal) then return nil end
   local g = {}
   for _, k in ipairs(numbers) do g[k] = tonumber(raw[k]) or defaults[k] or 0 end
-  if g.animal < 0 or g.animal > 11 or g.level < 1 or g.era < 1 then return nil end
+  if g.animal < 0 or g.animal > 19 or g.level < 1 or g.era < 1 then return nil end
   for k, rule in pairs(lists) do
     local list = {}
     for v in (raw[k] or ""):gmatch("[^,]+") do list[#list + 1] = tonumber(v) end
@@ -55,7 +55,7 @@ function Save.decode(text)
     g.x, g.y, g.restX, g.restY = 0, 90, 0, 90
   end
   for _, k in ipairs({ "home", "island", "restAt", "spillAt" }) do
-    if g[k] < 1 or g[k] > (k == "home" and 5 or 6) then g[k] = k == "home" and G.branchElement(g.animal) + 1 or g.home end   -- 6 = 가운데 마을
+    if g[k] < 1 or g[k] > (k == "home" and 5 or 6) then g[k] = k == "home" and (g.animal < 12 and G.branchElement(g.animal) or 0) + 1 or g.home end   -- 6 = 가운데 마을
   end
   return g, tonumber(raw.time) or 0
 end

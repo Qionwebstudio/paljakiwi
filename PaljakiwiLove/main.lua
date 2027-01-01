@@ -60,12 +60,20 @@ end
 local function shots()
   local canvas = love.graphics.newCanvas(VIEW_W, VIEW_H)
   local function quiet() end
+  -- PNG로 바꾸는 일이 오래 걸려 일꾼 넷에게 나눠 맡긴다(밀린 그림은 8장까지만)
+  local todo, done, workers, sent = love.thread.getChannel("png"), love.thread.getChannel("png-done"), {}, 0
+  for i = 1, 4 do
+    workers[i] = love.thread.newThread('require("love.image")\nlocal a, b = ... while true do local j = a:demand() if not j then break end j[1]:encode("png", j[2]) b:push(1) end')
+    workers[i]:start(todo, done)
+  end
   local function shoot(name)
     love.graphics.setCanvas({ canvas, stencil = true })
     love.graphics.clear()
     paint()
     love.graphics.setCanvas()
-    canvas:newImageData():encode("png", "shot-" .. name .. ".png")
+    todo:push({ canvas:newImageData(), "shot-" .. name .. ".png" }); sent = sent + 1
+    while sent - done:getCount() > 8 do love.timer.sleep(.001) end
+    if sent % 20 == 0 then collectgarbage() end
     print(love.filesystem.getSaveDirectory() .. "/shot-" .. name .. ".png")
   end
   local function run(seconds, mx, my)
@@ -307,6 +315,9 @@ local function shots()
       run(1.5); V.flash, V.noticeTime = 0, 0; shoot("holy-field" .. page)
     end
     V.strip.open(game, 6); shoot("holy-bench"); V.strip.close()
+    for h = 1, 8 do                                            -- 신수 대장
+      R.place(game, 1, 11 + h); game.hp = game.stats.hp; run(.9); V.flash, V.noticeTime = 0, 0; shoot("holy-lead" .. h)
+    end
     for h = 1, 8 do game.hlv[h] = lv[h] end
     for k = 1, 6 do game.team[k], game.tgrade[k] = t[k], gr[k] end
     game.x, game.y, game.island = keep[1], keep[2], keep[3]; game.animal = t[1]; R.pals(game); R.refresh(game); game.hp, game.scan = game.stats.hp, 0
@@ -369,6 +380,8 @@ local function shots()
   end
   love.graphics.setCanvas()
   canvas:newImageData():encode("png", "shot-walk.png")
+  for _ = 1, #workers do todo:push(false) end
+  for _, w in ipairs(workers) do w:wait(); if w:getError() then print("그림 저장 오류: " .. w:getError()) end end
 end
 
 local G = require("src.saju.ganji")
@@ -509,7 +522,7 @@ local function act(id, arg)
     if ok then
       V.strip.close(); V.strip.pop(to); save()
       if V.team then V.slot = to end
-    else V.say(to > R.teamOpen(game) and "LV " .. R.TEAM_OPEN[to] or (to == 1 or game.team[to] > 11) and "신수는 부하 칸에만" or "대장 칸은 비울 수 없음") end
+    else V.say(to > R.teamOpen(game) and "LV " .. R.TEAM_OPEN[to] or "대장 칸은 비울 수 없음") end
   elseif id == "bench" then                      -- 후보 동물: 누르면 바로 그 칸에 들어간다
     local c, k = V.strip.list[arg], V.strip.slot
     ok = c and k and R.place(game, k, c.a, c.t) or false
@@ -552,7 +565,6 @@ local function act(id, arg)
   elseif id == "summonAt" then
     ok = V.animal and R.place(game, arg, V.animal, V.grade or 1)
     if ok then V.slot, V.place, V.animal = arg, false, nil
-    elseif V.animal and V.animal > 11 and arg == 1 then V.say("신수는 부하 칸에만")
     elseif V.animal and arg > 1 and game.team[arg] < 0 and R.usedAt(game, V.animal, V.grade or 1) == 1 then V.say("대장 칸은 비울 수 없음") end
     save()
   elseif id == "autoTeam" then
@@ -576,7 +588,7 @@ local function act(id, arg)
     V.settings, V.profile, V.fate, V.reading = false, false, false, false
     V.restart, V.team, V.panel, V.pick, V.bag, V.map, V.portal, V.shop, V.gear, V.tasks, V.stick = false, false, false, false, false, false, false, false, false, false, nil
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
-  elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, R.heroTier(game))
+  elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, math.min(4, R.heroTier(game)))
   elseif id == "pTier" then practiceSet(game.animal, arg)
   else return end
   if ok then Sfx.play("tap") end

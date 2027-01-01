@@ -52,6 +52,7 @@ local function lookOf(o, x, y)
   return o.look or "side"
 end
 local function lookArt(t, a, look)
+  if t > 4 then return Art.third(ART[t][a]), false end      -- 대장 신수: 옆모습 하나, 영수만 하게 줄여서
   if look ~= "side" then
     local p = LOOK[look][t][a]
     if Art.exists(p) then return Art.get(p), true end
@@ -302,7 +303,7 @@ function V.consume(g, play)
       if not e.small then play("hit") end
     elseif k == "bite" then
       if not R.leadFar(g) then V.lunge, V.lungeX, V.lungeY = 1, e.x - g.x, e.y - g.y end
-      V.fx.add(g.animal, e.x, e.y - e.c.size * .4, R.heroTier(g), ELEMENT[G.branchElement(g.animal) + 1], e.x < g.x and -1 or 1, e.b > 0 or g.charge and g.animal == 6, false)      -- 말이 달려와 친 첫 방은 크게
+      V.fx.add(g.animal, e.x, e.y - e.c.size * .4, R.heroTier(g), ELEMENT[R.element(g.animal) + 1], e.x < g.x and -1 or 1, e.b > 0 or g.charge and g.animal == 6, false)      -- 말이 달려와 친 첫 방은 크게
       if e.b > 0 then V.shake = max(V.shake or 0, 4) end
     elseif k == "shoot" then                      -- 쏠 때: 쏜 동물이 살짝 뒤로 밀린다
       if e.a == g then V.lunge, V.lungeX, V.lungeY = 1, e.c.x < g.x and 28 or -28, 0; play("hit") else V.pv.kick(e.a) end
@@ -989,7 +990,7 @@ function V.run(g, dt)
   end
 end
 local function trail(g)
-  local c = ELEMENT[G.branchElement(g.animal) + 1]
+  local c = ELEMENT[R.element(g.animal) + 1]
   for k = 1, #ghosts do
     local o = ghosts[k]
     color(c, .45 * (1 - o.t / .3)); Art.stand(o.art, o.x, o.y - o.z, Art.fixed(o.art, V.heroSize(g)), o.flip)
@@ -1441,8 +1442,8 @@ function header(g)
   -- 얼굴
   button("profile", nil, 8, 4, 108, 108)
   color(EDGE); lg.circle("fill", 62, 58, 54); color(INK); lg.circle("fill", 62, 58, 50)
-  color(EDGE); lg.circle("fill", 62, 58, 48); color(ELEMENT[G.branchElement(g.animal) + 1]); lg.circle("fill", 62, 58, 42); color(PANEL, .5); lg.circle("fill", 62, 58, 42)
-  local face = Art.get(ART[t][g.animal + 1])
+  color(EDGE); lg.circle("fill", 62, 58, 48); color(ELEMENT[R.element(g.animal) + 1]); lg.circle("fill", 62, 58, 42); color(PANEL, .5); lg.circle("fill", 62, 58, 42)
+  local face = V.face(g.animal, t)
   lg.setColor(1, 1, 1); Art.center(face, 62, 58, face.pixel and max(74, min(88, max(face.w, face.h))) or 78)
   -- 돈 · 다이아 / 호리병(찬 만큼 금빛)
   pill(372, 10, 162); coin(378, 28, 17); outlined(num("gold", g.gold), 404, 13, 122, "right", 24, GOLD)
@@ -1832,7 +1833,7 @@ local function menu(g)
     local dy = button(id, nil, x - 48, y - 2, 96, 102) and 4 or 0
     lg.setColor(1, 1, 1)
     if m[2] then Art.menuIcon(Art.get(m[2]), x, y + 34 + dy, 60)
-    elseif id == "profile" then local a = Art.get(ART[1][g.animal + 1]); Art.menuIcon(a, x, y + 34 + dy, a.pixel and 74 or 66)      -- 내 동물 얼굴
+    elseif id == "profile" then local a = V.face(g.animal, 1); Art.menuIcon(a, x, y + 34 + dy, a.pixel and 74 or 66)      -- 내 동물 얼굴
     elseif id == "fate" then Art.menuIcon(V.sv.orb, x, y + 34 + dy, 60)      -- 오늘의 운세 구슬
     else                                          -- VIP: 귀인(貴人) 금패. 그림이 오면 바꾼다
       lg.setColor(1, 1, 1); lg.circle("fill", x, y + 34 + dy, 36); color(INK); lg.circle("fill", x, y + 34 + dy, 32); color(GOLD); lg.circle("fill", x, y + 34 + dy, 28)
@@ -2076,7 +2077,7 @@ local function practicePanel(g)
     button("pAnimal", k, x + 16, y, 56, 64); box(x, y, 56, 64, CREAM, 10)
     text(k < 0 and "◀" or "▶", x, y + 14, 56, "center", 36, INK)
   end
-  text(G.animalNames[g.animal + 1], 158, y + 14, 94, "center", 36, CREAM)
+  text(R.nameOf(g.animal), 158, y + 14, 94, "center", 36, CREAM)
   for k = 1, 4 do
     local x = 314 + (k - 1) * 60
     button("pTier", k, x + 16, y, 56, 64); box(x, y, 56, 64, k == t and GOLD or DIM, 10)
@@ -2119,7 +2120,7 @@ function V.draw(g)
   end
   if V.flash > 0 then lg.setColor(1, 1, .9, V.flash * .8); lg.rectangle("fill", 0, 0, W, H) end
   if V.got then V.drawGot(g) elseif g.pending > 0 then fortune(g) elseif V.bag then bag(g)
-  elseif V.restart then restartMenu() elseif V.settings then settingsMenu() elseif V.profile then V.sv.draw(V.sv.natal(g), false, g.natal[1] < 0 and g.animal or nil) elseif V.fate then V.sv.drawFate(g)
+  elseif V.restart then restartMenu() elseif V.settings then settingsMenu() elseif V.profile then V.sv.draw(V.sv.natal(g), false, g.natal[1] < 0 and g.animal < 12 and g.animal or nil) elseif V.fate then V.sv.drawFate(g)
   elseif V.shop then V.gv.shop(g) elseif V.gear then V.gv.gear(g) elseif V.quest then V.gv.quest(g)
   elseif V.tasks then V.tv.draw(g)
   elseif V.portal then portalMenu(g) elseif V.map then (V.world and worldMap or bigMap)(g)

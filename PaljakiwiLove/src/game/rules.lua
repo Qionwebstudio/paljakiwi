@@ -47,7 +47,7 @@ end
 -- 같은 동물의 같은 등급은 한 칸에만 쓴다(2026-12-31 사용자 결정). 등급이 다르면 같은 동물도 함께 넣는다(자형이 생길 수 있다).
 R.TEAM = 6
 R.TEAM_OPEN = { 1, 5, 10, 15, 20, 25 }
--- 신수도 부하 칸에 넣는다(2027-01-01 사용자 요청). 칸에는 동물 번호 12~19로 적는다: 11 + R.HOLY 번호. 등급 자리는 언제나 R.HOLY_GRADE
+-- 신수도 칸에 넣는다(2027-01-01 사용자 요청, 대장 칸에도: 2027-01-01 사용자 결정). 칸에는 동물 번호 12~19로 적는다: 11 + R.HOLY 번호. 등급 자리는 언제나 R.HOLY_GRADE
 R.HOLY_GRADE = 5
 function R.holyOf(a) return a and a > 11 and a - 11 or nil end                          -- 칸 번호 → R.HOLY 번호(십이지면 nil)
 function R.element(a) return a > 11 and R.HOLY[a - 11].element or G.branchElement(a) end   -- 십이지·신수의 오행 0~4
@@ -191,8 +191,8 @@ R.BUFFS = { "all", "lead", "pal", "hp", "regen", "crit", "critDamage", "guard", 
 function R.holyBuffs(g, out)
   out = out or {}
   for i = 1, #R.BUFFS do out[R.BUFFS[i]] = 0 end
-  for slot = 2, R.TEAM do
-    local h = R.holyOf(g.team[slot])
+  for slot = 1, R.TEAM do                          -- 대장이어도 버프는 똑같이
+    local h = R.holyOf(slot == 1 and g.animal or g.team[slot])
     local d = h and R.HOLY[h]
     if d and d.season and g.hlv[h] > 0 then
       out.all = out.all + R.HOLY_AURA
@@ -267,12 +267,18 @@ function R.slotRank(g, k)             -- 그 칸 동물·등급의 승급 단계
   local t = R.slotGrade(g, k)
   return t > 0 and R.rankOf(g, g.team[k], t) or 0
 end
-function R.holyAtk(a) return a > 11 and R.HOLY[a - 11].atk or 1 end      -- 신수마다 다른 공격 배율(십이지는 1)
+-- 신수마다 다른 공격 배율(십이지는 1). 대장일 때는 따로: 사신 R.HOLY_LEAD배, 계절 신수는 혼자서도 싸울 수 있게 십이지만큼
+R.HOLY_LEAD = 1.4
+function R.holyAtk(a, lead)
+  if a < 12 then return 1 end
+  local d = R.HOLY[a - 11]
+  return lead and (d.season and 1 or R.HOLY_LEAD) or d.atk
+end
 -- 동물 창 숫자: 그 동물을 내 동물로 쓸 때의 기본 공격·체력(명식·흡수·장신구 빼고)과 전투력(공격 × 8 + 체력, 보기용)
 function R.animalPower(g, a, t, lv, rank)
   local m = 1.088 ^ (g.level - 1) * R.gradeMult(t, lv) * R.rankMult(rank)
   local hl = g.stats.lvBonus[R.element(a) + 1]
-  local atk, hp = 7 * m * hl[2] * R.holyAtk(a), 90 * m * hl[1] * (a == 1 and R.OX_HP[1] or 1)
+  local atk, hp = 7 * m * hl[2] * R.holyAtk(a, true), 90 * m * hl[1] * (a == 1 and R.OX_HP[1] or 1)
   return atk, hp, atk * 8 + hp
 end
 -- 동물 레벨이 lv에 닿으면 얻는 것: "bonus", 종류 번호 · "cub"(새끼 공격·체력) · "open", 스킬 번호 · "up", 스킬 번호, 단계(없으면 nil)
@@ -322,7 +328,7 @@ end
 function R.heroTier(g) return math.max(1, R.slotGrade(g, 1)) end   -- 내 동물(1번째 칸)의 등급
 -- 내 동물 크기(화면 px 기준값): 단계마다 20씩, 단계 안에서도 레벨 따라 조금씩 큰다. 밑 표시 타원·소환 오각형도 이 크기를 따른다
 function R.heroSize(g)
-  local t = R.heroTier(g)
+  local t = min(4, R.heroTier(g))                   -- 신수는 영수만큼
   return 108 + (t - 1) * 20 + 20 * min(1, (R.slotLevel(g, 1) - 1) / 30)
 end
 -- 다음 레벨까지 경험치. 2026-12-31 사용자 결정: 2~3시간 열심히 해야 30레벨. 모의: 던전 없이 약 3시간, 하루 던전을 다 돌면 약 2시간 10분
@@ -357,7 +363,7 @@ function R.charmGrade(count)
   return grade
 end
 -- 쓸 수 있는 스킬(부적) 수 = 내 동물 단계: 새끼 1 · 성체 2 · 왕 3 · 영수 4(2026-12-29 사용자 결정)
-function R.slots(g) return R.heroTier(g) end
+function R.slots(g) return min(4, R.heroTier(g)) end      -- 신수도 4개
 
 R.EARTH_REGEN = .01  -- 토 100 = 초당 체력 회복 +1 (2027-01-01 사용자 요청 "회복이 너무 빠르다": 전 토 10 = +1. 다 차는 데 20~40초 → 1분 40초쯤)
 -- ── 먹은 오행(2026-12-31 사용자 결정: 다섯을 골고루 올려야 강해지고, 서로 물고 물린다) ──
@@ -389,11 +395,12 @@ function R.refresh(g)
   local lead = R.gradeMult(R.heroTier(g), R.slotLevel(g, 1)) * R.rankMult(R.slotRank(g, 1))   -- 대장 동물 배율
   local lb = R.levelBonus(g, s.lvBonus)                          -- 레벨 보너스: 대장 오행 것을 내 능력에, 부하는 부하 오행 것(다섯째)을
   s.lvBonus = lb
-  local hl = lb[G.branchElement(g.animal) + 1]
+  local own = R.element(g.animal) + 1                            -- 대장 오행
+  local hl = lb[own]
   -- 흡수한 오행(2026-12-30 사용자 결정: 바로 알아보게 고정 수치로 더한다): 목 1 = 최대 체력 +R.EAT_HP,
   -- 토 1 = 초당 회복 +R.EARTH_REGEN. 화·금·수는 R.EAT_*·R.METAL_ARMOR(2026-12-31). 명식 글자는 배율로 같은 능력을 돕는다
   -- 2026-12-31: 화 = 대장 공격, 수 = 부하 공격. 대장 한 대 = (기본 + 화) × 대장 배율, 부하 한 대 = (기본 + 수) × 그 동물 배율 × 20%
-  s.atk = (7 * base * (1 + .06 * L[2]) * (1 + .2 * f[1]) * hl[2] + R.EAT_ALL * A[2] + R.EAT_OWN * A[G.branchElement(g.animal) + 1] + R.EAT_LOW * A.min) * lead
+  s.atk = (7 * base * (1 + .06 * L[2]) * (1 + .2 * f[1]) * hl[2] + R.EAT_ALL * A[2] + R.EAT_OWN * A[own] + R.EAT_LOW * A.min) * lead * R.holyAtk(g.animal, true)
   s.spell = 7 * base * (1 + .06 * L[5]) + R.EAT_ALL * A[5] + R.EAT_LOW * A.min      -- 부하 공격의 바탕(동물 배율 전). 여기에 그 부하의 오행을 먹은 만큼 더한다
   s.palAtk = s.palAtk or {}
   s.palSum = 0
@@ -426,7 +433,7 @@ function R.refresh(g)
   for e = 1, 5 do
     local n = 0
     for k = 2, R.TEAM do local a = g.team[k]; if a and a >= 0 and R.element(a) + 1 == e then n = n + 1 end end      -- 신수도 제 오행 1마리로 센다
-    s.same[e] = n + (G.branchElement(g.animal) + 1 == e and 1 or 0)
+    s.same[e] = n + (own == e and 1 or 0)
     s.element[e] = (1 + R.SYNERGY.trio * syn.trio[e] + R.elementBonus(n)) * R.setRate(s.same[e])
     s.yinyang = s.yinyang or {}
     s.yinyang[e] = R.yinYangPair(g, e)
@@ -529,8 +536,12 @@ function R.start(g, draw)
     g.gradeV = 1
   end
   Tasks.init(g)
+  if g.animal > 11 and g.hlv[g.animal - 11] < 1 then                 -- 안 가진 신수가 대장으로 적힌 저장: 가진 십이지로
+    g.animal = 0
+    for a = 11, 0, -1 do if R.grade(g, a) > 0 then g.animal = a end end
+  end
   g.team[1] = g.animal
-  if R.grade(g, g.animal) < 1 then g.alv[g.animal + 1] = 1 end
+  if g.animal < 12 and R.grade(g, g.animal) < 1 then g.alv[g.animal + 1] = 1 end
   local open = R.teamOpen(g)
   for k = R.TEAM + 1, #g.team do g.team[k] = nil end        -- 옛 저장(8칸) → 6칸
   for k = 2, R.TEAM do
@@ -1788,7 +1799,7 @@ function R.canUpgradeAny(g, a)         -- 어느 등급이든 올리거나 승�
 end
 -- ── 신수·계절 동물(2026-12-29 시작, 2027-01-01 사용자 결정으로 다시 짬) ──
 -- 등급 없이 한 단계. 정해진 띠 동물 셋의 **왕 조각 1개씩**을 합치면 그 신수 조각 1개. 조각으로 레벨을 올린다(필요 조각·5레벨마다 속성·10레벨마다 스킬은 동물과 같다. 승급만 없다).
--- 부하 칸에만 넣는다(대장은 십이지). 청룡·주작·백호·현무 = 공격이 센 신수, 봄·여름·가을·겨울 = 팀을 돕는 신수.
+-- 어느 칸에나 넣는다(대장도, 2027-01-01 사용자 결정). 청룡·주작·백호·현무 = 공격이 센 신수, 봄·여름·가을·겨울 = 팀을 돕는 신수.
 -- 전통 개념: 신수 셋은 삼합(세 지지가 한 오행 국을 이룸 — 亥卯未 목국, 寅午戌 화국, 巳酉丑 금국, 申子辰 수국)을 그 오행의 사신에 짝지었다.
 --   계절 동물은 방합(같은 계절 세 지지 — 寅卯辰 봄, 巳午未 여름, 申酉戌 가을, 亥子丑 겨울).
 -- 게임이 정한 것: 짝짓기·합치기·스킬·수치(모두 임시 수치). 황룡(토)은 토국 삼합이 없어 아직 없다.
@@ -1868,10 +1879,9 @@ function R.place(g, slot, a, gr)
   else
     gr = a > 11 and R.HOLY_GRADE or gr or R.grade(g, a)
     if gr < 1 or gr > 4 and a < 12 or R.levelOf(g, a, gr) < 1 then return false end
-    if slot == 1 and a > 11 then return false end             -- 신수는 부하 칸에만(대장은 십이지)
     if t[slot] == a and R.slotGrade(g, slot) == gr then return false end
     local from = R.usedAt(g, a, gr)                           -- 이미 다른 칸에서 쓰면 두 칸을 맞바꾼다
-    if from == 1 and (t[slot] < 0 or t[slot] > 11) then return false end      -- 대장 칸은 비울 수 없고, 신수가 대신할 수도 없다
+    if from == 1 and t[slot] < 0 then return false end      -- 대장 칸은 비울 수 없다
     if from then t[from], g.tgrade[from] = t[slot], R.slotGrade(g, slot) end
     t[slot], g.tgrade[slot] = a, gr
   end
@@ -1882,17 +1892,17 @@ end
 -- i번째 칸 동물을 j번째 칸으로 끌어다 놓기: 서로 자리를 바꾸고, 빈 칸이면 옮긴다. 대장 칸은 비울 수 없다
 function R.swapSlots(g, i, j)
   local t = g.team
-  if i == j or j < 1 or j > R.teamOpen(g) or not t[i] or t[i] < 0 or i == 1 and (t[j] < 0 or t[j] > 11) or j == 1 and t[i] > 11 then return false end
+  if i == j or j < 1 or j > R.teamOpen(g) or not t[i] or t[i] < 0 or i == 1 and t[j] < 0 then return false end
   for k = 1, #g.pals do                          -- 부하끼리는 지금 선 자리에서 새 자리로 날아간다
     local p = g.pals[k]
     if p.slot == i then p.slot = j elseif p.slot == j then p.slot = i end
   end
   return R.place(g, j, t[i], R.slotGrade(g, i))
 end
--- 지금 소환하지 않은 동물들: 동물 창의 전투력(R.animalPower)이 높은 차례. 동물마다 한 장(쓰지 않는 등급 가운데 가장 센 것). 부하 칸이면 가진 신수도 함께
-function R.bench(g, slot)
+-- 지금 소환하지 않은 동물들: 동물 창의 전투력(R.animalPower)이 높은 차례. 동물마다 한 장(쓰지 않는 등급 가운데 가장 센 것). 가진 신수도 함께
+function R.bench(g)
   local out = {}
-  for a = slot and slot > 1 and 12 or 20, 19 do
+  for a = 12, 19 do
     local lv = g.hlv[a - 11]
     if lv > 0 and not R.usedAt(g, a, R.HOLY_GRADE) then
       local _, _, power = R.animalPower(g, a, R.HOLY_GRADE, lv, 0)
@@ -1949,7 +1959,7 @@ function R.fixPresets(g)
     for k = 1, R.TEAM do
       local a, t = g.presetA[at + k] or -1, g.presetT[at + k] or 0
       if a < 0 then a, t = -1, 0; if k == 1 then bad = true end
-      elseif a > 11 then if k == 1 or a > 19 or g.hlv[a - 11] < 1 then bad = true end; t = R.HOLY_GRADE
+      elseif a > 11 then if a > 19 or g.hlv[a - 11] < 1 then bad = true end; t = R.HOLY_GRADE
       elseif t < 1 or t > 4 or g[R.LV[t]][a + 1] < 1 then bad = true end
       g.presetA[at + k], g.presetT[at + k] = a, t
     end
@@ -1961,7 +1971,7 @@ end
 -- 팀 전투력(보기용) = 한 번에 때리는 피해(대장 + 부하, 스킬 평균·치명타·오행 속성) × 8 + 체력 ÷ 받는 피해
 function R.teamPower(g)
   local s = g.stats
-  local hit = s.atk * (R.leadFar(g) and R.FAR_POWER or 1) * s.element[G.branchElement(g.animal) + 1] * R.skillAverage(g, 1, R.SKILL_HITS)
+  local hit = s.atk * (R.leadFar(g) and R.FAR_POWER or 1) * s.element[R.element(g.animal) + 1] * R.skillAverage(g, 1, R.SKILL_HITS)
   for k = 2, R.TEAM do
     local a = g.team[k]
     if a and a >= 0 then hit = hit + s.palAtk[k] * s.palHaste * s.element[R.element(a) + 1] * R.skillAverage(g, k, s.palHits) end
@@ -1999,7 +2009,7 @@ function R.previewTeam(g, a, t, out)
     local from = R.usedAt(g, a, t)                -- 이미 쓰는 칸이 있으면 맞바꾼 결과를 잰다
     for k = 1, open do
       local oa, ot = g.team[k], g.tgrade[k]
-      if (from ~= 1 or oa >= 0 and oa < 12) and (k > 1 or a < 12) then
+      if from ~= 1 or oa >= 0 then
         if from then g.team[from], g.tgrade[from] = oa, ot end
         g.team[k], g.tgrade[k] = a, t
         out[k] = measure(g) - now
@@ -2035,7 +2045,7 @@ function R.autoTeam(g)
         for k = 1, open do
           for i = 1, #list do
             local c, oa, ot = list[i], g.team[k], g.tgrade[k]
-            if not R.usedAt(g, c.a, c.t) and (k > 1 or c.a < 12) then
+            if not R.usedAt(g, c.a, c.t) then
               g.team[k], g.tgrade[k] = c.a, c.t
               local p = measure(g)
               if p > top * 1.000001 then top, better = p, true else g.team[k], g.tgrade[k] = oa, ot end
@@ -2043,7 +2053,7 @@ function R.autoTeam(g)
           end
         end
         for k = 2, open do
-          if g.team[k] < 12 and (g.team[k] ~= g.team[1] or g.tgrade[k] ~= g.tgrade[1]) then
+          if g.team[k] >= 0 and (g.team[k] ~= g.team[1] or g.tgrade[k] ~= g.tgrade[1]) then
             g.team[1], g.team[k], g.tgrade[1], g.tgrade[k] = g.team[k], g.team[1], g.tgrade[k], g.tgrade[1]
             local p = measure(g)
             if p > top * 1.000001 then top, better = p, true

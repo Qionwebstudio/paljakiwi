@@ -143,7 +143,7 @@ function S.drawDrag(g)
   local to = slotAt(T.x, T.y)
   if to and to ~= T.arg then                       -- 놓을 칸: 되면 금색, 안 되면 빨강
     local bx, by, s = K.slotBox(to)
-    local c = to <= R.teamOpen(g) and not (T.arg == 1 and (g.team[to] < 0 or g.team[to] > 11) or to == 1 and g.team[T.arg] > 11) and K.GOLD or K.RED
+    local c = to <= R.teamOpen(g) and not (T.arg == 1 and g.team[to] < 0) and K.GOLD or K.RED
     color(c, .4); K.prect(bx, by, s, s, 12); color(c); K.pframe(bx - 6, by - 6, s + 12, s + 12, 14, 6)
   end
   tile(g.team[T.arg], max(1, R.slotGrade(g, T.arg)), floor(T.x - 42), floor(T.y - 72), 84, .95)       -- 손가락에 가리지 않게 조금 위로

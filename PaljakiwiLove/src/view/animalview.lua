@@ -331,7 +331,7 @@ function AV.drawPlace(g, a)
   K.panel(20, 270, 680, 720, 1); color(K.EDGE); K.pframe(26, 276, 668, 708, 10, 2)
   lg.setColor(1, 1, 1); Art.center(K.face(a, t), 90, 332, 90)
   K.outlined("어디에 놓을까요?", 140, 306, 440, "center", 48, K.GOLD)
-  K.text(a > 11 and "신수는 부하 칸에만" or "대장: 공격·체력 100%", 40, 392, 640, "center", 24, K.CREAM)
+  K.text("대장: 공격·체력 100%", 40, 392, 640, "center", 24, K.CREAM)
   K.text(K.memo("avshare", R.PAL_SHARE, function(v) return "부하: 공격·체력 " .. floor(v * 100 + .5) .. "%씩 함께" end), 40, 704, 640, "center", 24, K.CREAM)
   for k = 1, R.TEAM do
     local q = PLACE[k]

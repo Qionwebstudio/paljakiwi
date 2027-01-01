@@ -162,12 +162,17 @@ return function(check)
     local u = R.start(Save.decode("version=5\nanimal=11\nlevel=30\ngradeV=1\nalv=3,1,1,1,2,0,0,0,0,0,0,5\nalv4=0,0,9,0,0,0,0,0,0,0,0,0\nteam=11,0,-1,-1,-1,-1\ntgrade=1,1,0,0,0,0\nholy=1,0,0,0,0,0,0,0\nholy3=4,0,0,0,0,0,0,0\nhlv2=7,0,0,0,0,0,0,0\nhlv4=3,0,0,0,2,0,0,0\n"), rng(3))
     check("옛 등급별 신수는 한 단계로(조각은 더하고 레벨은 높은 것)", u.holy[1] .. "/" .. u.hlv[1] .. "/" .. u.hlv[5], "5/7/2")
     local again = R.start(Save.decode(Save.encode(u, 1)), rng(3)); check("저장·읽기를 되풀이해도 그대로", again.holy[1] .. "/" .. again.hlv[1], "5/7")
-    check("안 가진 신수는 못 넣음", R.place(u, 3, 14), false); check("대장 칸에는 못 넣음", R.place(u, 1, 12), false)
+    check("안 가진 신수는 못 넣음", R.place(u, 3, 14), false); check("안 가진 신수는 대장으로도 못 씀", R.place(u, 1, 14), false)
     local p0, a0 = R.teamPower(u), u.stats.element[1]
     check("부하 칸에 청룡", R.place(u, 3, 12) and u.team[3] .. ":" .. R.slotGrade(u, 3) .. ":" .. R.slotLevel(u, 3), "12:5:7")
     check("청룡을 넣으면 팀이 세짐", R.teamPower(u) > p0, true)
     check("신수 1마리는 그 오행 1마리로 셈", u.stats.same[1] .. "/" .. math.floor((u.stats.element[1] - a0) * 100 + .5), "1/10")
-    check("대장과 못 바꿈", tostring(R.swapSlots(u, 1, 3)) .. tostring(R.swapSlots(u, 3, 1)) .. tostring(R.place(u, 3, 11, 1)) .. u.team[1] .. u.pals[1].slot .. u.pals[2].slot, "falsefalsefalse1123")
+    check("신수를 대장과 바꿈: 영수만 한 크기, 부적 4칸", R.swapSlots(u, 3, 1) and table.concat({ u.animal, u.team[1], u.team[3], R.heroTier(u), R.slots(u), R.heroSize(u) <= 188 and 1 or 0 }, " "), "12 12 11 5 4 1")
+    do
+      local b = R.start(Save.decode(Save.encode(u, 1)), rng(3)); check("신수 대장 저장·읽기", b.animal .. "/" .. b.team[1] .. "/" .. b.team[3], "12/12/11")
+      b.hlv[1] = 0; b = R.start(b, rng(3)); check("안 가진 신수가 대장이면 가진 십이지로", b.animal .. "/" .. b.team[1], "0/0")
+    end
+    check("대장으로 돌아오기", R.swapSlots(u, 1, 3) and u.team[1] .. "," .. u.team[3], "11,12")
     check("부하끼리는 바꿈", R.swapSlots(u, 3, 2) and u.team[2] .. "," .. u.team[3], "12,0"); R.swapSlots(u, 3, 2)
     check("같은 신수는 한 칸에만", R.place(u, 4, 12) and u.team[3] .. "," .. u.team[4], "-1,12"); R.place(u, 3, 12)
     -- 레벨: 5레벨마다 그 오행 보너스, 10·20·30에 스킬, 40부터 강화(동물과 같다)
@@ -208,10 +213,16 @@ return function(check)
     for h = 1, 8 do line[h] = math.floor(full(11 + h, 5) / base * 100 + .5); low = math.min(low, line[h] / 100) end
     check("찬 팀에서도 신수 여덟 모두 영수 못지않음", low >= 1, true)
     if os.getenv("HOLY") then print("찬 팀, 용 영수 대비 %", unpack(line)) end
-    -- 자동 배치: 신수는 부하 칸에만 들어간다
+    -- 대장을 신수로 바꿨을 때(같은 30레벨 영수 대장과 견줌)
+    for h = 1, 8 do local f = full(4, 4); u.animal, u.team[1], u.tgrade[1] = 11 + h, 11 + h, 5; R.pals(u); R.refresh(u); line[h] = math.floor(R.teamPower(u) / f * 100 + .5) end
+    if os.getenv("HOLY") then
+      print("대장 신수, 개 영수 대장 대비 %", unpack(line))
+      for a = 0, 11 do full(4, 4); u.team[1], u.animal = a, a; for k = 2, 6 do if u.team[k] == a then u.team[k] = 11 end end; R.pals(u); R.refresh(u); line[a + 1] = math.floor(R.teamPower(u) / full(4, 4) * 100 + .5) end
+      print("영수 대장 열둘", unpack(line))
+    end
     R.autoTeam(u); local lead, count = u.team[1], 0; for k = 2, 6 do if u.team[k] > 11 then count = count + 1 end end
-    check("자동 배치는 대장을 십이지로, 신수는 부하로", lead < 12 and count > 0, true)
-    check("후보 줄: 부하 칸이면 신수도, 대장 칸이면 십이지만", #R.bench(u, 2) > #R.bench(u, 1), true)
+    check("자동 배치는 신수를 대장·부하 어디에나 씀", lead >= 0 and count + (lead > 11 and 1 or 0) > 0, true)
+    do local n = 0; for _, c in ipairs(R.bench(u)) do if c.a > 11 then n = n + 1 end end; for k = 1, 6 do if u.team[k] > 11 then n = n + 1 end end; check("후보 줄에 안 쓰는 신수도 모두", n, 8) end
     R.savePreset(u, 2); again = R.start(Save.decode(Save.encode(u, 1)), rng(3)); check("신수가 든 팀·프리셋 저장·읽기", R.presetOn(again, 2) and R.presetUsed(again, 2), true)
     again.hlv = { 0, 0, 0, 0, 0, 0, 0, 0 }; R.fixPresets(again); check("안 가진 신수가 적힌 프리셋은 비움", R.presetUsed(again, 2), false)
     -- 싸움: 신수 스킬이 실제로 나가고 오류가 없다

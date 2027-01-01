@@ -1,7 +1,7 @@
 -- 그림 불러오기: 처음 쓸 때 한 번만 읽고, 투명 여백을 재서 발끝·가운데를 맞춘다.
 local Art = {}
 local cache = {}
-local floor, abs = math.floor, math.abs
+local floor, abs, min, max = math.floor, math.abs, math.min, math.max
 -- 픽셀아트 배율: 정수로 맞춘다(free면 그대로, 사라지는 연출용)
 -- stand(들판)은 가까운 정수로, center(칸 아이콘)는 넘치지 않게 내림
 local function scale(a, size, free, fit)
@@ -181,8 +181,48 @@ function Art.half(path)
   return h
 end
 
+-- 큰 픽셀 그림을 2/3로(대장 신수, 2027-01-01): 3칸을 2칸으로, 겹치는 칸 가운데 가장 많은 색(같으면 어두운 색). 한 칸은 그대로 화면 2px이라 캐릭터와 픽셀 크기가 같다
+local thirds = {}
+function Art.third(path)
+  local h = thirds[path]
+  if h then return h end
+  local a = Art.get(path)
+  if not a.pixel or a.data or max(a.w, a.h) < 90 then thirds[path] = a; return a end
+  local src = love.image.newImageData("assets/art/" .. path .. ".png")
+  local w, hh = src:getDimensions()
+  local W, H = math.ceil(w * 2 / 3), math.ceil(hh * 2 / 3)
+  local d = love.image.newImageData(W, H)
+  for y = 0, H - 1 do
+    for x = 0, W - 1 do
+      local x0, y0, best, bestN, clear, count = floor(x * 1.5), floor(y * 1.5), nil, 0, 0, {}
+      for py = y0, min(hh - 1, floor(y * 1.5 + 1)) do
+        for px = x0, min(w - 1, floor(x * 1.5 + 1)) do
+          local r, g, b, al = src:getPixel(px, py)
+          local way = (x % 2 == 0 and (px == x0 and 2 or 1) or (px == x0 and 1 or 2)) * (y % 2 == 0 and (py == y0 and 2 or 1) or (py == y0 and 1 or 2))
+          if al <= .5 then clear = clear + way
+          else
+            local k = floor(r * 255 + .5) * 65536 + floor(g * 255 + .5) * 256 + floor(b * 255 + .5)
+            local c = count[k] or { 0, r, g, b }
+            c[1] = c[1] + way; count[k] = c
+          end
+        end
+      end
+      for _, c in pairs(count) do
+        local n = c[1] - (c[2] * .3 + c[3] * .59 + c[4] * .11) * .5
+        if not best or n > bestN then best, bestN = c, n end
+      end
+      if best and clear < 5 then d:setPixel(x, y, best[2], best[3], best[4], 1) end
+    end
+  end
+  local img = love.graphics.newImage(d)
+  img:setFilter("nearest", "nearest")
+  h = { img = img, pixel = true, cx = floor(a.cx * 2 / 3), cy = floor(a.cy * 2 / 3), foot = math.ceil(a.foot * 2 / 3), w = math.ceil(a.w * 2 / 3), h = math.ceil(a.h * 2 / 3) }
+  thirds[path] = h
+  return h
+end
+
 -- 코드로 만든 그림을 경로 이름으로 등록한다(그림 파일처럼 Art.get·Art.half로 꺼낸다)
-function Art.put(path, a) cache[path], halves[path] = a, a end
+function Art.put(path, a) cache[path], halves[path], thirds[path] = a, a, a end
 
 -- 그림 파일이 있는지(한 번만 확인)
 local known = {}
