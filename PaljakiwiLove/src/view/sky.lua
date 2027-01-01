@@ -43,6 +43,7 @@ function Sky.shade(on)
 end
 -- 동물 a의 해·달. 지금 세진 때면 밝고 살짝 깡충, 아니면 회색
 function Sky.mark(g, a, x, y, time)
+  if a > 11 then return end                       -- 신수는 낮밤을 타지 않는다
   local yang, on = G.isYang(a), R.skyRate(g, a) > 1
   local art = yang and (on and sun or sunOff) or not yang and (on and moon or moonOff)
   lg.setColor(1, 1, 1); Art.center(art, x, on and y - math.floor(math.abs(math.sin(time * 3)) * 2 + .5) * 2 or y, 24, true)

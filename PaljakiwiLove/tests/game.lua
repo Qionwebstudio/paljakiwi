@@ -103,16 +103,19 @@ return function(check)
   end
   do                                                                  -- 삼합·방합 단추(2026-12-31): 켜고 확정하면 신수 조각
     local u = R.new(6, rng(5)); u.luck, u.gold = 99, 1e9
+    R.openBoard(u); u.hand[1], u.hand[2], u.hand[3], u.hand[4] = G.index(1, 11), G.index(3, 3), G.index(7, 7), G.index(1, 11)
+    check("꺼 둔 삼합 단추: 조합이 서도 안 뜸(신수는 왕 조각을 합쳐서만)", tostring(R.boardCombo(u)) .. "/" .. tostring(R.toggleHoly(u)), "nil/false")
+    R.BOARD_HOLY = true                                                -- 다시 켜면 그대로 되는지
     local function put(a, b, c, d) u.hand[1], u.hand[2], u.hand[3], u.hand[4] = a, b, c, d; R.refresh(u) end
     local function animals() local n = 0; for k = 1, 4 do for a = 1, 12 do n = n + u[R.SH[k]][a] end end return n end
-    local function holies() local n = 0; for k = 1, 4 do for h = 1, 8 do n = n + u[R.HS[k]][h] end end return n end
+    local function holies() local n = 0; for h = 1, 8 do n = n + u.holy[h] end return n end
     local pig, rab, goat, tig = G.index(1, 11), G.index(3, 3), G.index(7, 7), G.index(0, 2)   -- 乙亥·丁卯·辛未 공명 아님, 甲寅 공명
     local a0, n0 = 0, 0
     R.openBoard(u); put(pig, rab, goat, pig); check("亥卯未 = 청룡", R.boardCombo(u), 1)
     a0 = animals(); R.confirmBoard(u); check("단추를 안 켜면 원래대로 동물 조각", (animals() - a0) * 10 + holies(), 40)
     check("확정 뒤에는 못 켬", R.toggleHoly(u), false)
     R.openBoard(u); put(pig, rab, goat, pig); check("단추 켬", R.toggleHoly(u) and u.holyPick, 1)
-    a0 = animals(); R.confirmBoard(u); check("공명 0개: 새끼 청룡 1개, 남은 돼지 기둥은 새끼 1개", (animals() - a0) * 100 + holies() * 10 + u.holy[1], 111)
+    a0 = animals(); R.confirmBoard(u); check("공명 0개: 청룡 1개, 남은 돼지 기둥은 새끼 1개", (animals() - a0) * 100 + holies() * 10 + u.holy[1], 111)
     R.openBoard(u); put(pig, rab, goat, tig); R.toggleHoly(u); R.toggleHoly(u); check("다시 누르면 꺼짐", u.holyPick, nil)
     -- 조합에 든 세 기둥의 공명 1·2·3개 → ×2·×4·×8, 남은 기둥은 혼자(공명이면 ×2): 寅卯辰 봄(甲寅·乙卯·戊辰 모두 공명)
     local yin, mao, chen, mao0 = G.index(0, 2), G.index(1, 3), G.index(4, 4), G.index(3, 3)
@@ -124,17 +127,7 @@ return function(check)
     R.openBoard(u, true); put(yin, mao, chen0, chen0); R.toggleHoly(u); n0 = holies(); R.confirmBoard(u); check("×10이면 신수 조각도 10배", holies() - n0, 40)
     R.openBoard(u); put(yin, mao, chen0, chen0); R.toggleHoly(u); u.hand[2] = pig; u.luck = 99; R.flip(u, 4); check("조합이 깨지면 단추 꺼짐", u.holyPick, nil)
     R.openBoard(u); put(yin, mao, chen0, chen0); R.toggleHoly(u); R.closeBoard(u); check("닫으면 단추 꺼짐", u.holyPick, nil)
-    local seen, off = { 0, 0, 0, 0 }, 0
-    for k = 1, 4 do for h = 1, 8 do u[R.HS[k]][h] = 0 end end
-    for _ = 1, 3000 do
-      R.openBoard(u); put(yin, mao, chen, chen); R.toggleHoly(u); R.confirmBoard(u)
-      local q, had = u.boardGot.holy, 0
-      seen[q.grade] = seen[q.grade] + 1
-      for k = 1, 4 do had = had + u[R.HS[k]][q.h]; if k ~= q.grade and u[R.HS[k]][q.h] ~= 0 then off = off + 1 end; u[R.HS[k]][q.h] = 0 end
-      if had ~= 8 then off = off + 1 end
-    end
-    check("신수 조각 한 묶음도 모두 같은 등급", off, 0)
-    check("공명 4개: 신수도 네 등급이 다 나옴", seen[1] > seen[2] and seen[2] > seen[3] and seen[3] > seen[4] and seen[4] > 0, true)
+    R.BOARD_HOLY = false
   end
   R.confirmBoard(t); board(hand0); t.luck = luck0              -- 아래 시험을 위해 명식을 되돌린다
   t.shards[1] = 6
@@ -166,29 +159,99 @@ return function(check)
     t.luck = 0; check("다이아 없으면 못 함", R.rerollCell(t, 1, 0), false)
     t.luck = luck
   end
-  -- 신수·계절 동물: 세 띠 동물 조각 1개씩 → 조각 1개(청룡 = 亥卯未, 봄 = 寅卯辰)
-  for a = 1, 12 do t.shards[a], t.shards2[a], t.shards3[a], t.shards4[a] = 0, 0, 0, 0 end
-  t.shards[12], t.shards[4] = 2, 1
-  check("세 동물이 다 없으면 교환 못 함", R.trade(t, 1), false)
-  t.shards[8] = 3
-  check("청룡 교환", R.trade(t, 1), true); check("청룡 조각 1", t.holy[1], 1)
-  check("세 동물 조각 1개씩 씀", t.shards[12] * 100 + t.shards[4] * 10 + t.shards[8], 102)
-  check("남은 조각으로는 교환 못 함(卯 0)", R.trade(t, 1), false)
-  t.shards[3], t.shards[4], t.shards[5] = 5, 5, 5
+  -- 신수·계절 동물(2027-01-01): 등급 없이 한 단계, 세 띠 동물의 왕 조각 1개씩 → 조각 1개(청룡 = 亥卯未, 봄 = 寅卯辰)
+  for a = 1, 12 do t.shards[a], t.shards2[a], t.shards3[a], t.shards4[a] = 9, 9, 0, 9 end
+  check("왕 조각이 아니면 못 합침", R.trade(t, 1), false)
+  t.shards3[12], t.shards3[4] = 2, 1
+  check("셋 가운데 하나라도 없으면 못 합침", R.trade(t, 1), false)
+  t.shards3[8] = 3
+  check("청룡 합치기", R.trade(t, 1), true); check("청룡 조각 1", t.holy[1], 1)
+  check("왕 조각만 1개씩 씀", t.shards3[12] * 100 + t.shards3[4] * 10 + t.shards3[8] .. "/" .. t.shards[12] + t.shards2[4] + t.shards4[8], "102/27")
+  check("남은 조각으로는 못 합침(卯 0)", R.trade(t, 1), false)
+  t.shards3[3], t.shards3[4], t.shards3[5] = 5, 5, 5
   check("봄은 寅卯辰", R.tradeMax(t, 5), 5); check("여름은 아직", R.tradeMax(t, 6), 0)
-  R.trade(t, 5, 1, 3); check("봄 세 번", t.holy[5] * 10 + t.shards[3], 32)
+  R.trade(t, 5, 3); check("봄 세 번", t.holy[5] * 10 + t.shards3[3], 32)
+  check("모두 합치기는 되는 만큼만", R.trade(t, 5, 1e9) and t.holy[5] .. "/" .. t.shards3[3], "5/0"); t.holy[5] = 3
   check("조각 모자라면 레벨 못 올림", R.canHolyUp(t, 1), false)
-  -- 신수 조각은 등급마다 따로: 영수 조각 셋 → 영수 등급 신수 조각 1개(새끼 등급은 그대로)
-  local h0 = t.holy[1]
-  for a = 1, 12 do t.shards[a] = 0 end
-  t.shards4[12], t.shards4[4], t.shards4[8] = 1, 1, 1
-  check("새끼 등급으로는 교환 못 함", R.trade(t, 1, 1), false)
-  check("영수 조각 셋으로 영수 청룡 1", R.trade(t, 1, 4) and t.holy4[1] .. "/" .. t.holy[1] - h0 .. "/" .. t.shards4[4], "1/0/0")
+  for a = 1, 12 do t.shards[a], t.shards2[a], t.shards3[a], t.shards4[a] = 0, 0, 0, 0 end
   t.shards[1], t.shards2[1] = 25, 0
   check("새끼 10 → 성체 1", R.exchange(t, 0, 1) and t.shards[1] .. "/" .. t.shards2[1], "15/1")
   R.exchange(t, 0, 1); check("새끼 5는 못 바꿈", R.exchange(t, 0, 1), false)
   t.shards4[1] = 99; check("영수는 더 위가 없음", R.exchange(t, 0, 4), false)
   check("봄 얻기", R.holyUp(t, 5), true); check("봄 LV1", t.hlv[5], 1); check("봄 조각 씀", t.holy[5], 3 - R.shardNeed(0))
+  do                                                                  -- 신수를 팀에(2027-01-01 사용자 결정)
+    local u = R.start(Save.decode("version=5\nanimal=11\nlevel=30\ngradeV=1\nalv=3,1,1,1,2,0,0,0,0,0,0,5\nalv4=0,0,9,0,0,0,0,0,0,0,0,0\nteam=11,0,-1,-1,-1,-1\ntgrade=1,1,0,0,0,0\nholy=1,0,0,0,0,0,0,0\nholy3=4,0,0,0,0,0,0,0\nhlv2=7,0,0,0,0,0,0,0\nhlv4=3,0,0,0,2,0,0,0\n"), rng(3))
+    check("옛 등급별 신수는 한 단계로(조각은 더하고 레벨은 높은 것)", u.holy[1] .. "/" .. u.hlv[1] .. "/" .. u.hlv[5], "5/7/2")
+    local again = R.start(Save.decode(Save.encode(u, 1)), rng(3)); check("저장·읽기를 되풀이해도 그대로", again.holy[1] .. "/" .. again.hlv[1], "5/7")
+    check("안 가진 신수는 못 넣음", R.place(u, 3, 14), false); check("대장 칸에는 못 넣음", R.place(u, 1, 12), false)
+    local p0, a0 = R.teamPower(u), u.stats.element[1]
+    check("부하 칸에 청룡", R.place(u, 3, 12) and u.team[3] .. ":" .. R.slotGrade(u, 3) .. ":" .. R.slotLevel(u, 3), "12:5:7")
+    check("청룡을 넣으면 팀이 세짐", R.teamPower(u) > p0, true)
+    check("신수 1마리는 그 오행 1마리로 셈", u.stats.same[1] .. "/" .. math.floor((u.stats.element[1] - a0) * 100 + .5), "1/10")
+    check("대장과 못 바꿈", tostring(R.swapSlots(u, 1, 3)) .. tostring(R.swapSlots(u, 3, 1)) .. tostring(R.place(u, 3, 11, 1)) .. u.team[1] .. u.pals[1].slot .. u.pals[2].slot, "falsefalsefalse1123")
+    check("부하끼리는 바꿈", R.swapSlots(u, 3, 2) and u.team[2] .. "," .. u.team[3], "12,0"); R.swapSlots(u, 3, 2)
+    check("같은 신수는 한 칸에만", R.place(u, 4, 12) and u.team[3] .. "," .. u.team[4], "-1,12"); R.place(u, 3, 12)
+    -- 레벨: 5레벨마다 그 오행 보너스, 10·20·30에 스킬, 40부터 강화(동물과 같다)
+    u.hlv[1] = 4; R.refresh(u); local b0 = u.stats.lvBonus[1][1]; u.holy[1] = R.shardNeed(4)
+    check("신수 5레벨: 목 동물 체력 +5%", R.holyUp(u, 1) and math.floor((u.stats.lvBonus[1][1] - b0) * 100 + .5), 5)
+    check("신수 스킬 3개: 10·20·30·40레벨", table.concat(R.skills(5, 9), ",") .. " " .. table.concat(R.skills(5, 10), ",") .. " " .. table.concat(R.skills(5, 30), ",") .. " " .. table.concat(R.skills(5, 40), ","), "-1,-1,-1 0,-1,-1 0,0,0 1,0,0")
+    u.hlv[1] = R.MAX_ALV; u.holy[1] = 1e6; check("신수도 100레벨까지", R.holyUp(u, 1), false)
+    local bad = 0
+    for h = 1, 8 do
+      local d = R.HOLY[h]
+      if #d.skills ~= 3 or (d.season or false) ~= (h > 4) then bad = bad + 1 end
+      for k = 1, 3 do
+        local q, known = d.skills[k], d.season == nil
+        for i = 1, #R.BUFFS do if R.BUFFS[i] == q.kind then known = true end end
+        if not known or not q.name or not (q.power or q.buff) or d.season and q.power then bad = bad + 1 end
+      end
+      for a = 11 + h, 11 + h do if not R.PAL_COOL[a] or not R.PAL_LAG[a] or not R.TRAIT[a] then bad = bad + 1 end end
+    end
+    check("신수 여덟: 스킬 셋씩, 앞 넷은 공격·뒤 넷은 버프", bad, 0)
+    -- 계절 버프: 팀에 있을 때만, 열린 것만, 강화하면 커진다
+    local function stat(h, lv) u.hlv[h] = lv; R.place(u, 5, -1); R.refresh(u); local s = u.stats; local o = { s.hp, s.crit, s.guard, s.palAtk[2], s.atk, s.palHaste, s.evade, s.critDamage, s.bossDamage, s.palSkill }; R.place(u, 5, 11 + h); s = u.stats; return o, { s.hp, s.crit, s.guard, s.palAtk[2], s.atk, s.palHaste, s.evade, s.critDamage, s.bossDamage, s.palSkill } end
+    u.team[3], u.team[4] = -1, -1; R.pals(u); R.refresh(u)
+    local o, n = stat(6, 9); check("여름 9레벨: 팀 공격 +5%만", math.floor((n[5] / o[5] - 1) * 1000 + .5) .. "/" .. math.floor((n[2] - o[2]) * 100 + .5), "50/0")
+    o, n = stat(6, 20); check("여름 20레벨: 대장 공격 +10%와 치명타 +5%p", math.floor((n[5] / o[5] / 1.05 - 1) * 100 + .5) .. "/" .. math.floor((n[2] - o[2]) * 100 + .5), "10/5")
+    R.place(u, 5, -1); o, n = stat(7, 30); check("가을 30레벨: 받는 피해·피하기·우두머리", math.floor((1 - n[3] / o[3]) * 100 + .5) .. "/" .. math.floor((n[7] - o[7]) * 100 + .5) .. "/" .. math.floor((n[9] / o[9] - 1) * 100 + .5), "6/4/12")
+    R.place(u, 5, -1); o, n = stat(8, 30); check("겨울 30레벨: 부하 공격·빠르기·스킬", math.floor((n[4] / o[4] / 1.05 - 1) * 100 + .5) .. "/" .. math.floor((n[6] - 1) * 100 + .5) .. "/" .. math.floor((n[10] - 1) * 100 + .5), "12/6/20")
+    check("강화 5단계면 버프 2배", math.floor(R.holyBuff(8, 1, 5) / R.holyBuff(8, 1, 0) * 10 + .5), 20)
+    -- 같은 30레벨이면: 공격 신수는 영수보다 팀을 더 세게, 계절 신수도 영수만큼은 도움이 된다
+    u.alv4[3] = 30; for h = 1, 8 do u.hlv[h] = 30 end
+    local function with(a, t) for k = 2, 6 do u.team[k], u.tgrade[k] = -1, 0 end; u.team[2], u.tgrade[2], u.team[3], u.tgrade[3] = 0, 1, a, t; R.pals(u); R.refresh(u); return R.teamPower(u) end
+    local spirit, line = with(2, 4), {}
+    for h = 1, 8 do line[h] = with(11 + h, 5) / spirit end
+    check("공격 신수는 영수보다 셈", line[1] > 1 and line[2] > 1 and line[3] > 1 and line[4] > 1, true)
+    -- 여섯 칸이 찬 팀(모두 30레벨 영수)에서 한 칸을 신수로 바꿨을 때
+    for a = 1, 12 do u.alv4[a] = 30 end
+    local function full(a, t) for k, v in ipairs({ 11, 2, 5, 8, 7, 0 }) do u.team[k], u.tgrade[k] = v, 4 end; u.animal = 11; u.team[6], u.tgrade[6] = a, t; R.pals(u); R.refresh(u); return R.teamPower(u) end
+    local base, low = full(4, 4), 9
+    for h = 1, 8 do line[h] = math.floor(full(11 + h, 5) / base * 100 + .5); low = math.min(low, line[h] / 100) end
+    check("찬 팀에서도 신수 여덟 모두 영수 못지않음", low >= 1, true)
+    if os.getenv("HOLY") then print("찬 팀, 용 영수 대비 %", unpack(line)) end
+    -- 자동 배치: 신수는 부하 칸에만 들어간다
+    R.autoTeam(u); local lead, count = u.team[1], 0; for k = 2, 6 do if u.team[k] > 11 then count = count + 1 end end
+    check("자동 배치는 대장을 십이지로, 신수는 부하로", lead < 12 and count > 0, true)
+    check("후보 줄: 부하 칸이면 신수도, 대장 칸이면 십이지만", #R.bench(u, 2) > #R.bench(u, 1), true)
+    R.savePreset(u, 2); again = R.start(Save.decode(Save.encode(u, 1)), rng(3)); check("신수가 든 팀·프리셋 저장·읽기", R.presetOn(again, 2) and R.presetUsed(again, 2), true)
+    again.hlv = { 0, 0, 0, 0, 0, 0, 0, 0 }; R.fixPresets(again); check("안 가진 신수가 적힌 프리셋은 비움", R.presetUsed(again, 2), false)
+    -- 싸움: 신수 스킬이 실제로 나가고 오류가 없다
+    for page = 0, 1 do
+      for k = 2, 6 do u.team[k], u.tgrade[k] = -1, 0 end
+      for k = 2, 5 do u.team[k], u.tgrade[k] = 11 + page * 4 + k - 1, 5 end
+      R.pals(u); R.refresh(u)
+      local foe; for i = 1, #u.enemies do local e = u.enemies[i]; if e.kind == "wild" and e.dir == u.home then foe = e; break end end
+      foe.maxHp, foe.hp, foe.atk, foe.dead = 1e15, 1e15, 0, 0; u.island, u.x, u.y, u.scan = u.home, foe.x - 60, foe.y, 0
+      local cast, skill = {}, {}
+      for _ = 1, 60 * 20 do
+        u.hp = u.stats.hp; R.step(u, 1 / 60, 0, 0)
+        for i = 1, #u.events do local v = u.events[i]; if v.kind == "palCast" then cast[v.a.animal] = true; if v.b > 0 then skill[v.a.animal] = (skill[v.a.animal] or 0) + 1 end end end
+        u.events = {}
+      end
+      local c, s = 0, 0; for a = 12 + page * 4, 15 + page * 4 do if cast[a] then c = c + 1 end; if skill[a] then s = s + 1 end end
+      check(page == 0 and "공격 신수 넷: 때리고 스킬도 나감" or "계절 신수 넷: 때리기만(스킬은 늘 켜진 버프)", c .. "/" .. s, page == 0 and "4/4" or "4/0")
+    end
+  end
   do                                                                  -- 소환 동물 = 요정(2027-01-01): 가만히 → 한 박자 늦게 출발 → 빠르게 따라붙기 → 제자리
     local s = R.start(Save.decode("version=5\nanimal=11\nlevel=30\ngradeV=1\nalv=3,1,1,1,2,0,0,0,0,0,0,5\nteam=11,0,1,2,3,4\ntgrade=1,1,1,1,1,1\n"), rng(3))
     local function run(t, mx) for _ = 1, t * 60 do R.step(s, 1 / 60, mx or 0, 0); s.events = {} end end
@@ -241,7 +304,6 @@ return function(check)
     check("옛 저장은 빈 프리셋", R.presetUsed(R.start(Save.decode("version=5\nanimal=1\nlevel=3\n"), rng(1)), 1), false)
   end
   local tk = Save.decode(Save.encode(t, 1))
-  t.holy4[8], t.hlv3[2] = 7, 2; local t4 = Save.decode(Save.encode(t, 1)); check("등급별 신수 조각·레벨 저장", t4.holy4[8] * 10 + t4.hlv3[2], 72); t.holy4[8], t.hlv3[2] = 0, 0
   check("신수 조각·레벨 저장", tk.holy[1] * 10 + tk.hlv[5], t.holy[1] * 10 + 1)
   check("옛 저장은 신수 0", Save.decode("version=5\nanimal=1\nlevel=3\n").holy[8], 0)
   -- 단계는 내 사냥 레벨이 아니라 동물 레벨이 정한다

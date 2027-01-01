@@ -9,7 +9,7 @@ local floor, max, min = math.floor, math.max, math.min
 local AV = {}
 local K                                          -- view.lua가 넘겨준 그리기 도구·색
 local W = 720
-local GRADE_COLOR = { { .93, .89, .77 }, { .71, .92, .33 }, { .25, .55, 1 }, { .70, .35, 1 } }   -- 새끼·성체·왕·영수(명식판 딱지와 같은 색)
+local GRADE_COLOR = { { .93, .89, .77 }, { .71, .92, .33 }, { .25, .55, 1 }, { .70, .35, 1 }, { .36, .86, .84 } }   -- 새끼·성체·왕·영수·신수(명식판 딱지와 같은 색)
 local GREEN = { .42, .86, .38 }
 local skill = {}                                 -- R.skills 결과를 담아 두는 표(매 프레임 새로 만들지 않는다)
 AV.GRADE_COLOR, AV.GREEN = GRADE_COLOR, GREEN
@@ -76,6 +76,7 @@ end
 local FIVE = { { .36, .72, .43 }, { .91, .39, .3 }, { .61, .61, .64 }, { .89, .71, .29 }, { .32, .56, .9 } }
 local YANG, YIN = { .97, .93, .83 }, { .3, .28, .42 }
 local TABS = { { "레벨업", "icons/q-level" }, { "승급", "icons/q-rank" }, { "스킬", "icons/q-skill" } }
+local HOLY_TABS = { TABS[1], { "합치기", "icons/q-rank" }, TABS[3] }      -- 신수는 승급이 없고, 그 자리에서 왕 조각을 합친다
 AV.tab = 1
 local function row(x, y, w, h, on)
   color(on and K.CARD or K.INK); K.prect(x, y, w, h, 8)
@@ -110,7 +111,7 @@ end
 -- 레벨업: 다음 레벨 보상 다섯 줄. 목록은 동물·등급·레벨이 바뀔 때만 새로 만든다
 local list, listKey = {}, nil
 local function milestones(a, e, t, lv)
-  local k = a * 1e6 + t * 1e5 + lv
+  local k, h = a * 1e6 + t * 1e5 + lv, R.holyOf(a)
   if listKey == k then return end
   listKey = k
   for i = 1, 5 do list[i] = nil end
@@ -119,8 +120,8 @@ local function milestones(a, e, t, lv)
     local kind, n, step = R.milestone(t, at)
     if kind == "bonus" then list[#list + 1] = { at, "LV " .. at, G.elementNames[e] .. " 동물 " .. (n == 5 and "부하 공격" or R.LV_BONUS_NAMES[n]) .. " +5%" }
     elseif kind == "cub" then list[#list + 1] = { at, "LV " .. at, "새끼 " .. G.animalNames[a + 1] .. " 공격·체력 +" .. floor(R.CUB_STEP * 100 + .5) .. "%" }
-    elseif kind == "open" then list[#list + 1] = { at, "LV " .. at, "스킬 " .. n .. " 열림" }
-    elseif kind == "up" then list[#list + 1] = { at, "LV " .. at, "스킬 " .. n .. " 강화 " .. step .. "단" } end
+    elseif kind == "open" then list[#list + 1] = { at, "LV " .. at, (h and "스킬: " .. R.HOLY[h].skills[n].name or "스킬 " .. n) .. " 열림" }
+    elseif kind == "up" then list[#list + 1] = { at, "LV " .. at, (h and R.HOLY[h].skills[n].name or "스킬 " .. n) .. " 강화 " .. step .. "단" } end
     at = at + 5
   end
 end
@@ -134,7 +135,18 @@ local function levelTab(g, a, t, e, lv, own)
     if on then check(650, y + 26) else K.lock(650, y + 22, .5) end
   end
   if lv >= R.MAX_ALV then K.text("최고 레벨", 36, 1046, 648, "center", 36, K.GOLD); return end
-  cost("avcs", 36, 1016, 150, g[R.SH[t]][a + 1], R.shardNeed(lv), drawShard)
+  local h = R.holyOf(a)
+  cost("avcs", 36, 1016, 150, h and g.holy[h] or g[R.SH[t]][a + 1], R.shardNeed(lv), drawShard)
+  if h then
+    local can = R.canHolyUp(g, h)
+    if not can and R.tradeMax(g, h) > 0 then       -- 조각이 모자라고 왕 조각이 있다: 합치기로 보낸다
+      local dy = K.button("animalTab", 2, 404, 1012, 280, 108) and 4 or 0
+      K.box(404, 1016 + dy, 280, 92, K.CARD, 12); K.text("합치기 먼저", 404, 1046 + dy, 280, "center", 36, GREEN)
+      return
+    end
+    big("holyUp", h, 404, 1012, 280, 108, can, own and "레벨업" or "얻기")
+    return
+  end
   if R.rankBlocked(g, a, t) then                  -- 관문: 승급 탭으로 보낸다
     local dy = K.button("animalTab", 2, 404, 1012, 280, 108) and 4 or 0
     K.box(404, 1016 + dy, 280, 92, K.CARD, 12); K.text("승급 먼저", 404, 1046 + dy, 280, "center", 36, GREEN)
@@ -163,7 +175,36 @@ local function rankTab(g, a, t, lv, rank)          -- 지금 관문의 세 번(�
     big("rankUp", a, 404, 1012, 280, 108, R.canPromote(g, a, t), lv < s.level and K.memo("avrw", s.level, K.level) or "승급")
   else K.text("승급 끝", 36, 1046, 648, "center", 36, K.GOLD) end
 end
-local function skillTab(t, lv)
+-- 신수 합치기: 세 동물의 왕 조각 1개씩 → 신수 조각 1개
+local function mergeTab(g, h)
+  local lg, d, s, ways = love.graphics, R.HOLY[h], g[R.SH[R.HOLY_FROM]], R.tradeMax(g, h)
+  for k = 1, 3 do
+    local a, x = d.set[k], 36 + (k - 1) * 158
+    local have = s[a + 1]
+    color(K.INK); K.prect(x, 724, 136, 176, 10); color(have > 0 and GREEN or K.LINE); K.pframe(x, 724, 136, 176, 10, 4)
+    lg.setColor(1, 1, 1, have > 0 and 1 or .35); Art.center(Art.get(K.ART[R.HOLY_FROM][a + 1]), x + 68, 784, 84)
+    K.text(K.memo(key("avhm", k), a, function(v) return G.animalNames[v + 1] end), x, 836, 136, "center", 24, K.CREAM)
+    K.text(K.memo(key("avhn", k), have, function(v) return K.number(v) .. "개" end), x, 866, 136, "center", 24, have > 0 and GREEN or K.RED)
+    if k < 3 then color(K.GOLD); K.prect(x + 139, 800, 16, 4, 0); K.prect(x + 145, 794, 4, 16, 0) end
+  end
+  color(K.GOLD); lg.polygon("fill", 498, 788, 522, 808, 498, 828)
+  color(K.INK); K.prect(532, 724, 152, 176, 10); color(ways > 0 and K.GOLD or K.LINE); K.pframe(532, 724, 152, 176, 10, 4)
+  lg.setColor(1, 1, 1); Art.center(K.face(11 + h), 608, 784, 84)
+  K.text("조각 1개", 532, 836, 152, "center", 24, K.CREAM)
+  K.text(K.memo("avho", g.holy[h], function(v) return "지금 " .. K.number(v) end), 532, 866, 152, "center", 24, K.GOLD)
+  K.text("왕 조각 1개씩 합쳐 신수 조각 1개", 36, 930, 648, "center", 24, K.DIM)
+  big("trade", h, 36, 1012, 312, 108, ways > 0, "합치기")
+  big("tradeAll", h, 372, 1012, 312, 108, ways > 0, K.memo("avha", ways, function(v) return "모두 (" .. v .. "번)" end))
+end
+local function skillValue(h, k, st)                 -- 신수 스킬 효과 글
+  local q = R.HOLY[h].skills[k]
+  if q.buff then
+    local v = floor(R.holyBuff(h, k, st) * 1000 + .5) / 10
+    return q.kind == "guard" and q.text .. " " .. v .. "%" or q.text .. " +" .. v .. "%"
+  end
+  return q.text .. " ×" .. R.holyPower(h, k, st)
+end
+local function skillTab(t, lv, h)
   R.skills(t, lv, skill)
   local n = R.SKILL_COUNT[t]
   for k = 1, 3 do
@@ -172,12 +213,12 @@ local function skillTab(t, lv)
     row(36, y, 648, 112, on)
     color(on and GRADE_COLOR[t] or K.LINE); K.prect(50, y + 14, 84, 84, 8); color(K.PANEL); K.prect(54, y + 18, 76, 76, 6)
     love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-skill"), 92, y + 56, 64, on and 1 or .3)
-    K.text(K.memo(key("avsn", k), k, function(v) return "스킬 " .. v end), 154, y + 16, 200, "left", 36, on and K.CREAM or K.DIM)
+    K.text(h and R.HOLY[h].skills[k].name or K.memo(key("avsn", k), k, function(v) return "스킬 " .. v end), 154, y + 16, 300, "left", 36, on and K.CREAM or K.DIM)
     if k > n then K.text("이 등급에는 없음", 154, y + 62, 400, "left", 24, K.DIM)
     elseif not on then
-      K.text(K.memo(key("avso", k), R.SKILL_OPEN[k], function(v) return "LV " .. v .. " 열림" end), 154, y + 62, 300, "left", 24, K.DIM); K.lock(650, y + 50, .5)
+      K.text(K.memo(key("avso", k), (h or 0) * 100 + R.SKILL_OPEN[k], function() return "LV " .. R.SKILL_OPEN[k] .. (h and " · " .. skillValue(h, k, 0) or " 열림") end), 154, y + 62, 470, "left", 24, K.DIM); K.lock(650, y + 50, .5)
     else
-      K.text(K.memo(key("avsp", k), k * 10 + st, function() return R.SKILL_HITS .. "대마다 피해 ×" .. R.skillPower(k, st) end), 154, y + 62, 380, "left", 24, K.CREAM)
+      K.text(K.memo(key("avsp", k), (h or 0) * 100 + k * 10 + st, function() return h and skillValue(h, k, st) or R.SKILL_HITS .. "대마다 피해 ×" .. R.skillPower(k, st) end), 154, y + 62, 380, "left", 24, K.CREAM)
       for p = 1, R.SKILL_MAX do color(p <= st and K.GOLD or K.LINE); K.prect(544 + (p - 1) * 24, y + 48, 16, 16, 0) end
     end
   end
@@ -185,10 +226,10 @@ end
 
 function AV.draw(g, a)
   local lg = love.graphics
-  local i, t = a + 1, K.grade()
-  local e = G.branchElement(a) + 1
+  local i, t, h = a + 1, K.grade(), R.holyOf(a)      -- h: 신수면 R.HOLY 번호
+  local e = R.element(a) + 1
   local el = FIVE[e]
-  local lv, rank = g[R.LV[t]][i], g[R.RANK[t]][i]
+  local lv, rank = R.levelOf(g, a, t), R.rankOf(g, a, t)
   local own = lv > 0
   costArt, costAlpha = Art.get(K.ART[t][i]), 1
   K.veil()
@@ -199,7 +240,7 @@ function AV.draw(g, a)
   color(K.INK, .45); lg.ellipse("fill", 360, 500, 170, 26)
   -- 등급 고르기
   AV.reach = AV.reach or { Art.glyph(CLAW, REACH_EDGES), Art.glyph(BOW, REACH_EDGES) }
-  for k = 1, 4 do
+  for k = h and 9 or 1, 4 do                       -- 신수는 등급이 없다
     local tx, on = 34 + (k - 1) * 144, t == k
     local dy = K.button("grade", k, tx, 28, 136, 72) and 4 or 0
     K.box(tx, 34 + dy, 136, 56, on and GRADE_COLOR[k] or K.LINE, 10)
@@ -210,8 +251,8 @@ function AV.draw(g, a)
   end
   K.close("animal")
   -- 이름
-  K.outlined(R.TIER_NAMES[t], 40, 112, 220, "left", 72, GRADE_COLOR[t])
-  K.outlined(K.memo("avname", a, function() return G.branches[i] .. " " .. G.animalNames[i] end), 40, 184, 260, "left", 36, K.CREAM)
+  K.outlined(h and R.HOLY[h].name or R.TIER_NAMES[t], 40, 112, 220, "left", 72, GRADE_COLOR[t])
+  K.outlined(K.memo("avname", a, function() return h and (R.HOLY[h].season and "계절 신수" or "신수") or G.branches[i] .. " " .. G.animalNames[i] end), 40, 184, 260, "left", 36, K.CREAM)
   if rank > 0 then K.outlined(K.memo("avrk", rank, rankName), 40, 226, 200, "left", 36, K.GOLD) end
   -- 동물마다 하나뿐인 특징(R.TRAIT)
   local ty = rank > 0 and 266 or 230
@@ -220,6 +261,7 @@ function AV.draw(g, a)
   -- 큰 그림: 없으면 그림자
   if own then lg.setColor(1, 1, 1) else lg.setColor(.05, .05, .1, .85) end
   Art.center(costArt, 360, 336, 330)
+  if h then costArt = K.face(a) end                 -- 조각 칸에는 작은 그림
   -- 앞·뒤 동물
   for way = -1, 1, 2 do
     local x = way < 0 and 28 or 612
@@ -239,10 +281,12 @@ function AV.draw(g, a)
   local far = R.isFar(a, t)
   tag(32, 528, 120, 48, far and FAR_C or NEAR_C, far and "원거리" or "근거리", K.INK, 42)
   lg.setColor(1, 1, 1); Art.center(AV.reach[far and 2 or 1], 54, 552, 36, true)
-  tag(168, 532, 104, 40, yang and YANG or YIN, yang and "양 陽" or "음 陰", yang and K.INK or K.CREAM)
+  if h then tag(168, 532, 104, 40, R.HOLY[h].season and GREEN or K.RED, R.HOLY[h].season and "도움" or "공격", K.INK)
+  else tag(168, 532, 104, 40, yang and YANG or YIN, yang and "양 陽" or "음 陰", yang and K.INK or K.CREAM) end
   tag(288, 532, 104, 40, el, K.memo("avel", e, function(v) return G.elementNames[v] .. " " .. G.elementHanja[v] end), K.INK)
-  K.text(yang and "낮에 +10%" or "밤에 +10%", 412, far and 520 or 536, 272, "left", 24, R.skyRate(g, a) > 1 and GREEN or K.DIM)
-  if far then K.text("멈추면 쏨", 412, 552, 272, "left", 24, K.CREAM) end
+  if h then K.text(R.HOLY[h].season and K.memo("avaura", R.HOLY_AURA, function(v) return "늘 팀 공격 +" .. floor(v * 100 + .5) .. "%" end) or "공격 ×" .. R.HOLY[h].atk, 412, 536, 284, "left", 24, GREEN)
+  else K.text(yang and "낮에 +10%" or "밤에 +10%", 412, far and 520 or 536, 272, "left", 24, R.skyRate(g, a) > 1 and GREEN or K.DIM) end
+  if far and not h then K.text("멈추면 쏨", 412, 552, 272, "left", 24, K.CREAM) end
   -- 전투력 · 레벨 · 공격 · 체력(다음 레벨에 오를 만큼 초록)
   local atk, hp, power = R.animalPower(g, a, t, max(1, lv), rank)
   local atk2, hp2 = R.animalPower(g, a, t, lv + (own and lv < R.MAX_ALV and 1 or 0), rank)
@@ -252,14 +296,14 @@ function AV.draw(g, a)
   lg.setColor(1, 1, 1); Art.icon(Art.get("icons/q-attack"), 188, 684, 40); Art.icon(Art.get("icons/q-life"), 448, 684, 40)
   K.text(K.memo("avat", floor(atk), K.number), 216, 668, 110, "left", 24, K.CREAM); K.text(K.memo("avat2", floor(atk2) - floor(atk), gain), 316, 668, 110, "left", 24, GREEN)
   K.text(K.memo("avhp", floor(hp), K.number), 476, 668, 110, "left", 24, K.CREAM); K.text(K.memo("avhp2", floor(hp2) - floor(hp), gain), 576, 668, 110, "left", 24, GREEN)
-  if AV.tab == 1 then levelTab(g, a, t, e, lv, own) elseif AV.tab == 2 then rankTab(g, a, t, lv, rank) else skillTab(t, lv) end
+  if AV.tab == 1 then levelTab(g, a, t, e, lv, own) elseif AV.tab == 3 then skillTab(t, lv, h) elseif h then mergeTab(g, h) else rankTab(g, a, t, lv, rank) end
   for k = 1, 3 do
     local x, on = 36 + (k - 1) * 220, AV.tab == k
     local dy = K.button("animalTab", k, x, 1126, 208, 126) and 4 or 0
     K.box(x, 1130 + dy, 208, 116, on and K.GOLD or K.CARD, 12)
-    lg.setColor(1, 1, 1); Art.icon(Art.get(TABS[k][2]), x + 104, 1172 + dy, 64)
-    K.text(TABS[k][1], x, 1208 + dy, 208, "center", 24, on and K.INK or K.CREAM)
-    if k == 1 and R.canUpgrade(g, a, t) or k == 2 and R.canPromote(g, a, t) then AV.arrow(x + 190, 1142 + dy, 12) end
+    lg.setColor(1, 1, 1); Art.icon(Art.get((h and HOLY_TABS or TABS)[k][2]), x + 104, 1172 + dy, 64)
+    K.text((h and HOLY_TABS or TABS)[k][1], x, 1208 + dy, 208, "center", 24, on and K.INK or K.CREAM)
+    if h and (k == 1 and R.canHolyUp(g, h) or k == 2 and R.tradeMax(g, h) > 0) or not h and (k == 1 and R.canUpgrade(g, a, t) or k == 2 and R.canPromote(g, a, t)) then AV.arrow(x + 190, 1142 + dy, 12) end
   end
 end
 
@@ -285,9 +329,9 @@ function AV.drawPlace(g, a)
   color(K.INK, .7); lg.rectangle("fill", 0, 0, W, 1280)
   K.button("panel", nil, 20, 270, 680, 720)
   K.panel(20, 270, 680, 720, 1); color(K.EDGE); K.pframe(26, 276, 668, 708, 10, 2)
-  lg.setColor(1, 1, 1); Art.center(Art.get(K.ART[t][a + 1]), 90, 332, 90)
+  lg.setColor(1, 1, 1); Art.center(K.face(a, t), 90, 332, 90)
   K.outlined("어디에 놓을까요?", 140, 306, 440, "center", 48, K.GOLD)
-  K.text("대장: 공격·체력 100%", 40, 392, 640, "center", 24, K.CREAM)
+  K.text(a > 11 and "신수는 부하 칸에만" or "대장: 공격·체력 100%", 40, 392, 640, "center", 24, K.CREAM)
   K.text(K.memo("avshare", R.PAL_SHARE, function(v) return "부하: 공격·체력 " .. floor(v * 100 + .5) .. "%씩 함께" end), 40, 704, 640, "center", 24, K.CREAM)
   for k = 1, R.TEAM do
     local q = PLACE[k]
@@ -300,7 +344,7 @@ function AV.drawPlace(g, a)
     if not open then
       K.lock(x + s / 2, y + s * .3, .5); K.text(K.memo(key("avpl", k), R.TEAM_OPEN[k], K.level), x, y + s - 40, s, "center", 24, K.DIM)
     elseif o >= 0 then
-      lg.setColor(1, 1, 1); Art.center(Art.get(K.ART[max(1, R.slotGrade(g, k))][o + 1]), x + s / 2, y + s / 2, s * .8)
+      lg.setColor(1, 1, 1); Art.center(K.face(o, max(1, R.slotGrade(g, k))), x + s / 2, y + s / 2, s * .8)
     else K.text("빈 칸", x, y + s / 2 - 16, s, "center", 24, K.DIM) end
     local d = diff[k]
     if open and d then

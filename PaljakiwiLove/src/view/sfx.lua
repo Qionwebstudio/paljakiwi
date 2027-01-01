@@ -31,6 +31,7 @@ function Sfx.load()
   sources.level = make(.5, notes({ 392, 494, 587 }, .1), .28)
   sources.evolve = make(1.1, notes({ 294, 370, 440, 587, 740 }, .14), .35)
   sources.bank = make(.45, notes({ 784, 988, 1175 }, .07), .2)
+  sources.gain = make(.42, notes({ 1319, 1976 }, .07), .13)                                     -- 얻은 능력치: 띠링
   sources.down = make(.6, notes({ 294, 247, 196 }, .16), .3)
 end
 

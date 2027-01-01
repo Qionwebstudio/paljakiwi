@@ -82,7 +82,8 @@ function P.draw(g, p)
       lg.rectangle("fill", floor((x - vx / v * k * 12 - s / 2) / 2) * 2, floor((y - vy / v * k * 12 - 14 - s / 2) / 2) * 2, s, s)
     end
   end
-  local a = Art.get(ART[max(1, R.slotGrade(g, p.slot))][p.animal + 1])
+  local path = ART[max(1, R.slotGrade(g, p.slot))][p.animal + 1]
+  local a = p.animal > 11 and Art.half(path) or Art.get(path)      -- 신수 그림은 두 배로 커서 반으로
   lg.setColor(1, 1, 1)
   lg.draw(a.img, floor(x + .5), floor(y + .5), 0, (p.look or p.face) > 0 and -1 or 1, 1, a.cx, a.foot)
 end

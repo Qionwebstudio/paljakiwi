@@ -4,7 +4,6 @@
 --  · 프리셋 1~5: 동물 칸 바로 위 작은 숫자. 저장은 십이지 창의 "프리셋 저장"
 -- 규칙은 rules.lua(R.swapSlots·R.bench·R.usePreset·R.savePreset), 여기는 그리기와 손짓만 한다.
 local R = require("src.game.rules")
-local G = require("src.saju.ganji")
 local Art = require("src.view.art")
 local S = { slot = nil, list = {}, saving = false }     -- slot: 후보 줄을 연 칸, saving: 저장할 번호를 고르는 중
 local K
@@ -17,14 +16,14 @@ local T = { on = false, id = nil, arg = 0, x0 = 0, y0 = 0, x = 0, y = 0, far = 0
 local popK, popT = -1, -9                          -- 방금 바뀐 칸(0 = 모두) 반짝임
 local NUM, KL, KP = {}, {}, {}
 for n = 1, R.PRESETS do NUM[n] = tostring(n) end
-for k = 1, 12 do KL[k], KP[k] = "bnL" .. k, "bnP" .. k end
+for k = 1, 20 do KL[k], KP[k] = "bnL" .. k, "bnP" .. k end
 
 function S.init(kit) K = kit end
 local function color(c, a) love.graphics.setColor(c[1], c[2], c[3], a or 1) end
 
 -- ── 후보 줄 ──
 function S.open(g, k)
-  S.list, scroll = R.bench(g), 0
+  S.list, scroll = R.bench(g, k), 0
   S.slot = #S.list > 0 and k or nil
   return S.slot ~= nil
 end
@@ -48,8 +47,8 @@ function S.portrait(art, x, y, size)
 end
 local function tile(a, t, x, y, size, alpha)       -- 동물 한 칸: 먹색 바탕 + 오행 색 테두리
   color(K.CARD, .95 * alpha); K.prect(x, y, size, size, 12)
-  color(K.ELEMENT[G.branchElement(a) + 1], alpha); K.pframe(x, y, size, size, 12, 4)
-  love.graphics.setColor(1, 1, 1, alpha); S.portrait(Art.get(K.ART[t][a + 1]), x, y, size)
+  color(K.ELEMENT[R.element(a) + 1], alpha); K.pframe(x, y, size, size, 12, 4)
+  love.graphics.setColor(1, 1, 1, alpha); S.portrait(K.face(a, t), x, y, size)
 end
 function S.draw(g)
   if not S.slot then return end
@@ -144,7 +143,7 @@ function S.drawDrag(g)
   local to = slotAt(T.x, T.y)
   if to and to ~= T.arg then                       -- 놓을 칸: 되면 금색, 안 되면 빨강
     local bx, by, s = K.slotBox(to)
-    local c = to <= R.teamOpen(g) and not (T.arg == 1 and g.team[to] < 0) and K.GOLD or K.RED
+    local c = to <= R.teamOpen(g) and not (T.arg == 1 and (g.team[to] < 0 or g.team[to] > 11) or to == 1 and g.team[T.arg] > 11) and K.GOLD or K.RED
     color(c, .4); K.prect(bx, by, s, s, 12); color(c); K.pframe(bx - 6, by - 6, s + 12, s + 12, 14, 6)
   end
   tile(g.team[T.arg], max(1, R.slotGrade(g, T.arg)), floor(T.x - 42), floor(T.y - 72), 84, .95)       -- 손가락에 가리지 않게 조금 위로

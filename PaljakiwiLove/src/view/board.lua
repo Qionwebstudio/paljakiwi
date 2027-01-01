@@ -542,6 +542,7 @@ local function combo(g)
   if key ~= comboKey then comboKey, comboNow = key, R.boardCombo(g) end
   return comboNow
 end
+function B.forget() comboKey = -1 end             -- 규칙을 켜고 끈 뒤 다시 세게(스크린샷용)
 local PICK_BTN = { 24, 284, 276, 84 }
 local TEAL, DEEP = C.divine, { .07, .16, .17 }
 function B.drawHolyButton(g)
@@ -854,6 +855,22 @@ local function pageHoly()                          -- 2쪽: 어떤 띠 셋이 �
   text("삼합", 88, y, big, 1, 1, C.divine); text("방합", 252, y, big, 1, 1, C.divine)
   wheel(88, y + 12 + NODE + WR, 1); wheel(252, y + 12 + NODE + WR, 2)
   y = y + 12 + (NODE + WR) * 2 + 38
+  if not R.BOARD_HOLY then                         -- 2027-01-01: 신수 조각은 왕 조각 셋을 합쳐서만 만든다
+    head("세 동물의 왕 조각을 하나씩 합치면 신수 조각", y); y = y + 14
+    for row = 0, 1 do
+      local d, qy = R.HOLY[1 + row * 4], y + row * 54
+      for q = 1, 3 do
+        local x = 20 + (q - 1) * 58
+        card(R.TIER_DIRS[R.HOLY_FROM] .. "/" .. ANIMAL_NAME[d.set[q] + 1], x, qy, 40, GRADE_FRAME[R.HOLY_FROM])
+        if q < 3 then text("+", x + 49, qy + 20, big, 1, 1, C.paper) end
+      end
+      arrow(192, qy + 20)
+      if d.art then card(d.art, 208, qy, 40, C.divine) else inkText(d.name, 228 - inkWidth(d.name, big[2], 1) / 2, qy + 20, big[2], 1, WHEEL[d.element + 1]) end
+      text(row == 0 and "공격" or "도움", 290, qy + 20, big, 1, 1, row == 0 and C.paper or C.divine)
+    end
+    head("십이지 창 아래 \"신수\"에서 합쳐요", y + 124)
+    return
+  end
   head("단추를 켜면 셋은 신수, 남은 하나는 따로", y); y = y + 11
   for k = 1, 2 do
     local on, qy = k == 1, y + (k - 1) * 38

@@ -29,9 +29,15 @@ local LANDS = {
 local DIVINE = { "azure-dragon", "vermilion-bird", "earth-dragon", "white-tiger", "black-tortoise" }
 local PILLARS = { "연주", "월주", "일주", "시주" }
 local CHARMS = { "덩굴", "불씨", "지진", "칼날", "물결" }
--- 동물 그림 경로: 매 프레임 글자를 잇지 않게 미리 만든다. ART[단계][동물 번호 + 1]
+-- 동물 그림 경로(다섯째 = 신수, 번호 12~19): 매 프레임 글자를 잇지 않게 미리 만든다. ART[단계][동물 번호 + 1]
 local ART = {}
 for t = 1, 4 do ART[t] = {}; for a = 1, 12 do ART[t][a] = R.TIER_DIRS[t] .. "/" .. G.animalIds[a] end end
+ART[R.HOLY_GRADE] = {}
+for h = 1, 8 do ART[R.HOLY_GRADE][12 + h] = R.HOLY[h].art or R.HOLY[h].look end
+function V.face(a, t)                             -- 작은 칸에 넣을 얼굴: 신수 그림은 두 배로 커서 반으로 줄인 것
+  if a > 11 then return Art.half(ART[R.HOLY_GRADE][a + 1]) end
+  return Art.get(ART[t][a + 1])
+end
 -- 4방향: 옆(왼쪽 그림, 오른쪽은 뒤집기) · 앞(<id>-front, 아래로 갈 때) · 뒤(<id>-back, 위로 갈 때). 없으면 옆모습
 local LOOK = { front = {}, back = {} }
 for look, list in pairs(LOOK) do for t = 1, 4 do list[t] = {}; for a = 1, 12 do list[t][a] = ART[t][a] .. "-" .. look end end end
@@ -310,9 +316,9 @@ function V.consume(g, play)
       if e.b > 0 and R.slotFar(g, p.slot) then rings[#rings + 1] = { line = true, fx = p.x, fy = p.y - p.lift - 14, x = e.x, y = e.y, c = c, t = 0, life = .25 } end
     elseif k == "shards" then                     -- 확정으로 조각을 얻으면 소리(무엇을 얼마나는 확정 결과 창)
       if e.a > 0 then play("evolve") end
-    elseif k == "trade" then V.say(R.TIER_NAMES[V.grade or 1] .. " " .. R.HOLY[e.a].name .. " 조각 +" .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("level")
+    elseif k == "trade" then V.say(R.HOLY[e.a].name .. " 조각 +" .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("level")
     elseif k == "exchange" then V.say(G.animalNames[e.a + 1] .. " " .. R.TIER_NAMES[e.b] .. " 조각 +1"); V.cardGlow, V.cardAnimal = 1, e.a; play("level")
-    elseif k == "holyUp" then V.say(R.TIER_NAMES[V.grade or 1] .. " " .. R.HOLY[e.a].name .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("evolve")
+    elseif k == "holyUp" then V.say(R.HOLY[e.a].name .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("evolve")
     elseif k == "upgrade" then V.say(R.TIER_NAMES[V.grade or 1] .. " " .. G.animalNames[e.a + 1] .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, e.a; play("evolve")
     elseif k == "open" then V.say("새 칸"); V.slotGlow = 1; play("evolve")
     elseif k == "swap" then V.flash = .5; play("level")
@@ -320,9 +326,9 @@ function V.consume(g, play)
     elseif k == "miss" then float("빗나감", e.x, e.y, DIM, 36)
     elseif k == "dodge" then float("회피", e.x, e.y - 130, CREAM, 36)
     elseif k == "gear" then V.say(R.Gear.GRADES[e.b] .. " " .. R.Gear.SLOTS[e.a].name); V.flash = .6; play("evolve")   -- 장신구
-    elseif k == "scroll" then V.say("주문서 +" .. e.a); play("level")
-    elseif k == "stone" then V.say("승급석 +" .. e.a); play("level")
-    elseif k == "quest" then V.say("의뢰 완료 · 주문서 +" .. e.a); play("level")
+    elseif k == "scroll" then V.say("주문서 +" .. e.a); V.gain.push("scrolls", e.a, V.gainIcon.scrolls); play("level")
+    elseif k == "stone" then V.say("승급석 +" .. e.a); V.gain.push("stones", e.a, V.gainIcon.stones); play("level")
+    elseif k == "quest" then V.say("의뢰 완료 · 주문서 +" .. e.a); V.gain.push("scrolls", e.a, V.gainIcon.scrolls); play("level")
     elseif k == "gearUp" then V.say(R.Gear.SLOTS[e.a].name .. " +" .. e.b .. " 성공"); play("evolve")
     elseif k == "gearFail" then V.say("강화 실패"); play("down")
     elseif k == "eat" then
@@ -335,7 +341,7 @@ function V.consume(g, play)
       local a = e.a.element + 1
       V.glow[a] = 1
       local over = g.absorb[a] > g.stats.eat.cap            -- 넘쳐서 잠긴 오행: 어느 오행을 먼저 먹을지 알려 준다
-      float(G.elementHanja[a] .. " +" .. e.a.gain .. (over and " 잠김" or ""), g.x, g.y - V.heroSize(g) - 80, over and DIM or ELEMENT[a], 36)
+      V.gain.push(a, e.a.gain, V.gainIcon[a], over)          -- 캐릭터 왼쪽에 아이콘 + 초록 숫자
       if over and (V.noticeTime or 0) <= 0 then V.say(G.elementHanja[g.stats.eat.low] .. " 먼저 먹기") end
       V.gulp = 1; play("eat")
     elseif k == "vine" then rings[#rings + 1] = { line = true, x = e.x, y = e.y, c = ELEMENT[1], t = 0, life = .25 }
@@ -354,7 +360,7 @@ function V.consume(g, play)
     elseif k == "era" then V.flash = 1; play("evolve")
     elseif k == "bank" then V.gourd = 1; float("+" .. V.number(e.a), g.x, g.y - 190, GOLD, 48); ring(g.x, g.y - 30, 90, GOLD, .4); play("bank")
     elseif k == "swift" then V.say("걸음 +" .. floor(R.SWIFT * 100 + .5) .. "%"); play("level")
-    elseif k == "task" then V.say(V.tv.giftText(e.a, e.b)); play("evolve")
+    elseif k == "task" then V.say(V.tv.giftText(e.a, e.b)); V.gain.push(e.a, e.b, V.gainIcon[e.a]); play("evolve")
     elseif k == "rank" then V.say(R.TIER_NAMES[e.c] .. " " .. G.animalNames[e.a + 1] .. " 승급 " .. e.b); V.cardGlow, V.cardAnimal = 1, e.a; play("evolve")
     elseif k == "dunStart" then V.say(R.Tasks.DUNGEONS[e.a].name); V.flash = .7; play("level")
     elseif k == "dunEnd" then V.say(e.a .. "마리 · 경험치 +" .. V.number(e.b)); V.flash = .7; play("evolve")
@@ -378,6 +384,7 @@ function V.update(g, dt)
   if g then
     for i = 1, #g.near do local e = g.near[i]; if e.lunge then e.lunge = e.lunge > 0 and e.lunge - 5 * dt or nil end end
     V.pv.update(g, dt)
+    V.gain.update(dt, V.blocked(g))
     if g.moving then V.hint = false end
     V.run(g, dt)
   end
@@ -1179,6 +1186,7 @@ local function world(g)
     end
   end
   V.drawStacks(g)
+  V.gain.draw(g.x - floor(V.heroSize(g) * .42) - 6, g.y - heroZ - 34)
   for k = 1, #M.gates[g.island] do                -- 건너가기 포탈 아래에 가는 섬 이름
     local s = M.gates[g.island][k]
     if abs(s.x - g.x) < 520 and abs(s.y - g.y) < 1000 then outlined(M.REGIONS[s.to].name, s.x - 150, s.y + 18, 300, "center", 36, ELEMENT[s.to]) end
@@ -1572,9 +1580,9 @@ local function slot(g, k, x, y, size, picked)
   elseif a < 0 then
     color(CREAM, .55); lg.rectangle("fill", x + size / 2 - 4, y + size / 2 - 18, 8, 36); lg.rectangle("fill", x + size / 2 - 18, y + size / 2 - 4, 36, 8)
   else
-    color(ELEMENT[G.branchElement(a) + 1]); lg.setLineWidth(4); lg.rectangle("line", x + 2, y + 2, size - 4, size - 4, 10)
+    color(ELEMENT[R.element(a) + 1]); lg.setLineWidth(4); lg.rectangle("line", x + 2, y + 2, size - 4, size - 4, 10)
     local away = V.strip.lifted(k)                  -- 끌려 나간 동물은 흐리게
-    lg.setColor(1, 1, 1, away and .3 or 1); V.strip.portrait(Art.get(ART[max(1, R.slotGrade(g, k))][a + 1]), x, y, size)
+    lg.setColor(1, 1, 1, away and .3 or 1); V.strip.portrait(V.face(a, max(1, R.slotGrade(g, k))), x, y, size)
     if not away then outlined(memo(SLOT_KEYS[k], R.slotLevel(g, k), level), x - 10, y + size - 28, size + 20, "center", 24, CREAM) end
   end
   if k == 1 then V.crown(x + 22, y + 16, 40) end
@@ -1584,7 +1592,7 @@ local function slot(g, k, x, y, size, picked)
 end
 local function news(g)          -- 강화할 수 있으면 십이지 단추에 금빛 점
   for a = 0, 11 do if R.canUpgradeAny(g, a) then return true end end
-  return false
+  return R.canHolyAny(g)
 end
 local SET_KEYS, SET_FMT = {}, {}
 for e = 1, 5 do SET_KEYS[e] = "set" .. e; SET_FMT[e] = function(n) return G.elementHanja[e] .. " " .. n .. "마리 ×" .. R.SET_POWER end end
@@ -1713,43 +1721,26 @@ local function card(g, a, x, y)
   end
   if R.canUpgradeAny(g, a) then V.av.arrow(x + CELL_W - 14, y + 18 + floor(sin(V.time * 5) * 2 + .5) * 2, 12) end
 end
--- 신수·계절 동물 카드: 위 그림을 누르면 세 동물 조각 1개씩 → 조각 1개로 교환, 아래 단추는 레벨 올리기
+-- 신수·계절 동물 카드(2027-01-01 등급을 없애며 다시 짬): 누르면 신수 창(레벨업·합치기·스킬·배치). 왕 조각을 합칠 수 있으면 금테
 local function holyCard(g, h, x, y)
-  local d, el = R.HOLY[h], ELEMENT[R.HOLY[h].element + 1]
-  local t = V.grade or 1                             -- 고른 등급
-  local lv, n = g[R.HL[t]][h], g[R.HS[t]][h]
-  local need, ways = R.shardNeed(lv), R.tradeMax(g, h, t)
-  local own = lv > 0
-  local dy = button("trade", h, x, y, CELL_W, 134) and 3 or 0
+  local d, a, el = R.HOLY[h], 11 + h, ELEMENT[R.HOLY[h].element + 1]
+  local lv, n = g.hlv[h], g.holy[h]
+  local need, own = R.shardNeed(lv), lv > 0
+  local dy = button("pick", a, x, y, CELL_W, CELL_H - 8) and 3 or 0
   color(INK); prect(x, y + 4, CELL_W, CELL_W, 10)
   color(own and el or LINE); prect(x, y + dy, CELL_W, CELL_W, 10)
   color(PANEL, own and .62 or .8); prect(x + 4, y + 4 + dy, CELL_W - 8, CELL_W - 8, 8)
   if own then lg.setColor(1, 1, 1) else lg.setColor(.05, .05, .1, .85) end
-  if d.art then Art.center(Art.get(d.art), x + CELL_W / 2, y + 40 + dy, 62)
-  else outlined(d.name, x, y + 22 + dy, CELL_W, "center", 36, own and el or DIM) end
-  -- 세 동물: 조각이 있으면 밝게, 없으면 그림자
-  for k = 1, 3 do
-    local a = d.set[k] + 1
-    if g[R.SH[t]][a] > 0 then lg.setColor(1, 1, 1) else lg.setColor(.05, .05, .1, .7) end   -- 고른 등급 조각
-    Art.center(Art.get(ART[1][a]), x + 20 + (k - 1) * 32, y + 86 + dy, 30)
-  end
-  if ways > 0 then color(GOLD); pframe(x - 4, y - 4 + dy, CELL_W + 8, CELL_W + 8, 12, 4) end   -- 바꿀 수 있음
+  Art.center(V.face(a), x + CELL_W / 2, y + CELL_W / 2 + 2 + dy, 82)
   if V.cardGlow > 0 and V.cardAnimal == 100 + h then color(GOLD, .5 * V.cardGlow); prect(x, y, CELL_W, CELL_W, 10) end
-  if own then outlined(memo(CARD_KEYS[12 + h][1], lv, level), x, y + 4 + dy, CELL_W - 8, "right", 24, CREAM) end
+  if own then outlined(memo(CARD_KEYS[12 + h][1], lv, level), x, y + CELL_W - 30 + dy, CELL_W - 8, "right", 24, CREAM) end
+  for k = 2, R.TEAM do if g.team[k] == a then color(GOLD); pframe(x - 4, y - 4 + dy, CELL_W + 8, CELL_W + 8, 12, 4) end end      -- 소환 중
   text(d.name, x - 6, y + 110, CELL_W + 12, "center", 24, own and CREAM or DIM)
-  local up = button("holyUp", h, x, y + 136, CELL_W, 80) and 3 or 0
-  if R.canHolyUp(g, h, t) then
-    box(x, y + 142 + up, CELL_W, 52, GOLD, 10)
-    local mx, my = x + CELL_W / 2, y + 168 + up         -- 동물 카드와 같은 ▲(올리기)·+(얻기)
-    for pass = 1, 2 do
-      if pass == 1 then lg.setColor(1, 1, 1) else color(INK) end
-      local e = pass == 1 and 4 or 0
-      if own then lg.polygon("fill", mx - 20 - e * 2, my + 13 + e, mx, my - 15 - e * 1.6, mx + 20 + e * 2, my + 13 + e)
-      else prect(mx - 4 - e, my - 16 - e, 8 + 2 * e, 32 + 2 * e, 0); prect(mx - 16 - e, my - 4 - e, 32 + 2 * e, 8 + 2 * e, 0); if pass == 2 then prect(mx - 4, my - 16, 8, 32, 0) end end
-    end
-  else
-    color(LINE); prect(x - 2, y + 144, CELL_W + 4, 34, 8); bar(x, y + 146, CELL_W, 30, n / need, GOLD)
-    outlined(memo(CARD_KEYS[12 + h][2], n * 1000 + need, function(v) return floor(v / 1000) .. "/" .. v % 1000 end), x, y + 148, CELL_W, "center", 24, CREAM)
+  color(LINE); prect(x - 2, y + 144, CELL_W + 4, 34, 8); bar(x, y + 146, CELL_W, 30, n / need, GOLD)
+  outlined(memo(CARD_KEYS[12 + h][2], n * 1000 + need, function(v) return floor(v / 1000) .. "/" .. v % 1000 end), x, y + 148, CELL_W, "center", 24, CREAM)
+  if R.canHolyUp(g, h) then V.av.arrow(x + CELL_W - 14, y + 18 + floor(sin(V.time * 5) * 2 + .5) * 2, 12)
+  elseif R.tradeMax(g, h) > 0 then                 -- 왕 조각 셋이 다 있다: 금빛 +
+    color(INK); prect(x + CELL_W - 30, y + 4, 28, 28, 6); color(GOLD); prect(x + CELL_W - 26, y + 15, 20, 6, 0); prect(x + CELL_W - 19, y + 8, 6, 20, 0)
   end
 end
 function teamPanel(g)
@@ -1779,19 +1770,16 @@ function teamPanel(g)
   color(INK); prect(18, 448, 684, 446, 10)
   local n = 0
   if V.filter == 6 then
-    for h = 1, 8 do holyCard(g, h, slotX(n % 6 + 1) - 4, 460 + floor(n / 6) * CELL_H); n = n + 1 end
-    -- 신수 등급 고르기: 둘째 줄 빈 자리(등급마다 조각·레벨이 따로)
-    n = 12
-    text("신수 등급", 250, 676, 440, "center", 24, DIM)
-    for t = 1, 4 do
-      local bx, on = 254 + (t - 1) * 110, (V.grade or 1) == t
-      local dy = button("holyGrade", t, bx, 704, 102, 72) and 4 or 0
-      box(bx, 710 + dy, 102, 56, on and GOLD or LINE, 10)
-      text(R.TIER_NAMES[t], bx, 726 + dy, 102, "center", 24, on and INK or CREAM)
-      if R.canHolyAny(g, t) then V.av.arrow(bx + 90, 708, 12) end
+    -- 윗줄 = 공격이 센 신수(삼합), 아랫줄 = 팀을 돕는 계절 신수(방합). 오른쪽에 한마디씩
+    for h = 1, 8 do holyCard(g, h, slotX((h - 1) % 4 + 1) - 4, 460 + floor((h - 1) / 4) * CELL_H) end
+    for row = 0, 1 do
+      local y0 = 460 + row * CELL_H
+      color(CARD, .6); prect(470, y0, 218, 178, 10)
+      outlined(row == 0 and "공격" or "도움", 470, y0 + 14, 218, "center", 48, row == 0 and RED or ELEMENT[1])
+      text(row == 0 and "세게 때림" or "팀이 세짐", 470, y0 + 78, 218, "center", 24, CREAM)
+      text("왕 조각 셋을", 470, y0 + 112, 218, "center", 24, DIM); text("합쳐서 얻기", 470, y0 + 140, 218, "center", 24, DIM)
     end
-    text(memo("holyRule", V.grade or 1, function(t) return "세 띠 " .. R.TIER_NAMES[t] .. " 조각 1개씩" end), 250, 790, 440, "center", 24, CREAM)
-    text("→ 같은 등급 신수 조각 1개", 250, 822, 440, "center", 24, CREAM)
+    n = 12
   else
     for a = 0, 11 do
       if not V.filter or G.branchElement(a) + 1 == V.filter then card(g, a, slotX(n % 6 + 1) - 4, 460 + floor(n / 6) * CELL_H); n = n + 1 end
@@ -1800,14 +1788,15 @@ function teamPanel(g)
   for k = n, 11 do color(CARD, .45); prect(slotX(k % 6 + 1) - 4, 460 + floor(k / 6) * CELL_H, CELL_W, CELL_W, 10) end
   if V.swap and V.filter ~= 6 then                 -- 조각 교환 규칙 한 줄
     local t = V.grade or 1
-    outlined(memo("swrule", t, function() return t < 4 and R.TIER_NAMES[t] .. " 조각 " .. R.EXCHANGE .. "개 → " .. R.TIER_NAMES[t + 1] .. " 1개" or "영수 조각은 신수 교환에 씀" end), 18, 852, 684, "center", 24, GOLD)
+    outlined(memo("swrule", t, function() return t < 4 and R.TIER_NAMES[t] .. " 조각 " .. R.EXCHANGE .. "개 → " .. R.TIER_NAMES[t + 1] .. " 1개" or "영수는 가장 높은 등급" end), 18, 852, 684, "center", 24, GOLD)
   end
   for t = 1, 5 do                                 -- 등급 고르기: 새끼·성체·왕·영수(따로 열고 따로 올린다) · 신수(신수·계절 동물)
     local tx = 28 + (t - 1) * 134
     local on = t == 5 and V.filter == 6 or t < 5 and V.filter ~= 6 and (V.grade or 1) == t
     local dy = (t == 5 and button("filter", 6, tx, 900, 124, 70) or t < 5 and button("grade", t, tx, 900, 124, 70)) and 4 or 0
     box(tx, 904 + dy, 124, 56, on and GOLD or LINE, 10)
-    text(t == 5 and "신수" or R.TIER_NAMES[t], tx, 916 + dy, 124, "center", 36, on and INK or CREAM)
+    text(R.TIER_NAMES[t], tx, 916 + dy, 124, "center", 36, on and INK or CREAM)
+    if t == 5 and R.canHolyAny(g) then V.av.arrow(tx + 112, 908 + dy, 12) end
   end
   -- 닫기
   local dy = button("team", nil, 634, 28, 86, 86) and 4 or 0
@@ -2173,6 +2162,7 @@ function V.load()
   for k = 1, #MENU do if MENU[k][2] then Art.get(MENU[k][2]) end end
   for k = 1, 4 do Art.get(HOUSES[k][4]) end
   Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
+  require("src.view.season").load(Art)              -- 계절 신수 임시 그림
   V.fx = require("src.view.strikefx")
   V.fx.load(Art)
   V.pv = require("src.view.palview"); V.pv.init({ ART = ART, ELEMENT = ELEMENT, fx = V.fx })      -- 소환 동물(요정)
@@ -2187,13 +2177,18 @@ function V.load()
     lg.setColor(1, 1, 1); lg.setLineWidth(8); lg.line(642, 50 + dy, 670, 78 + dy); lg.line(670, 50 + dy, 642, 78 + dy)
   end
   V.av.init({ tagFont = V.tagFont, close = close, stoneArt = V.stoneArt, RED = RED, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
-    grade = function() return V.grade or 1 end, slot = function() return V.slot end, crown = V.crown, time = function() return V.time end,
+    grade = function() return V.animal and V.animal > 11 and R.HOLY_GRADE or V.grade or 1 end, face = V.face, slot = function() return V.slot end, crown = V.crown, time = function() return V.time end,
     ART = ART, ELEMENT = ELEMENT, EDGE = EDGE, PANEL = PANEL, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD })
   V.strip = require("src.view.teamstrip")          -- 전장 아래 동물 칸: 끌기·후보 줄·프리셋
   V.strip.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, number = V.number, prect = prect, pframe = pframe, level = level,
-    slotBox = V.slotBox, time = function() return V.time end, ART = ART, ELEMENT = ELEMENT, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED })
+    slotBox = V.slotBox, face = V.face, time = function() return V.time end, ART = ART, ELEMENT = ELEMENT, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED })
   V.tv = require("src.view.taskview")
   V.gv = require("src.view.gearview")
+  V.gain = require("src.view.gainpop")              -- 얻은 능력치: 캐릭터 왼쪽 아이콘 + 초록 숫자
+  V.gain.init({ outlined = outlined, number = V.number, font = font, time = function() return V.time end })
+  V.gainIcon = {}                                   -- 1~5 오행 능력치, 이름 = 퀘스트 보상 종류(tasks.lua)
+  for e = 1, 5 do V.gainIcon[e] = function(x, y, size, a) Art.icon(Art.get(V.GAIN_ICON[e]), x, y, size, a) end; Art.get(V.GAIN_ICON[e]) end
+  for _, kind in ipairs({ "gold", "luck", "stones", "scrolls", "incense", "swift" }) do V.gainIcon[kind] = function(x, y, size, a) V.tv.gift(kind, x, y, size, a) end end
   V.tv.init({ close = close, time = function() return V.time end, diamond = diamond, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
     EDGE = EDGE, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED, GREEN = ELEMENT[1] })
   V.gv.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, coin = coin, number = V.number, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED, GREEN = ELEMENT[1] })

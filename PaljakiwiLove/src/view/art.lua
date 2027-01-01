@@ -181,6 +181,9 @@ function Art.half(path)
   return h
 end
 
+-- 코드로 만든 그림을 경로 이름으로 등록한다(그림 파일처럼 Art.get·Art.half로 꺼낸다)
+function Art.put(path, a) cache[path], halves[path] = a, a end
+
 -- 그림 파일이 있는지(한 번만 확인)
 local known = {}
 function Art.exists(path)
