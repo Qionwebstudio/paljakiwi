@@ -92,6 +92,7 @@ local function shots()
   end
   love.math.setRandomSeed(8)
   V.birth.year, V.birth.month, V.birth.day, V.birth.hour, V.birth.pillars = 1994, 6, 15, 4, nil
+  for _ = 1, 120 do V.update(nil, STEP) end; print("첫 화면(저장 없음) 움직임 확인 통과")      -- 게임이 아직 없을 때도 멈추지 않아야 한다(2027-01-02 여기서 게임이 안 열렸다)
   V.birth.sex = 1; shoot("birth"); V.reading = true; shoot("saju-first"); V.sv.toggleDeep(); for n = 1, 14 do V.sv.deepView.at = (n - 1) * 870; shoot("deep" .. n) end; V.sv.deepView.at = V.sv.deepView.luckAt or 0; shoot("deep-luck"); V.birth.sex = 0; V.sv.deepView.at = V.sv.deepView.luckAt or 0; shoot("deep-sex"); V.birth.sex = 1; V.sv.toggleDeep(); V.reading = false
   V.birth.hour, V.birth.pillars, V.birth.guess = -1, nil, nil; shoot("birth-unknown")   -- 시 모름: 시주 무작위
   V.birth.hour, V.birth.pillars = 4, nil

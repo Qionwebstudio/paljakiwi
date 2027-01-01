@@ -383,7 +383,7 @@ function X.clear() VF.clear(); while #list > 0 do free[#free + 1] = table.remove
 function X.update(g, dt)
   time = time + dt; VF.update(dt)
   X.rise, X.hurtT = min(1, (X.rise or 1) + dt * 5), max(0, (X.hurtT or 0) - dt)
-  local e = g.target                                 -- 벽은 싸우는 상대 쪽에 선다
+  local e = g and g.target                                 -- 벽은 싸우는 상대 쪽에 선다(첫 화면에서는 아직 g가 없다)
   if e and e.dead <= 0 and e.dir == g.island then X.side = e.x < g.x and -1 or 1 end
   for i = #list, 1, -1 do local f = list[i]; f.t = f.t + dt; if f.t >= f.life then free[#free + 1] = table.remove(list, i) end end
 end
