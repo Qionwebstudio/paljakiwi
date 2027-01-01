@@ -709,23 +709,22 @@ return function(check)
   local tg = R.new(0, rng(8)); tg.gold = 1e12; R.refresh(tg)
   check("새 게임은 가운데 마을 광장에서", tg.island == M.TOWN and M.safeAt(M.TOWN, tg.x, tg.y).heal, true)
   tg.island = 1; check("마을 밖에선 못 삼", R.buy(tg, "incense"), false); tg.island = M.TOWN
-  check("마을 안에선 어디서나 삼(상점 건물을 눌러 연 창)", R.buy(tg, "incense") and tg.incense == 1, true)
+  check("마을 안에선 어디서나 삼(상점 단추로 연 창)", R.buy(tg, "incense") and tg.incense == 1, true)
   tg.questHave = 999
   check("의뢰는 NPC 곁에서 받음", R.claimQuest(tg), nil)
   tg.island = 1; check("마을 밖에선 의뢰 창 보고 안 됨", R.claimQuest(tg, true), nil); tg.island = M.TOWN
   tg.x, tg.y = M.NPC.x, M.NPC.y
   check("NPC에게 보고 → 주문서", R.claimQuest(tg) == 1 and tg.scrolls == 1 and tg.quest == 2, true)
-  check("상점 앞에 서면 상점 창 알림 한 번", (function()
-    local s = R.new(0, rng(4)); s.events = {}; s.x, s.y = M.SHOP.x, M.SHOP.y; R.step(s, 1 / 60, 0, 0); R.step(s, 1 / 60, 0, 0)
+  check("대장간 앞에 서도 창이 저절로 안 열림", (function()
+    local s = R.new(0, rng(4)); s.events = {}; s.x, s.y = M.SMITH.x, M.SMITH.y; R.step(s, 1 / 60, 0, 0); R.step(s, 1 / 60, 0, 0)
     local n = 0; for _, e in ipairs(s.events) do if e.kind == "shop" then n = n + 1 end end
     return n
-  end)(), 1)
+  end)(), 0)
   tg.gearGrade[2], tg.gearLv[2], tg.scrolls = 1, 0, 1
   local crit = tg.stats.critDamage
   check("장신구 강화: 주문서 쓰고 능력치 오름", R.upgradeGear(tg, 2) == "ok" and tg.scrolls == 0 and tg.gearLv[2] == 1 and tg.stats.critDamage > crit, true)
   check("주문서 없으면 강화 못 함", R.upgradeGear(tg, 2), nil)
   check("장신구 있어야 실패 한도 삼", R.buy(tg, "extra", 3), false)
-  tg.x, tg.y = M.SHOP.x, M.SHOP.y
   check("실패 한도 +1 삼", R.buy(tg, "extra", 2) and R.Gear.failMax(tg, 2) == R.Gear.FAIL_MAX[1] + 1, true)
   check("가운데 마을 포탈 → 섬, 섬 포탈 → 마을", (function()
     local p = R.new(0, rng(2)); p.x, p.y = M.safe[M.TOWN][1].padX, M.safe[M.TOWN][1].padY

@@ -367,7 +367,6 @@ function V.consume(g, play)
     elseif k == "charm" then V.say(CHARMS[e.a + 1] .. " 부적 " .. e.b); play("level")
     elseif k == "boss" then V.say(M.REGIONS[e.a].name .. " 신수 포식"); V.shake = 14; play("evolve")
     elseif k == "portal" then V.portal, V.stick = true, nil; play("tap")
-    elseif k == "shop" then V.shop, V.stick = true, nil; play("tap")
     elseif k == "arrive" then V.say(M.REGIONS[e.a].name); V.flash = .7; play("level")
     elseif k == "rest" then V.say(M.REGIONS[g.island].name); play("tap")
     elseif k == "sky" then V.say(R.isDay(g) and "낮! 양 동물 공격 +10%" or "밤! 음 동물 공격 +10%")
@@ -734,7 +733,7 @@ local function totem(x, y, flip)
   local a = Art.half("field/jangseung")
   shadow(a, x, y); lg.setColor(1, 1, 1); still(a, x, y, flip)
 end
-local HOUSES = { { M.SHOP.x, M.SHOP.y - 40, 1, "field/town-shop" }, { M.NPC.x, M.NPC.y - 40, 1, "field/town-guild" }, { -300, 230, .9, "field/town-house1" }, { 300, 230, .9, "field/town-house2" } }   -- 가운데 마을: 상점·의뢰소·민가 둘
+local HOUSES = { { M.SMITH.x, M.SMITH.y - 40, 1, "field/town-smith" }, { M.NPC.x, M.NPC.y - 40, 1, "field/town-guild" }, { -300, 230, .9, "field/town-house1" }, { 300, 230, .9, "field/town-house2" } }   -- 가운데 마을: 대장간·의뢰소·민가 둘
 local function yard(g)
   local i = g.island
   for k = 1, #M.safe[i] do
@@ -1218,8 +1217,8 @@ local function world(g)
     local s = M.gates[g.island][k]
     if abs(s.x - g.x) < 520 and abs(s.y - g.y) < 1000 then outlined(M.REGIONS[s.to].name, s.x - 150, s.y + 18, 300, "center", 36, ELEMENT[s.to]) end
   end
-  if g.island == M.TOWN then outlined("상점", M.SHOP.x - 150, M.SHOP.y + 10, 300, "center", 36, GOLD); outlined(R.Gear.questDone(g) and "의뢰 완료" or "의뢰", M.NPC.x - 150, M.NPC.y + 10, 300, "center", 36, GOLD); outlined(V.questLabel(g), M.NPC.x - 220, M.NPC.y + 52, 440, "center", 24, CREAM)   -- 가운데 마을 상점·의뢰 NPC
-    button("shop", nil, M.SHOP.x + camX - 110, M.SHOP.y + camY - 290, 220, 350)          -- 건물을 누르면 창이 열린다(2026-12-30 사용자 요청)
+  if g.island == M.TOWN then outlined("대장간", M.SMITH.x - 150, M.SMITH.y + 10, 300, "center", 36, GOLD); outlined(R.Gear.questDone(g) and "의뢰 완료" or "의뢰", M.NPC.x - 150, M.NPC.y + 10, 300, "center", 36, GOLD); outlined(V.questLabel(g), M.NPC.x - 220, M.NPC.y + 52, 440, "center", 24, CREAM)   -- 가운데 마을 대장간·의뢰 NPC
+    button("smith", nil, M.SMITH.x + camX - 110, M.SMITH.y + camY - 290, 220, 350)       -- 건물을 누르면 창이 열린다(2026-12-30 사용자 요청). 가까이 가기만 해서는 안 열린다
     button("townQuest", nil, M.NPC.x + camX - 110, M.NPC.y + camY - 290, 220, 350)
   end
   for i = 1, #floats do

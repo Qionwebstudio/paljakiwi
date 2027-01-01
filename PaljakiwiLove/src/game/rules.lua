@@ -843,7 +843,7 @@ function R.populate(g)
     g.bosses[dir] = boss
   end
   -- 가운데 마을: 순례길 구간마다 약한 몬스터부터 차례로(2026-12-30 사용자 결정), 길 양옆에 번갈아 선다. 목화토금수 골고루
-  local spots, k = { M.SHOP.x, M.SHOP.y, M.NPC.x, M.NPC.y }, 0
+  local spots, k = { M.SMITH.x, M.SMITH.y, M.NPC.x, M.NPC.y }, 0
   for _, band in ipairs(R.TOWN_BANDS) do
     local kind, n, mult, t0, t1 = band[1], band[2], band[3], band[4], band[5]
     for q = 1, n do
@@ -1644,9 +1644,6 @@ function R.step(g, dt, mx, my)
   local pad = M.onPad(g.island, g.x, g.y)
   if pad and not g.pad then emit(g, "portal", g.x, g.y) end
   g.pad = pad
-  local shop = R.near(g, M.SHOP)                    -- 상점 앞에 서면 상점 창을 한 번 연다
-  if shop and not g.atShop then emit(g, "shop", g.x, g.y) end
-  g.atShop = shop
   if g.spill > 0 and g.spillAt == g.island and (g.x - g.spillX) ^ 2 + (g.y - g.spillY) ^ 2 < 70 ^ 2 then
     g.gold = g.gold + g.spill
     emit(g, "found", g.x, g.y, g.spill)
@@ -1689,10 +1686,10 @@ function R.useSwift(g)
   return true
 end
 
--- 가운데 마을 상점·의뢰 NPC 곁인가
+-- 가운데 마을 의뢰 NPC 곁인가
 function R.near(g, at) return g.island == M.TOWN and (g.x - at.x) ^ 2 + (g.y - at.y) ^ 2 < M.TALK * M.TALK end
 -- 상점에서 금화로 산다(행운 향 · 장신구 실패 한도 +1)
--- 가운데 마을 안인가: 상점·의뢰 건물을 눌러 연 창에서는 마을 어디서나 사고 보고한다(2026-12-30 사용자 요청)
+-- 가운데 마을 안인가: 상점 단추·의뢰소를 눌러 연 창에서는 마을 어디서나 사고 보고한다(2026-12-30 사용자 요청)
 function R.inTown(g) return g.island == M.TOWN end
 function R.buy(g, what, slot)
   if not R.inTown(g) then return false end

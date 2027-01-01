@@ -70,3 +70,4 @@
 - `2027-01-01_길입체감/` · Claude 화면 스크린샷 · 살짝 파인 흙길(곧게·너비 일정), 길을 따라 차례로 선 몬스터, 설명서 공명 비율·이중 원 · 최종본 없음(코드로 그림, 길 바닥은 있던 섬 타일)
 - `2027-01-01_명식판한글임글씨체/` · Claude(`짜맞춤-임글씨체.py`) · 갑·병·정·경·신·인·진·술을 원래 글씨체의 자모로 "임" 자리·획 굵기에 맞춰 다시 짬(코덱스판은 글씨체가 달라 바꿈) · 최종본 `PaljakiwiLove/assets/art/ui/myeongsik-hangul/`
 - `2027-01-01_길픽셀입체/` · Claude(`tools/art/road_depth.py`) · 곧은 픽셀 길에 살짝 파인 입체감, 포탈 둘레 몬스터 비움, 입히기 전 타일 원본 여섯 · 최종본 `PaljakiwiLove/assets/art/tiles/`
+- `2026-12-30_배꽃마을건물/`에 더함(2027-01-01) · Claude(`prop_pixel.py --size 92 --colors 24`, 둘레 풀은 걷어 냄) · 합본의 대장간을 마을 건물 크기로, 이전 상점 그림 보관 · 최종본 `PaljakiwiLove/assets/art/field/town-smith.png`

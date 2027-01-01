@@ -146,6 +146,14 @@ local function shots()
   for n, at in ipairs({ { 0, 220 }, { 1100, -60 }, { 0, 1450 } }) do   -- 배꽃 마을: 광장 · 순례길 들머리 · 결투장
     game.island, game.x, game.y, game.hp, game.scan = M.TOWN, at[1], at[2], game.stats.hp, 0; run(.3); V.portal, V.shop, V.noticeTime = false, false, 0; shoot("town" .. n)
   end
+  do                                                     -- 대장간: 앞에 서도 창이 안 열리고, 건물을 누르면 장신구 강화 창
+    V.shop, V.gear = false, false
+    game.x, game.y, game.scan = M.SMITH.x, M.SMITH.y + 60, 0; run(.5); V.noticeTime = 0; shoot("town-smith")
+    local idle, px, py = not V.shop and not V.gear, nil, nil
+    for y = 300, 700, 20 do for x = 200, 520, 20 do if V.hit(x, y) == "smith" then px, py = x, y end end end
+    if px then love.mousepressed(px * scale + offsetX, py * scale + offsetY, 1); love.mousereleased(0, 0, 1) end
+    print(idle and V.gear and not V.shop and "대장간 확인 통과" or "대장간 확인 실패"); V.gear = false
+  end
   do                                                 -- 마을 돌담 방향: 순례길을 따라 한 장씩
     game.island = M.TOWN
     for n, t in ipairs({ .12, .26, .36, .5, .62, .7, .8, .93 }) do game.x, game.y = M.routeAt(t); game.hp, game.scan = game.stats.hp, 0; run(.1); V.noticeTime = 0; shoot("wall" .. n) end
@@ -565,6 +573,7 @@ local function act(id, arg)
     if V.fate then clock(); V.sv.look(game); save() end
   elseif id == "mail" or id == "vip" then V.say("준비 중")
   elseif id == "shop" then V.shop, V.gear, V.quest = not V.shop, false, false
+  elseif id == "smith" then V.gear, V.shop, V.quest = true, false, false           -- 대장간을 누르면 장신구 강화 창
   elseif id == "townQuest" then V.quest, V.shop = not V.quest, false            -- 의뢰소를 누르면 의뢰 창
   elseif id == "questClaim" then if R.claimQuest(game, true) then save() end
   elseif id == "gear" or id == "shopGear" then V.gear, V.shop = id == "shopGear" or not V.gear, false
