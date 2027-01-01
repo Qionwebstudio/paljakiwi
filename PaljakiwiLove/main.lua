@@ -57,6 +57,7 @@ local function loadSave()
 end
 
 -- 확인용: 장면별 그림을 720×1280으로 저장 폴더에 남긴다(저장 파일은 건드리지 않는다)
+local practiceSet, practiceSkill, practiceStep       -- 연습 모드(아래)
 local function shots()
   local canvas = love.graphics.newCanvas(VIEW_W, VIEW_H)
   local function quiet() end
@@ -393,7 +394,7 @@ local function shots()
       end
       for k = 1, 3 do stage(a, k + 1, ({ 0, 1, 2 })[k]); game.hits = 4; till(k, a == 3 and k == 3 and .9 or a == 11 and k > 1 and .26 or a == 8 and k == 1 and .2 or a == 0 and k == 3 and .25 or a == 1 and k == 2 and .22 or a == 4 and .2 or a == 7 and k == 2 and .25 or a == 9 and k == 3 and .25 or .12); shoot("style-" .. a .. "-k" .. k) end
     end
-    for _, q in ipairs({ { 4, 2 }, { 4, 3 }, { 4, 4 }, { 8, 4 }, { 9, 2 }, { 0, 4 } }) do      -- 쏜 것이 날아가는(떨어지는) 중
+    for _, q in ipairs({ { 4, 2 }, { 4, 3 }, { 4, 4 }, { 8, 4 }, { 9, 2 }, { 9, 4 }, { 0, 4 } }) do      -- 쏜 것이 날아가는(떨어지는) 중
       stage(q[1], q[2]); foes[1].hx = game.x + 210; foes[1].x = foes[1].hx
       for _ = 1, 400 do run(STEP); if #game.arrows > 0 then break end end
       run(.1); V.flash, V.noticeTime = 0, 0; shoot("style-" .. q[1] .. "-fly" .. q[2])
@@ -513,6 +514,17 @@ local function shots()
   V.practice = true; shoot("practice"); V.practice = false
   -- 4방향 확인: 아래로 걷기(앞모습이 있으면 앞모습)
   game.level = 5; game.alv3[12], game.alv4[12] = 0, 0; R.refresh(game); run(.4, 0, 1); shoot("look-down"); run(.4, 1, 0); shoot("look-side")
+  do                                                -- 연습 모드에서 스킬 골라 보기: 단추대로 그 스킬만 나가는지
+    V.practice = true; practiceSet(5, 4); game.hp = game.stats.hp; practiceSkill(2)
+    local seen, other = 0, 0
+    for _ = 1, 900 do
+      practiceStep(); R.step(game, STEP, 0, 0)
+      for _, ev in ipairs(game.events) do if ev.kind == "bite" and ev.a == game and ev.b > 0 then if ev.b == R.KIT[4][2] then seen = seen + 1 else other = other + 1 end end end
+      V.consume(game, quiet); V.update(game, STEP)
+    end
+    print("연습 스킬 고르기: 고른 것 " .. seen .. "번, 다른 것 " .. other .. "번")
+    V.flash, V.noticeTime = 0, 0; shoot("practice-skill"); V.practice, V.practiceK = false, nil
+  end
   -- 걷기 프레임 확인: 돼지·쥐 새끼·성체·왕의 서기·앞·뒤를 4배로
   local Art = require("src.view.art")
   love.graphics.setCanvas({ canvas, stencil = true }); love.graphics.clear(.31, .47, .35, 1)
@@ -537,19 +549,41 @@ end
 
 local G = require("src.saju.ganji")
 -- ── 연습 모드(--practice): 저장하지 않고, 동물·단계를 바로 바꿔 그림·움직임을 본다 ──
-local function practiceSet(animal, tier)
+function practiceSet(animal, tier)
   game.alv[animal + 1] = math.max(1, game.alv[animal + 1])
-  for t = 2, 4 do game[R.LV[t]][animal + 1] = t <= tier and 1 or 0 end
-  R.place(game, 1, animal, tier)
+  for t = 1, 4 do game[R.LV[t]][animal + 1] = t <= tier and 30 or t == 1 and 1 or 0 end      -- 스킬이 모두 열린 30레벨
+  R.place(game, 1, animal, tier); V.practiceK = nil
   game.level, game.exp = ({ 1, 10, 22, 36 })[tier], 0
   R.refresh(game); game.hp = game.stats.hp
   V.say(G.animalNames[animal + 1] .. " " .. R.TIER_NAMES[tier])
+end
+-- 스킬 골라 보기: 0 평타만 · 1~3 그 등급의 스킬만(한 번 더 누르면 처음처럼 섞어 나감). 앞에 안 쓰러지는 몬스터 셋을 불러 세운다
+function practiceSkill(k)
+  V.practiceK = V.practiceK ~= k and k or nil
+  if not V.practiceK or game.dun then return end
+  if game.island ~= 1 or M.safeAt(1, game.x, game.y) then game.island = 1; game.x, game.y = M.along(1, .3) end
+  local n, f = 0, game.face or 1
+  for _, e in ipairs(game.enemies) do
+    if e.dir == 1 and e.kind == "wild" and n < 3 then
+      n = n + 1; e.dummy = true
+      e.dead, e.maxHp, e.hp, e.atk, e.evade, e.angry = 0, 1e9, 1e9, 0, 0, 0
+      e.hx, e.hy = game.x + f * (n == 1 and 120 or 90 + n * 34), game.y + (n == 1 and 0 or n == 2 and -70 or 66); e.x, e.y = e.hx, e.hy
+    end
+  end
+  game.scan, game.hits, game.turn = 0, 0, 0
+end
+function practiceStep()                     -- 매 걸음 앞: 고른 것만 나가게 하고 몬스터를 채워 준다
+  local k = V.practiceK
+  if not k then return end
+  if k == 0 then game.hits = 0 else game.turn, game.hits = k - 1, math.max(game.hits or 0, 2) end
+  for _, e in ipairs(game.near) do if e.dummy then e.hp, e.dead = e.maxHp, 0 end end
 end
 local function practice()
   readOnly, V.practice = true, true
   game = R.new(11, draw)
   for i = 1, 5 do game.absorb[i] = 2000 end         -- 넉넉한 힘: 어디든 다니며 볼 수 있게
   practiceSet(11, 1)
+  game.island = 1; game.x, game.y = M.along(1, .3)
 end
 
 function love.load(args)
@@ -764,6 +798,7 @@ local function act(id, arg)
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
   elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, math.min(4, R.heroTier(game)))
   elseif id == "pTier" then practiceSet(game.animal, arg)
+  elseif id == "pSkill" then practiceSkill(arg)
   else return end
   if ok then Sfx.play("tap") end
 end
@@ -783,7 +818,7 @@ function love.update(dt)
     if not V.blocked(game) then
       local mx, my = moveInput()
       carry = carry + dt
-      while carry >= STEP do carry = carry - STEP; R.step(game, STEP, mx, my) end
+      while carry >= STEP do carry = carry - STEP; if V.practice then practiceStep() end; R.step(game, STEP, mx, my) end
     end
     if V.practice then game.hp = game.stats.hp end  -- 연습: 쓰러지지 않는다
     V.gain.play = Sfx.play
@@ -854,7 +889,8 @@ function love.keypressed(key)
   if key == "escape" then love.event.quit() end
   if V and V.practice and game then                -- 연습: Q·E 동물, 1~4 단계
     if key == "q" then act("pAnimal", -1) elseif key == "e" then act("pAnimal", 1)
-    elseif key == "1" or key == "2" or key == "3" or key == "4" then act("pTier", tonumber(key)) end
+    elseif key == "1" or key == "2" or key == "3" or key == "4" then act("pTier", tonumber(key))
+    elseif key == "0" then act("pSkill", 0) elseif key == "7" or key == "8" or key == "9" then local k = tonumber(key) - 6; if k < R.heroTier(game) then act("pSkill", k) end end
   end
 end
 function love.resize() fit() end

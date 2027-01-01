@@ -31,7 +31,8 @@ F.SHOTS = {
   [5] = { { "........kk....", "....kkkkrrk...", ".kkkrrrroork..", "krrrooooyyork.", "kkroooyyywwyk.", ".kkkrrooyyork.", "....kkkrrork..", ".......kkkk..." }, { k = INK, r = { .88, .22, .16 }, o = { .98, .55, .2 }, y = { 1, .85, .35 }, w = { 1, .98, .85 } } },   -- 뱀: 불침
   [7] = { { "...kkk.kk...", "..kwwwkwwk..", ".kwwwwwwwwk.", ".kwwdwwwdwwk", "kwwwwddwwwwk", "kwwwdwwwdwk.", ".kwwwwwwwwwk", ".kwdwwddwdk.", "..kwwwwwwk..", "...kkkkkk..." }, { k = INK, w = { .97, .94, .86 }, d = { .76, .72, .64 } } },                                 -- 양: 털뭉치
   [8] = { { "..kkk....kkk....", "..kyyk...kwwk...", "...kyyk...kwyk..", "....kyyk...kwyk.", "kkk..kydk..kwyk.", "kyyk.kydk...kwyk", ".kydk.kydk..kwyk", ".kydk.kydk..kwyk", ".kydk.kydk..kwyk", "kyyk.kydk...kwyk", "kkk..kydk..kwyk.", "....kyyk...kwyk.", "...kyyk...kwyk..", "..kyyk...kwwk...", "..kkk....kkk...." }, { k = INK, y = { 1, .85, .36 }, w = { 1, 1, .88 }, d = { .8, .56, .18 } } },       -- 원숭이 영수: 금종 소리(퍼져 나가는 물결)
-  [9] = { { ".......kkkkk......", ".kkk..kwwwwwkkk...", "kyyykkwwwwwwwwwkk.", "kykykdyyyyyyyyyyyk", "kyyykkdddddddddkk.", ".kkk..kdddddkkk...", ".......kkkkk......" }, { k = INK, w = { 1, .98, .82 }, y = { .98, .78, .28 }, d = { .76, .52, .16 } } },                     -- 닭: 칼날 수리검(세 자루)
+  [9] = { { ".......kkkkk......", ".kkk..kwwwwwkkk...", "kyyykkwwwwwwwwwkk.", "kykykdyyyyyyyyyyyk", "kyyykkdddddddddkk.", ".kkk..kdddddkkk...", ".......kkkkk......" }, { k = INK, w = { 1, .98, .82 }, y = { .98, .78, .28 }, d = { .76, .52, .16 } } },                     -- 닭 성체: 칼날 수리검(세 자루)
+  star = { { "......k......", ".....kwk.....", ".....kwk.....", "....kwydk....", "...kwwydkkk..", ".kkwwykkydkk.", "kwwwyk.kyyydk", ".kkyykkydkkk.", "..kkkyyddk...", "....kyydk....", ".....kdk.....", ".....kdk.....", "......k......" }, { k = INK, w = { 1, .98, .82 }, y = { .98, .78, .28 }, d = { .76, .52, .16 } } },   -- 닭 영수: 표창(네 갈래 별)
   [11] = { { "..kkk.......", ".kbbbkkkk...", "kbwwbbbbbkk.", "kwwcccbbbbbk", "kbwwccccccwk", "kwwcccbbbbbk", "kbwwbbbbbkk.", ".kbbbkkkk...", "..kkk......." }, { k = INK, b = { .3, .5, .92 }, c = { .6, .85, 1 }, w = { .92, .98, 1 } } },                            -- 돼지: 물줄기
   -- 신수: 청룡 번개구슬 · 주작 불 깃털 · 봄 꽃 · 여름 햇살 · 가을 잎 · 겨울 눈송이
   [12] = { { "...kkkkkk...", "..kggggggk..", ".kgwwgggggk.", ".kgwgyygggk.", "kggggyykggGk", "kgggyyyyggGk", "kggggkyygGGk", ".kgggyygGGk.", ".kggggGGGGk.", "..kGGGGGGk..", "...kkkkkk..." }, { k = INK, g = { .5, .85, .55 }, G = { .28, .6, .4 }, w = { 1, 1, 1 }, y = { 1, .95, .5 } } },
@@ -43,10 +44,10 @@ F.SHOTS = {
   -- 토끼: 새싹 달린 씨앗
   [3] = { { ".kkk...kkk..", ".kggk.kggk..", ".kgggkgggk..", "..kkgGgkk...", "...kkGkk....", "..kbbbbbk...", ".kbobbbbbk..", ".kbobbbbbk..", ".kbbbbbbdk..", ".kbbbbbddk..", "..kbbbddk...", "...kkkkk...." }, { k = INK, b = { .62, .4, .2 }, o = { .86, .64, .36 }, g = { .42, .8, .36 }, G = { .24, .55, .24 }, d = { .44, .26, .13 } } } }
 function F.load(Art) F.art = {}; for a, d in pairs(F.SHOTS) do F.art[a] = Art.glyph(d[1], d[2]) end end
-function F.shot(a, x, y, right, one)
-  local art = F.art[a]
+function F.shot(a, x, y, right, one, tier)
+  local art = a == 9 and tier == 4 and F.art.star or F.art[a]
   if not art then return end
-  if a == 9 and not one then F.shot(a, x + (right and -14 or 14), y - 18, right, true); F.shot(a, x + (right and -14 or 14), y + 18, right, true) end
+  if a == 9 and not one then F.shot(a, x + (right and -14 or 14), y - 18, right, true, tier); F.shot(a, x + (right and -14 or 14), y + 18, right, true, tier) end
   lg.setColor(1, 1, 1); lg.draw(art.img, math.floor(x / 2 + .5) * 2, math.floor(y / 2 + .5) * 2, 0, right and 2 or -2, 2, art.w / 2, art.h / 2)
 end
 local list, free = {}, {}

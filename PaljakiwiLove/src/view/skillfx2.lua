@@ -4,6 +4,7 @@ local R = require("src.game.rules")
 local lg = love.graphics
 local floor, min, max, sin, cos, sqrt, pi, atan2, abs = math.floor, math.min, math.max, math.sin, math.cos, math.sqrt, math.pi, math.atan2, math.abs
 return function(X, T)
+  local VF = require("src.view.vfx")
   local G, put, add, fire, hub, body, shape = T.G, T.put, T.add, T.fire, T.hub, T.body, T.shape
   local C, Art = T.colors, nil
   local INK = C.INK
@@ -111,6 +112,9 @@ return function(X, T)
     if k == 4 then local r = add("ring4", .5, g.x, g.y); r.n = 110; local s = add("splash", .26, x, e.y); s.small = true
     elseif k == 5 then for i = 1, lead and 42 or 16 do local a, q = i * 2.4, sqrt(i / 42) * 180; local f = add("rain", .3, e.x + cos(a) * q, e.y + sin(a) * q * .6); f.t, f.n = -(i * 7 % 10) * .045, i end
     else
+      local from = fx + (x < fx and -1 or 1) * 46        -- 물빛 문이 열리고 쥐들이 달려 나온다
+      local door = VF.play("portal", from, g.y + 10, x < fx, lead and 2 or 1); door.life = .62
+      fx = from
       for i = 1, 2 do local f = add("mouse", .3, fx, g.y); f.to, f.n, f.t = e, i, -(i - 1) * .07 end
       near(g, e, e.x, e.y, 240, 4, function(o) local f = add("mouse", .32, fx, g.y); f.to, f.n = o, 3 end)
     end
@@ -126,7 +130,7 @@ return function(X, T)
     elseif k == 5 then for i = 1, lead and 12 or 7 do local a, q = i * 2.4, i == 1 and 0 or 50 + (i * 41) % 115; local f = add("bamboo", .6, e.x + cos(a) * q, e.y + sin(a) * q * .6 + 8); f.t, f.small = -(i % 5) * .035, not lead end
     else
       local m = add("moon", .55, x, y - 70); m.small = not lead
-      for i = 0, 1 do local f = add("claw", .4, x, y); f.a, f.n, f.big, f.small, f.t = i == 0 and 1 or -1, 4, 1.9, not lead, -i * .09 end
+      for i = 0, 2 do VF.play("clawG", x + (i - 1) * 14, y + (i % 2) * 8, (i % 2 == 0) == (x < fx), lead and 3 or 1, i * .08) end
     end
   end
   M[3] = function(g, u, e, k, x, y, fx, fy, lead)
@@ -138,9 +142,9 @@ return function(X, T)
   M[4] = function(g, u, e, k, x, y, fx, fy, lead) if k ~= 5 then local c = add("clods", .34, x, y); c.n, c.big = 8, true end end
   M[5] = function(g, u, e, k, x, y, fx, fy, lead)
     local a = atan2(y - fy, x - fx)
-    if k == 4 then local f = add("column", .6, e.x, e.y + 8); f.to, f.small = e, not lead
+    if k == 4 then VF.play("pillar", e.x, e.y + 8, false, lead and 2 or 1)
     elseif k == 5 then for i = -4, 4 do local f = add("scales", .3, fx, fy); f.a, f.small, f.n = a + i * .24, not lead, i end
-    else local b = add("burst", .42, x, y); b.n, b.big = 16, true; local r = add("ring", .42, e.x, e.y); r.n = 180; local c = add("burst", .3, x, y); c.n, c.big, c.small = 9, true, true end
+    else VF.play("meteorhit", e.x, e.y + 6, x < fx, lead and 3 or 1); VF.play("firering", e.x, e.y + 6, false, lead and 2 or 1, .05, 1.3, true) end
   end
   M[6] = function(g, u, e, k, x, y, fx, fy, lead)
     if k == 4 then local r = add("ring", .36, g.x, g.y); r.n = 170; local b = add("burst", .3, x, e.y); b.n, b.big = 7, true
@@ -165,7 +169,7 @@ return function(X, T)
     elseif k == 6 then shout(g, 2, 215) end
   end
   M[11] = function(g, u, e, k, x, y, fx, fy, lead)
-    if k == 5 then for i = 1, lead and 20 or 9 do local a, q = i * 2.4, sqrt(i / 20) * 210; local f = add("foam", .8, g.x + cos(a) * q, g.y + sin(a) * q * .6); f.n, f.t = i, -(i % 5) * .05 end
+    if k == 5 then VF.play("frost", g.x, g.y + 8, false, lead and 3 or 1, 0, 1, true); for i = 1, lead and 9 or 4 do local a, q = i * 2.4, sqrt(i / 9) * 190; local f = add("foam", .8, g.x + cos(a) * q, g.y + sin(a) * q * .6); f.n, f.t = i, -(i % 5) * .05 end
     elseif k == 6 then local s = add("splash", .3, x, e.y) end
   end
   function X.more(g, u, animal, e, k)
@@ -193,9 +197,7 @@ return function(X, T)
       elseif k == "shard" then if b.t < .3 then put(G.shard, b.x, b.y - b.t / .3 * 340, 2, 0, i % 2 == 0, true) end
       elseif k == "mountain" then put(G.mountain, b.x, b.y + 16 - (1 - p * p) * 520, b.small and 2 or 4, 0, false, true)
       elseif k == "meteor" then if b.t < .34 then
-        local q = b.t / .34
-        for n = 4, 1, -1 do fire(5 - n, b.x + q * 210 + n * 16, b.y - 16 - q * 380 - n * 28, 2, n + i) end
-        put(G.rock[2], b.x + q * 210, b.y - 16 - q * 380, 2, time * 9); fire(3, b.x + q * 210, b.y - 20 - q * 380, 2, i)
+        lg.setColor(1, 1, 1); VF.cell("meteor", max(1, min(8, 1 + floor((1 - b.t / .34) * 8))), b.x, b.y + 6, 0, s)
       end
       elseif k == "cloud" then put(G.cloud, b.x, b.y - 30 - (1 - p * p) * 240, b.small and 2 or 3); if not b.small then put(G.rod, b.x, b.y - 90 - (1 - p * p) * 240, 4, pi / 2) end
       elseif k == "egg" then put(G.egg, b.x + (p > .4 and sin(time * 50) * 4 * p or 0), b.y + 8 - max(0, 1 - p * 5) * 60, b.small and 2 or p > .85 and 4 or 3, 0, false, true)
@@ -211,13 +213,13 @@ return function(X, T)
     local k = b.kind
     local function chunks(n, far, big) local f = add("clods", .5, x, y - 16); f.n, f.a, f.big = n, far, big end
     local function wave(kind, r) local f = add(kind, .42, x, y); f.n = r end
-    if k == "rock" then chunks(18, 120, true); wave("ring2", 110)
+    if k == "rock" then VF.play("rockhit", x, y + 6, false, b.small and 1 or 3); chunks(10, 120, true)
     elseif k == "quake" then wave("ring2", b.r)
     elseif k == "mountain" then chunks(28, 190, true); wave("ring2", 185); local f = add("peak", .5, x, y + 16); f.small = b.small
     elseif k == "moon" then for i = 1, 10 do local f = add("petal", .5, x, y - 10); f.a, f.n = i * pi / 5, 130 end
     elseif k == "carrot" then add("pop", .26, x, y - 8)
     elseif k == "shard" then for i = 1, 5 do local f = add("chip", .36, x, y - 6); f.a, f.n = i * 1.26, 46 end
-    elseif k == "meteor" then local f = add("burst", .34, x, y - 10); f.n, f.big = 9, true
+    elseif k == "meteor" then VF.play("meteorhit", x, y + 6, false, b.small and 1 or 2)
     elseif k == "cloud" then wave("ring3", 150); for i = 1, 6 do local f = add("glint", .4, x + cos(i) * 40, y - 20 + sin(i) * 30); f.n = i end
     elseif k == "egg" then wave("ring3", 175); wave("ring3", 90); for i = 1, 12 do local f = add("fan", .34, x, y - 20); f.a, f.n = i * pi / 6, i end
     elseif k == "balloon" then wave("ring4", 135); add("splash", .34, x, y)
@@ -288,10 +290,6 @@ return function(X, T)
   function O.seed(f, p)
     local x, y = body(f.to)
     put(G.seed, f.x + (x - f.x) * p + sin(p * 7 + f.n * 2) * 22 * (1 - p), f.y + (y - f.y) * p - sin(p * pi) * (30 + f.n % 3 * 22), 2, sin(p * 8 + f.n) * .5)
-  end
-  function O.column(f, p)
-    local h = min(1, p * 5)
-    for k = 8, 1, -1 do local q = k / 8; if q <= h then fire((p > .8 and 1 or 0) + (k < 3 and 4 or 3) - (p > .8 and 2 or 0), f.to.x + sin(T.time() * 14 + k) * 8, f.y - q * 150 + 20, f.small and 1 or 2, k, true); if k % 2 == 0 then fire(2, f.to.x + (k % 4 - 1) * 26, f.y - q * 110 + 20, 2, k + 3, true) end end end
   end
   function O.scales(f, p) local d = 24 + 206 * (1 - (1 - p) ^ 2); put(G.scale, f.x + cos(f.a) * d, f.y + sin(f.a) * d, f.small and 1 or 2, f.a); fire(p < .6 and 2 or 1, f.x + cos(f.a) * (d - 20), f.y + sin(f.a) * (d - 20), f.small and 1 or 2, f.n) end
   function O.flock(f, p)

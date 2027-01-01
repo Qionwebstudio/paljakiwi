@@ -1187,7 +1187,7 @@ local function world(g)
     end
     for i = 1, n do V.pv.draw(g, palOrder[i]) end
   end
-  for i = 1, #g.arrows do local a = g.arrows[i]; if a.animal == 3 or a.animal == 4 then V.sx.shot(a, g) else V.fx.shot(a.animal, a.x, a.y, a.e.x > a.x) end end
+  for i = 1, #g.arrows do local a = g.arrows[i]; if a.animal == 3 or a.animal == 4 then V.sx.shot(a, g) else V.fx.shot(a.animal, a.x, a.y, a.e.x > a.x, nil, g.tgrade[a.slot]) end end
   for i = 1, #rings do
     local r = rings[i]
     local p = max(0, r.t / r.life)
@@ -2008,9 +2008,9 @@ function V.drawBirth(keep)
   Skin.finish()
 end
 
--- 연습 모드 단추: ◀ 동물 ▶ · 새끼·성체·왕·영수
+-- 연습 모드 단추: ◀ 동물 ▶ · 새끼·성체·왕·영수 / 평타·그 등급의 스킬들
 local function practicePanel(g)
-  local y, t = 346, R.heroTier(g)          -- 왼쪽 위 메뉴·신수 체력 막대 아래
+  local y, t = 770, R.heroTier(g)          -- 캐릭터 아래 빈 곳(이펙트를 가리지 않게)
   lg.push(); lg.translate(16, 0)
   panel(96, y - 6, 460, 76, .85)
   for k = -1, 1, 2 do
@@ -2023,6 +2023,17 @@ local function practicePanel(g)
     local x = 314 + (k - 1) * 60
     button("pTier", k, x + 16, y, 56, 64); box(x, y, 56, 64, k == t and GOLD or DIM, 10)
     text(R.TIER_NAMES[k], x - 10, y + 20, 76, "center", 24, INK)
+  end
+  y = y + 80                                 -- 아래 줄: 평타·스킬 하나만 골라 보기(한 번 더 누르면 섞어 나감)
+  local kit, moves = R.KIT[t], R.MOVES[g.animal]
+  if moves then
+    local rows = #kit > 1 and 2 or 1                 -- 두 칸씩
+    panel(96, y - 6, 460, rows * 56 + 4, .85)
+    for k = 0, #kit do
+      local x, by = 102 + k % 2 * 226, y + floor(k / 2) * 56
+      button("pSkill", k, x + 16, by, 222, 48); box(x, by, 222, 48, k == V.practiceK and GOLD or DIM, 10)
+      text(k == 0 and "평타" or moves[kit[k]][1], x, by + 9, 222, "center", 24, INK)
+    end
   end
   lg.pop()
 end

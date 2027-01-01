@@ -89,3 +89,12 @@ VfxSmith "Level up" 시트(`ArtConcepts/2027-01-01_레벨업이펙트/`)에서 �
 - `python tools/art/style_check.py 최종폴더 [동물 ...]`: 외곽선 굵기·색·가로세로 비율을 잰다. 3:4를 넘으면 ★. "잔무늬"(안쪽 선의 빽빽함, 31 넘으면 ☆)와 "얼룩"(색면의 흔들림)이 다른 동물보다 튀면 그림체가 다른 것이다.
 - `python tools/art/pig_cub_navy.py 원본.png 결과.png`: 돼지 새끼의 분홍 살색만 성체·왕의 남색으로 바꾼다.
 - `python tools/art/zodiac_sheet.py 최종폴더 결과.png`
+- `python tools/art/snake_spirit_black.py 원본.png 결과.png`: 뱀 영수의 흰 피부만 검게 바꾼다.
+
+## zodiac_pixel.py (Python, Pillow·numpy·opencv)
+`최종/`의 12동물 그림을 게임용 픽셀로 줄인다. 칸마다 가장 많은 색을 고르고 짙은 외곽선을 살리며, 단계별 몸 면적(748·1685·3094·3274칸)을 맞춘다.
+- `python tools/art/zodiac_pixel.py ArtConcepts/2027-01-01_12동물새디자인/최종 PaljakiwiLove/assets/art [닭4 용4 …]` (저장소 루트에서, 이름을 적으면 그 그림만)
+
+## vfx_sheet.py (Python, Pillow·numpy·opencv)
+받은 공격 이펙트 26개(`ArtConcepts/2027-01-02_공격이펙트/원본/`)를 게임 그림체로 바꿔 `assets/art/fx/vfx-1.png`와 `src/view/vfxdata.lua`를 만든다. 어디에 쓰는지는 `docs/EFFECTS.md`.
+- `python tools/art/vfx_sheet.py` (저장소 루트에서)

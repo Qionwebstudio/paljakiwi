@@ -12,6 +12,7 @@
 ## 필요할 때만 읽는 문서
 - `docs/CONCEPT.md`: 게임 컨셉 초안(정한 것 / 정할 것). 기획을 바꾸면 여기에 적는다.
 - `docs/ANIMALS.md`: 12동물의 등급별(새끼·성체·왕·영수) 컨셉. 동물 그림을 요청하거나 고칠 때 읽는다.
+- `docs/EFFECTS.md`: 받은 공격 이펙트 26개의 특징과 어느 동물·등급·스킬에 쓰는지, 바꾸는 법, 시험 방법. 공격·스킬 이펙트를 고칠 때 읽는다.
 - `docs/SAJU.md`: 사주팔자 개념 정리(전통 의미와 게임 효과를 구분). 사주 규칙을 만들 때 읽는다.
 - `docs/MYEONGSIK.md`: 명식판 구성·조작·그림 자산. 명식판을 만들거나 고칠 때 읽는다.
 - `docs/LOVE.md`: LÖVE 실행·시험·Android 빌드, GPT → Pixel Snapper 그림 과정. 엔진·빌드·그림 변환을 다룰 때 읽는다.
@@ -57,22 +58,22 @@
 │  ├─ references/          화풍·캐릭터 기준 그림 (새끼·성체·왕·영수 12마리 합본, 쥐 4단계)
 │  ├─ <날짜>_<작업명>/       작업별 시안·합본·원본
 │  └─ INDEX.md             보관함 목록
-├─ tools/love/             run.ps1(실행 · --test 시험 · --shot 스크린샷, --only 이름으로 일부만) · pack.ps1(build/paljakiwi.love 묶기)
+├─ tools/love/             run.ps1(실행 · --test 시험 · --shot 스크린샷, --only 이름으로 일부만 · --practice 연습) · practice.bat(연습 모드: 동물·등급·스킬을 골라 이펙트 보기, 두 번 눌러 실행) · pack.ps1(build/paljakiwi.love 묶기)
 ├─ build/                  .love·APK 결과물 (git 제외)
 └─ PaljakiwiLove/          LÖVE 11.5 게임 (LuaJIT = Lua 5.1). 이 폴더가 .love 파일이 된다
    ├─ conf.lua · main.lua   창 설정 · 시작점(입력·저장·시간 진행)
    ├─ src/game/             map.lua(오각형 월드·오행 섬 해안·구불길 설계도·쉼터·포탈·건너가기 포탈 자리·언덕·못·땅 무늬) · tasks.lua(퀘스트: 경험치 던전·요일 던전·바위 깨기·일일·주간·업적) · rules.lua(사냥·오행 흡수·상극·호리병·명식·신수·대운·동물 칸·소환 오각형·소환 관계·명식판 돌리기) · save.lua(저장 글) — 순수 Lua
-   ├─ src/view/             view.lua(화면) · art.lua(그림 불러오기·발끝 맞춤·메뉴 아이콘 하얀 테두리) · tiles.lua(섬 땅 타일·파인 흙길) · fineland.lua(배꽃 마을 돌길·수 섬 연못과 통나무다리) · skin.lua(두루마리 창의 색·글꼴·단추) · animallist.lua(십이지 창 동물 목록: 밀기·끌어 넣기) · paper.lua(고화질 두루마리·글꼴) · sajudeep.lua(사주 자세히 보기 창) · sajuwheel.lua(합·충·형 12동물 원) · strikefx.lua(동물마다 다른 공격 모양) · sky.lua(낮과 밤 그리기) · levelfx.lua(레벨 업 이펙트) · gearview.lua(장신구 강화·상점 창) · animalview.lua(동물 창: 속성·레벨업·승급·스킬·배치) · teamstrip.lua(전장 아래 동물 칸: 끌어 바꾸기·후보 줄·프리셋) · palview.lua(소환 동물: 요정처럼 떠서 따라오기 · 근거리는 부딪치고 돌아오기 · 원거리는 몬스터 가까이 나가 쏘기) · gainpop.lua(얻은 능력치: 캐릭터 왼쪽 아이콘 + 초록 숫자) · season.lua(계절 신수 임시 그림) · taskview.lua(퀘스트 창·던전 표시) · weekview.lua(던전 창: 요일 던전·바위 깨기) · sajuview.lua(내 사주 창 = 프로필, 오늘의 운세 창) · barfont.lua(체력 막대 숫자 글꼴) · sfx.lua(코드로 만든 효과음)
+   ├─ src/view/             view.lua(화면) · art.lua(그림 불러오기·발끝 맞춤·메뉴 아이콘 하얀 테두리) · tiles.lua(섬 땅 타일·파인 흙길) · fineland.lua(배꽃 마을 돌길·수 섬 연못과 통나무다리) · skin.lua(두루마리 창의 색·글꼴·단추) · animallist.lua(십이지 창 동물 목록: 밀기·끌어 넣기) · paper.lua(고화질 두루마리·글꼴) · sajudeep.lua(사주 자세히 보기 창) · sajuwheel.lua(합·충·형 12동물 원) · strikefx.lua(동물마다 다른 공격 모양) · skillfx.lua·skillfx2.lua(스킬 모습) · vfx.lua(받은 이펙트 틀기)·vfxdata.lua(장면 자리표, 도구가 만듦) · sky.lua(낮과 밤 그리기) · levelfx.lua(레벨 업 이펙트) · gearview.lua(장신구 강화·상점 창) · animalview.lua(동물 창: 속성·레벨업·승급·스킬·배치) · teamstrip.lua(전장 아래 동물 칸: 끌어 바꾸기·후보 줄·프리셋) · palview.lua(소환 동물: 요정처럼 떠서 따라오기 · 근거리는 부딪치고 돌아오기 · 원거리는 몬스터 가까이 나가 쏘기) · gainpop.lua(얻은 능력치: 캐릭터 왼쪽 아이콘 + 초록 숫자) · season.lua(계절 신수 임시 그림) · taskview.lua(퀘스트 창·던전 표시) · weekview.lua(던전 창: 요일 던전·바위 깨기) · sajuview.lua(내 사주 창 = 프로필, 오늘의 운세 창) · barfont.lua(체력 막대 숫자 글꼴) · sfx.lua(코드로 만든 효과음)
    ├─ src/saju/             ganji.lua(천간·지지 표·공명·음양 전환·합충형) · saju.lua(생년월일시 → 사주 네 기둥·풀이, 만세력) · daily.lua(쉬운 사주 풀이·타고난 별·오늘의 운세) — 순수 Lua
    ├─ tests/                run.lua(시험 시작·사주) · game.lua(사냥·저장 시험, 1시간 자동 사냥 모의). .love에는 안 들어감
-   └─ assets/               art/ 그림 (cubs/ adults/ kings/ spirits/ 십이지 4단계, divine/ 신수, monsters/ 센 요괴(천명록 적), field/ 섬 장식·집·포탈·장승, icons/ 단추 아이콘, tiles/ 섬 땅 타일, town/ 중세풍 배꽃 마을 건물·소품, ground/ 풀밭·돌길·연못·통나무, rocks/ 바위 깨기의 큰 바위 12, items/ 장신구·강화 아이콘(상점·강화 화면용), animals/ 명식판 동물 칸, fx/ 레벨 업 이펙트(VfxSmith, MIT. LICENSE 글을 함께 묶는다) · ui/ 명식판 부품 · ui/fate 두루마리·운세 그림) · fonts/ Neo둥근모 neodgm(본문, OFL) · Galmuri11(한자 대신 그리기, OFL) · kai-board(명식판 한자, OFL) · gangwonedu-bold(명식판 한글)
+   └─ assets/               art/ 그림 (cubs/ adults/ kings/ spirits/ 십이지 4단계, divine/ 신수, monsters/ 센 요괴(천명록 적), field/ 섬 장식·집·포탈·장승, icons/ 단추 아이콘, tiles/ 섬 땅 타일, town/ 중세풍 배꽃 마을 건물·소품, ground/ 풀밭·돌길·연못·통나무, rocks/ 바위 깨기의 큰 바위 12, items/ 장신구·강화 아이콘(상점·강화 화면용), animals/ 명식판 동물 칸, fx/ 레벨 업·공격 이펙트(VfxSmith, MIT. LICENSE 글을 함께 묶는다) · ui/ 명식판 부품 · ui/fate 두루마리·운세 그림) · fonts/ Neo둥근모 neodgm(본문, OFL) · Galmuri11(한자 대신 그리기, OFL) · kai-board(명식판 한자, OFL) · gangwonedu-bold(명식판 한글)
 ```
 
 ## 그림 파일
 - **화풍은 픽셀아트(2026-12-28 결정)**: GPT(Codex)로 픽셀아트풍 그림을 만들고, Pixel Snapper(`https://spritefusion.com/pixel-snapper`)로 격자와 색 수를 맞춘다. 같은 묶음(예: 십이지 12마리)은 같은 색 수, 같은 픽셀 크기로 변환한다. 2026-12-29부터 게임에 쓰는 그림은 명식판과 두루마리 창(고화질)만 빼고 모두 픽셀이다(`--shot`이 픽셀 아닌 그림 수를 알린다). 10마리 영수·신수 5는 손그림을 `pixel_grid.py`로 줄인 임시본이라 Codex 그림이 오면 바꾼다.
 - 캐릭터 생김새 기준(천명록에서 이어받음): 2D 게임 스프라이트풍. 짧고 둥근 몸통과 큰 머리·눈·발, 굵고 짙은 외곽선, 단순하고 매끈한 색면, 작은 면적의 부드러운 명암. 대부분 옆모습 또는 3/4 시점이며 한 캐릭터 안에서 시점을 일관되게 유지한다. 게임용 캐릭터 PNG는 배경 없이 투명하게 저장한다.
 - 동물 생김새·색·비율은 `ArtConcepts/references/`의 합본 그림(새끼·성체·왕·영수 각 12마리)을 기준으로 한다.
-- **동물 기본 그림(2027-01-01~02 사용자 결정)**: 가만히 있는 모습으로 그린다(공격하는 중이 아님). 새끼·성체·왕은 땅에 서고 영수는 공중에 떠 있어도 된다. 영수는 압도적이고 멋있어야 하며 용 영수가 가장 세 보인다. 소품까지 넣은 가로세로 비율은 1:1~3:4 안. 48장의 그림체·외곽선 굵기가 같아야 하고(`tools/art/style_check.py`), 그림만 봐도 근거리·원거리 공격이 어울려야 한다. 같은 동물의 원거리 등급은 기본 무기 하나를 함께 쓴다(쥐 물방울·토끼 활·용 바위·뱀 불·닭 칼날 수리검, `docs/ANIMALS.md`). 호랑이 영수는 사용자 그림 그대로 쓴다(그림체 맞추기의 예외). 사용자가 고른 그림은 허락 없이 다른 그림으로 바꾸지 않는다.
+- **동물 기본 그림(2027-01-01~02 사용자 결정)**: 가만히 있는 모습으로 그린다(공격하는 중이 아님). 새끼·성체·왕은 땅에 서고 영수는 공중에 떠 있어도 된다. 영수는 압도적이고 멋있어야 하며 용 영수가 가장 세 보인다. 소품까지 넣은 가로세로 비율은 1:1~3:4 안. 48장의 그림체·외곽선 굵기가 같아야 하고(`tools/art/style_check.py`), 그림만 봐도 근거리·원거리 공격이 어울려야 한다. 같은 동물의 원거리 등급은 기본 무기 하나를 함께 쓴다(쥐 물방울·토끼 활·용 바위·뱀 불·닭은 성체 칼날 수리검과 영수 별 표창, `docs/ANIMALS.md`). 호랑이 영수는 사용자 그림 그대로 쓴다(그림체 맞추기의 예외). 사용자가 고른 그림은 허락 없이 다른 그림으로 바꾸지 않는다.
 - **같은 단계 크기 규칙(2026-12-28 사용자 결정)**: 12동물의 같은 단계는 게임에서 크기가 같다. 기준은 돼지, 몸 면적(알파 128 넘는 칸 수)을 맞춘다: 새끼 748 · 성체 1685 · 왕 3094 · 영수 3274칸(±1%). 맞춤은 `tools/art/pixel_grid.py --area <칸 수>`.
 - **보관 규칙**: 만든 그림은 지우지 않고 쌓는다. 시안·합본·원본은 작업마다 `ArtConcepts/<날짜>_<작업명>/`에 두고, 게임에 쓰는 최종본만 `PaljakiwiLove/assets/art/`에 저장한다. 새 작업 폴더를 만들면 `ArtConcepts/INDEX.md`에 한 줄(폴더 · 도구 · 내용 · 최종본 경로)을 추가한다.
 - **대화 그림도 보관(Claude·Codex 공통)**: 사용자가 대화에 첨부한 그림과 작업 중 만든 확인용 그림(미리보기·합본·비교·시안·스크린샷)도 `ArtConcepts/`에 저장한다. 이름은 한국어로 "종류-대상-특징"(예: `미리보기-쥐4단계-게임화면(오른쪽보기).png`). 다른 게임 화면 등 외부 참고는 `references/외부게임참고/`에 두고 게임 그림에 절대 쓰지 않는다.
