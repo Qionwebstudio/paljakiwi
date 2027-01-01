@@ -81,3 +81,4 @@
 - `2027-01-01_바위깨기/` · Codex(gpt-6-sol medium) + Claude(`rocks.py`) · 흙바위부터 다이아몬드까지 큰 바위 12개 원본 두 장, 프롬프트, 바위 깨기 스크린샷 · 최종본 `PaljakiwiLove/assets/art/rocks/`
 - `2027-01-01_중간픽셀/` · Claude(`mid_pixel.py`) · 배꽃 마을·땅·바위의 1px 원본과 2px로 줄인 뒤 전장 스크린샷 · 최종본 `PaljakiwiLove/assets/art/town/`·`ground/`·`rocks/`
 - `2027-01-01_두루마리창과사주/` · Claude · 두루마리로 바꾼 창들, 사주 자세히(12동물 원·신살·대운), 첫 화면 남녀 고르기 스크린샷, 전에 쓰던 픽셀 창 조각 · 그림은 `PaljakiwiLove/assets/art/ui/fate/`·`ui/myeongsik/`을 함께 씀
+- `2027-01-01_레벨업이펙트/` · VfxSmith(MIT, 사용자가 받음) + Claude(`level_up.py`) · 레벨 업 이펙트 원본 PNG·JSON, 게임 화면 스크린샷 · 최종본 `PaljakiwiLove/assets/art/fx/level-up.png`

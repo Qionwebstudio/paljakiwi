@@ -381,7 +381,7 @@ function V.consume(g, play)
       for _ = 1, e.a.kind == "boss" and 7 or e.a.kind == "elite" and 5 or e.a.kind == "lone" and 3 or 1 do V.drop.add(g, e.x, e.y, 1, V.dropArt.gold, nil, nil, true) end      -- 정기(돈)
       V.gulp = 1; play("eat")
     elseif k == "slam" then ring(e.x, e.y, e.a, RED, .4); V.shake = 10; play("chomp")
-    elseif k == "level" then float("LV " .. e.a, e.x, e.y - V.heroSize(g) - 80, ELEMENT[1], 36); play("level")
+    elseif k == "level" then float("LV " .. e.a, e.x, e.y - V.heroSize(g) - 128, ELEMENT[1], 36); V.levelFx.start(); play("level")
     elseif k == "evolve" then V.flash = 1; V.shake = 12; V.say(R.TIER_NAMES[R.heroTier(g)] .. " 진화"); play("evolve")
     elseif k == "boss" then V.say(M.REGIONS[e.a].name .. " 신수 포식"); V.shake = 14; play("evolve")
     elseif k == "portal" then V.portal, V.stick = true, nil; play("tap")
@@ -411,7 +411,7 @@ local TIMERS = { "lunge", "heroFlash", "gulp", "gourd" }
 function V.update(g, dt)
   V.time, V.dt = V.time + dt, dt
   if g then Board.update(g, dt, V.panel); V.sky.update(g, dt) end
-  fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt); V.dmgUpdate(dt); V.fx.update(dt); V.sx.update(g, dt); V.drop.update(g, dt); if g then V.dv.warm(g) end
+  fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt); V.dmgUpdate(dt); V.fx.update(dt); V.levelFx.update(dt); V.sx.update(g, dt); V.drop.update(g, dt); if g then V.dv.warm(g) end
   V.shake = max(0, V.shake - 30 * dt)
   V.noticeTime = max(0, V.noticeTime - dt)
   for i = 1, #TIMERS do local k = TIMERS[i]; V[k] = max(0, (V[k] or 0) - 6 * dt) end
@@ -1227,7 +1227,7 @@ local function world(g)
     local o = order[i]
     if o == g or o.kind then
       lg.push(); lg.translate(0, -(o == g and heroZ or floor((o.riseZ or 0) / 2 + .5) * 2))
-      if o == g then heroTop(g) else enemyTop(g, o) end
+      if o == g then V.levelFx.draw(g.x, g.y, V.heroSize(g)); heroTop(g) else enemyTop(g, o) end
       lg.pop()
     end
   end
@@ -2130,6 +2130,7 @@ function V.load()
   for k = 1, #HOUSES do Art.field(HOUSES[k][4]) end
   Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
   require("src.view.season").load(Art)              -- 계절 신수 임시 그림
+  V.levelFx = require("src.view.levelfx"); V.levelFx.load()      -- 레벨 업 이펙트
   V.fx = require("src.view.strikefx")
   V.fx.load(Art)
   V.pv = require("src.view.palview"); V.pv.init({ ART = ART, ELEMENT = ELEMENT, fx = V.fx })      -- 소환 동물(요정)

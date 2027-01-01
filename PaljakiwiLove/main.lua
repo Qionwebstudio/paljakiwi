@@ -419,6 +419,15 @@ local function shots()
   do                                                          -- 얻은 능력치: 나타남 · 머묾(둘이 쌓임, 숫자 더하기) · 사라짐, 창이 열려 있으면 기다림
     local P = V.gain
     P.clear(); V.noticeTime, V.flash = 0, 0
+    do                                              -- 레벨 업 이펙트: 지금 동물(왕)과 새끼에서 장면 넷씩, 끝나면 사라진다
+      local function up(name)
+        game.events[#game.events + 1] = { kind = "level", x = game.x, y = game.y, a = game.level }; V.consume(game, quiet); V.noticeTime = 0
+        for k, wait in ipairs({ .36, .4, .5, 1.3 }) do V.update(game, wait); shoot(name .. k) end
+        V.update(game, 2); print(V.levelFx.on() and "레벨 업 이펙트 확인 실패" or "레벨 업 이펙트 확인 통과")
+      end
+      up("levelup")
+      local tier = R.heroTier; R.heroTier = function() return 1 end; up("levelup-cub"); R.heroTier = tier; V.update(game, .01)
+    end
     P.push(1, 3, V.gainIcon[1]); P.push("power4", 3, V.gainIcon.power4); V.update(game, .01); V.update(game, .06); shoot("gain1")
     for _ = 1, 20 do V.update(game, .02) end; P.push(2, 12, V.gainIcon[2]); P.push("power5", 12, V.gainIcon.power5); P.push(1, 3, V.gainIcon[1]); for _ = 1, 15 do V.update(game, .02) end; shoot("gain2")
     for _ = 1, 40 do V.update(game, .02) end; shoot("gain3")

@@ -68,6 +68,10 @@ Codex 원본(`ArtConcepts/2027-01-01_중세배꽃마을/`·`2027-01-01_수섬연
 배꽃 마을·땅·바위의 1px 그림(`ArtConcepts/2027-01-01_중간픽셀/원본-1px/`)을 한 칸 2px 픽셀 그림으로 줄여 `assets/art/{town,ground,rocks}/`에 둔다. `fine_land.py`·`rocks.py`로 새로 만들었으면 결과를 원본-1px로 옮긴 뒤 돌린다.
 - `python tools/art/mid_pixel.py` (저장소 루트에서)
 
+## level_up.py (Python, Pillow·numpy)
+VfxSmith "Level up" 시트(`ArtConcepts/2027-01-01_레벨업이펙트/`)에서 사람 모양 잔상을 지우고 빈 끝 장면을 잘라 `assets/art/fx/level-up.png`를 만든다.
+- `python tools/art/level_up.py` (저장소 루트에서)
+
 ## ui_parts.py (Python, Pillow)
 전에 쓰던 픽셀 창 조각(2027-01-01부터 안 씀, `ArtConcepts/2027-01-01_두루마리창과사주/전의창조각/`)과 운세 창 그림(`assets/art/ui/fate/`)을 만든다.
 - `python tools/art/ui_parts.py` (저장소 루트에서)
