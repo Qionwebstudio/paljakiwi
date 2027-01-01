@@ -81,20 +81,20 @@ local function shots()
   end
   love.math.setRandomSeed(8)
   V.birth.year, V.birth.month, V.birth.day, V.birth.hour, V.birth.pillars = 1994, 6, 15, 4, nil
-  shoot("birth"); V.reading = true; shoot("saju-first"); V.reading = false
+  shoot("birth"); V.reading = true; shoot("saju-first"); V.sv.toggleDeep(); for n = 1, 9 do V.sv.deepView.at = (n - 1) * 860; shoot("deep" .. n) end; V.sv.toggleDeep(); V.reading = false
   V.birth.hour, V.birth.pillars, V.birth.guess = -1, nil, nil; shoot("birth-unknown")   -- 시 모름: 시주 무작위
   V.birth.hour, V.birth.pillars = 4, nil
   do                                                          -- 입력 → 내 사주 → 다시 고르기 → 시작 → 프로필 → 부적 → 운세를 실제로 눌러 본다
     local bad = 0
     local function touch(x, y) shoot("touch"); x, y = x * scale + offsetX, y * scale + offsetY; love.mousepressed(x, y, 1); love.mousereleased(x, y, 1) end
     local function want(name, ok) if not ok then bad = bad + 1; print("사주 흐름 실패: " .. name) end end
-    touch(360, 1170); want("내 사주 보기", V.reading and not game); touch(140, 1160); want("다시 고르기", not V.reading and not game)
-    touch(360, 1170); touch(500, 1160); want("시작", game and game.animal == 10 and game.natal[3] == 8 and not V.reading); run(.1)
-    touch(62, 58); want("프로필 = 내 사주", V.profile); touch(140, 1160); want("부적", V.bag); touch(510, 1060); want("부적 닫기", not V.bag and V.profile); touch(500, 1160); want("닫기", not V.profile)
-    touch(252, 262); want("운세 열기", V.fate and not V.sv.news(game)); touch(540, 50); want("내일의 운세", V.sv.ahead == 1); touch(180, 50); want("오늘의 운세", V.sv.ahead == 0); touch(360, 1206); want("운세 닫기", not V.fate)
+    touch(360, 1170); want("내 사주 보기", V.reading and not game); touch(604, 44); want("처음에도 사주 자세히", V.sv.deep); touch(360, 1200); want("자세히 닫기", not V.sv.deep and V.reading); touch(140, 1200); want("다시 고르기", not V.reading and not game)
+    touch(360, 1170); touch(500, 1200); want("시작", game and game.animal == 10 and game.natal[3] == 8 and not V.reading); run(.1)
+    touch(62, 58); want("프로필 = 내 사주", V.profile); touch(604, 44); want("사주 자세히", V.sv.deep); touch(580, 1198); want("내 풀이로", V.sv.deepView.at > 1000); touch(360, 1200); want("자세히 닫기", not V.sv.deep and V.profile); touch(360, 1200); want("닫기", not V.profile)
+    touch(252, 262); want("운세 열기", V.fate and not V.sv.news(game)); touch(540, 150); want("내일의 운세", V.sv.ahead == 1); touch(180, 150); want("오늘의 운세", V.sv.ahead == 0); touch(360, 1200); want("운세 닫기", not V.fate)
     print(bad == 0 and "사주 흐름 확인 통과" or "사주 흐름 확인 실패 " .. bad)
   end
-  game = R.new(R.birth(V.birthPillars()), draw)
+  game = R.new(R.birth(V.birthPillars(), { V.birth.year, V.birth.month, V.birth.day, V.birth.hour }), draw)
   run(.2); V.noticeTime = 0; shoot("village")
   V.hint = false
   -- 확인용으로 힘을 올려 섬마다 한 장
@@ -137,13 +137,13 @@ local function shots()
     end
     run(.05); V.noticeTime = 0; shoot("bar-" .. kind)
   end
-  game.absorb = { 84, 132, 61, 45, 97 }; game.power = { 61, 45, 97, 840, 132 }; game.charms = { 3, 1, 1, 9, 1 }; game.equip = { 1, 1, 0, 1, 1 }; game.hand = { 48, 12, 26, 9 }; game.luck = 4
+  game.absorb = { 84, 132, 61, 45, 97 }; game.power = { 61, 45, 97, 840, 132 }; game.hand = { 48, 12, 26, 9 }; game.luck = 4
   game.gold, game.pouch = 5000, 20; R.refresh(game)
   visit("fire", 16, 2, .4, 300, .6)
   visit("earth", 20, 3, .27, 0, .8)
   visit("metal", 26, 4, .62, -350, .45)
   visit("water", 34, 5, 1, 170, .2)
-  for n, at in ipairs({ { 0, 220 }, { 1100, -60 }, { 0, 1450 } }) do   -- 배꽃 마을: 광장 · 순례길 들머리 · 결투장
+  for n, at in ipairs({ { 0, 220 }, { 1100, -60 }, { 0, 1450 }, { 60, -210 }, { 0, -60 } }) do   -- 배꽃 마을: 광장 · 순례길 들머리 · 결투장
     game.island, game.x, game.y, game.hp, game.scan = M.TOWN, at[1], at[2], game.stats.hp, 0; run(.3); V.portal, V.shop, V.noticeTime = false, false, 0; shoot("town" .. n)
   end
   do                                                     -- 대장간: 앞에 서도 창이 안 열리고, 건물을 누르면 장신구 강화 창
@@ -175,7 +175,6 @@ local function shots()
   end
   V.settings = true; shoot("settings"); V.settings = false; V.profile = true; shoot("profile"); V.profile = false
   V.sv.date = { year = 2027, month = 1, day = 1, wday = 6, num = 20819 }; V.fate = true; shoot("fate"); V.sv.date = { year = 2027, month = 1, day = 4, wday = 2, num = 20822 }; V.sv.ahead = 1; shoot("fate2"); V.sv.ahead = 0; V.fate = false
-  V.bag = true; shoot("bag"); V.bag = false
   R.Gear.take(game, 1, 3); game.gearLv[1], game.gearFail[1], game.scrolls, game.incense = 4, 1, 5, 2; V.gear = true; shoot("gear"); V.gv.slot = 2; shoot("gear-empty"); V.gv.slot, V.gear = nil, false; V.shop = true; shoot("shop"); V.shop = false
   for i = 1, 5 do                                   -- 섬마다 큰 지형물(첫째) 앞에서 한 장
     for n = 1, 2 do                               -- 지형물 둘 다
@@ -245,8 +244,15 @@ local function shots()
     touch(216, 1072); want("프리셋 1", R.presetOn(game, 1) and game.animal == animal)
     touch(230, 1160); touch(360, 900); want("다른 곳을 누르면 닫힘", V.strip.slot == nil and game.team[2] == keepT[2])
     touch(360, 1072); want("빈 프리셋은 그대로", R.presetOn(game, 1))
-    V.team, V.slot = true, 2; touch(560, 1072); want("저장 단추", V.strip.saving); touch(228, 1072); want("3번에 저장", R.presetOn(game, 3) and not V.strip.saving)
-    touch(700 - 372, 1160); want("창에서는 칸 고르기", V.slot == 3 and not V.strip.slot); V.team = false
+    V.list.reset(); V.team, V.slot = true, 2; touch(560, 980); want("저장 단추", V.strip.saving); touch(228, 980); want("3번에 저장", R.presetOn(game, 3) and not V.strip.saving)
+    do                                                      -- 십이지 창 카드를 아래 칸으로 끌어 바꾸기·빈칸에 넣기, 넘기기와 섞이지 않기
+      touch(80, 540, 414, 1060); want("카드를 4번째 칸에", game.team[4] == V.list.at(1).a and game.tgrade[4] == V.list.at(1).t and not V.animal)
+      local was = game.team[5]; R.place(game, 5, -1); touch(213, 540, 510, 1060); want("빈칸에 카드 넣기", game.team[5] == V.list.at(2).a); if was >= 0 then R.place(game, 5, was) end
+      local t4 = game.team[4]; touch(80, 800, 80, 500); want("위로 끌면 넘기기만", V.list.scroll > 0 and game.team[4] == t4 and not V.animal); V.list.reset()
+      shoot("touch"); local a, b = at(80, 540); love.mousepressed(a, b, 1); love.mousemoved(at(300, 760)); love.mousemoved(at(414, 1050)); shoot("team-drag"); V.strip.cancel(); love.mousereleased(a, b, 1)
+      touch(80, 540); want("그냥 누르면 동물 창", V.animal ~= nil); V.animal = nil
+    end
+    touch(700 - 372, 1068); want("창에서는 칸 고르기", V.slot == 3 and not V.strip.slot); V.team = false
     print(bad == 0 and "손짓 확인 통과" or "손짓 확인 실패 " .. bad)
     for a = 1, 12 do game.alv2[a] = lv[a] end
     for k = 1, 6 do game.team[k], game.tgrade[k] = keepT[k], keepG[k] end
@@ -312,7 +318,7 @@ local function shots()
   V.grade = 3; game.stones = 7; V.av.tab = 2; shoot("animal-rank"); V.av.tab = 3; shoot("animal-skill"); V.av.tab = 1
   for a = 0, 11 do V.animal = a; V.grade = a % 4 + 1; shoot("animal-" .. a) end                -- 십이지 음양·오행 표시 확인
   V.animal, V.grade = nil, 1
-  for a = 1, 12 do game.shards3[a] = 2 end; R.trade(game, 1); game.holy[2], game.hlv[3] = 3, 2; V.filter = 6; shoot("team-holy")
+  for a = 1, 12 do game.shards3[a] = 2 end; R.trade(game, 1); game.holy[2], game.hlv[3] = 3, 2; V.list.reset(); V.list.wheel(-6); shoot("team-holy")
   do                                                          -- 호랑이·토끼·뱀·말의 공격 모습(평타·스킬 셋): 묶어 둔 몬스터 셋 앞에서
     local keep = { game.x, game.y, game.island, game.animal, game.level }
     local team, filter = V.team, V.filter; V.team, V.filter, V.animal = false, nil, nil
@@ -376,7 +382,7 @@ local function shots()
     game.x, game.y, game.island = keep[1], keep[2], keep[3]; game.animal = t[1]; R.pals(game); R.refresh(game); game.hp, game.scan = game.stats.hp, 0
     V.team = true
   end
-  V.grade = 1; V.filter = nil; V.swap = true; game.shards[1] = 23; shoot("team-swap"); V.swap = false   -- 신수 칸: 청룡 교환 1번, 주작 레벨 올리기 가능
+  V.grade = 1; V.filter = nil; V.swap = true; game.shards[1] = 23; V.list.reset(); shoot("team-swap"); V.swap = false   -- 신수 칸: 청룡 교환 1번, 주작 레벨 올리기 가능
   V.team, V.filter = false, nil
   do                                                          -- 얻은 능력치: 나타남 · 머묾(둘이 쌓임, 숫자 더하기) · 사라짐, 창이 열려 있으면 기다림
     local P = V.gain
@@ -401,7 +407,7 @@ local function shots()
   game.near, game.enemies, game.packs, game.waiting = {}, {}, {}, {}; game.level = 24; game.alv3[12], game.alv4[12] = 1, 0; R.refresh(game)
   for i = 1, 5 do
     game.island = i
-    for name, list in pairs({ hill = M.hills[i], lake = M.lakes[i] }) do
+    for name, list in pairs({ hill = M.hills[i], lake = i == 5 and M.deep or M.lakes[i] }) do
       local big = list[1]                           -- 못·언덕이 없는 섬도 있다
       if big then
         for _, f in ipairs(list) do if not f.crater and f.r > big.r or f.tiers and f.tiers > big.tiers then big = f end end
@@ -520,9 +526,11 @@ local function act(id, arg)
   local ok = true
   if id == "birthRead" then V.reading = true          -- 생일을 고른 뒤 내 사주 읽기
   elseif id == "birthBack" then V.reading = false
+  elseif id == "sajuDeep" then V.sv.toggleDeep()           -- 사주 자세히 창
+  elseif id == "sajuJump" then V.sv.jump()
   elseif id == "start" then
     V.reading = false
-    local start = R.birth(V.birthPillars())
+    local start = R.birth(V.birthPillars(), { V.birth.year, V.birth.month, V.birth.day, V.birth.hour })
     if game then R.setBirth(game, start) else game = R.new(start, draw) end
     V.say(M.REGIONS[game.home].name .. " 마을"); save()
   elseif id == "turnUp" or id == "turnDown" then V.turn(arg, id == "turnUp" and 1 or -1)
@@ -553,9 +561,9 @@ local function act(id, arg)
     if R.openBoard(game, game.many) then Board.startFx("again", nil, nil, old); save() else V.say("금전 " .. R.drawCost(game.many) .. " 필요") end
   elseif id == "boardStop" then                  -- 그만하기: 확정한 명식 그대로 판을 닫는다
     local Board = require("src.view.board"); Board.endBurst(); Board.help = false; V.panel = false; save()
-  elseif id == "grade" then V.grade = arg; if V.filter == 6 then V.filter = nil end
+  elseif id == "grade" then V.grade = arg
   elseif id == "swapMode" then V.swap = not V.swap          -- 조각 교환: 켜면 동물을 눌러 10 → 1
-  elseif id == "swapPiece" then if R.exchange(game, arg, V.grade or 1) then save() else V.say("조각 " .. R.EXCHANGE .. "개 필요") end
+  elseif id == "swapPiece" then if arg % 100 < 12 and R.exchange(game, arg % 100, math.floor(arg / 100)) then save() else V.say("조각 " .. R.EXCHANGE .. "개 필요") end
   elseif id == "gotOk" then V.got = nil
   elseif id == "reroll" or id == "rerollRow" or id == "rerollAll" or id == "rerollCell" or id == "flip" then
     -- 명식판: 바꾸기 전 명식을 남겨 두고, 바뀌면 천명록 연출을 건다(board.lua)
@@ -596,9 +604,7 @@ local function act(id, arg)
     ok = R.buy(game, item and arg or "extra", not item and arg or nil)
     if ok then V.say(item and (arg == "incense" and "행운 향 +1" or "축지부 +1") or R.Gear.SLOTS[arg].name .. " 실패 한도 +1") elseif not R.inTown(game) then V.say("배꽃 마을에서만") elseif not item and game.gearGrade[arg] < 1 then V.say("장신구 없음") else V.say("금화 부족") end
     save()
-  elseif id == "book" then V.team, V.slot = true, R.teamOpen(game) >= 2 and 2 or 1
-  elseif id == "bag" then V.bag = not V.bag
-  elseif id == "charm" then ok = R.toggleCharm(game, arg)
+  elseif id == "book" then V.list.reset(); V.team, V.slot = true, R.teamOpen(game) >= 2 and 2 or 1
   elseif id == "fortune" then ok = R.chooseFortune(game, arg); save()
   elseif id == "slot" then                       -- 동물 칸: 전장에서는 바로 위에 후보 줄을 열고 닫고, 십이지 창에서는 그 칸을 고른다
     if arg > R.teamOpen(game) then V.say("LV " .. R.TEAM_OPEN[arg]); ok = false
@@ -612,6 +618,13 @@ local function act(id, arg)
       V.strip.close(); V.strip.pop(to); save()
       if V.team then V.slot = to end
     else V.say(to > R.teamOpen(game) and "LV " .. R.TEAM_OPEN[to] or "대장 칸은 비울 수 없음") end
+  elseif id == "cardPlace" then                  -- 십이지 창의 카드를 칸에 놓기: 빈 칸이면 넣고, 찬 칸이면 바꾼다
+    local to, card = arg % 10, math.floor(arg / 10)
+    local a, t = card % 100, math.floor(card / 100)
+    ok = R.place(game, to, a, t)
+    if ok then V.strip.pop(to); V.slot = to; save()
+    elseif to > R.teamOpen(game) then V.say("LV " .. R.TEAM_OPEN[to])
+    elseif to > 1 and R.usedAt(game, a, t) == 1 and game.team[to] < 0 then V.say("대장 칸은 비울 수 없음") end
   elseif id == "bench" then                      -- 후보 동물: 누르면 바로 그 칸에 들어간다
     local c, k = V.strip.list[arg], V.strip.slot
     ok = c and k and R.place(game, k, c.a, c.t) or false
@@ -647,7 +660,7 @@ local function act(id, arg)
   elseif id == "animalTab" then V.av.tab = arg
   elseif id == "animalTip" then V.av.touchTip(arg)       -- 거리·음양 단추: 말풍선
   elseif id == "rankUp" then ok = R.promote(game, arg, V.grade or 1); save()
-  elseif id == "pick" then V.animal = arg       -- 동물 창(레벨 업·스킬·소환)
+  elseif id == "pick" then V.animal = arg % 100; if V.animal < 12 then V.grade = math.floor(arg / 100) end       -- 동물 창(레벨 업·스킬·소환)
   elseif id == "animal" then V.animal, V.place = nil, false
   elseif id == "summon" then                   -- 배치 창 열기(어느 칸에 놓을지 ▲▼를 보고 고른다)
     if R.levelOf(game, arg, V.grade or 1) < 1 then V.say("아직 없음") else V.place = true; V.av.resetPlace() end
@@ -665,8 +678,8 @@ local function act(id, arg)
   elseif id == "tradeAll" then ok = R.trade(game, arg, 1e9); if not ok then V.say("왕 조각 부족") end; save()
   elseif id == "holyUp" then ok = R.holyUp(game, arg); save()
   elseif id == "many" then R.setMany(game, arg == 10)
-  elseif id == "team" then V.team, V.filter, V.animal, V.place = false, nil, nil, false
-  elseif id == "filter" then V.filter = arg > 0 and arg or nil; if arg == 6 then V.swap = false end
+  elseif id == "team" then V.swap = false; V.team, V.filter, V.animal, V.place = false, nil, nil, false
+  elseif id == "filter" then V.filter = arg > 0 and arg or nil; V.list.reset()
   elseif id == "restart" then V.restart = true
   elseif id == "restartNo" then V.restart = false
   elseif id == "restartYes" then             -- 처음부터: 지금 저장은 따로 남기고(되살리기용) 사주 고르기 화면으로
@@ -676,7 +689,7 @@ local function act(id, arg)
     love.filesystem.remove(SAVE_FILE); love.filesystem.remove(SAVE_FILE .. ".bak")
     game = nil
     V.settings, V.profile, V.fate, V.reading = false, false, false, false
-    V.restart, V.team, V.panel, V.pick, V.bag, V.map, V.portal, V.shop, V.gear, V.tasks, V.stick = false, false, false, false, false, false, false, false, false, false, nil
+    V.restart, V.team, V.panel, V.pick, V.map, V.portal, V.shop, V.gear, V.tasks, V.stick = false, false, false, false, false, false, false, false, false, nil
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
   elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, math.min(4, R.heroTier(game)))
   elseif id == "pTier" then practiceSet(game.animal, arg)
@@ -735,13 +748,14 @@ function love.mousepressed(x, y, b)
   local vx, vy = (x - offsetX) / scale, (y - offsetY) / scale
   local id, arg = V.hit(vx, vy)
   if not choosing() and V.strip.press(game, id, arg, vx, vy) then return end       -- 동물 칸·후보 줄은 손을 뗄 때 정한다
+  if V.scroll().press(id, arg, vx, vy, game) then return end       -- 넘기는 목록·긴 글도 손을 뗄 때
   if id == "mapDrag" then V.drag = { x = vx, y = vy, px = V.panX or 0, py = V.panY or 0 }   -- 지도를 눌러 끌면 카메라가 옮겨 간다
   elseif id then V.held, V.heldArg, heldTime = id, arg, 0; act(id, arg)
   elseif not choosing() then V.stick = { x = vx, y = vy, mx = 0, my = 0 } end
 end
 function love.mousemoved(x, y, _, _, touch)
   if V then V.mx, V.my = not touch and (x - offsetX) / scale or nil, not touch and (y - offsetY) / scale or nil end      -- 마우스를 올린 자리(손가락은 빼고)
-  if V and V.strip.move((x - offsetX) / scale, (y - offsetY) / scale) then return end
+  if V and (V.strip.move((x - offsetX) / scale, (y - offsetY) / scale) or V.scroll().move((y - offsetY) / scale, (x - offsetX) / scale)) then return end
   local d = V and V.drag
   if d then                                        -- 지도 끌기: 끈 만큼 지도가 따라 움직인다(끝없이 가지 않게 ±500px)
     local vx, vy = (x - offsetX) / scale, (y - offsetY) / scale
@@ -756,10 +770,11 @@ function love.mousemoved(x, y, _, _, touch)
   if len > 1 then dx, dy = dx / len, dy / len end
   s.mx, s.my = dx, dy
 end
-local function release() V.held, V.heldArg, V.stick, V.drag = nil, nil, nil, nil; V.strip.cancel() end
+local function release() V.held, V.heldArg, V.stick, V.drag = nil, nil, nil, nil; V.strip.cancel(); V.list.cancel(); V.sv.cancel() end
 function love.mousereleased(_, _, b)
   if b ~= 1 or not V then return end
   local id, arg = V.strip.release()
+  if not id then id, arg = V.scroll().release() end
   release()
   if id then act(id, arg) end
 end
@@ -771,6 +786,7 @@ function love.keypressed(key)
   end
 end
 function love.resize() fit() end
+function love.wheelmoved(_, n) if V then V.scroll().wheel(n) end end      -- 마우스 바퀴: 십이지 목록·사주 자세히
 
 -- 앱을 내리면 바로 저장한다(다녀온 사이 보상은 없다, 2026-12-29 사용자 결정)
 function love.focus(on)

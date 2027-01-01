@@ -31,6 +31,7 @@ M.REGIONS = {
 M.TOWN, M.TOWN_R = 6, 2600               -- 마을 섬 번호, 반지름. 2026-12-30 사용자 요청: 시작 마을이라 다섯 섬(평균 반지름 2415)보다 크게(전 1472)
 M.TOWN_PUSH = M.TOWN_R - 850              -- 마을이 커진 만큼 다섯 섬을 바깥으로 민다(섬 안쪽 마을 자리가 바닷길에 잘리지 않게)
 M.PLAZA = 280                            -- 가운데 광장(회복·부활·포탈) 반지름. 몬스터도 들어온다
+M.CASTLE = { y = -300, w = 222, h = 110 }  -- 마을 성(중세풍, 2027-01-01): 밑동 자리. 걸어서 지나가지 못한다
 M.SMITH, M.NPC = { x = -190, y = -40 }, { x = 190, y = -40 }   -- 대장간·의뢰 NPC 자리(상점 건물은 2027-01-01 사용자 요청으로 없앰: 상점은 오른쪽 위 단추로만)
 M.TALK = 110                             -- NPC와 말할 수 있는 거리
 M.PORTAL_SPOT = 220                      -- 섬 마을(포탈 자리) 반지름: 몬스터는 못 들어오지만 회복은 없다
@@ -255,6 +256,7 @@ M.PLAZA_WALK = 520
 function M.walk(i, x, y)
   if i > M.TOWN then return M.denOpen(i, x, y, 24) end
   if i ~= M.TOWN then return not M.caveBlock(i, x, y) end
+  if abs(x) < M.CASTLE.w and y < M.CASTLE.y + 6 and y > M.CASTLE.y - M.CASTLE.h then return false end
   if x * x + y * y < M.PLAZA_WALK * M.PLAZA_WALK then return true end
   local A = M.ARENA
   if abs(x - A.x) < A.w / 2 + 120 and abs(y - A.y) < A.h / 2 + 120 then return true end
@@ -575,4 +577,6 @@ function M.forest(i, x, y)
   return v
 end
 require("src.game.den")(M, cells, CELL)              -- 열두 동물 굴: 섬 번호 7~42
+-- 수 섬은 땅 전체가 연못이고 어디든 걸어 다닌다(2027-01-01 사용자 결정): 못 자리는 막지 않고 짙은 물빛으로만 쓴다. 길은 통나무다리(빠른 길)
+M.deep, M.lakes[5] = M.lakes[5], {}
 return M

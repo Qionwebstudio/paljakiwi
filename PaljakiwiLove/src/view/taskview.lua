@@ -19,7 +19,7 @@ function TV.init(kit)
   for _, p in pairs(ICON) do Art.get(p) end
 end
 local function key(name, a) return name .. a end   -- memo 자리 이름
-local function color(c, a) love.graphics.setColor(c[1], c[2], c[3], a or 1) end
+local function color(c, a) c = K.skin.fill(c); love.graphics.setColor(c[1], c[2], c[3], a or 1) end
 function TV.giftText(kind, n) return GIFT[kind] .. " +" .. K.number(n) end
 
 function TV.gift(kind, x, y, size, alpha)
@@ -35,7 +35,7 @@ local function giftCell(g, x, y, s, slotName, kind, n)
   TV.gift(kind, x + s / 2, y + s / 2 - 8, 72)
   K.outlined(K.memo(slotName, T.amount(g, kind, n), K.number), x, y + s - 36, s - 6, "right", 24, K.CREAM)
 end
-local function dot(x, y) color(K.INK); love.graphics.circle("fill", x, y, 12); color(K.RED); love.graphics.circle("fill", x, y, 8) end
+local function dot(x, y) love.graphics.setColor(1, 1, 1); love.graphics.circle("fill", x, y, 12); color(K.RED); love.graphics.circle("fill", x, y, 8) end
 local function check(x, y, s) color(JADE); love.graphics.setLineWidth(8); love.graphics.line(x - s, y, x - s * .3, y + s * .7, x + s, y - s * .7) end
 -- 줄 오른쪽 단추: 받기 · 하러 가기(이동) · 받음(표시)
 local function action(g, what, i, x, y, w, h, done, go)
@@ -150,8 +150,7 @@ end
 function TV.draw(g)
   local tab = TV.tab
   K.veil(); K.button("panel", nil, 12, 12, 696, 1256)
-  K.panel(12, 12, 696, 1256, .98); color(K.EDGE); K.pframe(18, 18, 684, 1244, 10, 2)
-  K.outlined(TABS[tab][3], X, 40, 480, "left", 48, K.GOLD)
+  K.panel(12, 12, 696, 1256); K.plaque(TABS[tab][3], 230, 30, 396)
   if tab < 4 then
     K.text(K.memo("tvleft", tab == 3 and TV.weekLeft or TV.dayLeft, leftText), X, 104, 560, "left", 24, K.GREEN)
   else K.text("단계마다 보상", X, 104, 560, "left", 24, K.DIM) end

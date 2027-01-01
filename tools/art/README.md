@@ -59,3 +59,11 @@ GPT 픽셀아트 그림에서 실제 픽셀 간격(색이 바뀌는 자리의 �
 ## road_depth.py (Python, Pillow·numpy)
 섬 땅 타일(`assets/art/tiles/<섬>.png`)의 바닥↔길 경계 16칸에 살짝 파인 입체감(위·왼쪽 흙벽과 그늘, 땅 가장자리 밝은 선)을 입힌다. 가장자리 모양은 그대로. 두 번 입히지 않게 늘 원본(`ArtConcepts/2027-01-01_길픽셀입체/원본타일-<섬>.png`)에서 만든다.
 - `python tools/art/road_depth.py 원본타일-wood.png PaljakiwiLove/assets/art/tiles/wood.png`
+
+## fine_land.py (Python, Pillow·numpy)
+Codex 원본(`ArtConcepts/2027-01-01_중세배꽃마을/`·`2027-01-01_수섬연못통나무/`)에서 배꽃 마을 건물·소품(`assets/art/town/`)과 땅(`assets/art/ground/`: 풀밭·돌길·광장·연못·통나무)을 만든다. 그림 1px = 화면 1px.
+- `python tools/art/fine_land.py` (저장소 루트에서)
+
+## ui_parts.py (Python, Pillow)
+밝은 창의 틀·단추·카드 조각(`assets/art/ui/window/`)과 운세 창 그림(`assets/art/ui/fate/`)을 만든다.
+- `python tools/art/ui_parts.py` (저장소 루트에서)

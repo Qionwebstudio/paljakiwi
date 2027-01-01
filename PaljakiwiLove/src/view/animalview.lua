@@ -14,17 +14,21 @@ local GREEN = { .42, .86, .38 }
 local skill = {}                                 -- R.skills 결과를 담아 두는 표(매 프레임 새로 만들지 않는다)
 AV.GRADE_COLOR, AV.GREEN = GRADE_COLOR, GREEN
 
-function AV.init(kit) K = kit end
+function AV.init(kit)
+  K = kit
+  K.skin.ink(GREEN, { .13, .5, .16 })              -- 밝은 창에서는 진한 초록 글자
+end
 
 local function key(name, a) return name .. a end   -- memo 자리 이름
-local function color(c, a) love.graphics.setColor(c[1], c[2], c[3], a or 1) end
+local function color(c, a) c = K.skin.fill(c); love.graphics.setColor(c[1], c[2], c[3], a or 1) end
+local function dark(a) local c = K.skin.OUT; love.graphics.setColor(c[1], c[2], c[3], a or 1) end      -- 그림·꼬리표의 짙은 테두리
 
 -- 초록 위쪽 화살표(레벨을 올릴 수 있음). x, y = 가운데, s = 반 너비
 function AV.arrow(x, y, s)
   local lg = love.graphics
   for pass = 1, 2 do
     local e = pass == 1 and 3 or 0
-    if pass == 1 then color(K.INK) else color(GREEN) end
+    if pass == 1 then dark() else color(GREEN) end
     lg.polygon("fill", x - s - e, y + e * .4, x, y - s - e * 1.4, x + s + e, y + e * .4)
     K.prect(x - s * .45 - e, y - 2, s * .9 + 2 * e, s + e + 2, 0)
   end
@@ -88,9 +92,9 @@ local CLAW = { "kk...kk...kk", "kwk..kwk..kw", "kwwk.kwwk.kw", ".kwwk.kwwkkw", "
 local BOW = { "....kkkk....", "...kbbbbkk..", "....kkkkbbk.", ".......kkbbk", "..k......kbk", ".kwkkkkkkkkk", "kwwssssssssk", ".kwkkkkkkkkk", "..k......kbk", ".......kkbbk", "....kkkkbbk.", "...kbbbbkk.." }
 local function check(x, y) color(GREEN); love.graphics.setLineWidth(6); love.graphics.line(x - 12, y, x - 4, y + 9, x + 13, y - 10) end
 local function tag(x, y, w, h, c, s, sc, left)             -- left: 왼쪽에 비워 둘 폭(아이콘 자리)
-  color(K.INK); K.prect(x - 4, y - 4, w + 8, h + 8, 10); color(c); K.prect(x, y, w, h, 8)
+  dark(); K.prect(x - 4, y - 4, w + 8, h + 8, 10); love.graphics.setColor(c[1], c[2], c[3]); K.prect(x, y, w, h, 8)
   local f = K.tagFont
-  love.graphics.setFont(f); color(sc); love.graphics.printf(s, x + (left or 0), y + floor((h - f:getHeight()) / 2) + 2, w - (left or 0), "center")
+  love.graphics.setFont(f); love.graphics.setColor(sc[1], sc[2], sc[3]); love.graphics.printf(s, x + (left or 0), y + floor((h - f:getHeight()) / 2) + 2, w - (left or 0), "center")
 end
 -- 속성 단추의 말풍선: 마우스를 올린 동안, 또는 누른 뒤 TIP_TIME초(폰). k = 1 거리, 2 음양. 단추 바로 위에 뜬다
 local TIP_TIME = 3
@@ -102,21 +106,22 @@ local function tipOn(k, a, x, y, w, h)
   K.button("animalTip", k, x, y, w, h)
   if AV.tip == k and K.time() - AV.tipAt < TIP_TIME then return true end
   local mx, my = K.mouse()
-  return mx and mx >= x and mx <= x + w and my >= y and my <= y + h
+  return mx and mx >= x and mx <= x + w and my >= y + K.skin.dy and my <= y + h + K.skin.dy
 end
 local function tip(cx, s)                          -- cx = 단추 가운데
   local w = K.tagFont:getWidth(s) + 36
-  color(K.INK); K.prect(cx - w / 2 - 4, 458, w + 8, 52, 10); love.graphics.polygon("fill", cx - 14, 508, cx + 14, 508, cx, 524)
-  color(K.CREAM); K.prect(cx - w / 2, 462, w, 44, 8); love.graphics.polygon("fill", cx - 9, 506, cx + 9, 506, cx, 517)
-  love.graphics.setFont(K.tagFont); color(K.INK); love.graphics.printf(s, cx - w / 2, 462 + floor((44 - K.tagFont:getHeight()) / 2) + 2, w, "center")
+  dark(); K.prect(cx - w / 2 - 4, 458, w + 8, 52, 10); love.graphics.polygon("fill", cx - 14, 508, cx + 14, 508, cx, 524)
+  love.graphics.setColor(1, .97, .9); K.prect(cx - w / 2, 462, w, 44, 8); love.graphics.polygon("fill", cx - 9, 506, cx + 9, 506, cx, 517)
+  love.graphics.setFont(K.tagFont); dark(); love.graphics.printf(s, cx - w / 2, 462 + floor((44 - K.tagFont:getHeight()) / 2) + 2, w, "center")
 end
 local function skyText(yang) return (yang == 1 and "낮에 +" or "밤에 +") .. floor((R.SKY_POWER - 1) * 100 + .5) .. "%" end
 -- 드는 것 한 칸: 그림 + 가진 수/드는 수
+local SHORT = { 1, .62, .55 }                     -- 모자란 수(짙은 테두리 위)
 local function cost(slotName, x, y, w, have, need, draw)
   local ok = have >= need
   color(K.INK); K.prect(x, y, w, 100, 10); color(ok and GREEN or K.LINE); K.pframe(x, y, w, 100, 10, 2)
   draw(x + w / 2, y + 36)
-  K.outlined(K.memo(slotName, have * 100000 + need, function() return K.number(have) .. "/" .. K.number(need) end), x, y + 64, w, "center", 24, ok and K.CREAM or K.RED)
+  K.outlined(K.memo(slotName, have * 100000 + need, function() return K.number(have) .. "/" .. K.number(need) end), x, y + 64, w, "center", 24, ok and K.CREAM or SHORT)
 end
 local costArt, costAlpha
 local function drawShard(x, y) love.graphics.setColor(1, 1, 1, costAlpha); Art.center(costArt, x, y, 72) end
@@ -215,13 +220,10 @@ local function mergeTab(g, h)
   big("trade", h, 36, 1012, 312, 108, ways > 0, "합치기")
   big("tradeAll", h, 372, 1012, 312, 108, ways > 0, K.memo("avha", ways, function(v) return "모두 (" .. v .. "번)" end))
 end
-local function skillValue(h, k, st)                 -- 신수 스킬 효과 글
+local function skillValue(h, k, st)                 -- 신수 스킬의 세기: 돕는 것은 몇 %, 때리는 것은 몇 배
   local q = R.HOLY[h].skills[k]
-  if q.buff then
-    local v = floor(R.holyBuff(h, k, st) * 1000 + .5) / 10
-    return q.kind == "guard" and q.text .. " " .. v .. "%" or q.text .. " +" .. v .. "%"
-  end
-  return q.text .. " ×" .. R.holyPower(h, k, st)
+  if q.buff then return (q.kind == "guard" and "" or "+") .. floor(R.holyBuff(h, k, st) * 1000 + .5) / 10 .. "%" end
+  return "피해 ×" .. R.holyPower(h, k, st)
 end
 local function skillTab(t, lv, h, a)
   local moves, kit = R.MOVES[a], R.KIT[t]           -- 십이지: 등급마다 다른 스킬의 이름과 한마디(style.lua·style2.lua)
@@ -238,17 +240,23 @@ local function skillTab(t, lv, h, a)
     row(36, y, 648, 112, on)
     color(on and GRADE_COLOR[t] or K.LINE); K.prect(50, y + 14, 84, 84, 8); color(K.PANEL); K.prect(54, y + 18, 76, 76, 6)
     love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-skill"), 92, y + 56, 64, on and 1 or .3)
-    K.text(h and R.HOLY[h].skills[k].name or move and move[1] or K.memo(key("avsn", k), k, function(v) return "스킬 " .. v end), 154, y + 16, 300, "left", 36, on and K.CREAM or K.DIM)
-    if k > n then K.text("이 등급에는 없음", 154, y + 62, 400, "left", 24, K.DIM)
-    elseif not on then
-      K.text(K.memo(key("avso", k), (h or 0) * 100 + R.SKILL_OPEN[k] + a * 1e4 + t * 1e6, function() return "LV " .. R.SKILL_OPEN[k] .. (h and " · " .. skillValue(h, k, 0) or move and " · " .. move[2] or " 열림") end), 154, y + 62, 470, "left", 24, K.DIM); K.lock(650, y + 50, .5)
-    else
-      K.text(K.memo(key("avsp", k), (h or 0) * 100 + k * 10 + st + a * 1e4 + t * 1e6, function() return h and skillValue(h, k, st) or move and move[2] .. " ×" .. R.skillPower(k, st) or R.SKILL_HITS .. "대마다 피해 ×" .. R.skillPower(k, st) end), 154, y + 62, 380, "left", 24, K.CREAM)
-      for p = 1, R.SKILL_MAX do color(p <= st and K.GOLD or K.LINE); K.prect(544 + (p - 1) * 24, y + 48, 16, 16, 0) end
+    K.text(h and R.HOLY[h].skills[k].name or move and move[1] or K.memo(key("avsn", k), k, function(v) return "스킬 " .. v end), 150, y + 8, 300, "left", 36, on and K.CREAM or K.DIM)
+    if k > n then K.text("이 등급에는 없음", 150, y + 52, 400, "left", 24, K.DIM)
+    else                                           -- 윗줄: 이름 · 세기(아직이면 열리는 레벨) · 강화 점, 아래 두 줄: 쉬운 설명
+      local c = K.skin.pen(on and K.GOLD or K.DIM)
+      love.graphics.setFont(K.tagFont); love.graphics.setColor(c[1], c[2], c[3])
+      love.graphics.printf(on and K.memo(key("avsp", k), (h or 0) * 100 + k * 10 + st + a * 1e4 + t * 1e6, function() return h and skillValue(h, k, st) or "피해 ×" .. R.skillPower(k, st) end)
+        or K.memo(key("avso", k), R.SKILL_OPEN[k], function(v) return "LV " .. v .. " 열림" end), 400, y + 13, 150, "right")
+      for p = 1, R.SKILL_MAX do color(p <= st and K.GOLD or K.LINE); K.prect(562 + (p - 1) * 22, y + 16, 16, 16, 0) end
+      c = K.skin.pen(on and K.CREAM or K.DIM); love.graphics.setColor(c[1], c[2], c[3])
+      love.graphics.printf(h and R.HOLY[h].skills[k].tell or move and move[2] or "", 150, y + 45, 528, "left")
     end
   end
 end
 
+local function shift(v)                            -- 이 뒤로 그리는 것과 단추 자리를 함께 옮긴다(처음 자리 기준)
+  love.graphics.translate(0, v - K.skin.dy); K.skin.dy = v
+end
 function AV.draw(g, a)
   local lg = love.graphics
   local i, t, h = a + 1, K.grade(), R.holyOf(a)      -- h: 신수면 R.HOLY 번호
@@ -258,11 +266,12 @@ function AV.draw(g, a)
   local own = lv > 0
   costArt, costAlpha = Art.get(K.ART[t][i]), 1
   K.veil()
-  K.button("panel", nil, 12, 12, 696, 1256)
-  K.panel(12, 12, 696, 1256, .98); color(K.EDGE); K.pframe(18, 18, 684, 1244, 10, 2)
+  K.button("panel", nil, 12, 40, 696, 1180)
+  K.panel(12, 40, 696, 1180)
   -- 그림 자리: 오행 색을 옅게 깐 배경과 바닥
-  color(el, .2); K.prect(24, 24, 672, 624, 10); color(el, .22); K.prect(24, 440, 672, 208, 0)
-  color(K.INK, .45); lg.ellipse("fill", 360, 500, 170, 26)
+  color(el, .2); K.prect(24, 52, 672, 572, 10); color(el, .18); K.prect(24, 452, 672, 172, 0)
+  dark(.16); lg.ellipse("fill", 360, 488, 150, 20)
+  shift(28)                                        -- 창을 조금 작게(2027-01-01 사용자 요청): 위쪽은 내리고 아래쪽은 올린다
   -- 등급 고르기
   AV.reach = AV.reach or { Art.glyph(CLAW, REACH_EDGES), Art.glyph(BOW, REACH_EDGES) }
   for k = h and 9 or 1, 4 do                       -- 신수는 등급이 없다
@@ -272,7 +281,7 @@ function AV.draw(g, a)
     K.text(R.TIER_NAMES[k], tx, 46 + dy, 136, "center", 36, on and K.INK or K.CREAM)
     if R.isFar(a, k) then lg.setColor(1, 1, 1); Art.center(AV.reach[2], tx + 18, 62 + dy, 24, true) end      -- 활 = 이 단계는 원거리
     if R.canUpgrade(g, a, k) or R.canPromote(g, a, k) then AV.arrow(tx + 124, 38 + dy, 10)
-    elseif g[R.LV[k]][i] < 1 then color(K.INK, .45); K.prect(tx, 34 + dy, 136, 56, 10) end      -- 아직 없는 등급은 어둡게
+    elseif g[R.LV[k]][i] < 1 then lg.setColor(1, .97, .9, .55); K.prect(tx, 34 + dy, 136, 56, 10) end      -- 아직 없는 등급은 흐리게
   end
   K.close("animal")
   -- 이름
@@ -280,19 +289,15 @@ function AV.draw(g, a)
   K.outlined(K.memo("avname", a, function() return h and (R.HOLY[h].season and "계절 신수" or "신수") or G.branches[i] .. " " .. G.animalNames[i] end), 40, 184, 260, "left", 36, K.CREAM)
   if rank > 0 then K.outlined(K.memo("avrk", rank, rankName), 40, 226, 200, "left", 36, K.GOLD) end
   -- 큰 그림: 없으면 그림자
-  if own then lg.setColor(1, 1, 1) else lg.setColor(.05, .05, .1, .85) end
-  Art.center(costArt, 360, 336, 330)
+  if own then lg.setColor(1, 1, 1) else lg.setColor(.3, .24, .2, .6) end
+  Art.center(costArt, 360, 322, 290)
   if h then costArt = K.face(a) end                 -- 조각 칸에는 작은 그림
-  -- 동물마다 하나뿐인 특징(R.TRAIT). 큰 그림에 글자가 가리지 않게 그림 위에
-  local ty = rank > 0 and 266 or 230
-  color(K.INK, .8); K.prect(28, ty, 264, 36, 8)
-  K.text(R.TRAIT[a], 28, ty + 5, 264, "center", 24, K.GOLD)
   -- 앞·뒤 동물
   for way = -1, 1, 2 do
     local x = way < 0 and 28 or 612
     local dy = K.button("animalTurn", way, x, 280, 80, 104) and 4 or 0
     local cx = x + 40
-    color(K.INK); lg.polygon("fill", cx + way * 28, 332 + dy, cx - way * 20, 292 + dy, cx - way * 20, 372 + dy)
+    dark(); lg.polygon("fill", cx + way * 28, 332 + dy, cx - way * 20, 292 + dy, cx - way * 20, 372 + dy)
     color(K.GOLD); lg.polygon("fill", cx + way * 20, 332 + dy, cx - way * 14, 303 + dy, cx - way * 14, 361 + dy)
   end
   -- 칸에 넣기
@@ -300,6 +305,7 @@ function AV.draw(g, a)
   for k = 1, R.TEAM do
     if g.team[k] == a and R.slotGrade(g, k) == t then K.outlined(k == 1 and "대장" or "부하", 508, 200, 172, "center", 24, GREEN); break end
   end
+  shift(-24)
   -- 속성 둘: 음양 · 오행
   local yang = G.isYang(a)
   -- 근거리·원거리(2026-12-31 사용자 요청): 셋 가운데 가장 크게, 음양·오행은 그보다 조금 작게
@@ -326,12 +332,13 @@ function AV.draw(g, a)
   if AV.tab == 1 then levelTab(g, a, t, e, lv, own) elseif AV.tab == 3 then skillTab(t, lv, h, a) elseif h then mergeTab(g, h) else rankTab(g, a, t, lv, rank) end
   for k = 1, 3 do
     local x, on = 36 + (k - 1) * 220, AV.tab == k
-    local dy = K.button("animalTab", k, x, 1126, 208, 126) and 4 or 0
-    K.box(x, 1130 + dy, 208, 116, on and K.GOLD or K.CARD, 12)
-    lg.setColor(1, 1, 1); Art.icon(Art.get((h and HOLY_TABS or TABS)[k][2]), x + 104, 1172 + dy, 64)
-    K.text((h and HOLY_TABS or TABS)[k][1], x, 1208 + dy, 208, "center", 24, on and K.INK or K.CREAM)
+    local dy = K.button("animalTab", k, x, 1126, 208, 104) and 4 or 0
+    K.box(x, 1130 + dy, 208, 92, on and K.GOLD or K.CARD, 12)
+    lg.setColor(1, 1, 1); Art.icon(Art.get((h and HOLY_TABS or TABS)[k][2]), x + 104, 1162 + dy, 52)
+    K.text((h and HOLY_TABS or TABS)[k][1], x, 1188 + dy, 208, "center", 24, on and K.INK or K.CREAM)
     if h and (k == 1 and R.canHolyUp(g, h) or k == 2 and R.tradeMax(g, h) > 0) or not h and (k == 1 and R.canUpgrade(g, a, t) or k == 2 and R.canPromote(g, a, t)) then AV.arrow(x + 190, 1142 + dy, 12) end
   end
+  shift(0)
 end
 
 -- ── 배치 창(2026-12-31): 칸마다 팀 전투력이 얼마나 바뀌는지 ▲▼로 보여 주고, 칸을 누르면 거기 놓는다 ──
@@ -353,11 +360,11 @@ function AV.drawPlace(g, a)
   local best
   for k = 1, R.TEAM do if diff[k] and diff[k] > .5 and (not best or diff[k] > diff[best]) then best = k end end
   K.button("placeClose", nil, 0, 0, W, 1280)
-  color(K.INK, .7); lg.rectangle("fill", 0, 0, W, 1280)
+  dark(.55); lg.rectangle("fill", 0, 0, W, 1280)
   K.button("panel", nil, 20, 270, 680, 720)
-  K.panel(20, 270, 680, 720, 1); color(K.EDGE); K.pframe(26, 276, 668, 708, 10, 2)
+  K.panel(20, 270, 680, 720)
   lg.setColor(1, 1, 1); Art.center(K.face(a, t), 90, 332, 90)
-  K.outlined("어디에 놓을까요?", 140, 306, 440, "center", 48, K.GOLD)
+  K.text("어디에 놓을까요?", 140, 306, 520, "left", 48, K.GOLD)
   K.text("대장: 공격·체력 100%", 40, 392, 640, "center", 24, K.CREAM)
   K.text(K.memo("avshare", R.PAL_SHARE, function(v) return "부하: 공격·체력 " .. floor(v * 100 + .5) .. "%씩 함께" end), 40, 704, 640, "center", 24, K.CREAM)
   for k = 1, R.TEAM do

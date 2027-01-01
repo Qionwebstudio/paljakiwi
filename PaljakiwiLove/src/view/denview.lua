@@ -268,6 +268,8 @@ local function put(a, x, y) lg.draw(a.img, floor(x / PX + .5) * PX, floor(y / PX
 
 -- ── 굴 바닥 그림: 한 층을 한 번에 그려 둔다(480×704칸). 지금 굴의 것만 들고 있는다 ──
 local made, lamps = {}, {}
+local warming, warmTo                              -- 미리 만드는 중인 굴(코루틴)과 번호: 한 번에 만들면 화면이 잠깐 멎어서 여러 프레임에 나눠 만든다
+local function rest(y) if warmTo and y % 2 == 0 and coroutine.running() then coroutine.yield() end end
 local function build(i)
   local d = M.dens[i]
   local S, el = SKIN[d.home], d.home
@@ -278,18 +280,21 @@ local function build(i)
   for cy = 0, d.h - 1 do for cx = 0, d.w - 1 do wall[cy * d.w + cx] = d.rows[cy + 1]:byte(cx + 1) == 35 or d.rows[cy + 1]:byte(cx + 1) == 79 end end
   local function at(x, y) local cx, cy = floor(x / CELL), floor(y / CELL); if cx < 0 or cy < 0 or cx >= d.w or cy >= d.h then return 1 end; return wall[cy * d.w + cx] and 1 or 0 end
   for y = 0, h - 1 do
+    rest(y)
     for x = 0, w - 1 do
       local wx, wy = x + (WIDE[y % 128 * 128 + x % 128] - .5) * 13, y + (WIDE[x % 128 * 128 + y % 128] - .5) * 11      -- 벽 가장자리를 울퉁불퉁하게
       solid[y * w + x] = at(wx, wy) + at(wx - 5, wy - 4) + at(wx + 5, wy - 4) + at(wx - 5, wy + 4) + at(wx + 5, wy + 4) >= 3
     end
   end
   for x = 0, w - 1 do                                -- 아래로 바닥까지 몇 칸인가(벽 앞면)
+    rest(x)
     local n = 99
     for y = h - 1, 0, -1 do local k = y * w + x; if solid[k] then n = n + 1 else n = 0 end; down[k] = n end
   end
   local data = love.image.newImageData(w, h)
   local rock, ground, glow, FACE = S.rock, S.floor, S.glow, 24
   for y = 0, h - 1 do
+    rest(y)
     for x = 0, w - 1 do
       local k = y * w + x
       local n, f, c = WIDE[y % 128 * 128 + x % 128], FINE[y % 128 * 128 + x % 128], nil
@@ -346,11 +351,32 @@ local function build(i)
   local img = lg.newImage(data); img:setFilter("nearest", "nearest")
   return img, list
 end
-local function sheet(i)
-  if not made[i] then
-    for k in pairs(made) do if M.dens[k].animal ~= M.dens[i].animal then made[k]:release(); made[k], lamps[k] = nil, nil end end
-    made[i], lamps[i] = build(i)
+local function keep(i, img, list)
+  for k in pairs(made) do if M.dens[k].animal ~= M.dens[i].animal then made[k]:release(); made[k], lamps[k] = nil, nil end end
+  made[i], lamps[i] = img, list
+end
+local function work(seconds)                       -- 미리 만들던 것을 이어서(seconds초까지, 없으면 끝까지)
+  local t0 = love.timer.getTime()
+  repeat
+    local ok, img, list = coroutine.resume(warming, warmTo)
+    if not ok then warming, warmTo = nil, nil; error(img) end
+    if coroutine.status(warming) == "dead" then local i = warmTo; warming, warmTo = nil, nil; keep(i, img, list); return end
+  until seconds and love.timer.getTime() - t0 > seconds
+end
+-- 매 프레임: 굴 입구가 가까우면 그 굴 첫 층을, 굴 안이면 나머지 층을 조금씩 미리 만든다
+function D.warm(g)
+  if warming then return work(.003) end
+  local list, best, bestD = M.doors[g.island], nil, M.dens[g.island] and 1e12 or 1100 ^ 2
+  for k = 1, list and #list or 0 do                 -- 섬에서는 가장 가까운 굴 하나만(둘을 번갈아 만들지 않게)
+    local o = list[k]
+    local d = (o.x - g.x) ^ 2 + (o.y - g.y) ^ 2
+    if M.dens[o.to] and d < bestD and not (M.dens[g.island] and made[o.to]) then best, bestD = o.to, d end
   end
+  if best and not made[best] then warming, warmTo = coroutine.create(build), best end
+end
+local function sheet(i)
+  if not made[i] and warmTo == i then work() end
+  if not made[i] then local t = warmTo; warmTo = nil; local img, list = build(i); keep(i, img, list); warmTo = t end
   return made[i]
 end
 -- 땅 캔버스(한 칸 4px)에: 바닥·벽, 등불, 다음 굴 문, 밖으로 나가는 빛
@@ -410,12 +436,15 @@ end
 local NAME, KING = {}, {}
 for a = 0, 11 do NAME[a], KING[a] = G.animalNames[a + 1] .. "굴", G.animalNames[a + 1] .. " 왕" end
 local STEP = { "1굴", "2굴" }
+local HARD, HARD_COLOR = { "쉬움", "보통", "어려움" }, { { .55, .9, .45 }, { 1, .82, .35 }, { 1, .5, .4 } }      -- 표지판 아래 난이도
 function D.labels(g)
   local list, den = M.doors[g.island], M.dens[g.island]
   for k = 1, #list do
     local o = list[k]
     if abs(o.x - g.x) < 620 and abs(o.y - g.y) < 1000 then
-      if o.cave then K.outlined(NAME[o.animal], o.x + M.SIGN_X - 100, o.y + 24, 200, "center", 36, K.CREAM)
+      if o.cave then
+        local h = M.dens[o.to].hard
+        K.outlined(NAME[o.animal], o.x + M.SIGN_X - 100, o.y + 24, 200, "center", 36, K.CREAM); K.outlined(HARD[h], o.x + M.SIGN_X - 100, o.y + 58, 200, "center", 24, HARD_COLOR[h])
       elseif o.up then K.outlined(STEP[o.floor], o.x - 100, o.y - 176, 200, "center", 36, K.CREAM)
       else K.outlined(o.floor == 0 and "밖" or STEP[o.floor], o.x - 100, o.y - 76, 200, "center", 36, K.CREAM) end
     end

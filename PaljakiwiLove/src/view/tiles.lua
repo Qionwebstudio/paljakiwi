@@ -42,6 +42,7 @@ local function corner(i, x, y)
   end
   return 0
 end
+T.corner = corner
 local kinds = {}
 local function build(i, ci, cj)
   local batch = lg.newSpriteBatch(img[i], CHUNK * CHUNK, "static")

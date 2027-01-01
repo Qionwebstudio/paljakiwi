@@ -18,6 +18,7 @@ local W = 720
 GV.ITEMS = ITEMS
 function GV.init(kit)
   K = kit
+  for i, c in ipairs({ { .4, .34, .3 }, { .1, .5, .16 }, { .1, .36, .82 }, { .52, .2, .82 }, { .84, .38, .02 } }) do K.skin.ink(GRADE_COLOR[i], c) end      -- 밝은 창에서는 진하게
   for i = 1, #ITEMS do art[i] = Art.get("items/" .. ITEMS[i]) end
   art.scroll, art.incense, art.knot = Art.get("items/scroll"), Art.get("items/incense"), Art.get("items/knot")
   art.swift = Art.get("items/swift")
@@ -39,8 +40,8 @@ end
 function GV.gear(g)
   local lg = love.graphics
   K.veil()
-  K.outlined("장신구", 0, 110, W, "center", 48, K.GOLD)
-  count(art.scroll, g.scrolls, 500, 136); count(art.incense, g.incense, 610, 136)
+  K.sheet("장신구", 10, 96, 700, 1120)
+  count(art.scroll, g.scrolls, 520, 154); count(art.incense, g.incense, 616, 154)
   local pick = GV.slot or 1
   for i = 1, Gear.N do
     local c, r = (i - 1) % 4, floor((i - 1) / 4)
@@ -57,7 +58,7 @@ function GV.gear(g)
   end
   -- 고른 칸 자세히
   local y = 700
-  K.panel(30, y, 660, 380)
+  K.box(30, y, 660, 380, K.CARD)
   local i = pick
   local grade, lv, fails = g.gearGrade[i], g.gearLv[i], g.gearFail[i]
   lg.setColor(1, 1, 1); Art.icon(art[i], 100, y + 74, 88, grade > 0 and 1 or .3)
@@ -100,16 +101,14 @@ end
 function GV.quest(g)
   local q = Gear.current(g)
   K.veil()
-  K.outlined("의뢰", 0, 300, W, "center", 48, K.GOLD)
-  K.panel(40, 390, 640, 400)
+  K.sheet("의뢰", 40, 350, 640, 590)
   if q then
     local story = g.quest <= Gear.STORY
     K.text(story and K.memo("gvqs", g.quest, function(n) return "이야기 " .. n .. "/" .. Gear.STORY end) or "곁가지 의뢰", 40, 420, 640, "center", 24, K.DIM)
     K.text(q.text, 40, 470, 640, "center", 36, K.CREAM)
     local have = math.min(g.questHave, q.need)
-    K.box(100, 540, 520, 40, K.INK, 8)
-    if have > 0 then K.box(104, 544, math.max(16, 512 * have / q.need), 32, Gear.questDone(g) and K.GOLD or K.GREEN, 6) end
-    K.text(K.memo("gvqh", have * 1000 + q.need, function() return have .. " / " .. q.need end), 100, 544, 520, "center", 24, K.CREAM)
+    K.bar(100, 540, 520, 40, have / q.need, Gear.questDone(g) and K.GOLD or K.GREEN)
+    K.outlined(K.memo("gvqh", have * 1000 + q.need, function() return have .. " / " .. q.need end), 100, 544, 520, "center", 24, K.CREAM)
     love.graphics.setColor(1, 1, 1); Art.icon(art.scroll, 290, 640, 52)
     K.text(K.memo("gvqr", q.reward, function(n) return "주문서 " .. n end), 324, 622, 200, "left", 36, K.CREAM)
     if Gear.questDone(g) then
@@ -123,13 +122,13 @@ function GV.shop(g)
   local lg = love.graphics
   local here = R.inTown(g)
   K.veil()
-  K.outlined("상점", 0, 110, W, "center", 48, K.GOLD)
+  K.sheet("상점", 10, 96, 700, 1120)
   K.coin(560, 150, 16); K.outlined(K.memo("gvgold", floor(g.gold), K.number), 586, 132, 130, "left", 24, K.CREAM)
-  K.text(here and "배꽃 마을 상점" or "배꽃 마을에서만 살 수 있음", 0, 196, W, "center", 24, here and K.CREAM or K.RED)
+  K.text(here and "배꽃 마을 상점" or "배꽃 마을에서만 살 수 있음", 0, 194, W, "center", 24, here and K.CREAM or K.RED)
   -- 행운 향 · 축지부
   for n = 1, #GOODS do
     local it, y = GOODS[n], 236 + (n - 1) * 144
-    K.panel(30, y, 660, 136)
+    K.box(30, y, 660, 136, K.CARD)
     lg.setColor(1, 1, 1); Art.icon(art[it[1]], 96, y + 68, 84)
     K.text(it[2], 160, y + 14, 200, "left", 36, K.CREAM)
     K.text(it[3], 160, y + 52, 320, "left", 24, K.DIM)
@@ -142,7 +141,7 @@ function GV.shop(g)
   end
   -- 오색 매듭: 장신구마다 실패 한도 +1
   local y = 530
-  K.panel(30, y, 660, 470)
+  K.box(30, y, 660, 470, K.CARD)
   lg.setColor(1, 1, 1); Art.icon(art.knot, 100, y + 70, 84)
   K.text("오색 매듭", 170, y + 26, 300, "left", 36, K.CREAM)
   K.text("고른 장신구 실패 한도 +1", 170, y + 74, 480, "left", 24, K.DIM)

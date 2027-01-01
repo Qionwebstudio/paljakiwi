@@ -18,7 +18,6 @@ return function(check)
   check("목극토", R.beats(0, 2), true); check("토극수", R.beats(2, 4), true)
   check("수극화", R.beats(4, 1), true); check("화극금", R.beats(1, 3), true); check("금극목", R.beats(3, 0), true)
   check("동물 14레벨 새끼", R.tier(14), 1); check("동물 15레벨 성체", R.tier(15), 2); check("동물 25레벨 왕", R.tier(25), 3); check("동물 35레벨 영수", R.tier(35), 4)
-  check("부적 없음", R.charmGrade(0), 0); check("부적 셋", R.charmGrade(3), 2); check("부적 81", R.charmGrade(81), 5)
   check("삼합이어도 명식 보너스 없음", R.handBonus({ G.index(4, 8), G.index(0, 0), G.index(0, 4), -1 }).combo, -1)
   check("충", R.handBonus({ G.index(0, 0), -1, -1, G.index(0, 6) }).bad, 1)
   check("빈 명식", R.handBonus({ -1, -1, -1, -1 }).all, 1)
@@ -167,7 +166,7 @@ return function(check)
     check("부하 칸에 청룡", R.place(u, 3, 12) and u.team[3] .. ":" .. R.slotGrade(u, 3) .. ":" .. R.slotLevel(u, 3), "12:5:7")
     check("청룡을 넣으면 팀이 세짐", R.teamPower(u) > p0, true)
     check("신수 1마리는 그 오행 1마리로 셈", u.stats.same[1] .. "/" .. math.floor((u.stats.element[1] - a0) * 100 + .5), "1/10")
-    check("신수를 대장과 바꿈: 영수만 한 크기, 부적 4칸", R.swapSlots(u, 3, 1) and table.concat({ u.animal, u.team[1], u.team[3], R.heroTier(u), R.slots(u), R.heroSize(u) <= 188 and 1 or 0 }, " "), "12 12 11 5 4 1")
+    check("신수를 대장과 바꿈: 영수만 한 크기", R.swapSlots(u, 3, 1) and table.concat({ u.animal, u.team[1], u.team[3], R.heroTier(u), R.heroSize(u) <= 188 and 1 or 0 }, " "), "12 12 11 5 1")
     do
       local b = R.start(Save.decode(Save.encode(u, 1)), rng(3)); check("신수 대장 저장·읽기", b.animal .. "/" .. b.team[1] .. "/" .. b.team[3], "12/12/11")
       b.hlv[1] = 0; b = R.start(b, rng(3)); check("안 가진 신수가 대장이면 가진 십이지로", b.animal .. "/" .. b.team[1], "0/0")
@@ -425,7 +424,7 @@ return function(check)
   local clear2, theme = true, true
   for i = 1, 5 do
     for t = 0, 1, .005 do local x, y = M.along(i, t); if M.lakeAt(i, x, y, 60) or M.tier(i, x, y) > 0 then clear2 = false end end
-    if #M.hills[i] < 2 or #M.lakes[i] < 1 or #M.patches[i] < 6 then theme = false end   -- 섬이 4분의 1이 되어 수도 줄었다
+    if #M.hills[i] < 2 or i ~= 5 and #M.lakes[i] < 1 or #M.patches[i] < 6 then theme = false end   -- 섬이 4분의 1이 되어 수도 줄었다
     for _, f in ipairs(M.lakes[i]) do local x, y = M.push(i, f.x + 5, f.y); if M.lakeAt(i, x, y) then clear2 = false end end
   end
   local gates = true
@@ -447,6 +446,9 @@ return function(check)
     end
   end
   check("이웃 섬끼리 건너가기 포탈", gates, true)
+  local wade = #M.deep > 0
+  for _, f in ipairs(M.deep) do if M.lakeAt(5, f.x, f.y) or not M.walk(5, f.x, f.y) then wade = false end end
+  check("수 섬: 연못 위도 걸어 다닌다", wade, true)
   check("큰길에 못·언덕 없음, 못에서 밀려남", clear2, true); check("섬마다 언덕·못·땅 무늬", theme, true)
   local function pace(x, y, push)                 -- 1초 동안 간 거리
     local r = R.new(0, rng(3)); r.enemies, r.packs, r.near, r.island, r.x, r.y = {}, {}, {}, 1, x, y
@@ -461,7 +463,7 @@ return function(check)
 
   -- 내 사주로 시작: 2000-01-01 午시 = 己卯년 丙子월 戊午일 → 토끼띠, 일간 戊(토) → 잿빛 언덕 마을
   local me = R.new(R.birth(S.pillars(2000, 1, 1, 6)), rng(5))
-  check("띠 동물", me.animal, 3); check("시작은 가운데 마을, 고향 섬은 일간 오행", M.REGIONS[me.island].name .. "/" .. M.REGIONS[me.home].name, "배꽃 마을/잿빛 언덕"); check("첫 부적(새끼라 아직 못 낌)", me.charms[3] .. me.equip[3], "10")
+  check("띠 동물", me.animal, 3); check("시작은 가운데 마을, 고향 섬은 일간 오행", M.REGIONS[me.island].name .. "/" .. M.REGIONS[me.home].name, "배꽃 마을/잿빛 언덕")
   check("일주에 내 간지", G.name(me.hand[3]), "戊午"); check("네 기둥 모두 새김", me.hand[1] >= 0 and me.hand[4] >= 0, true)
   -- 타고난 명식 오행: 己卯 丙子 戊午 + 시주 → 8글자, 토·화 둘 이상. 글자 하나마다 그 오행 공격력 ×1.01
   local nc = R.natalCounts(me.natal)
@@ -528,6 +530,16 @@ return function(check)
       for _, o in ipairs(M.doors[i]) do doors = doors + 1; if not got(o.x, o.y + (o.up and -30 or 20)) then lost = lost + 1; print("못 가는 문", i, o.x, o.y) end end
       if d.floor > 1 and d.ring <= M.dens[i - 1].ring then rise = false end
     end
+    local wrong = ""                                   -- 포탈에서 가까운 굴이 쉽다. 토 섬은 개 < 소 = 양 < 용
+    for i = 1, 5 do for _, a in ipairs(M.doors[i]) do for _, b in ipairs(M.doors[i]) do
+      local da, db = a.x ^ 2 + a.y ^ 2, b.x ^ 2 + b.y ^ 2
+      if M.dens[a.to].ring < M.dens[b.to].ring and da >= db then wrong = wrong .. i .. ":" .. a.animal .. ">" .. b.animal .. " " end
+    end end end
+    check("포탈에서 가까운 굴일수록 쉬움", wrong, "")
+    local function ring(a) return M.dens[M.denId(a, 1)].ring * 10 + M.dens[M.denId(a, 2)].ring end
+    check("토 굴: 개가 가장 쉽고 소·양은 같고 용이 가장 어려움", ring(10) < ring(1) and ring(1) == ring(7) and ring(7) < ring(4), true)
+    local few, area = 99, 0; for i = M.TOWN + 1, M.TOWN + 24 do few = math.min(few, #M.dens[i].marks); local d = M.dens[i]; area = math.max(area, d.w * d.h) end
+    check("큰 굴: 넓이 4배, 층마다 몬스터 18 넘음", area >= 15 * 22 * 3.8 and few >= 18, true)
     check("굴 안 모든 자리와 문에 걸어갈 수 있음", lost .. "/" .. doors, "0/36"); check("깊은 굴일수록 셈", rise, true)
     local w, out = R.new(0, rng(3)), 0
     for i = 1, 5 do for _, o in ipairs(M.doors[i]) do
@@ -617,10 +629,21 @@ return function(check)
     u.absorb[2], u.power[5], u.powerV = 700, 0, 0; b = R.start(Save.decode(Save.encode(u, 1)), rng(3)); check("옛 저장: 먹은 화만큼 수 공격력", b.power[5] .. "/" .. b.power[2], "700/0")
   end
   check("돈으로 올리는 기둥 없음", R.raise, nil); check("복 부족", R.reroll(g, 1), false)
-  check("새끼는 스킬 없음", R.slots(g) .. "/" .. R.equipped(g), "0/0")
-  g.alv3[g.animal + 1] = 1; R.place(g, 1, g.animal, 3); check("왕은 스킬 셋, 가진 부적을 저절로 낌", R.slots(g) .. "/" .. tostring(R.equipped(g) > 0), "3/true")
-  g.equip = { 1, 1, 1, 0, 0 }; g.charms = { 1, 1, 1, 0, 0 }
-  g.alv3[g.animal + 1], g.alv2[g.animal + 1] = 0, 0; R.refresh(g); check("새끼로 내려가면 스킬을 다 뺌", R.equipped(g), 0)
+  do                                                -- 부적은 없앴다(2027-01-01 사용자 결정): 옛 저장에 남아 있어도 그냥 버린다
+    local u = R.start(Save.decode(Save.encode(R.new(3, rng(5)), 1) .. "charms=3,1,0,0,0\nequip=1,1,0,0,0\n"), rng(3))
+    check("옛 저장의 부적은 버림", tostring(u.charms) .. tostring(u.equip), "nilnil")
+    -- 고른 생일은 이 기기 저장에만 남는다
+    u = R.new(R.birth(S.pillars(2000, 1, 1, 6), { 2000, 1, 1, 6 }), rng(5)); u = R.start(Save.decode(Save.encode(u, 1)), rng(3))
+    check("생일 저장", table.concat(u.birth, "-"), "2000-1-1-6"); check("생일을 모르는 옛 저장", R.start(Save.decode((Save.encode(u, 1):gsub("birth=[^\n]*\n", ""))), rng(3)).birth[1], 0)
+    check("사주로 생일 찾기", table.concat(S.findDate(S.pillars(1994, 6, 15, 4)) or {}, "-"), "1994-6-15")
+    -- 십이지 창 "전체": 센 차례, 없는 것은 맨 뒤
+    u.alv2[6], u.alv4[1], u.alv[9], u.hlv[3] = 12, 3, 40, 5; R.refresh(u)
+    local list, own = R.roster(u); local okOrder = true
+    for i = 2, #list do if list[i].own and not list[i - 1].own or list[i].own and list[i].power > list[i - 1].power then okOrder = false end end
+    check("전체 목록: 56장, 센 차례, 없는 동물은 맨 뒤", #list .. "/" .. own .. "/" .. tostring(okOrder), "56/5/true")
+    local wood = R.roster(u, 1); local only = true; for i = 1, #wood do if R.element(wood[i].a) ~= 0 then only = false end end
+    check("오행 갈래: 목 동물 둘 × 등급 넷 + 목 신수 둘", #wood .. tostring(only), "10true")
+  end
   -- 몬스터: 웬만하면 혼자(무리는 가끔), 그림 번호는 고리 몫 3종 안, 그림 파일이 모두 있다
   do
     local solo, inPack, okLook, files = 0, 0, true, true
@@ -907,7 +930,7 @@ return function(check)
   -- 저장 왕복
   local b, time = Save.decode(Save.encode(s, 1234))
   check("저장 시각", time, 1234); check("저장 정기", b.gold, s.gold); check("저장 호리병", b.pouch, s.pouch); check("저장 위치", b.x, s.x)
-  for _, k in ipairs({ "hand", "pillars", "charms", "equip", "beaten", "absorb", "natal", "eaten", "fortunes" }) do
+  for _, k in ipairs({ "hand", "pillars", "beaten", "absorb", "natal", "eaten", "fortunes" }) do
     check("저장 " .. k, table.concat(b[k], ","), table.concat(s[k], ","))
   end
   local moved = Save.decode("version=2\nanimal=3\ngold=5\nspill=7\nx=9000\nisland=2\nrestX=7000\n")
@@ -1024,6 +1047,21 @@ return function(check)
       clear(u)
     end
     local want = 0; for k = 2, 6 do want = want + 6 / R.PAL_COOL[u.team[k]] end
+    do                                                -- 부하 사거리는 대장 자리에서 잰다: 근거리 부하 140, 원거리 부하는 더 멀리. 부하가 떠 있는 곳은 상관없다
+      local bad, near, far = 0, 0, 0
+      for _, d in ipairs({ 100, 200 }) do
+        for _, p in ipairs(u.pals) do
+          local reach = R.slotFar(u, p.slot)
+          if d == 200 then if reach then far = far + 1 else near = near + 1 end end
+          u.x, u.y, u.target, u.scan, u.bite, e.x, e.y = e.hx - d, e.hy, e, 0, 99, e.hx, e.hy
+          p.cool, p.x = 0, reach and e.x - 400 or e.x   -- 일부러 엉뚱한 곳에 둔다
+          R.step(u, 1 / 240, 0, 0); clear(u)
+          if (p.cool > .2) ~= (d < R.palReach(u, p.slot)) then bad = bad + 1; print("부하 사거리", d, p.slot, reach, p.cool) end
+        end
+      end
+      check("부하 사거리는 대장 자리에서 잰다(근거리 " .. near .. "·원거리 " .. far .. ")", bad, 0)
+      u.x, u.y, u.bite, u.scan, u.target = e.hx - 80, e.hy, 0, 0, nil
+    end
     check("부하는 저마다 자기 공격속도로 때림", bites >= 10 and math.abs(pals - want) <= 5, true)
     do local off = 0; for a = 0, 11 do if math.abs(R.PAL_COOL[a] / R.BITE_COOL - 1) > .21 then off = off + 1 end end; check("부하 공격속도는 기본 간격과 비슷(20% 안)", off, 0) end
     -- 대장이 원거리(.9초)·호랑이(1.1초)·쥐(.28초)여도 서 있는 부하의 간격은 그대로이고, 물러났다가 다시 싸우면 다 같이 때린다
@@ -1056,7 +1094,7 @@ return function(check)
     -- 근거리·원거리: 멈춰야 쏘고, 멀어지면 몬스터가 놓치고, 우두머리만 화난다
     do
       local function duel(leader, kind)
-        local b = R.new(leader, rng(4)); b.alv2[leader + 1], b.tgrade[1] = 1, 2; R.refresh(b); b.stats.crit = 0; for i = 1, 5 do b.equip[i] = 0 end      -- 성체
+        local b = R.new(leader, rng(4)); b.alv2[leader + 1], b.tgrade[1] = 1, 2; R.refresh(b); b.stats.crit = 0;      -- 성체
         local o; for _, q in ipairs(b.enemies) do if q.kind == kind and q.dir == 1 then o = q; break end end
         for _, q in ipairs(b.enemies) do if q ~= o then q.dead = 1e9 end end
         o.hp, o.maxHp, o.evade, o.atk = 1e9, 1e9, 0, .01; b.island, b.x, b.y, b.scan = 1, o.x + 200, o.y, 0

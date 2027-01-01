@@ -74,3 +74,6 @@
 - `2027-01-01_명식판글꼴글씨/` · Claude(`tools/art/board_font.py`·`board_glyphs.py`) · 명식판 글자 그림을 글꼴(LXGW 문카이·강원교육모두 Bold)로 바꾼 전후 비교, 글꼴 후보 비교, 확정 연출 왼쪽 초상화, 전에 쓰던 글자 그림 51장(`손그림글자/`) · 최종본 `PaljakiwiLove/assets/fonts/`
 - `2027-01-01_운세프로필소환동물지도/` · Claude 화면 스크린샷 · 총운·내일 운세, 빈 프로필 칸, 가운데 프리셋, 같은 크기 소환 동물과 좌우 대칭, 동물 창 말풍선, 지도 돌담·막힌 숲 · 최종본 없음(코드로 그림)
 - `references/외부게임참고/참고-네이버운세-총운길이.png` · 사용자 첨부 · 운세 글 길이와 짜임 참고(문구는 쓰지 않음)
+- `2027-01-01_밝은창운세디자인/` · Codex(gpt-6-sol medium) + Claude(`ui_parts.py`) · 운세 두루마리·아이콘과 밝은 창틀 원본, 사용자 첨부 내 사주 화면, 바뀐 창 스크린샷, 전 목 능력치 아이콘 · 최종본 `PaljakiwiLove/assets/art/ui/fate/`·`ui/window/`·`icons/stat-wood.png`
+- `2027-01-01_수섬연못통나무/` · Codex(gpt-6-sol medium) + Claude(`fine_land.py`) · 연못 물결·통나무다리·나무 마당 원본, 프롬프트, 수 섬 스크린샷 · 최종본 `PaljakiwiLove/assets/art/ground/`
+- `2027-01-01_중세배꽃마을/` · Codex(gpt-6-sol medium) + Claude(`fine_land.py`) · 성·대장간·의뢰소·민가·소품·돌길 원본, 프롬프트, 마을과 덜 픽셀스러운 섬 스크린샷 · 최종본 `PaljakiwiLove/assets/art/town/`·`ground/`

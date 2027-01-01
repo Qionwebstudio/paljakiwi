@@ -1,7 +1,7 @@
 -- 들판 사냥 규칙(시제품 3). 순수 Lua(love.* 미참조). 화면은 step()이 남긴 events를 읽어 연출만 한다.
 -- 고리: 마을에서 길을 따라 사냥터로 → 사냥 → 먹고 자람 + 호리병에 정기 → 가득 차면 저절로 담김 → 명식판 돌리기·동물 강화 → 더 멀리.
 -- 섬 다섯은 마을·쉼터의 포탈로 오간다. 시작 마을은 내 사주의 일간(나를 뜻하는 글자) 오행 섬이다.
--- 전통에서 온 것: 오행과 지지, 신수, 상극·삼합·충·자형. 게임이 정한 것: 수치, 호리병, 기둥 효과, 부적, 공명, 대운 카드.
+-- 전통에서 온 것: 오행과 지지, 신수, 상극·삼합·충·자형. 게임이 정한 것: 수치, 호리병, 기둥 효과, 공명, 대운 카드.
 local G = require("src.saju.ganji")
 local M = require("src.game.map")
 local Gear = require("src.game.gear")      -- 장신구·주문서 강화·의뢰
@@ -356,29 +356,6 @@ function R.handBonus(hand)
   return { letters = letters, resonance = resonance, bad = bad, combo = -1, all = all }
 end
 
--- 부적: 같은 것 셋이 모이면 저절로 한 등급 오른다(1·3·9·27·81개 → 1~5등급)
-function R.charmGrade(count)
-  local grade, need = 0, 1
-  while grade < 5 and count >= need do grade, need = grade + 1, need * 3 end
-  return grade
-end
--- 쓸 수 있는 스킬(부적) 수 = 내 동물 단계: 새끼 0 · 성체 2 · 왕 3 · 영수 4(2026-12-29 사용자 결정, 새끼는 2027-01-01 사용자 결정으로 스킬이 아예 없다)
-function R.slots(g) local t = R.heroTier(g); return t < 2 and 0 or min(4, t) end      -- 신수도 4개
--- 단계가 낮아지면 넘친 스킬을 빼고, 높아지면 가진 부적 가운데 많이 모은 것부터 저절로 낀다(새끼 → 성체가 되면 바로 스킬이 나가게)
-local function fitCharms(g)
-  local n = R.slots(g)
-  for i = 5, 1, -1 do if g.equip[i] == 1 and R.equipped(g) > n then g.equip[i] = 0 end end
-  if n > (g.slotWas or n) then
-    while R.equipped(g) < n do
-      local best
-      for i = 1, 5 do if g.equip[i] == 0 and g.charms[i] > 0 and (not best or g.charms[i] > g.charms[best]) then best = i end end
-      if not best then break end
-      g.equip[best] = 1
-    end
-  end
-  g.slotWas = n
-end
-
 R.EARTH_REGEN = .01  -- 토 100 = 초당 체력 회복 +1 (2027-01-01 사용자 요청 "회복이 너무 빠르다": 전 토 10 = +1. 다 차는 데 20~40초 → 1분 40초쯤)
 -- ── 먹은 오행(2026-12-31 사용자 결정: 다섯을 골고루 올려야 강해지고, 서로 물고 물린다) ──
 -- 하나, 먹은 오행 1 = 그 오행 동물의 공격 +R.EAT_OWN(대장·부하 모두). 금 동물로 목 몬스터를 잡으면 목 동물이 세지고 → 토 → 수 → 화 → 금 → 다시 목.
@@ -475,7 +452,6 @@ function R.refresh(g)
   s.haste = 1                                                   -- 공격속도(수에서 뺐다. 지금은 고정)
   s.gold, s.exp = 1 + .25 * f[3], 1 + .25 * f[4]
   g.bonus = hb
-  fitCharms(g)
   g.hp = min(g.hp or s.hp, s.hp)
 end
 
@@ -496,8 +472,9 @@ function R.natalCounts(natal, out)
   return out
 end
 -- 내 사주로 시작할 때의 재료. pillars: 연·월·일·시주(모르면 -1). 동물은 띠, 시작 섬은 일간 오행
-function R.birth(pillars)
-  return { animal = G.branch(pillars[1]), home = G.stemElement(pillars[3]) + 1, natal = { pillars[1], pillars[2], pillars[3], pillars[4] } }
+-- date: 고른 생일 { 년, 월, 일, 시(0 자시 … 11 해시, -1 모름) }. 운세 창에 보여 주려고 이 기기의 저장에만 남긴다
+function R.birth(pillars, date)
+  return { animal = G.branch(pillars[1]), date = date, home = G.stemElement(pillars[3]) + 1, natal = { pillars[1], pillars[2], pillars[3], pillars[4] } }
 end
 -- start: R.birth() 결과, 또는 동물 번호만(그 동물 지지의 오행 섬에서 시작)
 function R.new(start, draw)
@@ -508,26 +485,24 @@ function R.new(start, draw)
     born = start.natal and 1 or 0, natal = start.natal or { -1, -1, -1, -1 }, level = 1, clock = 0, exp = 0, gold = 0, pouch = 0, luck = 0, era = 1, pending = 0,
     x = 0, y = 90, spill = 0, spillX = 0, spillY = 0, restX = 0, restY = 90,
     pillars = { 0, 0, 0, 0 }, hand = { -1, -1, -1, -1 },
-    absorb = { 0, 0, 0, 0, 0 }, power = { 0, 0, 0, 0, 0 }, charms = { 0, 0, 0, 0, 0 }, equip = { 0, 0, 0, 0, 0 }, beaten = { 0, 0, 0, 0, 0 },
+    absorb = { 0, 0, 0, 0, 0 }, power = { 0, 0, 0, 0, 0 }, beaten = { 0, 0, 0, 0, 0 },
     eaten = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, fortunes = { 0, 0, 0, 0, 0, 0 },
+    birth = start.date or { 0, 0, 0, -1 },
     team = { -1, -1, -1, -1, -1, -1 }, tgrade = { 0, 0, 0, 0, 0, 0 }, spins = 0,
     shards = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, gradeV = 1, powerV = 1,
   }
-  local e = home
-  g.charms[e], g.equip[e] = 1, 1          -- 내 오행 부적 하나로 시작
   return R.start(g, draw)
 end
 
 -- 저장하지 않는 상태를 붙인다(새 게임·불러오기 공용)
 function R.start(g, draw)
-  g.draw, g.stats, g.events, g.shots, g.arrows, g.choices = draw, {}, {}, {}, {}, {}
+  g.draw, g.stats, g.events, g.arrows, g.choices = draw, {}, {}, {}, {}
   Gear.init(g)                            -- 장신구 칸·주문서·의뢰(옛 저장은 빈 칸)
   g.dun = nil                             -- 경험치 던전은 저장하지 않는다(중간에 끄면 끝)
   for t = 1, 4 do local k = R.RANK[t]; g[k] = g[k] or {}; for a = 1, 12 do g[k][a] = g[k][a] or 0 end end
   g.bite, g.calm, g.face, g.down = 0, 9, 1, 0
   g.pecks, g.fields, g.bombs, g.runT = {}, {}, {}, 0
   g.wall, g.wallT, g.door, g.iron = nil, nil, nil, nil
-  g.cool, g.spin = { .3, .3, .3, .3, .3 }, 0
   -- 동물 칸 다듬기(옛 저장 포함): 1번째 칸은 언제나 내 동물. 없는 동물·겹친 동물·닫힌 칸은 비운다
   g.spins = g.spins or 0
   g.holy, g.hlv = g.holy or { 0, 0, 0, 0, 0, 0, 0, 0 }, g.hlv or { 0, 0, 0, 0, 0, 0, 0, 0 }      -- 신수·계절 동물 조각·레벨
@@ -647,7 +622,7 @@ function R.respawn(e)
   return 120 + (e.ring - 1) * 20
 end
 -- 공격 사거리: 내 동물·상대·소환 동물 모두 같다(2026-12-30 사용자 결정). 상대 몸 크기만큼 늘어난다
--- 2026-12-30 사용자 결정: 몸 크기와 상관없이 모두 같은 거리(R.REACH). 부적 스킬·소환 동물 스킬도 이 거리(내 동물에서 잰다)
+-- 2026-12-30 사용자 결정: 몸 크기와 상관없이 모두 같은 거리(R.REACH). 소환 동물 스킬도 이 거리(내 동물에서 잰다)
 R.REACH = 140
 function R.reach() return R.REACH end
 -- 같은 사거리에 들어오면 상대가 아주 살짝 먼저 친다: 상대는 들어온 순간 치고, 나는 R.FIRST_GAP초 뒤부터 문다
@@ -656,7 +631,7 @@ R.FIRST_GAP = .08
 R.BITE_COOL, R.FOE_FASTER = .55, .92
 -- 쫓아오기 시작하는 거리: 2026-12-30 사용자 요청으로 전(신수 420 · 110 + 고리×25)의 3/4, 다만 사거리보다는 조금 멀게
 function R.sight(e) return max(R.reach(e) + 15, (e.kind == "boss" and 420 or 110 + e.ring * 25) * .75) end   -- 가까운 고리일수록 순하다
--- ── 근거리·원거리(2026-12-31 사용자 결정) ── 대장의 거리로 싸운다. 부하는 자기 공격속도로 때리지만 사거리와 멈춰 겨누기는 대장을 따른다.
+-- ── 근거리·원거리(2026-12-31 사용자 결정) ── 대장의 거리로 싸운다. 부하는 자기 공격속도와 자기 사거리로 때리되, 거리는 대장 자리에서 잰다(2027-01-01). 멈춰 겨누기는 대장을 따른다.
 -- 원거리 대장: 멈춰서 R.FAR_STOP초를 겨눠야 쏜다. 쏘는 사이에 걸어서 거리를 벌릴 수 있지만(카이팅), 길 밖 보통 걸음으로는 따라잡힌다
 -- → 길 위(×1.5)·꽃신·축지부로 이동속도를 올릴 까닭이 된다. 느리게 쏘는 만큼 한 발이 세고, 안전한 값으로 10% 약하다(대장일 때만)
 -- 새끼는 모두 근거리. 진화하면서 원거리가 되고, 다시 근거리로 돌아오기도 한다(2026-12-31 사용자 결정). 새끼·성체·왕·영수 차례, 1 = 원거리
@@ -963,26 +938,6 @@ function R.gainExp(g, amount)
     if R.teamOpen(g) > open then emit(g, "open", g.x, g.y, R.teamOpen(g)) end
   end
 end
-function R.gainCharm(g, element, n)
-  local i = element + 1
-  local before = R.charmGrade(g.charms[i])
-  g.charms[i] = g.charms[i] + n
-  if before == 0 then R.toggleCharm(g, element) end     -- 빈 칸이 있으면 바로 찬다
-  emit(g, "charm", g.x, g.y, element, R.charmGrade(g.charms[i]))
-end
-function R.equipped(g)
-  local n = 0
-  for i = 1, 5 do n = n + g.equip[i] end
-  return n
-end
-function R.toggleCharm(g, element)
-  local i = element + 1
-  if g.equip[i] == 1 then g.equip[i] = 0; return true end
-  if g.charms[i] < 1 or R.equipped(g) >= R.slots(g) then return false end
-  g.equip[i] = 1
-  return true
-end
-
 local function eat(g, e)
   local gold = e.gold * g.stats.gold
   g.pouch = g.pouch + gold
@@ -1003,7 +958,6 @@ local function eat(g, e)
   if e.kind == "boss" then
     e.dead = R.respawn(e)
     g.luck = g.luck + 3
-    R.gainCharm(g, e.element, 3)
     g.beaten[e.dir] = 1
     emit(g, "boss", g.x, g.y, e.dir)
     emit(g, "luck", e.x, e.y, 3)
@@ -1029,7 +983,6 @@ local function eat(g, e)
       for k = 1, #p.members do if p.members[k].dead <= 0 then left = true end end
       if not left then p.dead = R.respawn(p) end
     else e.dead = R.respawn(e) end
-    if e.kind == "elite" then R.gainCharm(g, e.element, 1) end
     if e.king then                                            -- 굴의 왕: 그 동물의 영수 조각
       local n = R.DEN_KING.shards
       g.shards4[e.animal + 1] = g.shards4[e.animal + 1] + n
@@ -1041,7 +994,7 @@ local function eat(g, e)
 end
 
 R.eat = eat                                       -- 시험용
--- palAtk: 부하가 때리면 그 부하의 한 대 피해(s.palAtk), 아니면 대장 공격력(평타·스킬·부적). 오행 속성 공격력 보너스를 곱한다
+-- palAtk: 부하가 때리면 그 부하의 한 대 피해(s.palAtk), 아니면 대장 공격력(평타·스킬). 오행 속성 공격력 보너스를 곱한다
 -- 낮과 밤(2026-12-31 사용자 결정): 양 동물은 낮에, 음 동물은 밤에 공격력 +10%. 내 동물만, 몬스터는 그대로다.
 -- 양 = 쥐·호랑이·용·말·원숭이·개, 음 = 소·토끼·뱀·양·닭·돼지(전통: 지지 차례의 홀짝). 게임을 하는 동안만 시간이 흐른다
 R.DAY_TIME, R.SKY_POWER = 600, 1.1                  -- 낮 10분, 밤 10분
@@ -1085,72 +1038,16 @@ local function hurt(g, damage)
   end
 end
 
--- ── 부적: 오행마다 다른 저절로 나가는 공격 ──
-R.CHARM_COOL = { 1.5, 1.1, 2, .35, 1.7 }
-local function nearestTo(g, x, y, range)
+local function nearest(g, range)                     -- range 안의 가장 가까운 상대
   local best, bd
   for i = 1, #g.near do
     local e = g.near[i]
     if e.dead <= 0 then
-      local d = (e.x - x) ^ 2 + (e.y - y) ^ 2
+      local d = (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2
       if d < range * range and (not bd or d < bd) then best, bd = e, d end
     end
   end
   return best
-end
-local function nearest(g, range) return nearestTo(g, g.x, g.y, range) end
-local function around(g, x, y, r, mult, element, inner, palAtk)
-  for i = 1, #g.near do
-    local e = g.near[i]
-    if e.dead <= 0 then
-      local d = sqrt((e.x - x) ^ 2 + (e.y - y) ^ 2)
-      if d < r + e.size * .25 and d > (inner or -1) then strike(g, e, mult, element, palAtk) end
-    end
-  end
-end
-R.BLADE = R.REACH - 30
-local function charms(g, dt)
-  for i = 1, 5 do
-    if g.equip[i] == 1 then
-      g.cool[i] = g.cool[i] - dt * g.stats.haste
-      if g.cool[i] <= 0 then
-        local power, target = 1.5 ^ (R.charmGrade(g.charms[i]) - 1), nearest(g, R.REACH)   -- 스킬도 기본 공격 사거리
-        g.cool[i] = target and R.CHARM_COOL[i] or .1
-        if target then
-          if i == 1 then         -- 목 덩굴: 한 상대를 물고 체력 회복
-            emit(g, "vine", target.x, target.y)
-            strike(g, target, 1.1 * power, 0)
-            g.hp = min(g.stats.hp, g.hp + g.stats.hp * .03)
-          elseif i == 3 then     -- 토 지진: 둘레를 친다
-            emit(g, "quake", g.x, g.y, R.REACH); around(g, g.x, g.y, R.REACH, .9 * power, 2)
-          elseif i == 4 then     -- 금 칼날: 둘레를 도는 칼
-            around(g, g.x, g.y, R.BLADE + 30, .3 * power, 3, R.BLADE - 85)
-          else                   -- 화 불씨(터짐)·수 물결(꿰뚫고 느리게)
-            local dx, dy = target.x - g.x, target.y - g.y
-            local d = max(1, sqrt(dx * dx + dy * dy))
-            local v = i == 2 and 560 or 420
-            g.shots[#g.shots + 1] = { element = i - 1, x = g.x, y = g.y - 30, vx = dx / d * v, vy = dy / d * v, life = (R.REACH + 40) / v, power = power, seen = {} }
-          end
-        end
-      end
-    end
-  end
-  for k = #g.shots, 1, -1 do
-    local s = g.shots[k]
-    s.x, s.y, s.life = s.x + s.vx * dt, s.y + s.vy * dt, s.life - dt
-    local gone = s.life <= 0
-    for i = 1, #g.near do
-      local e = g.near[i]
-      if gone then break end
-      local reach = e.size * .4 + (s.element == 4 and 45 or 12)
-      if e.dead <= 0 and not s.seen[e] and (e.x - s.x) ^ 2 + (e.y - e.size * .35 - s.y) ^ 2 < reach * reach then
-        if s.element == 1 then
-          emit(g, "emberBoom", s.x, s.y, 95); around(g, s.x, s.y, 95, .9 * s.power, 1); gone = true
-        else s.seen[e] = true; e.slow = 1.5; strike(g, e, .9 * s.power, 4) end
-      end
-    end
-    if gone then table.remove(g.shots, k) end
-  end
 end
 
 -- ── 소환 동물: 2~6번째 칸. 내 머리 둘레에 떠서 따라다니는 요정(2027-01-01 사용자 결정) ──
@@ -1274,29 +1171,40 @@ local function arrows(g, dt, shelter)
     else a.x, a.y, a.vx = a.x + dx / d * go, a.y + dy / d * go, dx end
   end
 end
--- 부하가 때릴 상대: 대장이 때리던 상대가 사거리 안에 살아 있으면 그 상대, 아니면 가장 가까운 상대
+-- 부하가 때릴 상대: 대장이 때린 상대(g.target)만. 대장이 아직 아무도 안 때렸으면 없음 → 부하는 제자리에 가만히(2027-01-01 사용자 결정).
+-- 전에는 대장이 지나가기만 해도 가장 가까운 상대에게 나섰다 돌아왔다
 local function palTarget(g, range)
   local e = g.target
   if e and e.dead <= 0 and e.dir == g.island and (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 < range * range then return e end
-  return nearest(g, range)
 end
--- 대장과 같은 조건: 원거리 대장은 멈춰 겨눠야 하고, 근거리는 상대가 먼저 친 뒤에 문다. 돌려주는 값 = 때려도 될 때까지 남은 시간(초), 0이면 지금
-local function palGate(g, e)
-  if R.leadFar(g) then return max(0, R.FAR_STOP - (g.aim or 0)) end
-  return e.kind ~= "box" and max(0, R.FIRST_GAP - (e.rangeT or 0)) or 0
+-- 쓰러졌거나 멀어진 상대는 잊는다: 다시 다가가도 대장이 먼저 때려야 부하가 나선다
+-- 부하의 사거리(2027-01-01 사용자 결정): 부하가 떠 있는 곳이 아니라 대장이 선 자리에서 상대까지를 잰다. 그 거리가 부하 자신의 사거리(근거리·원거리) 안이면 때린다
+function R.palReach(g, slot) return R.slotFar(g, slot) and R.FAR_REACH or R.REACH end
+local function teamReach(g)                       -- 대장과 부하 가운데 가장 먼 사거리
+  local r = R.leadReach(g)
+  for k = 1, #g.pals do r = max(r, R.palReach(g, g.pals[k].slot)) end
+  return r
+end
+local function forget(g)
+  if g.target and not palTarget(g, teamReach(g) + 50) then g.target = nil end
+end
+-- 원거리 대장은 멈춰 겨누는 동안 부하도 기다린다. 근거리 대장은 이미 때린 상대이므로 바로. 돌려주는 값 = 때려도 될 때까지 남은 시간(초), 0이면 지금
+local function palGate(g)
+  return R.leadFar(g) and max(0, R.FAR_STOP - (g.aim or 0)) or 0
 end
 -- 보이기용: 부하가 노려볼 상대(대장 사거리보다 조금 넓게)와, 부하 p가 다음에 때리기까지 남은 시간(초). 싸우는 중이 아니면 nil
-function R.palFoe(g) return not g.sheltered and g.down <= 0 and palTarget(g, R.leadReach(g) + 50) or nil end
+function R.palFoe(g) return not g.sheltered and g.down <= 0 and palTarget(g, teamReach(g) + 50) or nil end
 function R.palNext(g, p, e)
   if R.leadFar(g) and g.moving then return nil end                   -- 원거리 대장은 걷는 동안 쏘지 않는다
-  local t, gate = max(0, p.cool / (g.stats.haste * g.stats.palHaste * (g.cheer or 1))), palGate(g, e)
+  local t, gate = max(0, p.cool / (g.stats.haste * g.stats.palHaste * (g.cheer or 1))), palGate(g)
   if gate > 0 then t = max(t, gate + R.PAL_LAG[p.animal]) end
-  if (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 >= R.leadReach(g) ^ 2 then t = max(t, .5) end      -- 아직 안 닿는다: 앞에 나서서 기다린다
+  if (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 >= R.palReach(g, p.slot) ^ 2 then t = max(t, .5) end      -- 아직 안 닿는다: 앞에 나서서 기다린다
   return t
 end
 local function pals(g, dt, home)
-  local reach, e = R.leadReach(g), nil
-  if not home and g.down <= 0 then e = palTarget(g, reach) end
+  if home or g.down > 0 then g.target = nil end
+  forget(g)
+  local fight = not home and g.down <= 0
   g.palSide = g.palSide or g.face
   if g.palSide == g.face then g.palTurn = 0
   else
@@ -1325,9 +1233,9 @@ local function pals(g, dt, home)
     end
     p.face = far > 36 and math.abs(dx) > 4 and (dx > 0 and 1 or -1) or g.face      -- 쫓아갈 때는 가는 쪽, 서 있으면 나와 같은 쪽을 본다
     -- 자기 쿨타임대로 때린다. 못 때리는 동안에도 쿨타임은 돌아서, 물러났다가 다시 싸우면 다 같이 때린다
-    if e and e.dead > 0 then e = palTarget(g, reach) end             -- 앞에서 쓰러뜨렸으면 다음 상대
+    local e = fight and palTarget(g, R.palReach(g, p.slot)) or nil      -- 대장 자리에서 잰 거리가 이 부하의 사거리 안인가
     p.cool = p.cool - dt * g.stats.haste * g.stats.palHaste * (g.cheer or 1)
-    if not e or palGate(g, e) > 0 then p.cool = max(p.cool, R.PAL_LAG[p.animal])
+    if not e or palGate(g) > 0 then p.cool = max(p.cool, R.PAL_LAG[p.animal])
     elseif p.cool <= 0 then
       p.cool = p.cool + R.PAL_COOL[p.animal]                         -- 지나친 만큼 빼서 간격이 프레임에 밀리지 않는다
       if R.slotFar(g, p.slot) then fire(g, p, p.slot, p.animal, e, p.x, p.y - p.lift - 14) else palHit(g, p, e) end
@@ -1532,7 +1440,7 @@ end
 function R.travel(g, island)
   if g.down > 0 or not M.REGIONS[island] or island > M.TOWN or not M.onPad(g.island, g.x, g.y) then return false end
   R.bank(g)
-  g.island, g.x, g.y, g.shots, g.scan, g.pad = island, 0, 90, {}, 0, false
+  g.island, g.x, g.y, g.scan, g.pad = island, 0, 90, 0, false
   for i = #g.near, 1, -1 do g.near[i] = nil end
   for i = #g.waiting, 1, -1 do g.waiting[i] = nil end
   emit(g, "arrive", 0, 90, island)
@@ -1543,7 +1451,7 @@ end
 function R.cross(g, to)
   local x, y = M.landing(g.island, to)
   if not x then return false end
-  g.island, g.x, g.y, g.shots, g.scan, g.pad = to, x, y, {}, 0, false
+  g.island, g.x, g.y, g.scan, g.pad = to, x, y, 0, false
   for i = #g.near, 1, -1 do g.near[i] = nil end
   for i = #g.waiting, 1, -1 do g.waiting[i] = nil end
   emit(g, "arrive", x, y, to)
@@ -1554,7 +1462,7 @@ end
 function R.enterDoor(g, door)
   local x, y = M.doorLanding(g.island, door.to)
   if not x then return false end
-  g.island, g.x, g.y, g.shots, g.scan, g.pad = door.to, x, y, {}, 0, false
+  g.island, g.x, g.y, g.scan, g.pad = door.to, x, y, 0, false
   for i = #g.near, 1, -1 do g.near[i] = nil end
   for i = #g.waiting, 1, -1 do g.waiting[i] = nil end
   emit(g, "arrive", x, y, door.to)
@@ -1568,7 +1476,7 @@ function R.enterDungeon(g, i)
   g.dunUsed[i] = g.dunUsed[i] + 1
   Tasks.add(g, Tasks.DUNGEON)
   g.dun = { i = i, time = Tasks.DUN_TIME, kills = 0, born = 0, exp = 0, each = R.expNeed(g.level) * d.exp, island = g.island, x = g.x, y = g.y }
-  g.island, g.x, g.y, g.shots, g.scan, g.pad, g.hp = M.TOWN, A.x, A.y, {}, 0, false, g.stats.hp
+  g.island, g.x, g.y, g.scan, g.pad, g.hp = M.TOWN, A.x, A.y, 0, false, g.stats.hp
   for k = #g.near, 1, -1 do g.near[k] = nil end
   for k = #g.waiting, 1, -1 do g.waiting[k] = nil end
   emit(g, "dunStart", g.x, g.y, i)
@@ -1594,7 +1502,7 @@ function R.leaveDungeon(g)
   for k = 1, #g.enemies do local e = g.enemies[k]; if not e.dun then n = n + 1; g.enemies[n] = e end end
   for k = #g.enemies, n + 1, -1 do g.enemies[k] = nil end
   for k = #g.near, 1, -1 do g.near[k] = nil end
-  g.island, g.x, g.y, g.shots, g.scan, g.pad, g.hp = u.island, u.x, u.y, {}, 0, true, max(g.hp, g.stats.hp * .5)   -- pad: 포탈 위에서 들어왔어도 창이 바로 열리지 않게
+  g.island, g.x, g.y, g.scan, g.pad, g.hp = u.island, u.x, u.y, 0, true, max(g.hp, g.stats.hp * .5)   -- pad: 포탈 위에서 들어왔어도 창이 바로 열리지 않게
   if u.kills >= Tasks.DUN_COUNT then g.gold = g.gold + Tasks.amount(g, "gold", Tasks.DUNGEONS[u.i].gold) end
   emit(g, "dunEnd", g.x, g.y, u.kills, u.exp)
   return true
@@ -1619,7 +1527,7 @@ function R.step(g, dt, mx, my)
   if g.reset then
     g.reset = nil
     g.island, g.restAt = M.TOWN, M.TOWN                -- 새 운은 가운데 마을에서
-    g.x, g.y, g.restX, g.restY, g.spill, g.shots = 0, 90, 0, 90, 0, {}
+    g.x, g.y, g.restX, g.restY, g.spill = 0, 90, 0, 90, 0
     R.refresh(g); g.hp = g.stats.hp; R.populate(g)
   end
   local day = R.isDay(g)
@@ -1697,13 +1605,11 @@ function R.step(g, dt, mx, my)
       if far then fire(g, g, 1, g.animal, e, g.x, g.y - 40) else attack(g, g, 1, g.animal, e, R.SKILL_HITS, nil, R.leadPower(g)) end
     end
   end
-  g.spin = (g.spin + dt * 3.4) % (2 * pi)
   g.sheltered = shelter and true or false
   pals(g, dt, shelter)
   arrows(g, dt, shelter)
   pecks(g, dt)
   Style.step(g, dt)
-  if shelter then g.shots = #g.shots > 0 and {} or g.shots else charms(g, dt) end
   enemies(g, dt, shelter)
   bodies(g, dt, shelter)
 end
@@ -1744,9 +1650,9 @@ end
 
 -- 옛 저장에 사주를 붙인다: 자란 것은 그대로 두고 시작 섬과 새길 간지만 정한다
 function R.setBirth(g, start)
-  g.home, g.natal, g.born = start.home, start.natal, 1
+  g.home, g.natal, g.born, g.birth = start.home, start.natal, 1, start.date or { 0, 0, 0, -1 }
   g.island, g.x, g.y, g.restAt, g.restX, g.restY = M.TOWN, 0, 90, M.TOWN, 0, 90
-  g.scan, g.shots, g.pad = 0, {}, false
+  g.scan, g.pad = 0, false
   R.carve(g); R.refresh(g)
 end
 
@@ -1959,21 +1865,21 @@ R.HOLY_STEP, R.HOLY_WIDE = .5, 150               -- 공격 스킬 강화 한 단
 R.HOLY_BUFF_STEP, R.HOLY_AURA = .2, .05          -- 버프 강화 한 단계마다 +20%(5단계면 2배), 계절 동물은 곁에 있기만 해도 팀 공격 +5%
 R.HOLY = {
   { name = "청룡", set = G.trios[1], art = "divine/azure-dragon", element = 0, atk = 1.7, skills = {      -- 亥卯未 목국
-    { name = "번개 발톱", text = "한 방을 세게", power = 4.5 }, { name = "돌개바람", text = "둘레까지", power = 3.5, wide = .7 }, { name = "용의 숨", text = "세게 + 체력 회복", power = 4.5, heal = .03 } } },
+    { name = "번개 발톱", text = "한 방을 세게", tell = "한 마리를 번개처럼 세게 할퀴어요", power = 4.5 }, { name = "돌개바람", text = "둘레까지", tell = "회오리를 일으켜 둘레까지 때려요", power = 3.5, wide = .7 }, { name = "용의 숨", text = "세게 + 체력 회복", tell = "한 마리를 세게 때리고 내 체력도 채워요", power = 4.5, heal = .03 } } },
   { name = "주작", set = G.trios[2], art = "divine/vermilion-bird", element = 1, atk = 1.7, skills = {    -- 寅午戌 화국
-    { name = "불 깃털", text = "불이 남음", power = 3.5, burn = .4 }, { name = "불바다", text = "둘레까지", power = 3.5, wide = .7 }, { name = "불사조", text = "아주 세게", power = 6 } } },
+    { name = "불 깃털", text = "불이 남음", tell = "불 깃털이 박혀 불이 붙고 계속 아파요", power = 3.5, burn = .4 }, { name = "불바다", text = "둘레까지", tell = "둘레를 불바다로 만들어 모두 태워요", power = 3.5, wide = .7 }, { name = "불사조", text = "아주 세게", tell = "불사조가 날아올라 한 마리를 아주 세게 때려요", power = 6 } } },
   { name = "백호", set = G.trios[3], art = "divine/white-tiger", element = 3, atk = 1.7, skills = {       -- 巳酉丑 금국
-    { name = "할퀴기", text = "한 방을 세게", power = 4.5 }, { name = "칼바람", text = "둘레까지", power = 3.5, wide = .7 }, { name = "번쩍 베기", text = "꼭 치명타", power = 4, sure = true } } },
+    { name = "할퀴기", text = "한 방을 세게", tell = "한 마리를 세게 할퀴어요", power = 4.5 }, { name = "칼바람", text = "둘레까지", tell = "날카로운 바람이 둘레까지 베어요", power = 3.5, wide = .7 }, { name = "번쩍 베기", text = "꼭 치명타", tell = "번쩍 베어요. 언제나 꼭 치명타예요", power = 4, sure = true } } },
   { name = "현무", set = G.trios[4], art = "divine/black-tortoise", element = 4, atk = 1.7, skills = {    -- 申子辰 수국
-    { name = "물대포", text = "세게 + 느려짐", power = 4, slow = 1.5 }, { name = "큰 파도", text = "둘레까지 + 느려짐", power = 3, wide = .7, slow = 1.5 }, { name = "등딱지 쿵", text = "아주 세게", power = 6 } } },
+    { name = "물대포", text = "세게 + 느려짐", tell = "한 마리에게 센 물대포를 쏘고 느리게 해요", power = 4, slow = 1.5 }, { name = "큰 파도", text = "둘레까지 + 느려짐", tell = "큰 파도가 둘레까지 덮쳐 모두 느려져요", power = 3, wide = .7, slow = 1.5 }, { name = "등딱지 쿵", text = "아주 세게", tell = "등딱지로 한 마리를 아주 세게 내리찍어요", power = 6 } } },
   { name = "봄", look = "season/spring", set = G.seasons[1], element = 0, atk = .6, season = true, skills = {      -- 寅卯辰
-    { name = "새싹", text = "최대 체력", kind = "hp", buff = .1 }, { name = "봄비", text = "체력 회복", kind = "regen", buff = .25 }, { name = "꽃바람", text = "모두 공격", kind = "all", buff = .08 } } },
+    { name = "새싹", text = "최대 체력", tell = "팀에 있는 동안 내 최대 체력이 늘어나요", kind = "hp", buff = .1 }, { name = "봄비", text = "체력 회복", tell = "팀에 있는 동안 체력이 더 빨리 차요", kind = "regen", buff = .25 }, { name = "꽃바람", text = "모두 공격", tell = "팀에 있는 동안 모두의 공격이 세져요", kind = "all", buff = .08 } } },
   { name = "여름", look = "season/summer", set = G.seasons[2], element = 1, atk = .6, season = true, skills = {    -- 巳午未
-    { name = "햇볕", text = "대장 공격", kind = "lead", buff = .1 }, { name = "소나기", text = "치명타 확률", kind = "crit", buff = .05 }, { name = "한여름", text = "치명타 피해", kind = "critDamage", buff = .25 } } },
+    { name = "햇볕", text = "대장 공격", tell = "팀에 있는 동안 대장의 공격이 세져요", kind = "lead", buff = .1 }, { name = "소나기", text = "치명타 확률", tell = "팀에 있는 동안 치명타가 더 자주 나와요", kind = "crit", buff = .05 }, { name = "한여름", text = "치명타 피해", tell = "팀에 있는 동안 치명타가 더 아파져요", kind = "critDamage", buff = .25 } } },
   { name = "가을", look = "season/autumn", set = G.seasons[3], element = 3, atk = .6, season = true, skills = {    -- 申酉戌
-    { name = "황금 들판", text = "받는 피해 줄임", kind = "guard", buff = .06 }, { name = "단풍", text = "피하기", kind = "evade", buff = .04 }, { name = "가을걷이", text = "우두머리 피해", kind = "boss", buff = .12 } } },
+    { name = "황금 들판", text = "받는 피해 줄임", tell = "팀에 있는 동안 맞아도 덜 아파요", kind = "guard", buff = .06 }, { name = "단풍", text = "피하기", tell = "팀에 있는 동안 공격을 더 자주 피해요", kind = "evade", buff = .04 }, { name = "가을걷이", text = "우두머리 피해", tell = "팀에 있는 동안 우두머리를 더 세게 때려요", kind = "boss", buff = .12 } } },
   { name = "겨울", look = "season/winter", set = G.seasons[4], element = 4, atk = .6, season = true, skills = {    -- 亥子丑
-    { name = "눈꽃", text = "부하 공격", kind = "pal", buff = .12 }, { name = "눈보라", text = "부하 빠르기", kind = "haste", buff = .06 }, { name = "얼음 별", text = "부하 스킬 피해", kind = "palSkill", buff = .2 } } },
+    { name = "눈꽃", text = "부하 공격", tell = "팀에 있는 동안 부하들의 공격이 세져요", kind = "pal", buff = .12 }, { name = "눈보라", text = "부하 빠르기", tell = "팀에 있는 동안 부하들이 더 빨리 때려요", kind = "haste", buff = .06 }, { name = "얼음 별", text = "부하 스킬 피해", tell = "팀에 있는 동안 부하들의 스킬이 세져요", kind = "palSkill", buff = .2 } } },
 }
 R.TRAIT[12], R.TRAIT[13], R.TRAIT[14], R.TRAIT[15] = "공격 신수", "공격 신수", "공격 신수", "공격 신수"
 for a = 16, 19 do R.TRAIT[a] = "도움 신수" end
@@ -2049,6 +1955,37 @@ function R.swapSlots(g, i, j)
     if p.slot == i then p.slot = j elseif p.slot == j then p.slot = i end
   end
   return R.place(g, j, t[i], R.slotGrade(g, i))
+end
+-- 십이지 창 "전체"(2027-01-01 사용자 결정): 가진 동물(등급마다 한 장)과 신수를 센 차례로, 아직 없는 것은 맨 뒤에(지금 얻을 수 있는 것 먼저, 그다음 낮은 등급부터).
+-- element: 1~5면 그 오행만. out은 재사용한다. 돌려주는 값: 목록, 가진 수
+local ROSTER = {}
+for a = 0, 11 do for t = 1, 4 do ROSTER[#ROSTER + 1] = { a = a, t = t } end end
+for h = 1, 8 do ROSTER[#ROSTER + 1] = { a = 11 + h, t = R.HOLY_GRADE } end
+function R.roster(g, element, out)
+  out = out or {}
+  local n, own = 0, 0
+  for i = 1, #ROSTER do
+    local c = ROSTER[i]
+    if not element or R.element(c.a) + 1 == element then
+      local h = R.holyOf(c.a)
+      c.lv = R.levelOf(g, c.a, c.t)
+      c.own = c.lv > 0
+      c.can = not c.own and (h and (R.canHolyUp(g, h) or R.tradeMax(g, h) > 0) or not h and R.canUpgrade(g, c.a, c.t)) or false
+      local _, _, power = R.animalPower(g, c.a, c.t, max(1, c.lv), R.rankOf(g, c.a, c.t))
+      c.power = power
+      n = n + 1; out[n] = c
+      if c.own then own = own + 1 end
+    end
+  end
+  for i = #out, n + 1, -1 do out[i] = nil end
+  table.sort(out, function(p, q)
+    if p.own ~= q.own then return p.own end
+    if p.own and p.power ~= q.power then return p.power > q.power end
+    if p.can ~= q.can then return p.can end
+    if p.t ~= q.t then return p.t < q.t end
+    return p.a < q.a
+  end)
+  return out, own
 end
 -- 지금 소환하지 않은 동물들: 동물 창의 전투력(R.animalPower)이 높은 차례. 동물마다 한 장(쓰지 않는 등급 가운데 가장 센 것). 가진 신수도 함께
 function R.bench(g)
@@ -2130,15 +2067,13 @@ function R.teamPower(g)
   return hit * (1 + min(1, s.crit) * (s.critDamage - 1)) * 8 + s.hp / max(.1, s.guard) + s.def * 15
 end
 -- 팀을 잠깐 바꿔 재고 그대로 되돌린다. fn 안에서는 g.team·g.tgrade·g.animal만 바꾼다
-local keepT, keepG, keepE = {}, {}, {}
+local keepT, keepG = {}, {}
 local function trial(g, fn)
   for k = 1, R.TEAM do keepT[k], keepG[k] = g.team[k], g.tgrade[k] end
-  for k = 1, 5 do keepE[k] = g.equip[k] end
-  local animal, hp, slots = g.animal, g.hp, g.slotWas
+  local animal, hp = g.animal, g.hp
   local out = fn()
   for k = 1, R.TEAM do g.team[k], g.tgrade[k] = keepT[k], keepG[k] end
-  for k = 1, 5 do g.equip[k] = keepE[k] end
-  g.animal, g.slotWas = animal, slots
+  g.animal = animal
   R.teamBonus(g); R.refresh(g)
   g.hp = hp
   return out

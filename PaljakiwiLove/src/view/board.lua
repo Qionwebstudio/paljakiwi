@@ -647,6 +647,13 @@ local function pillar(stem, branch, x, y, on, k)  -- 진짜 칸으로 그린 기
   end
   return tw * k, (th + gap + bh) * k
 end
+-- 다른 고화질 창(운세·사주 자세히)이 빌려 쓰는 작은 기둥: 화면 px 단위, w = 너비
+function B.small(c, x, y, w)
+  lg.push(); lg.translate(x, y); lg.scale(2)
+  pillar(c % 10, c % 12, 0, 0, false, w / 2 / cTOP[1][3])
+  lg.pop()
+end
+function B.smallH(w) return (cTOP[1][4] + 2 + cBOTTOM[1][4]) * w / cTOP[1][3] end
 local ODDS_H = 142
 local function oddsTable(y)                       -- 위: 등급 넷의 초상화·이름, 아래: 판 위 공명 기둥 수(별 1~4개)마다 확률 한 줄(높이 ODDS_H)
   for t = 1, 4 do

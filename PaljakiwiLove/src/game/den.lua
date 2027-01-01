@@ -24,9 +24,68 @@ return function(M, cells, CELL)
       { "###############", "###############", "#####......####", "####........###", "###..........##", "###....K.....##", "###..........##", "###.m......m.##", "####........###",
         "#####....L.####", "#######..######", "####.....######", "###..m..#######", "##......###..##", "##.m..####.m.##", "###..####...###", "###.m.....m.###", "####..L....####", "######....#####", "######...######", "######...######", "#######I#######" } },
   }
-  -- 굴마다 세기(고리): 첫 굴은 길 앞쪽이라 약하고, 나중 굴일수록 세다. 1굴·2굴의 고리
-  local RANKS = { [2] = { { 1, 3 }, { 4, 6 } }, [4] = { { 1, 3 }, { 2, 4 }, { 3, 5 }, { 4, 6 } } }
-  local SPOTS = { [2] = { .2, .62 }, [4] = { .14, .36, .58, .8 } }              -- 큰길의 어디쯤에 굴이 있나
+  -- 굴은 위 평면의 가로·세로 두 배, 넓이 네 배(2027-01-01 사용자 요청 "세 배 이상 크게"). 벽 모서리는 비스듬히 깎고(Scale2x), 넓어진 만큼 몬스터도 세 배 남짓 놓는다.
+  local MORE, GAP = 3.4, 330                          -- 몬스터 수의 배, 서로 떨어지는 거리
+  local function grow(plan, seed)
+    local w, h = #plan[1], #plan
+    local out, marks = {}, {}
+    local function rock(x, y) local c = plan[y] and plan[y]:byte(x); return c == nil or c == 35 or c == 79 end
+    for y = 1, h do
+      local a, b = {}, {}
+      for x = 1, w do
+        local c, u, d, l, r = rock(x, y), rock(x, y - 1), rock(x, y + 1), rock(x - 1, y), rock(x + 1, y)
+        local function pick(p, q, o, s) local v = c; if p == q and p ~= o and q ~= s then v = p end; return v and "#" or "." end
+        a[#a + 1], a[#a + 2] = pick(l, u, d, r), pick(u, r, l, d)
+        b[#b + 1], b[#b + 2] = pick(l, d, u, r), pick(d, r, l, u)
+        local k = plan[y]:sub(x, x)
+        if k ~= "#" and k ~= "." then marks[#marks + 1] = { k, x * 2 - 1, y * 2 - 1 } end
+      end
+      out[#out + 1], out[#out + 2] = a, b
+    end
+    out[h * 2] = nil                                  -- 들어온 문이 있는 맨 아랫줄은 한 줄만
+    local put = {}
+    local function near(x, y, d) for _, m in ipairs(put) do if (m[2] - x) ^ 2 + (m[3] - y) ^ 2 < (d / M.DEN_CELL) ^ 2 then return true end end end
+    local foes, K = 0, nil
+    for _, m in ipairs(marks) do
+      local k, x, y = m[1], m[2], m[3]
+      if k == "I" then                                -- 문은 한 칸, 옆은 바위
+        for q = 1, w * 2 do out[y][q] = q == x and "I" or "#" end
+        out[y - 1][x - 1], out[y - 1][x], out[y - 1][x + 1] = ".", ".", "."
+      elseif k == "O" then
+        y = y + 1
+        out[y][x], out[y][x - 1], out[y][x + 1], out[y - 1][x] = "O", "#", "#", "#"
+        for q = -1, 1 do out[y + 1][x + q], out[y + 2][x + q] = ".", "." end
+      else
+        out[y][x] = k
+        if k == "K" then K = { x, y } else foes = foes + 1 end
+      end
+      put[#put + 1] = { k, x, y }
+    end
+    local want, s = floor(foes * MORE + .5), seed
+    for _ = 1, 4000 do
+      if foes >= want then break end
+      s = (s * 16807) % 2147483647; local x = s % (w * 2 - 2) + 2
+      s = (s * 16807) % 2147483647; local y = s % (#out - 4) + 3
+      local free = true
+      for v = -1, 1 do for u = -1, 1 do if out[y + v][x + u] == "#" or out[y + v][x + u] == "O" then free = false end end end
+      if free and not near(x, y, GAP) and not (K and (x - K[1]) ^ 2 + (y - K[2]) ^ 2 < 20) then
+        foes = foes + 1; out[y][x] = foes % 7 == 0 and "L" or "m"; put[#put + 1] = { "m", x, y }
+      end
+    end
+    for y = 1, #out do out[y] = table.concat(out[y]) end
+    return out
+  end
+
+  -- 굴마다 세기(2027-01-01 사용자 결정): 포탈에서 가까운 굴은 쉽고 먼 굴은 어렵다. { 1굴 고리, 2굴 고리, 난이도(1 쉬움 · 2 보통 · 3 어려움) }
+  -- 토 섬은 굴 넷을 네모 꼴로 놓고 개(가까움) < 소 = 양 < 용(가장 멂)
+  local RANKS = { [2] = { { 1, 3, 1 }, { 4, 6, 3 } }, [4] = { { 1, 3, 1 }, { 3, 5, 2 }, { 3, 5, 2 }, { 5, 6, 3 } } }
+  local SPOTS = { .2, .62 }                         -- 큰길의 어디쯤에 굴이 있나(굴이 둘인 섬)
+  local SQUARE = { { 10, 544, 416 }, { 1, 1180, -1700 }, { 7, 1890, 224 }, { 4, 3168, -1700 } }      -- 토 섬: 동물과 놓고 싶은 자리
+  local function orderOf(home)                      -- 쉬운 굴부터 동물 번호
+    if home ~= 3 then return M.REGIONS[home].animals end
+    local t = {}; for k = 1, 4 do t[k] = SQUARE[k][1] end
+    return t
+  end
   local NEXT = { "1굴", "2굴" }
 
   -- ── 굴 안 ──
@@ -46,14 +105,14 @@ return function(M, cells, CELL)
   end
   for i = 1, M.TOWN do M.doors[i] = {} end
   for home = 1, 5 do
-    local list = M.REGIONS[home].animals
+    local list = orderOf(home)
     for q, animal in ipairs(list) do
       for n = 1, M.DEN_FLOORS do
         local i = M.denId(animal, n)
-        local plan, rows = PLANS[n][(q - 1) % #PLANS[n] + 1], {}
+        local plan, rows = grow(PLANS[n][(q - 1) % #PLANS[n] + 1], 77 + animal * 31 + n), {}
         local flip = animal % 2 == 1
         for k = 1, #plan do rows[k] = flip and plan[k]:reverse() or plan[k] end
-        local d = { id = i, animal = animal, floor = n, home = home, rows = rows, w = #rows[1], h = #rows, rank = q, ring = RANKS[#list][q][n], marks = {} }
+        local d = { id = i, animal = animal, floor = n, home = home, rows = rows, w = #rows[1], h = #rows, rank = q, ring = RANKS[#list][q][n], hard = RANKS[#list][q][3], marks = {} }
         M.dens[i], M.doors[i] = d, {}
         M.REGIONS[i] = { name = G.animalNames[animal + 1] .. "굴 " .. NEXT[n], animals = { animal }, den = true }
         M.paths[i], M.elites[i], M.gates[i], M.safe[i], M.hills[i], M.lakes[i], M.patches[i] = {}, {}, {}, {}, {}, {}, {}
@@ -111,10 +170,11 @@ return function(M, cells, CELL)
     end
   end
   for home = 1, 5 do
-    local list, main = M.REGIONS[home].animals, M.paths[home][1]
+    local list, main = orderOf(home), M.paths[home][1]
     local n = #main / 2
     for q, animal in ipairs(list) do
-      local mid, found = floor(SPOTS[#list][q] * (n - 1)) + 1, nil
+      local mid, found, want, best = floor((SPOTS[q] or 0) * (n - 1)) + 1, nil, home == 3 and SQUARE[q], nil
+      if want then mid = 1 end
       for off = 0, n do
         for s = -1, 1, 2 do
           local k = mid + off * s
@@ -134,8 +194,14 @@ return function(M, cells, CELL)
             end
           end
         end
+        if found and want then                      -- 네모 꼴: 길을 다 훑어 바라는 자리에서 가장 가까운 곳
+          local d = (found[1] - want[2]) ^ 2 + (found[2] - want[3]) ^ 2
+          if not best or d < best.d then best = found; best.d = d end
+          found = nil
+        end
         if found then break end
       end
+      found = found or best
       if found then
         local x, y = found[1], found[2]
         if found[3] == x then pave(home, { half = M.PATH, x, y + 10, x, (y + found[4]) / 2, x, found[4] })

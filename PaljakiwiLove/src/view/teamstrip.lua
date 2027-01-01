@@ -19,7 +19,7 @@ for n = 1, R.PRESETS do NUM[n] = tostring(n) end
 for k = 1, 20 do KL[k], KP[k] = "bnL" .. k, "bnP" .. k end
 
 function S.init(kit) K = kit end
-local function color(c, a) love.graphics.setColor(c[1], c[2], c[3], a or 1) end
+local function color(c, a) c = K.skin.fill(c); love.graphics.setColor(c[1], c[2], c[3], a or 1) end
 
 -- ── 후보 줄 ──
 function S.open(g, k)
@@ -126,10 +126,18 @@ function S.release()                               -- → 할 일 이름, 값
     local to = slotAt(T.x, T.y)
     if T.far <= DRAG or to == T.arg and T.far < 40 then return "slot", T.arg end
     if T.can and to and to ~= T.arg then return "slotSwap", T.arg * 10 + to end
+  elseif T.id == "card" then                       -- 십이지 창 목록에서 든 동물: 칸에 놓으면 넣기, 그 자리에서 떼면 그냥 누른 것
+    local to = slotAt(T.x, T.y)
+    if T.far <= DRAG then return "pick", T.arg elseif to then return "cardPlace", T.arg * 10 + to end
   elseif T.id == "bench" and (T.far <= DRAG or maxScroll() == 0 and T.far < 40) then return "bench", T.arg end
 end
 function S.cancel() T.on = false end
-function S.lifted(k) return T.on and T.can and T.far > DRAG and T.arg == k end      -- 끌려 나간 칸인가
+-- 십이지 창의 카드를 들어 올린다(2027-01-01 사용자 요청): 그 뒤는 칸 끌기와 같다. arg = 등급 × 100 + 동물
+function S.carry(arg, x, y, far)
+  T.on, T.id, T.arg, T.can, T.x0, T.y0, T.x, T.y, T.far = true, "card", arg, true, x, y, x, y, far or 0
+end
+function S.carrying() return T.on and T.id == "card" and T.arg or nil end
+function S.lifted(k) return T.on and T.id == "slot" and T.can and T.far > DRAG and T.arg == k end      -- 끌려 나간 칸인가
 function S.drawDrag(g)
   if K.time() - popT < .45 then                    -- 방금 바뀐 칸 반짝
     for k = 1, R.teamOpen(g) do
@@ -139,14 +147,18 @@ function S.drawDrag(g)
       end
     end
   end
-  if not (T.on and T.can and T.far > DRAG) then return end
+  local held = S.carrying()
+  if not (T.on and T.can and (held or T.far > DRAG)) then return end
   local to = slotAt(T.x, T.y)
-  if to and to ~= T.arg then                       -- 놓을 칸: 되면 금색, 안 되면 빨강
+  if held and not to then                          -- 들고 있는 동안: 넣을 수 있는 칸을 알려 준다
+    for k = 1, R.teamOpen(g) do local bx, by, s = K.slotBox(k); color(K.GOLD, .5 + .4 * sin(K.time() * 6)); K.pframe(bx - 4, by - 4, s + 8, s + 8, 14, 4) end
+  end
+  if to and (held or to ~= T.arg) then                       -- 놓을 칸: 되면 금색, 안 되면 빨강
     local bx, by, s = K.slotBox(to)
-    local c = to <= R.teamOpen(g) and not (T.arg == 1 and g.team[to] < 0) and K.GOLD or K.RED
+    local c = to <= R.teamOpen(g) and not (not held and T.arg == 1 and g.team[to] < 0) and K.GOLD or K.RED
     color(c, .4); K.prect(bx, by, s, s, 12); color(c); K.pframe(bx - 6, by - 6, s + 12, s + 12, 14, 6)
   end
-  tile(g.team[T.arg], max(1, R.slotGrade(g, T.arg)), floor(T.x - 42), floor(T.y - 72), 84, .95)       -- 손가락에 가리지 않게 조금 위로
+  tile(held and held % 100 or g.team[T.arg], held and floor(held / 100) or max(1, R.slotGrade(g, T.arg)), floor(T.x - 42), floor(T.y - 72), 84, .95)       -- 손가락에 가리지 않게 조금 위로
 end
 
 return S

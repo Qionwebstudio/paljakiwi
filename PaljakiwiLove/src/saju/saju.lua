@@ -59,6 +59,26 @@ function S.pillars(year, month, day, hour)
   return { yearCard, G.index(monthStem, monthBranch), dayCard, hourCard }
 end
 
+-- 네 기둥으로 생일을 거꾸로 찾는다(생일을 저장하지 않던 옛 저장). 연·월·일주가 맞는 날이 하나뿐일 때만 { 년, 월, 일 }, 아니면 nil
+function S.findDate(p)
+  local found
+  for year = S.minYear, S.maxYear do
+    if (year - 4) % 60 == p[1] or (year - 5) % 60 == p[1] then      -- 입춘 전이면 지난해 간지
+      for month = 1, 12 do
+        for day = 1, S.daysIn(year, month) do
+          local q = S.pillars(year, month, day, -1)
+          if q[3] ~= p[3] then                     -- 일주가 다르면 다음 날
+          elseif q[1] == p[1] and q[2] == p[2] then
+            if found and found[1] >= S.maxYear - 80 then return nil end      -- 60년마다 같은 사주가 돌아온다: 여든이 넘는 쪽은 버린다
+            found = { year, month, day }
+          end
+        end
+      end
+    end
+  end
+  return found
+end
+
 -- 띠 = 연주 지지 동물(0 쥐 … 11 돼지)
 function S.animal(pillars) return G.branch(pillars[1]) end
 

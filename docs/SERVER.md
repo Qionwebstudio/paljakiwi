@@ -41,3 +41,5 @@
 - 미성년자: https://www.gov.cn/zhengce/2021-08/30/content_5634208.htm · https://www.gov.cn/zhengce/zhengceku/2021-10/29/content_5647673.htm
 - 미신 금지: https://zh.wikisource.org/zh/互联网信息服务管理办法_(2024年)
 - 렉 줄이기: https://habr.com/post/420019 · https://code-note-vr.vercel.app/multiplayer-networking
+
+- **생년월일시는 서버로 보내지 않는다(2027-01-01)**: 기기의 저장 파일에만 있고 운세·내 사주에 보여 주는 데만 쓴다. 저장을 서버로 옮길 때 이 항목(`birth`)은 빼고 간지만 보낸다.
