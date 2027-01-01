@@ -8,7 +8,7 @@ local defaults = { level = 1, era = 1, restY = 90 }
 -- team·shards·alv·holy·hlv(동물 칸·조각·동물 레벨·신수 조각·신수 레벨)는 옛 저장에 없으면 기본값으로 채우고 R.start가 다듬는다
 local lists = { pillars = { 4, 0 }, hand = { 4, -1 }, absorb = { 5, 0 }, power = { 5, 0 }, charms = { 5, 0 }, equip = { 5, 0 }, beaten = { 5, 0 }, natal = { 4, -1 }, eaten = { 12, 0 }, fortunes = { 6, 0 },
   team = { 6, -1 }, tgrade = { 6, 0 }, presetA = { 30, -1 }, presetT = { 30, 0 },   -- 프리셋 다섯(여섯 칸씩, 2026-12-31. 옛 저장은 비어 있음)
-  shards = { 12, 0 }, alv = { 12, 0 }, wait = { 20, 0 },
+  shards = { 12, 0 }, alv = { 12, 0 }, wait = { 32, 0 },
   shards2 = { 12, 0 }, alv2 = { 12, 0 }, shards3 = { 12, 0 }, alv3 = { 12, 0 }, shards4 = { 12, 0 }, alv4 = { 12, 0 },   -- 성체·왕·영수 조각·레벨(2026-12-30, gradeV 0 = 옛 저장)
   holy = { 8, 0 }, hlv = { 8, 0 }, holy2 = { 8, 0 }, hlv2 = { 8, 0 }, holy3 = { 8, 0 }, hlv3 = { 8, 0 }, holy4 = { 8, 0 }, hlv4 = { 8, 0 },   -- 신수 조각·레벨(2~4는 등급이 있던 옛 저장을 읽으려고 남긴 자리, R.start가 하나로 합친다)
   rank1 = { 12, 0 }, rank2 = { 12, 0 }, rank3 = { 12, 0 }, rank4 = { 12, 0 },   -- 동물 승급 단계(등급마다, 2026-12-31)
@@ -55,7 +55,7 @@ function Save.decode(text)
     g.x, g.y, g.restX, g.restY = 0, 90, 0, 90
   end
   for _, k in ipairs({ "home", "island", "restAt", "spillAt" }) do
-    if g[k] < 1 or g[k] > (k == "home" and 5 or 6) then g[k] = k == "home" and (g.animal < 12 and G.branchElement(g.animal) or 0) + 1 or g.home end   -- 6 = 가운데 마을
+    if g[k] < 1 or g[k] > (k == "home" and 5 or k == "restAt" and 6 or 42) then g[k] = k == "home" and (g.animal < 12 and G.branchElement(g.animal) or 0) + 1 or g.home end   -- 6 = 가운데 마을, 7~42 = 굴(den.lua)
   end
   return g, tonumber(raw.time) or 0
 end

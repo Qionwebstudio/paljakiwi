@@ -1,0 +1,182 @@
+-- 열두 동물 굴(2027-01-01 사용자 요청): 오행 섬마다 그 섬 동물의 굴 하나씩(토 넷, 나머지 둘), 굴마다 1굴 → 2굴 → 3굴. 3굴 끝에 그 동물의 왕.
+-- 굴 한 층 = 작은 섬 하나(섬 번호 7~42). 이동·전투·저장은 섬과 같은 규칙을 쓴다. 순수 Lua(그림은 src/view/denview.lua).
+-- 들어가기: 섬의 동굴 문으로 걸어 들어가면 1굴, 안쪽 문은 다음 굴, 아래쪽 문은 앞 굴(1굴이면 밖).
+local G = require("src.saju.ganji")
+return function(M, cells, CELL)
+  local floor, abs, max, min = math.floor, math.abs, math.max, math.min
+  M.DEN_FLOORS, M.DEN_CELL = 3, 128
+  M.dens, M.doors = {}, {}                          -- dens[섬 번호] = 굴 정보, doors[섬 번호] = 문 목록
+  function M.denId(animal, n) return M.TOWN + animal * M.DEN_FLOORS + n end
+  function M.homeOf(i) local d = M.dens[i]; return d and d.home or i end        -- 굴이면 그 굴이 있는 섬
+
+  -- 굴 평면: # 바위 · . 바닥 · I 들어온 문 · O 다음 굴 문 · m 몬스터 · L 센 몬스터 · K 왕. 한 칸 128. 동물에 따라 좌우를 뒤집는다
+  local PLANS = {
+    { { "###############", "###############", "####O##########", "###....########", "###.m..###...##", "###....##..m.##", "###...###....##", "####..####..###", "###...####..###",
+        "##..m.......m##", "##...L......###", "##......##.####", "####..####..###", "####..####...##", "###...###..m.##", "##..m..##....##", "##.....##...###", "###.........###", "####..m....####", "######...######", "######...######", "#######I#######" },
+      { "###############", "###############", "##########O####", "########....###", "##...###..m.###", "##.m..##....###", "##.........####", "###...##..#####", "####..##..#####",
+        "###..m.#...####", "###....#..m..##", "####..##.....##", "##........L..##", "##..m...#...###", "###...###..####", "####.####..####", "####..##.m..###", "#####........##", "######..m...###", "#######..######", "######...######", "#######I#######" } },
+    { { "###############", "###############", "#######O#######", "######...######", "####...m...####", "###....L....###", "###..#####..###", "##...#####...##", "##.m.#####.m.##",
+        "##...#####...##", "###..#####..###", "###....m....###", "####..L....####", "######...######", "######...######", "####.......####", "###.m.....m.###", "###....m....###", "####.......####", "######...######", "######...######", "#######I#######" },
+      { "###############", "###############", "###O###########", "##...####...###", "##.m..##..m..##", "##...........##", "###..L##.....##", "####..###...###", "####..####..###",
+        "###...####..###", "##..m..##..m.##", "##.....##....##", "##...........##", "###.m.##L...###", "####.####..####", "####..###..####", "###.m.......###", "###.....m...###", "#####......####", "######...######", "######...######", "#######I#######" } },
+    { { "###############", "###############", "####.......####", "###.........###", "##...........##", "##.....K.....##", "##...........##", "##...........##", "###.........###",
+        "####..L....####", "######...######", "######...######", "###.....m...###", "##.m..###....##", "##....###..m.##", "###..#####..###", "###...###...###", "####.m...L.####", "#####......####", "######...######", "######...######", "#######I#######" },
+      { "###############", "###############", "#####......####", "####........###", "###..........##", "###....K.....##", "###..........##", "###..........##", "####........###",
+        "#####....L.####", "#######..######", "####.....######", "###..m..#######", "##......###..##", "##.m..####.m.##", "###..####...###", "###.......m.###", "####..L....####", "######....#####", "######...######", "######...######", "#######I#######" } },
+  }
+  -- 굴마다 세기(고리): 첫 굴은 길 앞쪽이라 약하고, 나중 굴일수록 세다. 1굴·2굴·3굴의 고리
+  local RANKS = { [2] = { { 1, 2, 3 }, { 4, 5, 6 } }, [4] = { { 1, 2, 3 }, { 2, 3, 4 }, { 3, 4, 5 }, { 4, 5, 6 } } }
+  local SPOTS = { [2] = { .2, .62 }, [4] = { .14, .36, .58, .8 } }              -- 큰길의 어디쯤에 굴이 있나
+  local NEXT = { "1굴", "2굴", "3굴" }
+
+  -- ── 굴 안 ──
+  local function open(d, x, y)
+    local cx, cy = floor(x / M.DEN_CELL) + 1, floor(y / M.DEN_CELL) + 1
+    local row = d.rows[cy]
+    return row ~= nil and cx >= 1 and cx <= d.w and row:byte(cx) ~= 35
+  end
+  function M.denOpen(i, x, y, r)                     -- 바위에서 r 넘게 떨어진 바닥인가
+    local d = M.dens[i]
+    r = r or 0
+    for k = 1, #M.doors[i] do                        -- 다음 굴 문(바위 속으로 난 입)
+      local o = M.doors[i][k]
+      if o.up and abs(x - o.x) < 46 and y > o.y - 60 and y <= o.y + r + 4 then return true end
+    end
+    return open(d, x - r, y - r * .6) and open(d, x + r, y - r * .6) and open(d, x - r, y + r * .6) and open(d, x + r, y + r * .6)
+  end
+  for i = 1, M.TOWN do M.doors[i] = {} end
+  for home = 1, 5 do
+    local list = M.REGIONS[home].animals
+    for q, animal in ipairs(list) do
+      for n = 1, M.DEN_FLOORS do
+        local i = M.denId(animal, n)
+        local plan, rows = PLANS[n][q % 2 == 1 and 1 or 2], {}
+        local flip = animal % 2 == 1
+        for k = 1, #plan do rows[k] = flip and plan[k]:reverse() or plan[k] end
+        local d = { id = i, animal = animal, floor = n, home = home, rows = rows, w = #rows[1], h = #rows, rank = q, ring = RANKS[#list][q][n], marks = {} }
+        M.dens[i], M.doors[i] = d, {}
+        M.REGIONS[i] = { name = G.animalNames[animal + 1] .. "굴 " .. NEXT[n], animals = { animal }, den = true }
+        M.paths[i], M.elites[i], M.gates[i], M.safe[i], M.hills[i], M.lakes[i], M.patches[i] = {}, {}, {}, {}, {}, {}, {}
+        local C = M.DEN_CELL
+        for y = 1, d.h do
+          for x = 1, d.w do
+            local c, px, py = rows[y]:sub(x, x), (x - .5) * C, (y - .5) * C
+            if c == "I" then
+              d.inX, d.inY = px, py - C * .7
+              M.doors[i][#M.doors[i] + 1] = { x = px, y = py + 20, to = n > 1 and i - 1 or home, animal = animal, floor = n - 1, inX = px, inY = py - C * .7, down = true }
+            elseif c == "O" then
+              M.doors[i][#M.doors[i] + 1] = { x = px, y = py + C / 2, to = i + 1, animal = animal, floor = n + 1, inX = px, inY = py + C * 1.3, up = true }
+            elseif c ~= "#" and c ~= "." then d.marks[#d.marks + 1] = { kind = c, x = px, y = py } end
+          end
+        end
+        M.center[i], M.extent[i] = { x = d.w * C / 2, y = d.h * C / 2 }, d.h * C / 2
+      end
+    end
+  end
+
+  -- ── 섬의 동굴 문 자리: 큰길의 가로로 뻗은 곳 북쪽, 평평하고 비어 있는 곳. 큰길에서 문 앞까지 샛길을 낸다 ──
+  M.DEN_W, M.DEN_H = 150, 230                        -- 동굴 그림의 반너비·높이(땅 자리에서 위로)
+  local function free(i, x, y, side)
+    for py = y - M.DEN_H - 30, y + 90, 40 do
+      for px = x - 210, x + 250, 46 do
+        if M.tier(i, px, py) > 0 or M.lakeAt(i, px, py, 24) or not M.inside(i, px, py, 90) or side and py < y and M.onRoad(i, px, py) then return false end
+      end
+    end
+    if M.safeAt(i, x, y, 330) or M.nearGate(i, x, y, 430) then return false end
+    for k = 1, 3 do local e = M.elites[i][k]; if (x - e.x) ^ 2 + (y - e.y) ^ 2 < 480 ^ 2 then return false end end
+    local b = M.bosses[i]
+    if (x - b.x) ^ 2 + (y - b.y) ^ 2 < 620 ^ 2 then return false end
+    for _, o in ipairs(M.doors[i]) do if (x - o.x) ^ 2 + (y - o.y) ^ 2 < 800 ^ 2 then return false end end
+    return true
+  end
+  local function lane(i, x, y0, y1)                  -- 문 앞 샛길이 평평한가
+    for y = min(y0, y1), max(y0, y1), 30 do
+      for k = -1, 1 do if M.tier(i, x + k * 60, y) > 0 or M.lakeAt(i, x + k * 60, y, 20) then return false end end
+    end
+    return true
+  end
+  local function pave(i, p)                          -- 길 하나를 더한다(땅 그림·길 빠르기·지도에 함께 쓰인다)
+    M.paths[i][#M.paths[i] + 1] = p
+    for k = 1, #p - 3, 2 do
+      local x1, y1, x2, y2, h = p[k], p[k + 1], p[k + 2], p[k + 3], p.half
+      for cx = floor((min(x1, x2) - h) / CELL), floor((max(x1, x2) + h) / CELL) do
+        for cy = floor((min(y1, y2) - h) / CELL), floor((max(y1, y2) + h) / CELL) do
+          local key = cx * 1000 + cy
+          local c = cells[i][key] or {}
+          cells[i][key] = c
+          local n = #c
+          c[n + 1], c[n + 2], c[n + 3], c[n + 4], c[n + 5] = x1, y1, x2, y2, h
+        end
+      end
+    end
+  end
+  for home = 1, 5 do
+    local list, main = M.REGIONS[home].animals, M.paths[home][1]
+    local n = #main / 2
+    for q, animal in ipairs(list) do
+      local mid, found = floor(SPOTS[#list][q] * (n - 1)) + 1, nil
+      for off = 0, n do
+        for s = -1, 1, 2 do
+          local k = mid + off * s
+          if not found and k >= 2 and k < n then
+            local x, y, flat = main[k * 2 - 1], main[k * 2], main[k * 2] == main[k * 2 - 2] and main[k * 2] == main[k * 2 + 2]
+            if flat then
+              local px = floor(x / 64) * 64 + 32
+              for D = 352, 544, 64 do if not found and free(home, px, y - D, true) and lane(home, px, y - D, y) then found = { px, y - D, px, y } end end
+            elseif main[k * 2 - 1] == main[k * 2 - 3] and main[k * 2 - 1] == main[k * 2 + 1] then      -- 세로 길: 옆으로 낸 샛길 끝에서 위로
+              local turn = floor(y / 64) * 64 + 32
+              for D = 352, 544, 64 do
+                for side = -1, 1, 2 do
+                  local px = floor((x + side * D) / 64) * 64 + 32
+                  if not found and free(home, px, turn - 128, true) and lane(home, (px + x) / 2, turn - 60, turn + 60) and lane(home, px, turn - 128, turn) then found = { px, turn - 128, x, turn } end
+                end
+              end
+            end
+          end
+        end
+        if found then break end
+      end
+      if found then
+        local x, y = found[1], found[2]
+        if found[3] == x then pave(home, { half = M.PATH, x, y + 10, x, (y + found[4]) / 2, x, found[4] })
+        else pave(home, { half = M.PATH, x, y + 10, x, found[4], found[3], found[4] }) end
+        M.doors[home][#M.doors[home] + 1] = { x = x, y = y, to = M.denId(animal, 1), animal = animal, floor = 1, inX = x, inY = y + 120, up = true, cave = true }
+      else M.noDen = (M.noDen or "") .. G.animalNames[animal + 1] end
+    end
+  end
+  -- 문에 발을 들였나: 위로 난 문은 입 속으로, 아래로 난 문은 바닥 끝으로
+  function M.doorAt(i, x, y)
+    local list = M.doors[i]
+    for k = 1, #list do
+      local o = list[k]
+      if abs(x - o.x) < 48 and (o.up and y < o.y - 16 and y > o.y - 80 or o.down and y > o.y) then return o end
+    end
+  end
+  function M.nearDoor(i, x, y, d)
+    local list = M.doors[i]
+    for k = 1, #list do local o = list[k]; if (x - o.x) ^ 2 + (y - o.y) ^ 2 < d * d then return o end end
+  end
+  -- 동굴 바위와 표지판은 지나갈 수 없다(문 입만 빼고)
+  M.SIGN_X = 176
+  function M.caveBlock(i, x, y)
+    local list = M.doors[i]
+    for k = 1, #list do
+      local o = list[k]
+      local dx, dy = x - o.x, y - o.y
+      if o.cave and dy < 4 and dy > -M.DEN_H * .7 and abs(dx) < M.DEN_W and not (abs(dx) < 46 and dy > -80) then return true end
+      if o.cave and abs(dx - M.SIGN_X) < 44 and abs(dy - 14) < 22 then return true end
+    end
+    return false
+  end
+  -- 문 너머에 서는 자리
+  function M.doorLanding(from, to)
+    local list = M.doors[to]
+    for k = 1, #list do if list[k].to == from then return list[k].inX, list[k].inY end end
+  end
+  -- 저장해 둔 자리가 굴 벽 속이면(굴 모양이 바뀐 옛 저장) 들어온 문 앞으로
+  function M.fixDen(i, x, y)
+    local d = M.dens[i]
+    if not d or M.denOpen(i, x, y, 20) then return x, y end
+    return d.inX, d.inY
+  end
+end

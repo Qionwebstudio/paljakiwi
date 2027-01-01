@@ -82,11 +82,13 @@ local function reach(i, x, y)
 end
 -- 물가에서 margin 넘게 안쪽인가
 function M.inside(i, x, y, margin)
+  if i > M.TOWN then return M.denOpen(i, x, y, max(0, margin or 0)) end      -- 굴(den.lua)
   local shore, r = reach(i, x, y)
   return r < shore - (margin or 0)
 end
 -- 바다로 못 나가게 되돌린다
 function M.clamp(i, x, y)
+  if i > M.TOWN then return x, y end                -- 굴은 M.walk가 바위로 막는다
   local shore, r = reach(i, x, y)
   if r <= shore - 20 then return x, y end
   local c, k = M.center[i], (shore - 21) / r
@@ -251,7 +253,8 @@ end
 -- 걸을 수 있는 곳(2026-12-30): 가운데 마을은 광장·결투장·길 둘레(M.TOWN_WALK)만, 다른 섬은 어디든
 M.PLAZA_WALK = 520
 function M.walk(i, x, y)
-  if i ~= M.TOWN then return true end
+  if i > M.TOWN then return M.denOpen(i, x, y, 24) end
+  if i ~= M.TOWN then return not M.caveBlock(i, x, y) end
   if x * x + y * y < M.PLAZA_WALK * M.PLAZA_WALK then return true end
   local A = M.ARENA
   if abs(x - A.x) < A.w / 2 + 120 and abs(y - A.y) < A.h / 2 + 120 then return true end
@@ -337,6 +340,7 @@ function M.routeAt(t)
   return p[k * 2 - 1], p[k * 2], dx / d, dy / d
 end
 function M.onRoad(i, x, y)
+  if i > M.TOWN then return true end                -- 굴 바닥은 단단해서 길처럼 빠르다
   if i == M.TOWN then
     if x * x + y * y < M.PLAZA * M.PLAZA then return true end
     local A = M.ARENA
@@ -426,6 +430,7 @@ do                                                -- 가운데 마을: 살짝 �
 end
 -- 큰길을 따라 마을에서 신수 터까지 t(0..1)만큼 간 자리
 function M.along(i, t)
+  if i > M.TOWN then return M.dens[i].inX, M.dens[i].inY end
   local p = M.paths[i][1]
   local k = floor(max(0, min(1, t)) * (#p / 2 - 1))
   return p[k * 2 + 1], p[k * 2 + 2]
@@ -569,4 +574,5 @@ function M.forest(i, x, y)
   if M.safeAt(i, x, y, 380) then v = v * .4 end
   return v
 end
+require("src.game.den")(M, cells, CELL)              -- 열두 동물 굴: 섬 번호 7~42
 return M

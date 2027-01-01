@@ -564,7 +564,7 @@ function PROPS.findSpots(i, nearGateF)
       for gx = -12, 12 do
         local x, y = floor(tx + gx * 90), floor(ty + gy * 90)
         local d = (x - tx) ^ 2 + (y - ty) ^ 2
-        if (not bestD or d < bestD) and M.inside(i, x, y, 320) and not M.safeAt(i, x, y, 360) and not nearGateF(i, x, y) then
+        if (not bestD or d < bestD) and M.inside(i, x, y, 320) and not M.safeAt(i, x, y, 360) and not nearGateF(i, x, y) and not M.nearDoor(i, x, y, 560) then
           local up = M.tier(i, x, y)
           local flat = up == M.tier(i, x - 260, y) and up == M.tier(i, x + 260, y) and up == M.tier(i, x, y - 120) and up == M.tier(i, x, y + 60)
           local other = spots[1] and ((x - spots[1][1]) ^ 2 + (y - spots[1][2]) ^ 2) < 1400 ^ 2
@@ -647,7 +647,7 @@ local function ground(g)
     for cx = x0, x1 do
       local h = hash(cx, cy, i + 20)
       local x, y = (cx + .15 + .7 * hash(cx, cy, 21)) * size, (cy + .15 + .7 * hash(cx, cy, 22)) * size
-      if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) and not nearGate(i, x, y) and not PROPS.nearMark(i, x, y) then
+      if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) and not nearGate(i, x, y) and not PROPS.nearMark(i, x, y) and not M.nearDoor(i, x, y + 90, 290) then
         local up, flip = M.tier(i, x, y), hash(cx, cy, 23) < .5
         local flat = up == M.tier(i, x - 50, y) and up == M.tier(i, x + 50, y) and up == M.tier(i, x, y + 24) and up == M.tier(i, x, y - 24)
         local wood = i == M.TOWN and (M.townDeep(x, y) and 1 or 0) or M.WOODED[i] and M.forest(i, x, y) or 0   -- 마을: 돌담 바깥 먼 곳은 배나무 숲
@@ -776,7 +776,7 @@ local function drawEnemy(g, e)
     art = Art.step(art, t)
   end
   if e.slow > 0 then lg.setColor(.6, .8, 1) else lg.setColor(1, 1, 1) end
-  Art.stand(art, e.x + l * e.face * 24, e.y - bob, Art.fixed(art, e.size) * s, e.face > 0 and not turned, 1, 1 + .02 * sin(V.time * 4 + e.hx))
+  Art.stand(art, e.x + l * e.face * 24, e.y - bob, Art.fixed(art, e.size) * s * (e.king and 2 or 1), e.face > 0 and not turned, 1, 1 + .02 * sin(V.time * 4 + e.hx))
 end
 -- 체력 막대·글자는 픽셀 화면 위에 원래 해상도로 얹는다
 local function enemyTop(g, e)
@@ -1024,6 +1024,7 @@ local function trail(g)
 end
 -- ── 섬마다 다른 날씨: 꽃잎 · 불티 · 흙바람 · 금빛 반짝이 · 비 ──
 local function weather(g)
+  if M.dens[g.island] then return V.dv.motes(g, camX, camY) end
   local i, t = g.island, V.time
   local left, top = -camX, -camY
   for k = 1, i == 5 and 34 or 26 do
@@ -1061,6 +1062,7 @@ local function world(g)
   local target = lg.getCanvas()                 -- 스크린샷 등 바깥 화면이 있으면 돌아갈 곳
   lg.setScissor()
   heroZ = rise(V.heroLook, g.island, g.x, g.y)
+  V.sky.cave = M.dens[g.island] ~= nil             -- 굴 안은 낮밤에 물들지 않는다
   -- 땅·길·언덕·못·장식 그림자는 4분의 1 캔버스(한 칸 = 화면 4px)에 그려 2배로 얹는다(2026-12-30: 픽셀을 굵게)
   local Q = P * 2
   local gx, gy = floor(camX / Q) * Q, floor(camY / Q) * Q
@@ -1073,7 +1075,7 @@ local function world(g)
   if not V.sky.dark then V.sky.update(g, 0) end
   lg.setCanvas({ V.ground4, stencil = true }); lg.clear(0, 0, 0, 1)
   lg.push(); lg.origin(); lg.scale(1 / Q); lg.setLineStyle("rough"); lg.translate(gx, gy)
-  ground(g); yard(g)
+  if M.dens[g.island] then propCount = 0; V.dv.ground(g) else ground(g); yard(g) end
   lg.pop()
   lg.setCanvas(canvas); lg.clear(0, 0, 0, 1)
   lg.push(); lg.origin(); lg.setColor(1, 1, 1); V.sky.shade(true); lg.draw(V.ground4, (camX - gx) / P, (camY - gy) / P, 0, 2, 2); V.sky.shade(false); V.nightShade(true)
@@ -1120,6 +1122,7 @@ local function world(g)
     local s, t = M.gates[g.island][k], crossings[k]
     if abs(s.x - g.x) < 520 and abs(s.y - g.y) < 1000 then t.x, t.y, t.to = s.x, s.y - 10, s.to; order[#order + 1] = t end
   end
+  V.dv.stands(g, order)                            -- 열두 동물 굴의 입구와 표지판
   table.sort(order, byFoot)
   V.sx.ground(g, heroZ)                            -- 말의 불길·토끼의 꽃밭
   for i = 1, #order do
@@ -1129,6 +1132,7 @@ local function world(g)
     V.shading = thing
     lg.push(); lg.translate(0, -((o == g or o.pal) and heroZ or o.prop and o.z or o.kind and rise(o, g.island, o.x, o.y) or 0))
     if o == g then drawHero(g) elseif o == pillarSpot then for k = 1, 4 do pillar(g, k) end
+    elseif o.stand then if o.stand == "cave" then V.dv.draw(o) else V.dv.drawSign(o) end
     elseif o.prop then drawProp(g, o) elseif o.gate then portal(o.x, o.y, o.to)
     elseif o.totem then totem(o.x, o.y, o.flip) elseif o[1] then house(o[1], o[2], g.island, o[4]) else drawEnemy(g, o) end
     lg.pop()
@@ -1199,6 +1203,7 @@ local function world(g)
   end
   V.drawStacks(g)
   V.gain.draw(g.x - floor(V.heroSize(g) * .42) - 6, g.y - heroZ - 34)
+  V.dv.labels(g)
   for k = 1, #M.gates[g.island] do                -- 건너가기 포탈 아래에 가는 섬 이름
     local s = M.gates[g.island][k]
     if abs(s.x - g.x) < 520 and abs(s.y - g.y) < 1000 then outlined(M.REGIONS[s.to].name, s.x - 150, s.y + 18, 300, "center", 36, ELEMENT[s.to]) end
@@ -1370,7 +1375,7 @@ local function islandMap(g, i, fx, fy, cx, cy, k, bx, by, bw, bh, near)
   lg.intersectScissor(ax, ay, max(0, ex - ax), max(0, ey - ay))
   color(LANDS[i][4]); rawRect("fill", bx, by, bw, bh)
   lg.setLineWidth(2)
-  for wy = floor((fy * k - bh) / 34), floor((fy * k + bh) / 34) do          -- 물결
+  for wy = floor((fy * k - bh) / 34), M.dens[i] and -1e9 or floor((fy * k + bh) / 34) do          -- 물결
     for wx = floor((fx * k - bw) / 58), floor((fx * k + bw) / 58) do
       local x, y = cx - fx * k + wx * 58 + wy % 2 * 29, cy - fy * k + wy * 34
       lg.setColor(1, 1, 1, .1); lg.line(x - 8, y + 3, x - 3, y, x + 3, y, x + 8, y + 3)
@@ -1382,8 +1387,8 @@ local function islandMap(g, i, fx, fy, cx, cy, k, bx, by, bw, bh, near)
     local ox, oy = M.offset(i, j)
     lg.push(); lg.translate(ox, oy); mapLand(j, k, false); lg.pop()
   end
-  for j = 1, 6 do if j ~= i and (i == M.TOWN or j == M.TOWN) then local ox, oy = M.offset(i, j); lg.push(); lg.translate(ox, oy); mapLand(j, k, false); lg.pop() end end   -- 가운데 마을 ↔ 섬
-  mapLand(i, k, true)
+  for j = 1, M.dens[i] and 0 or 6 do if j ~= i and (i == M.TOWN or j == M.TOWN) then local ox, oy = M.offset(i, j); lg.push(); lg.translate(ox, oy); mapLand(j, k, false); lg.pop() end end   -- 가운데 마을 ↔ 섬
+  if M.dens[i] then V.dv.mapLand(i, k) else mapLand(i, k, true) end
   lg.pop()
   mobs(g, i, near, fx, fy, cx, cy, k, bx, by, bw, bh)
   local function at(x, y) return cx + (x - fx) * k, cy + (y - fy) * k end
@@ -1399,6 +1404,7 @@ local function islandMap(g, i, fx, fy, cx, cy, k, bx, by, bw, bh, near)
     if n == 1 then color(INK); lg.polygon("fill", x - 15, y + 1, x, y - 15, x + 15, y + 1); lg.rectangle("fill", x - 10, y, 20, 12); color(CREAM); lg.polygon("fill", x - 10, y - 1, x, y - 11, x + 10, y - 1); lg.rectangle("fill", x - 7, y, 14, 9)
     else spot(x, y, 5, CREAM) end
   end
+  V.dv.mapDoors(i, at, not near)
   for n = 1, #g.timed do
     local e = g.timed[n]
     if e.dir == i and (e.kind == "boss" or e.dead <= 0) then local x, y = at(e.hx, e.hy); spot(x, y, e.kind == "boss" and 9 or 6, e.kind ~= "boss" and GOLD or e.dead > 0 and DIM or RED) end
@@ -1977,6 +1983,10 @@ local function worldMap(g)
     outlined(M.REGIONS[i].name, x - 110, y + 10, 220, "center", 24, CREAM)
     if g.home == i then color(INK); lg.polygon("fill", x - 58, y - 18, x - 42, y - 34, x - 26, y - 18); lg.rectangle("fill", x - 53, y - 19, 22, 15); color(CREAM); lg.polygon("fill", x - 53, y - 20, x - 42, y - 31, x - 31, y - 20); lg.rectangle("fill", x - 50, y - 20, 16, 12) end
     if g.beaten[i] == 1 then color(INK); lg.setLineWidth(10); lg.line(x + 30, y - 22, x + 40, y - 11, x + 58, y - 36); color(GOLD); lg.setLineWidth(5); lg.line(x + 30, y - 22, x + 40, y - 11, x + 58, y - 36) end
+    local door = M.homeOf(g.island) == i and g.island > M.TOWN and M.doors[i]
+    if door then                                   -- 굴 안이면 그 굴 입구에
+      for n = 1, #door do if door[n].animal == M.dens[g.island].animal then spot(x + (door[n].x - M.center[i].x) * k, y + (door[n].y - M.center[i].y) * k, 7 + sin(V.time * 5) * 1.5, { .45, 1, .4 }) end end
+    end
     if g.island == i then
       local mx, my = x + (g.x - M.center[i].x) * k, y + (g.y - M.center[i].y) * k
       spot(mx, my, 7 + sin(V.time * 5) * 1.5, { .45, 1, .4 })
@@ -2109,7 +2119,7 @@ function V.draw(g)
   end
   V.guideX, V.guideY = -999, -999
   local s = nearestSafe(g)
-  guideTo(g, s.x, s.y, "home")
+  if s then guideTo(g, s.x, s.y, "home") end
   if g.spill > 0 and g.spillAt == g.island then guideTo(g, g.spillX, g.spillY, "spill") end
   if V.blocked(g) then V.strip.close(); if not V.team then V.strip.cancel() end end    -- 다른 창이 뜨면 후보 줄·끌기는 그만둔다
   header(g); menu(g); teamBar(g); V.strip.draw(g)
@@ -2182,6 +2192,7 @@ function V.load()
   V.pv = require("src.view.palview"); V.pv.init({ ART = ART, ELEMENT = ELEMENT, fx = V.fx })      -- 소환 동물(요정)
   V.sx = require("src.view.skillfx"); V.sx.init({ Art = Art, pv = V.pv })      -- 호랑이·토끼·뱀·말의 공격 모습
   V.sky = require("src.view.sky"); V.sky.load()
+  V.dv = require("src.view.denview"); V.dv.init({ outlined = outlined, face = V.face, time = function() return V.time end, ELEMENT = ELEMENT, CREAM = CREAM, GOLD = GOLD, LANDS = LANDS, base = V.tiles.base })   -- 열두 동물 굴
   V.av = require("src.view.animalview")
   V.sv = require("src.view.sajuview")               -- 내 사주(시작·프로필)·오늘의 운세
   V.sv.init({ button = button, text = text, outlined = outlined, box = box, memo = memo, veil = veil, prect = prect, pframe = pframe, pring = pring, natalChips = V.natalChips, birth = V.birthPillars, time = function() return V.time end,

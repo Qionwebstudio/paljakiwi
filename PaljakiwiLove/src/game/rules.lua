@@ -528,6 +528,7 @@ function R.start(g, draw)
   if g.power[1] + g.power[2] + g.power[3] + g.power[4] + g.power[5] == 0 then      -- 옛 저장: 지금까지 먹은 만큼 속성 공격력도 채워 준다
     for e = 0, 4 do g.power[R.winner(e) + 1] = g.absorb[e + 1] end
   end
+  g.x, g.y = M.fixDen(g.island, g.x, g.y)
   if g.restAt ~= M.TOWN then g.restAt, g.restX, g.restY = M.TOWN, 0, 90 end   -- 옛 저장: 쓰러지면 가운데 마을에서 깬다(섬 쉼터는 없앴다)
   for t = 2, 4 do
     local k, s = R.LV[t], R.SH[t]
@@ -681,12 +682,12 @@ function R.leadCool(g) return (R.leadFar(g) and R.FAR_COOL or R.BITE_COOL) * (R.
 function R.leadReach(g) return R.leadFar(g) and R.FAR_REACH or R.REACH end
 -- 대장 한 대의 배율: 느린 만큼 세다(초당 피해가 같게). 원거리만 10% 약하다
 function R.leadPower(g) return R.leadCool(g) / R.BITE_COOL * (R.leadFar(g) and R.FAR_POWER or 1) end
-local function place(g, kind, ring, dir, x, y, animal)
+local function place(g, kind, ring, dir, x, y, animal, look)
   local e = { kind = kind, ring = ring, dir = dir, hx = x, hy = y, animal = animal, size = KIND[kind].size + ((kind == "wild" or kind == "lone") and ring * 5 or 0) }
-  e.element = dir - 1                      -- 맵의 오행 = 그 맵 동물 지지의 오행
+  e.element = M.homeOf(dir) - 1            -- 맵의 오행 = 그 맵 동물 지지의 오행
   e.tier = min(4, floor((ring - 1) / 2) + (kind == "elite" and 2 or 1) + (g.era - 1))
   e.x, e.y, e.face, e.swing, e.slow, e.dead, e.born, e.cast, e.wait, e.angry = x, y, -1, .5, 0, 0, 1, 0, 3, 0
-  if kind == "wild" or kind == "lone" then e.monster = R.monsterLook(ring, g.draw) end   -- 동물 몬스터 그림 번호
+  if kind == "wild" or kind == "lone" then e.monster = look or R.monsterLook(ring, g.draw) end   -- 동물 몬스터 그림 번호
   e.maxHp, e.atk, e.gold, e.exp = R.enemyStats(ring, kind, g.era)
   e.hp = e.maxHp
   e.evade = KIND[kind].evade                -- 회피: 센 상대일수록 내 공격을 피한다(장신구 비녀의 명중이 깎는다)
@@ -725,9 +726,33 @@ function R.roadCuts(dir)
   cut[R.RINGS + 1] = last
   return cut, free
 end
+-- 열두 동물 굴의 몬스터(2027-01-01): 굴마다 그 동물만. 1굴 01~06 · 2굴 07~12 · 3굴 13~18번 모습이라 세 굴을 다 돌면 18종을 모두 만난다.
+-- 3굴 끝에는 그 동물의 왕: 우두머리의 2.5배 체력에 신수처럼 내려친다. 자리와 모습은 늘 같다(난수를 쓰지 않는다)
+R.DEN_KING = { hp = 2.5, atk = 1.2, reward = 3, size = 230 }
+function R.fillDens(g)
+  for a = 0, 11 do
+    for n = 1, M.DEN_FLOORS do
+      local i, look = M.denId(a, n), 0
+      local d = M.dens[i]
+      for _, m in ipairs(d.marks) do
+        if m.kind == "K" then
+          local e, k = place(g, "elite", d.ring, i, m.x, m.y, a), R.DEN_KING
+          e.king, e.den, e.tier, e.size = true, true, 3, k.size
+          e.maxHp, e.atk, e.gold, e.exp, e.gain = e.maxHp * k.hp, e.atk * k.atk, e.gold * k.reward, e.exp * k.reward, e.gain * k.reward
+          e.hp = e.maxHp
+          g.timed[#g.timed + 1] = e
+        else
+          local e = place(g, m.kind == "L" and "lone" or "wild", d.ring, i, m.x, m.y, a, (n - 1) * 6 + look % 6)
+          e.den = true
+          look = look + 1
+        end
+      end
+    end
+  end
+end
 function R.populate(g)
   g.enemies, g.bosses, g.near, g.scan, g.timed, g.waiting, g.packs = {}, {}, {}, 0, {}, {}, {}
-  local function open(dir, x, y) return not M.nearGate(dir, x, y, R.GATE_CLEAR) and M.inside(dir, x, y, 260 * M.S) and not M.safeAt(dir, x, y, 420 * M.S) and not M.lakeAt(dir, x, y, 270 * M.S) and not (M.WOODED[dir] and M.forest(dir, x, y) >= M.FOREST) end   -- 숲 속에는 두지 않는다(가려짐). 나무 없는 섬(토·금·수)은 안 따진다
+  local function open(dir, x, y) return not M.nearDoor(dir, x, y, 420) and not M.nearGate(dir, x, y, R.GATE_CLEAR) and M.inside(dir, x, y, 260 * M.S) and not M.safeAt(dir, x, y, 420 * M.S) and not M.lakeAt(dir, x, y, 270 * M.S) and not (M.WOODED[dir] and M.forest(dir, x, y) >= M.FOREST) end   -- 숲 속에는 두지 않는다(가려짐). 나무 없는 섬(토·금·수)은 안 따진다
   local function apart(spots, x, y, gap)                    -- 이미 놓은 자리들과 gap 넘게 떨어졌나
     for k = 1, #spots, 2 do if (x - spots[k]) ^ 2 + (y - spots[k + 1]) ^ 2 < gap * gap then return false end end
     return true
@@ -772,7 +797,7 @@ function R.populate(g)
       local s = (try % 6 < 3 and 1 or -1) * side * (off > 0 and off + g.draw(40) + try * 2 or 0)
       local x, y = px - dy * s, py + dx * s
       local ok = x * x + y * y > M.START * M.START
-      if off == 0 then ok = ok and not M.nearGate(dir, x, y, R.GATE_CLEAR) and M.inside(dir, x, y, 260 * M.S) and not M.safeAt(dir, x, y, 420 * M.S)   -- 길 위
+      if off == 0 then ok = ok and not M.nearDoor(dir, x, y, 420) and not M.nearGate(dir, x, y, R.GATE_CLEAR) and M.inside(dir, x, y, 260 * M.S) and not M.safeAt(dir, x, y, 420 * M.S)   -- 길 위
       else ok = ok and open(dir, x, y) and M.roadGap(dir, x, y) >= off - 25 end
       if ok and apart(spots, x, y, gap) then spots[#spots + 1] = x; spots[#spots + 1] = y; return x, y end
     end
@@ -860,7 +885,7 @@ function R.populate(g)
         local x, y = M.along(i, t + (g.draw(40) - 20) / 1000 * (1 + try / 15))
         local a = g.draw(3600) / 3600 * 2 * pi
         x, y = x + cos(a) * (220 + g.draw(160)), y + sin(a) * (220 + g.draw(160))
-        if x * x + y * y > M.START * M.START and M.inside(i, x, y, 150) and not M.onRoad(i, x, y) and not M.lakeAt(i, x, y, 60) and not M.safeAt(i, x, y, 80) and quiet(i, x, y, max(0, try - 30) * 3) then   -- 섬 마을 가까이는 비운다
+        if x * x + y * y > M.START * M.START and M.inside(i, x, y, 150) and not M.onRoad(i, x, y) and not M.lakeAt(i, x, y, 60) and not M.safeAt(i, x, y, 80) and not M.nearDoor(i, x, y, 330) and quiet(i, x, y, max(0, try - 30) * 3) then   -- 섬 마을 가까이는 비운다
           place(g, "box", max(1, min(R.RINGS, math.ceil(t * R.RINGS))), i, x, y)
           break
         end
@@ -886,7 +911,8 @@ function R.populate(g)
     end
   end
   harden(g)
-  -- 저장해 둔 우두머리·신수 다시 나오기까지 남은 시간(우두머리 15 + 신수 5)
+  R.fillDens(g)
+  -- 저장해 둔 우두머리·신수 다시 나오기까지 남은 시간(우두머리 15 + 신수 5 + 굴의 왕 12)
   if g.wait then
     for i = 1, #g.timed do if (g.wait[i] or 0) > 0 then g.timed[i].dead = g.wait[i] end end
     g.wait = nil
@@ -953,7 +979,7 @@ local function eat(g, e)
   if e.dun and g.dun then g.dun.kills, g.dun.exp = g.dun.kills + 1, g.dun.exp + grow end
   local slot, grade, scroll = Gear.roll(g, e.kind)                -- 장신구·주문서: 우두머리·신수만, 아주 낮은 확률
   if slot then emit(g, "gear", e.x, e.y, slot, grade) elseif scroll and scroll > 0 then emit(g, "scroll", e.x, e.y, scroll) end
-  if Gear.count(g, e.kind, e.dir) then emit(g, "questDone", g.x, g.y) end   -- 의뢰를 다 채움: 가운데 마을 NPC에게 가면 주문서
+  if Gear.count(g, e.kind, M.homeOf(e.dir)) then emit(g, "questDone", g.x, g.y) end   -- 의뢰를 다 채움: 가운데 마을 NPC에게 가면 주문서
   if e.kind == "boss" then
     e.dead = R.respawn(e)
     g.luck = g.luck + 3
@@ -1455,7 +1481,7 @@ local function enemies(g, dt, home)
             g.shoveX, g.shoveY = (g.shoveX or 0) + dx / d * k, (g.shoveY or 0) + dy / d * k
           end
         end
-        if e.kind == "boss" then
+        if e.kind == "boss" or e.king then
           e.wait = e.wait - dt
           if e.wait <= 0 then e.wait, e.cast, e.cx, e.cy = 3.2, R.CAST_TIME, g.x, g.y end
         end
@@ -1488,7 +1514,7 @@ end
 
 -- 포탈로 다른 섬 마을에 간다. 마을이나 쉼터의 포탈 위에서만 된다
 function R.travel(g, island)
-  if g.down > 0 or not M.REGIONS[island] or not M.onPad(g.island, g.x, g.y) then return false end
+  if g.down > 0 or not M.REGIONS[island] or island > M.TOWN or not M.onPad(g.island, g.x, g.y) then return false end
   R.bank(g)
   g.island, g.x, g.y, g.shots, g.scan, g.pad = island, 0, 90, {}, 0, false
   for i = #g.near, 1, -1 do g.near[i] = nil end
@@ -1505,6 +1531,17 @@ function R.cross(g, to)
   for i = #g.near, 1, -1 do g.near[i] = nil end
   for i = #g.waiting, 1, -1 do g.waiting[i] = nil end
   emit(g, "arrive", x, y, to)
+  return true
+end
+
+-- 동굴 문(den.lua): 걸어 들어가면 굴 안으로, 굴 안의 문은 다음 굴이나 밖으로
+function R.enterDoor(g, door)
+  local x, y = M.doorLanding(g.island, door.to)
+  if not x then return false end
+  g.island, g.x, g.y, g.shots, g.scan, g.pad = door.to, x, y, {}, 0, false
+  for i = #g.near, 1, -1 do g.near[i] = nil end
+  for i = #g.waiting, 1, -1 do g.waiting[i] = nil end
+  emit(g, "arrive", x, y, door.to)
   return true
 end
 
@@ -1604,6 +1641,8 @@ function R.step(g, dt, mx, my)
   end
   local gate = M.gateAt(g.island, g.x, g.y)
   if gate then R.cross(g, gate.to) end
+  local door = not gate and g.down <= 0 and M.doorAt(g.island, g.x, g.y)
+  if door then R.enterDoor(g, door) end
   local spot = M.safeAt(g.island, g.x, g.y)
   local home = spot and spot.heal and spot                       -- 회복·부활·정기 담기: 가운데 마을 광장뿐
   local shelter = spot and not spot.open                          -- 섬 포탈 자리: 몬스터가 못 들어오고 싸우지 않는다

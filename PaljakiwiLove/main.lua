@@ -392,6 +392,26 @@ local function shots()
       end
     end
   end
+  do                                                          -- 열두 동물 굴: 입구 열둘, 굴 안 세 층, 왕, 지도
+    local keep = { game.x, game.y, game.island }; R.populate(game)
+    for i = 1, 5 do for _, o in ipairs(M.doors[i]) do
+      game.island, game.x, game.y, game.hp, game.scan = i, o.x + 40, o.y + 330, game.stats.hp, 0; run(.1); V.flash, V.noticeTime = 0, 0; shoot("den-door" .. o.animal)
+      if i ~= 3 or o.animal == 1 then
+        if o.animal % 2 == 1 or o.animal == 2 then
+          local t0 = love.timer.getTime()
+          for n = 1, 3 do
+            local id = M.denId(o.animal, n); local d = M.dens[id]
+            game.island, game.x, game.y, game.scan = id, d.inX, d.inY, 0; run(.2); V.flash, V.noticeTime = 0, 0; shoot("den" .. o.animal .. "-" .. n .. "a")
+            if n == 1 then print(("굴 첫 그림 %.0fms"):format((love.timer.getTime() - t0) * 1000)) end
+            for _, q in ipairs(M.doors[id]) do if q.up then game.x, game.y, game.scan = q.inX, q.inY + 150, 0; game.hp = game.stats.hp; run(.1); V.flash, V.noticeTime = 0, 0; shoot("den" .. o.animal .. "-" .. n .. "b") end end
+          end
+          for _, e in ipairs(game.enemies) do if e.king and e.animal == o.animal then game.x, game.y, game.scan, game.hp = e.hx + 20, e.hy + 210, 0, game.stats.hp; run(.1); V.flash, V.noticeTime = 0, 0; shoot("den" .. o.animal .. "-king") end end
+        end
+      end
+    end end
+    V.map = true; shoot("den-map"); V.mapAt = 3; shoot("den-map3"); V.mapAt = nil; V.world = true; shoot("den-world"); V.map, V.world = false, false
+    game.x, game.y, game.island = keep[1], keep[2], keep[3]; game.hp, game.down, game.scan = game.stats.hp, 0, 0
+  end
   for i = 1, 5 do local s = M.gates[i][1]; game.island, game.x, game.y = i, s.inX, s.inY; run(.3); V.flash, V.noticeTime = 0, 0; shoot("gate" .. i) end
   for i = 1, 2 do local s = M.gates[2][i]; game.island, game.x, game.y = 2, M.clamp(2, s.x + s.dx * 2000 + 200, s.y + s.dy * 2000); run(.3); shoot("strait" .. i) end
   game.island = 1; game.x, game.y = M.along(1, .06); V.stick = { x = 360, y = 960, mx = .8, my = .6 }; run(1.2, .8, .6); shoot("boost"); V.stick = nil

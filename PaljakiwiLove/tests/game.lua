@@ -478,8 +478,8 @@ return function(check)
     if e.animal and e.kind ~= "boss" and G.branchElement(e.animal) ~= e.element then match = false end
     if e.kind == "lone" then lone = lone + 1 end
     if not M.inside(e.dir, e.hx, e.hy) or M.lakeAt(e.dir, e.hx, e.hy) then sea = true end
-    if not e.town and e.hx ^ 2 + e.hy ^ 2 < (M.START - 100) ^ 2 then calm = false end
-    if e.kind == "wild" and not e.town and M.roadGap(e.dir, e.hx, e.hy) < R.sight(e) - 40 then road = false end
+    if not e.town and not e.den and e.hx ^ 2 + e.hy ^ 2 < (M.START - 100) ^ 2 then calm = false end
+    if e.kind == "wild" and not e.town and not e.den and M.roadGap(e.dir, e.hx, e.hy) < R.sight(e) - 40 then road = false end
   end
   check("맵 오행과 동물 오행", match, true); check("센 요괴 곳곳에(섬마다 고리마다 하나쯤)", lone >= 15, true)
   check("마을 가까이에는 상대 없음", calm, true)
@@ -488,12 +488,57 @@ return function(check)
     local count = {}
     for _, e in ipairs(p.enemies) do
       if e.kind ~= "box" then
-        for k = 1, e.town and 0 or 2 do local s = M.gates[e.dir][k]; near = math.min(near, ((e.hx - s.x) ^ 2 + (e.hy - s.y) ^ 2) ^ .5) end
-        if not e.town then local c = e.dir * 10 + e.ring; count[c] = (count[c] or 0) + 1 end
+        for k = 1, (e.town or e.den) and 0 or 2 do local s = M.gates[e.dir][k]; near = math.min(near, ((e.hx - s.x) ^ 2 + (e.hy - s.y) ^ 2) ^ .5) end
+        if not e.town and not e.den then local c = e.dir * 10 + e.ring; count[c] = (count[c] or 0) + 1 end
       end
     end
     for i = 1, 5 do for ring = 1, R.RINGS do few = math.min(few, count[i * 10 + ring] or 0) end end
     check("포탈 둘레 비움·토막마다 몬스터(씨앗 " .. seed .. ")", tostring(near >= R.GATE_CLEAR - 120) .. "/" .. tostring(few >= 3), "true/true")
+  end
+  do                                                 -- 열두 동물 굴(den.lua)
+    local per = {}
+    for i = 1, 5 do per[i] = 0; for _, o in ipairs(M.doors[i]) do per[i] = per[i] + 1 end end
+    check("섬마다 굴 수(목화토금수)", table.concat(per, ",") .. (M.noDen or ""), "2,2,4,2,2")
+    local kinds, kings, same, lost, rise, doors = {}, 0, true, 0, true, 0
+    for _, e in ipairs(g.enemies) do
+      local d = M.dens[e.dir]
+      if d then
+        if e.animal ~= d.animal or not e.den then same = false end
+        if e.king then kings = kings + 1; if d.floor ~= 3 or e.kind ~= "elite" then same = false end else kinds[e.animal * 20 + e.monster] = true end
+      end
+    end
+    local n = 0; for _ in pairs(kinds) do n = n + 1 end
+    check("굴에는 그 동물만, 3굴에 왕 하나씩, 동물마다 18종 모두", tostring(same) .. kings .. "/" .. n, "true12/" .. 12 * 18)
+    for i = M.TOWN + 1, M.TOWN + 36 do                 -- 문에서 모든 몬스터·문까지 걸어갈 수 있다
+      local d, seen, list = M.dens[i], {}, { { M.dens[i].inX, M.dens[i].inY } }
+      for _, o in ipairs(M.doors[i]) do if M.doorAt(i, o.inX, o.inY) or not M.walk(i, o.inX, o.inY) then lost = lost + 1 end end
+      while #list > 0 do
+        local p = table.remove(list)
+        for _, s in ipairs({ { 20, 0 }, { -20, 0 }, { 0, 20 }, { 0, -20 } }) do
+          local x, y = p[1] + s[1], p[2] + s[2]; local key = math.floor(x / 20 + .5) * 1000 + math.floor(y / 20 + .5)
+          if not seen[key] and M.walk(i, x, y) then seen[key] = true; list[#list + 1] = { x, y } end
+        end
+      end
+      local function got(x, y) for a = -2, 2 do for b = -2, 2 do if seen[(math.floor(x / 20 + .5) + a) * 1000 + math.floor(y / 20 + .5) + b] then return true end end end end
+      for _, m in ipairs(d.marks) do if not got(m.x, m.y) then lost = lost + 1; print("못 가는 자리", i, m.x, m.y) end end
+      for _, o in ipairs(M.doors[i]) do doors = doors + 1; if not got(o.x, o.y + (o.up and -30 or 20)) then lost = lost + 1; print("못 가는 문", i, o.x, o.y) end end
+      if d.floor > 1 and d.ring <= M.dens[i - 1].ring then rise = false end
+    end
+    check("굴 안 모든 자리와 문에 걸어갈 수 있음", lost .. "/" .. doors, "0/60"); check("깊은 굴일수록 셈", rise, true)
+    local w, out = R.new(0, rng(3)), 0
+    for i = 1, 5 do for _, o in ipairs(M.doors[i]) do
+      w.island, w.x, w.y, w.scan = i, o.inX, o.inY, 0
+      local function walk(mx, my, secs) for _ = 1, secs * 60 do local at = w.island; w.hp = w.stats.hp; R.step(w, 1 / 60, mx, my); w.events = {}; if w.island ~= at then return end end end
+      walk(0, -1, 2); if w.island ~= o.to then out = out + 1; print("못 들어감", i, o.animal, w.island) end
+      walk(0, 1, 2); if w.island ~= i then out = out + 1; print("못 나옴", i, o.animal, w.island) end
+    end end
+    check("동굴 문: 걸어 들어가고 걸어 나옴", out, 0)
+    local id = M.denId(5, 3); w.island, w.x, w.y = id, M.dens[id].inX, M.dens[id].inY
+    for _, e in ipairs(w.enemies) do if e.king and e.dir == id then R.eat(w, e) end end
+    R.snapshot(w); local back = R.start(Save.decode(Save.encode(w, 1)), rng(3)); local king; for _, e in ipairs(back.enemies) do if e.king and e.dir == id then king = e end end
+    check("굴에서 저장해도 그 굴에서 이어지고, 왕은 20분 뒤", back.island == id and king.dead > 19 * 60 and king.dead <= 20 * 60, true)
+    back.x, back.y = 5, 5; local fixed = R.start(Save.decode(Save.encode(back, 1)), rng(3)); check("벽 속이면 문 앞으로", M.walk(id, fixed.x, fixed.y), true)
+    check("굴에서는 포탈 이동 없음", R.travel(back, id) or R.travel(back, 6), false)
   end
   local boxes, still = 0, true
   for _, e in ipairs(g.enemies) do if e.kind == "box" then boxes = boxes + 1; if M.onRoad(e.dir, e.hx, e.hy) then still = false end end end
@@ -564,7 +609,7 @@ return function(check)
     local solo, inPack, okLook, files = 0, 0, true, true
     for _, e in ipairs(g.enemies) do
       if e.kind == "wild" then if e.pack then inPack = inPack + 1 else solo = solo + 1 end end
-      if e.monster then
+      if e.monster and not e.den then
         okLook = okLook and e.monster >= (e.ring - 1) * 3 and e.monster <= (e.ring - 1) * 3 + 2
         local size = e.kind == "lone" and "large" or "small"
         files = files and love.filesystem.getInfo(("assets/art/monsters/%s/%s-%02d.png"):format(size, G.animalIds[e.animal + 1], e.monster + 1)) ~= nil
@@ -766,6 +811,8 @@ return function(check)
   -- 가다가 쓰러지면 사람처럼 그 상대는 10분 동안 피한다(전에는 센 몬스터 뒤의 상자로 끝없이 되돌아가 죽어, 씨앗에 따라 성장이 멈췄다)
   local s = R.new(2, rng(tonumber(os.getenv("PALJA_SEED")) or 20261228))
   local dt, log, falls, back, bosses, avoid = 1 / 30, {}, 0, false, 0, {}
+  local doorAt, caveBlock = M.doorAt, M.caveBlock     -- 모의 사람은 곧장만 걸으므로 동굴은 없는 셈 친다(굴에는 안 들어간다)
+  M.doorAt, M.caveBlock = function() end, function() return false end
   for tick = 1, 60 * 60 * 30 do
     local tx, ty, at = s.x, s.y, s.island
     if s.hp < s.stats.hp * .35 then back = true elseif s.hp > s.stats.hp * .9 then back = false end
@@ -775,7 +822,7 @@ return function(check)
         local best, score
         for _, e in ipairs(s.enemies) do
           local rate = R.elementRate(G.branchElement(s.animal), e.element)      -- 사람처럼 강한 상대를 고르고 약한 상대는 피한다
-          if e.dead <= 0 and e.dir ~= M.TOWN and (avoid[e] or 0) < tick and s.stats.hp / e.atk > (e.kind == "wild" and 14 or 16) and e.maxHp / s.stats.atk / rate < (e.kind == "wild" and 8 or 45) then
+          if e.dead <= 0 and e.dir ~= M.TOWN and not e.den and (avoid[e] or 0) < tick and s.stats.hp / e.atk > (e.kind == "wild" and 14 or 16) and e.maxHp / s.stats.atk / rate < (e.kind == "wild" and 8 or 45) then
             local way = e.dir == s.island and ((e.x - s.x) ^ 2 + (e.y - s.y) ^ 2) ^ .5 or (e.x ^ 2 + e.y ^ 2) ^ .5 + (s.x ^ 2 + s.y ^ 2) ^ .5 + 600
             local v = e.exp / (way / 280 + e.hp / s.stats.atk / rate * .3 + .5)
             if not score or v > score then best, score = e, v end
@@ -833,6 +880,7 @@ return function(check)
     end
   end
   print("모의 흡수 목화토금수: " .. table.concat(s.absorb, " ") .. (" / 공격 %.0f 체력 %.0f 받는 피해 %.0f%% 보스 %.1f배 속도 %.2f배"):format(s.stats.atk, s.stats.hp, s.stats.guard * 100, s.stats.bossDamage, s.stats.haste))
+  M.doorAt, M.caveBlock = doorAt, caveBlock
   print("모의 사냥: " .. table.concat(log, " / ") .. (" / 쓰러짐 %d번, %d번째 운"):format(falls, s.era))
   check("1시간 안에는 신수를 못 잡음(2026-12-30 신수·우두머리 훨씬 세게)", bosses, 0)
   -- 씨앗(PALJA_SEED) 1~9로 재면 18~21, 평균 20.3(2027-01-01 몬스터를 길 따라 세워 21.9로 올랐다가 오행 능력치를 절반으로 낮춘 뒤). 씨앗 0은 난수가 늘 0이라 쓰지 않는다
@@ -1024,9 +1072,12 @@ return function(check)
       do
         local lo, hi, names = 9, 0, {}
         for a = 0, 11 do
-          b, o = duel(a, "lone"); o.element = G.branchElement(a); b.level = 1; b.stats.crit = .15
-          local _, _, sum = go(b, 60, 0, function() b.hp = b.stats.hp; o.x, o.y, o.slow, b.clock = b.x - 100, b.y, 0, G.isYang(a) and 0 or 700 end)
-          local v = sum / b.stats.atk / 60 * R.BITE_COOL / R.SKY_POWER / 1.15; lo, hi = math.min(lo, v), math.max(hi, v); names[a + 1] = ("%s %.2f"):format(G.animalNames[a + 1], v)
+          local sum = 0                                 -- 1분 싸움을 세 번(치명타 운을 고르게)
+          for _ = 1, 3 do
+            b, o = duel(a, "lone"); o.element = G.branchElement(a); b.level = 1; b.stats.crit = .15; if _ > 1 then b.draw = rng(4 + _) end
+            sum = sum + select(3, go(b, 60, 0, function() b.hp = b.stats.hp; o.x, o.y, o.slow, b.clock = b.x - 100, b.y, 0, G.isYang(a) and 0 or 700 end))
+          end
+          local v = sum / b.stats.atk / 180 * R.BITE_COOL / R.SKY_POWER / 1.15; lo, hi = math.min(lo, v), math.max(hi, v); names[a + 1] = ("%s %.2f"):format(G.animalNames[a + 1], v)
           check("특징 이름 " .. a, type(R.TRAIT[a]), "string")
         end
         print("특징 초당 피해: " .. table.concat(names, " · "))

@@ -27,13 +27,14 @@ function Sky.update(g, dt)
 end
 -- 단색 하나를 밤 색으로(셰이더와 같은 셈). from → to
 function Sky.color(from, to)
+  if Sky.cave then for i = 1, 3 do to[i] = from[i] end; return end
   local l, k = from[1] * .3 + from[2] * .59 + from[3] * .11, GRAY * (Sky.dark or 0)
   for i = 1, 3 do to[i] = (from[i] + (l - from[i]) * k) * tint[i] end
 end
 -- on: 이다음 그리는 것(장식·집)을 밤 색으로
 local using = false
 function Sky.shade(on)
-  on = on and Sky.dark ~= nil and Sky.dark > 0
+  on = on and not Sky.cave and Sky.dark ~= nil and Sky.dark > 0
   if on == using then return end
   using = on
   if on then
