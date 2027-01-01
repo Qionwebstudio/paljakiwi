@@ -80,7 +80,7 @@ local function shape(w, h, pick, colors, Art)
 end
 function X.init(kit)
   local Art = kit.Art
-  X.init2(Art); X.init3(Art)
+  X.init2(Art); X.init3(Art); X.initMore(Art)
   pv = kit.pv
   G.flame = {}
   for s, q in ipairs({ { 7, 9 }, { 11, 15 }, { 15, 21 }, { 21, 29 } }) do G.flame[s] = {}; for f = 1, 3 do G.flame[s][f] = flame(q[1], q[2], f * 2.1, Art) end end
@@ -272,7 +272,7 @@ end
 local function add(kind, life, x, y)
   local f = table.remove(free) or {}
   f.kind, f.t, f.life, f.x, f.y, f.to, f.big, f.n, f.a, f.small, f.gold = kind, 0, life, x, y, nil, nil, nil, nil, nil, nil
-  if #list > 90 then free[#free + 1] = table.remove(list, 1) end
+  if #list > 120 then free[#free + 1] = table.remove(list, 1) end
   list[#list + 1] = f
   return f
 end
@@ -283,9 +283,12 @@ local function hub(g, u)                            -- 때리는 쪽의 가슴(�
 end
 local function body(e) return e.x, e.y - e.size * .38 end
 
--- 한 대가 들어간 순간(bite·palCast). k = 스킬 번호(0 평타). 돌려주는 값: 이 동물의 모습을 여기서 그렸나
+require("src.view.skillfx2")(X, { G = G, put = put, add = add, fire = fire, hub = hub, body = body, shape = shape, time = function() return time end, pal = function(p) return pv.at(p) end,
+  colors = { INK = INK, GOLD = GOLD, DIRT = DIRT, WATER = WATER, FIRE = FIRE, STONE = STONE, CRYSTAL = CRYSTAL } })
+-- 한 대가 들어간 순간(bite·palCast). k = 스킬 번호(0 평타, 4~6은 skillfx2.lua). 돌려주는 값: 이 동물의 모습을 여기서 그렸나
 function X.hit(g, u, animal, e, k, tier)
   if not R.MOVES[animal] then return false end
+  if k > 3 then if animal == 5 then u.flameE = e end; return X.more(g, u, animal, e, k) end
   local lead = u == g
   local x, y = body(e)
   local fx, fy = hub(g, u)
@@ -404,7 +407,8 @@ function X.ground(g, lift)
           local a, q = k * 2.4 + i, big and f.r * (.25 + .75 * (k % 3) / 2) * .8 or 20
           fire(size - (k % 2 == 0 and size > 1 and 1 or 0), f.x + cos(a) * q, y0 + sin(a) * q * .5 + 8, 2, k * 1.7 + i, true)
         end
-      else
+      elseif f.kind == "sand" then X.sand(f, y0, left)
+      elseif f.kind == "bloom" then
         for k = 1, 14 do                             -- 꽃이 하나씩 피고, 끝날 때 하나씩 진다
           local a, q = k * 2.4, f.r * sqrt((k - .5) / 14) * .95
           local open = f.t - k * .03
@@ -534,6 +538,7 @@ function X.over(g)
   bow(g)
   guardWall(g)
   X.armor(g, g.y, 1)
+  X.lasting(g); X.bombs(g)
   if g.dawn and g.down <= 0 then put(G.spark, g.x, g.y - R.heroSize(g) * .9 - 12 - (floor(time * 6) % 2) * 2, 2) end      -- 새벽 울음: 다음 한 대가 치명타
   for i = 1, #g.pals do local p = g.pals[i]; if p.dawn then local x, y = pv.at(p); put(G.spark, x, y - 46 - (floor(time * 6 + i) % 2) * 2, 1) end end
   if g.animal == 6 and g.moving and g.runT > R.CHARGE_FROM and g.down <= 0 then      -- 달리는 말의 불발굽
@@ -576,6 +581,7 @@ function X.over(g)
     elseif kind == "ring" then
       for k = 1, 16 do local a, q = k * pi / 8, f.n * (.3 + .7 * (1 - (1 - p) ^ 2)); fire(p < .6 and 3 or p < .85 and 2 or 1, f.x + cos(a) * q, f.y + sin(a) * q * .6, 2, k, true) end
     elseif f.t < 0 then                               -- 아직 차례가 아니다
+    elseif X.draw2[kind] then X.draw2[kind](f, p)
     elseif kind == "dart" then                        -- 날아가 꽂히는 것: 물방울(1) · 쇠깃털(2)
       local x, y = body(f.to)
       y = y + (f.a or 0) * 9

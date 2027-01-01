@@ -205,22 +205,26 @@ local function skillValue(h, k, st)                 -- 신수 스킬 효과 글
   return q.text .. " ×" .. R.holyPower(h, k, st)
 end
 local function skillTab(t, lv, h, a)
-  local moves = R.MOVES[a]                         -- 오행 공격 개성이 있는 동물(style.lua): 이름과 한마디
+  local moves, kit = R.MOVES[a], R.KIT[t]           -- 십이지: 등급마다 다른 스킬의 이름과 한마디(style.lua·style2.lua)
   R.skills(t, lv, skill)
   local n = R.SKILL_COUNT[t]
-  for k = 1, 3 do
+  if moves and n < 3 then                          -- 빈 자리에는 등급마다 스킬이 다르다는 한 줄
+    K.text(n < 1 and "새끼는 스킬이 없음" or "왕은 스킬 2개, 영수는 3개", 36, 720 + n * 122 + 30, 648, "center", 36, K.DIM)
+    K.text("등급마다 스킬이 모두 달라요", 36, 720 + n * 122 + 80, 648, "center", 24, K.DIM)
+  end
+  for k = 1, moves and n or 3 do
     local y, st = 720 + (k - 1) * 122, k <= n and skill[k] or -1
+    local move = moves and moves[kit[k]]
     local on = st >= 0
     row(36, y, 648, 112, on)
     color(on and GRADE_COLOR[t] or K.LINE); K.prect(50, y + 14, 84, 84, 8); color(K.PANEL); K.prect(54, y + 18, 76, 76, 6)
     love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-skill"), 92, y + 56, 64, on and 1 or .3)
-    K.text(h and R.HOLY[h].skills[k].name or moves and moves[k][1] or K.memo(key("avsn", k), k, function(v) return "스킬 " .. v end), 154, y + 16, 300, "left", 36, on and K.CREAM or K.DIM)
-    if k > n and moves then K.text(moves[k][2], 154, y + 62, 300, "left", 24, K.DIM); K.text(R.TIER_NAMES[k + 1] .. "부터", 454, y + 62, 210, "right", 24, K.DIM)
-    elseif k > n then K.text("이 등급에는 없음", 154, y + 62, 400, "left", 24, K.DIM)
+    K.text(h and R.HOLY[h].skills[k].name or move and move[1] or K.memo(key("avsn", k), k, function(v) return "스킬 " .. v end), 154, y + 16, 300, "left", 36, on and K.CREAM or K.DIM)
+    if k > n then K.text("이 등급에는 없음", 154, y + 62, 400, "left", 24, K.DIM)
     elseif not on then
-      K.text(K.memo(key("avso", k), (h or 0) * 100 + R.SKILL_OPEN[k] + a * 1e4, function() return "LV " .. R.SKILL_OPEN[k] .. (h and " · " .. skillValue(h, k, 0) or moves and " · " .. moves[k][2] or " 열림") end), 154, y + 62, 470, "left", 24, K.DIM); K.lock(650, y + 50, .5)
+      K.text(K.memo(key("avso", k), (h or 0) * 100 + R.SKILL_OPEN[k] + a * 1e4 + t * 1e6, function() return "LV " .. R.SKILL_OPEN[k] .. (h and " · " .. skillValue(h, k, 0) or move and " · " .. move[2] or " 열림") end), 154, y + 62, 470, "left", 24, K.DIM); K.lock(650, y + 50, .5)
     else
-      K.text(K.memo(key("avsp", k), (h or 0) * 100 + k * 10 + st + a * 1e4, function() return h and skillValue(h, k, st) or moves and moves[k][2] .. " ×" .. R.skillPower(k, st) or R.SKILL_HITS .. "대마다 피해 ×" .. R.skillPower(k, st) end), 154, y + 62, 380, "left", 24, K.CREAM)
+      K.text(K.memo(key("avsp", k), (h or 0) * 100 + k * 10 + st + a * 1e4 + t * 1e6, function() return h and skillValue(h, k, st) or move and move[2] .. " ×" .. R.skillPower(k, st) or R.SKILL_HITS .. "대마다 피해 ×" .. R.skillPower(k, st) end), 154, y + 62, 380, "left", 24, K.CREAM)
       for p = 1, R.SKILL_MAX do color(p <= st and K.GOLD or K.LINE); K.prect(544 + (p - 1) * 24, y + 48, 16, 16, 0) end
     end
   end

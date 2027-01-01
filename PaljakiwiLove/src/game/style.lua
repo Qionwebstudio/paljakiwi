@@ -1,5 +1,5 @@
 -- 오행별 공격 개성(2027-01-01 사용자 결정, 기획은 docs/CONCEPT.md "오행별 공격 개성"). 열두 동물 모두.
--- 동물마다 평타의 특징 하나와 스킬 셋(1 성체 · 2 왕 · 3 영수). 대장일 때가 온전하고 부하일 때는 작게 붙는다.
+-- 동물마다 평타의 특징 하나와 스킬 여섯. 여기는 1(성체)·2(왕)·3(영수), 4(왕)·5·6(영수)은 style2.lua. 대장일 때가 온전하고 부하일 때는 작게 붙는다.
 -- 순수 규칙만 있다. 모습은 src/view/skillfx.lua. 수치는 모두 임시(한 동물의 초당 피해는 서로 ±17% 안).
 -- 목 = 체력을 되찾는다 · 화 = 공격이 세진다 · 토 = 땅으로 버틴다 · 금 = 무기와 갑옷 · 수 = 부하와 함께
 return function(R, strike, emit)
@@ -55,7 +55,7 @@ return function(R, strike, emit)
     if #list > 40 then table.remove(list, 1) end
     list[#list + 1] = { kind = kind, x = x, y = y, r = r, life = life, t = 0, power = power, island = g.island }
   end
-  S.field = field
+  S.field, S.share = field, share
   local function others(g, e, test, fn)                 -- 가까운 상대 가운데 e 말고 test에 드는 것마다
     for i = 1, #g.near do
       local o = g.near[i]
@@ -103,11 +103,13 @@ return function(R, strike, emit)
       others(g, e, within(g.x, g.y, 190), function(o) strike(g, o, power * .7 * m, el, palAtk) end)
     end
   end
+  S.ran = function(g, u, palAtk)                        -- 말의 달려온 힘. 부하 말도 달려온 뒤 한 번만
+    if g.charge and (not palAtk or u.charged ~= g.charged) then u.charged = g.charged; return 1 + R.CHARGE[share(palAtk)] * g.charge end
+    return 1
+  end
   S[6] = function(g, u, e, k, power, rate, el, palAtk)
     local n = share(palAtk)
-    if g.charge and (not palAtk or u.charged ~= g.charged) then      -- 부하 말도 달려온 뒤 한 번만
-      u.charged = g.charged; rate = rate * (1 + R.CHARGE[n] * g.charge)
-    end
+    rate = rate * S.ran(g, u, palAtk)
     local x, y = e.x, e.y
     local fx, fy = palAtk and u.x or g.x, palAtk and u.y or g.y
     local dx, dy = x - fx, y - fy
@@ -191,15 +193,16 @@ return function(R, strike, emit)
   end
   -- ③ 쥐·소·용·양·닭
   local function heavy(o) return o.kind == "elite" or o.kind == "boss" end
-  local function combo(g, e, n, mult, el, palAtk)       -- n번 연달아: 첫 대는 지금, 나머지는 .08초마다(rules의 pecks)
-    strike(g, e, mult, el, palAtk)
-    g.pecks[#g.pecks + 1] = { e = e, n = n - 1, t = .08, rate = mult, el = el, atk = palAtk, sure = g.dawnHit }
+  local function combo(g, e, n, mult, el, palAtk, sure) -- n번 연달아: 첫 대는 지금, 나머지는 .08초마다(rules의 pecks)
+    strike(g, e, mult, el, palAtk, sure)
+    g.pecks[#g.pecks + 1] = { e = e, n = n - 1, t = .08, rate = mult, el = el, atk = palAtk, sure = sure or g.dawnHit }
   end
   local function shove(e, dx, dy, by, time, rest)       -- 한쪽으로 미끄러뜨리고 잠깐 멈추게(우두머리·신수·상자는 안 밀림)
     if e.kind ~= "wild" and e.kind ~= "lone" or e.dead > 0 then return false end
     e.pushX, e.pushY, e.pushBy, e.daze, e.dazeCd = dx, dy, by, time or R.DAZE, rest or R.DAZE_REST
     return true
   end
+  S.others, S.within, S.ahead, S.aim, S.shove, S.combo, S.heavy = others, within, ahead, aim, shove, combo, heavy
   S[0] = function(g, u, e, k, power, rate, el, palAtk)  -- 쥐: 약하지만 빠르고, 부하를 재촉한다
     if not k then
       if palAtk then combo(g, e, 2, rate / 2, el, palAtk) else strike(g, e, rate, el, palAtk) end
@@ -303,6 +306,7 @@ return function(R, strike, emit)
       else g.wallT = 0 end
     elseif g.wall then g.wall, g.wallT = nil, nil end
     if g.door then g.doorT = g.doorT - dt; if g.doorT <= 0 then burst(g) end end
+    if g.cheer then g.cheerT = g.cheerT - dt; if g.cheerT <= 0 then g.cheer = nil end end
     if g.rock then g.rockT = g.rockT - dt; if g.rockT <= 0 then g.rock = nil end end
     if g.iron then g.ironT = g.ironT - dt; if g.ironT <= 0 then g.iron = nil end end
   end
@@ -317,6 +321,7 @@ return function(R, strike, emit)
     if g.animal == 5 then warm(g, dt, not g.moving) elseif g.heat then g.heat, g.flameT, g.sun = nil, nil, nil end
     for i = 1, #g.pals do local p = g.pals[i]; if p.animal == 5 then warm(p, dt, true) end end
     shelter(g, dt)
+    S.bombs(g, dt)
     -- 말이 지나온 자리
     if g.animal == 6 and g.moving and g.runT > R.CHARGE_FROM and not g.sheltered and g.down <= 0 then
       local ox, oy = g.trailX or 1e9, g.trailY or 1e9
@@ -330,7 +335,7 @@ return function(R, strike, emit)
       local f = list[i]
       f.t = f.t + dt
       if f.t >= f.life or f.island ~= g.island then table.remove(list, i)
-      elseif f.kind == "fire" then fire = true
+      elseif f.kind ~= "bloom" then fire = true; if f.follow then f.x, f.y = g.x, g.y end
       elseif (g.x - f.x) ^ 2 + (g.y - f.y) ^ 2 < f.r * f.r then heal(g, g.stats.hp * f.power * dt) end
     end
     for i = 1, #g.near do
@@ -338,20 +343,29 @@ return function(R, strike, emit)
       if e.wound then e.wound = e.wound > dt and e.wound - dt or nil end
       if e.wet then e.wet = e.wet > dt and e.wet - dt or nil end
       if e.root then e.root = e.root > dt and e.root - dt or nil end
+      if e.sleep then e.sleep = e.sleep > dt and e.sleep - dt or nil end
       if e.cage then e.cage = e.cage > dt and e.cage - dt or nil end
       if e.bubble then e.bubble = e.bubble > dt and e.bubble - dt or nil end
       -- 불길: 나와 싸우는 몬스터만 아프다(지나가며 순한 몬스터를 깨우지 않게). 겹쳐도 가장 센 것 하나만
       if fire and e.dead <= 0 and e.angry > 0 and e.kind ~= "box" then
         e.burnT = (e.burnT or 0) - dt
         if e.burnT <= 0 then
-          local power = 0
-          for k = 1, #list do local f = list[k]; if f.kind == "fire" and f.power > power and (e.x - f.x) ^ 2 + (e.y - f.y) ^ 2 < (f.r + e.size * .2) ^ 2 then power = f.power end end
-          if power > 0 then e.burnT = R.FIRE_TICK; strike(g, e, power, 1, g.stats.atk * R.skyRate(g, g.animal)) end
+          local best, most, own = nil, 0, g.stats.atk * R.skyRate(g, g.animal)
+          for k = 1, #list do
+            local f = list[k]
+            if f.kind ~= "bloom" and f.power * (f.atk or own) > most and (e.x - f.x) ^ 2 + (e.y - f.y) ^ 2 < (f.r + e.size * .2) ^ 2 then best, most = f, f.power * (f.atk or own) end
+          end
+          if best then
+            e.burnT = R.FIRE_TICK
+            if best.kind == "sand" then e.slow = max(e.slow or 0, .6) elseif best.kind == "spout" and not e.wet then e.wet, e.wetBy = 1, R.WET[2] end
+            strike(g, e, best.power, best.el or 1, best.atk or own)
+          end
         end
       end
     end
     g.mendT = (g.mendT or 0) - dt
     if g.mendT <= 0 and (g.mend or 0) > 0 then g.mendT = .5; emit(g, "heal", g.x, g.y, g.mend); g.mend = 0 end
   end
+  require("src.game.style2")(R, strike, emit, S)
   return S
 end

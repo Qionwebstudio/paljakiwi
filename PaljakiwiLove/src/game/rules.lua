@@ -201,7 +201,7 @@ function R.holyBuffs(g, out)
   end
   return out
 end
--- 그 자리 동물이 이번에 쓸 스킬 배율(turn번째 스킬 차례). 열린 스킬이 없으면 nil
+-- 그 자리 동물이 이번에 쓸 스킬 배율(turn번째 스킬 차례)과 스킬 번호(1~6). 열린 스킬이 없으면 nil
 function R.nextSkill(g, slot, turn)
   local h = R.holyOf(g.team[slot])
   if h and R.HOLY[h].season then return nil end        -- 계절 동물의 스킬은 늘 켜진 버프라 따로 나가지 않는다
@@ -210,7 +210,8 @@ function R.nextSkill(g, slot, turn)
   for k = 1, 3 do if skillBuf[k] >= 0 then n = n + 1 end end
   if n < 1 then return nil end
   local k = turn % n + 1
-  return h and R.holyPower(h, k, skillBuf[k]) or R.skillPower(k, skillBuf[k]), k
+  if h then return R.holyPower(h, k, skillBuf[k]), k end
+  return R.skillPower(k, skillBuf[k]), R.KIT[max(1, R.slotGrade(g, slot))][k]      -- 등급마다 다른 스킬(style2.lua)
 end
 function R.skillAverage(g, slot, every)   -- 평타 한 대로 고른 평균 배율(전투력 계산용)
   local h = R.holyOf(g.team[slot])
@@ -509,7 +510,7 @@ function R.start(g, draw)
   g.dun = nil                             -- 경험치 던전은 저장하지 않는다(중간에 끄면 끝)
   for t = 1, 4 do local k = R.RANK[t]; g[k] = g[k] or {}; for a = 1, 12 do g[k][a] = g[k][a] or 0 end end
   g.bite, g.calm, g.face, g.down = 0, 9, 1, 0
-  g.pecks, g.fields, g.runT = {}, {}, 0
+  g.pecks, g.fields, g.bombs, g.runT = {}, {}, {}, 0
   g.wall, g.wallT, g.door, g.iron = nil, nil, nil, nil
   g.cool, g.spin = { .3, .3, .3, .3, .3 }, 0
   -- 동물 칸 다듬기(옛 저장 포함): 1번째 칸은 언제나 내 동물. 없는 동물·겹친 동물·닫힌 칸은 비운다
@@ -1041,7 +1042,7 @@ local function strike(g, e, mult, element, palAtk, sure)      -- sure: 꼭 치�
   local ev = g.events[#g.events]
   ev.rel, ev.small = rel, palAtk ~= nil              -- 숫자 색 = 강약, 숫자 크기 = 대장·부하
   if e.wound then Style.struck(g, e) end
-  if e.hp <= 0 then e.venom, e.venomT, e.wound, e.wet, e.root, e.cage, e.bubble = nil, nil, nil, nil, nil, nil, nil; eat(g, e) end
+  if e.hp <= 0 then e.venom, e.venomT, e.wound, e.wet, e.root, e.cage, e.bubble, e.sleep = nil, nil, nil, nil, nil, nil, nil, nil; eat(g, e) end
   return damage, rel
 end
 Style = require("src.game.style")(R, strike, emit)
@@ -1265,7 +1266,7 @@ end
 function R.palFoe(g) return not g.sheltered and g.down <= 0 and palTarget(g, R.leadReach(g) + 50) or nil end
 function R.palNext(g, p, e)
   if R.leadFar(g) and g.moving then return nil end                   -- 원거리 대장은 걷는 동안 쏘지 않는다
-  local t, gate = max(0, p.cool / (g.stats.haste * g.stats.palHaste)), palGate(g, e)
+  local t, gate = max(0, p.cool / (g.stats.haste * g.stats.palHaste * (g.cheer or 1))), palGate(g, e)
   if gate > 0 then t = max(t, gate + R.PAL_LAG[p.animal]) end
   if (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 >= R.leadReach(g) ^ 2 then t = max(t, .5) end      -- 아직 안 닿는다: 앞에 나서서 기다린다
   return t
@@ -1293,7 +1294,7 @@ local function pals(g, dt, home)
     p.face = far > 36 and math.abs(dx) > 4 and (dx > 0 and 1 or -1) or g.face      -- 쫓아갈 때는 가는 쪽, 서 있으면 나와 같은 쪽을 본다
     -- 자기 쿨타임대로 때린다. 못 때리는 동안에도 쿨타임은 돌아서, 물러났다가 다시 싸우면 다 같이 때린다
     if e and e.dead > 0 then e = palTarget(g, reach) end             -- 앞에서 쓰러뜨렸으면 다음 상대
-    p.cool = p.cool - dt * g.stats.haste * g.stats.palHaste
+    p.cool = p.cool - dt * g.stats.haste * g.stats.palHaste * (g.cheer or 1)
     if not e or palGate(g, e) > 0 then p.cool = max(p.cool, R.PAL_LAG[p.animal])
     elseif p.cool <= 0 then
       p.cool = p.cool + R.PAL_COOL[p.animal]                         -- 지나친 만큼 빼서 간격이 프레임에 밀리지 않는다

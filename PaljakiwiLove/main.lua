@@ -310,8 +310,8 @@ local function shots()
     local foes = {}
     for _, e in ipairs(game.enemies) do if e.dir == 1 and e.kind == "wild" and #foes < 3 then foes[#foes + 1] = e end end
     local function stage(a, tier, n)
-      R.place(game, 1, a, tier); game.island, game.x, game.y = 1, M.along(1, .3); game.scan, game.bite, game.hits, game.turn, game.fields, game.heat, game.sun = 0, 0, 0, n or 0, {}, 0, 0; game.iron, game.wall, game.door, game.rock, game.dawn = nil, nil, nil, nil, nil; V.sx.clear()
-      for i, e in ipairs(foes) do e.dead, e.maxHp, e.hp, e.atk, e.evade, e.angry, e.cage, e.bubble, e.root, e.wet, e.daze = 0, 1e12, 1e12, 0, 0, 0; e.hx, e.hy = game.x + (i == 1 and 120 or 90 + i * 34), game.y + (i == 1 and 0 or i == 2 and -70 or 66); e.x, e.y = e.hx, e.hy end
+      R.place(game, 1, a, tier); game.island, game.x, game.y = 1, M.along(1, .3); game.scan, game.bite, game.hits, game.turn, game.bombs, game.fields, game.heat, game.sun = 0, 0, 0, n or 0, {}, {}, 0, 0; game.iron, game.wall, game.door, game.rock, game.dawn = nil, nil, nil, nil, nil; V.sx.clear()
+      for i, e in ipairs(foes) do e.dead, e.maxHp, e.hp, e.atk, e.evade, e.angry, e.cage, e.bubble, e.root, e.wet, e.daze, e.sleep, e.venom = 0, 1e12, 1e12, 0, 0, 0; e.hx, e.hy = game.x + (i == 1 and 120 or 90 + i * 34), game.y + (i == 1 and 0 or i == 2 and -70 or 66); e.x, e.y = e.hx, e.hy end
       game.hp, game.events = game.stats.hp * .6, {}
     end
     local function till(k, after)                     -- 그 스킬이 나간 뒤 after초
@@ -325,14 +325,17 @@ local function shots()
     end
     for _, a in ipairs({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }) do
       for tier = 1, 4 do stage(a, tier); till(0, .1); if a == 5 then run(3.4) end; shoot("style-" .. a .. "-t" .. tier) end
-      for k = 1, 3 do stage(a, 4, k - 1); game.hits = 4; till(k, a == 3 and k == 3 and .9 or a == 11 and k > 1 and .26 or a == 8 and k == 1 and .2 or a == 0 and k == 3 and .25 or a == 1 and k == 2 and .22 or a == 4 and .2 or a == 7 and k == 2 and .25 or a == 9 and k == 3 and .25 or .12); shoot("style-" .. a .. "-k" .. k) end
+      for k = 4, 6 do                                 -- 왕(4)·영수(5·6)만의 스킬: 나가는 중과 터진 뒤
+        stage(a, k == 4 and 3 or 4, k == 6 and 1 or 0); game.hits = 4; till(k, .17); shoot("style-" .. a .. "-k" .. k); run(a == 4 and k == 5 and .36 or a == 9 and k == 6 and .52 or a == 7 and k == 6 and .5 or .24); shoot("style-" .. a .. "-k" .. k .. "b")
+      end
+      for k = 1, 3 do stage(a, k + 1, ({ 0, 1, 2 })[k]); game.hits = 4; till(k, a == 3 and k == 3 and .9 or a == 11 and k > 1 and .26 or a == 8 and k == 1 and .2 or a == 0 and k == 3 and .25 or a == 1 and k == 2 and .22 or a == 4 and .2 or a == 7 and k == 2 and .25 or a == 9 and k == 3 and .25 or .12); shoot("style-" .. a .. "-k" .. k) end
     end
     stage(6, 3); game.y = game.y; for _, e in ipairs(foes) do e.dead = 1e9 end; run(1.6, -1, .3); shoot("style-6-run")
     for _, e in ipairs(foes) do e.dead = 0 end
     stage(0, 1); R.place(game, 2, 2, 4); R.place(game, 3, 3, 4); R.place(game, 4, 5, 4); R.place(game, 5, 6, 4); run(2.3); V.flash, V.noticeTime = 0, 0; shoot("style-pals")
     R.place(game, 2, 8, 4); R.place(game, 3, 10, 4); R.place(game, 4, 11, 4); R.place(game, 5, -1); run(2.3); V.flash, V.noticeTime = 0, 0; shoot("style-pals2")
     R.place(game, 2, 0, 4); R.place(game, 3, 1, 4); R.place(game, 4, 4, 4); R.place(game, 5, 7, 4); R.place(game, 6, 9, 4); run(2.3); V.flash, V.noticeTime = 0, 0; shoot("style-pals3")
-    V.team, V.animal, V.grade, V.av.tab = true, 3, 3, 3; shoot("style-skills"); V.animal, V.grade, V.av.tab = nil, 1, 1; V.team, V.filter = team, filter
+    V.team, V.animal, V.grade, V.av.tab = true, 3, 3, 3; shoot("style-skills"); V.grade = 2; shoot("style-skills2"); V.grade = 4; shoot("style-skills4"); V.animal, V.grade, V.av.tab = nil, 1, 1; V.team, V.filter = team, filter
     for a, q in pairs(lv) do for k = 1, 4 do game[R.LV[k]][a + 1] = q[k] end end
     for k = 1, 6 do game.team[k], game.tgrade[k] = t[k], gr[k] end
     game.x, game.y, game.island, game.animal, game.level = unpack(keep); game.fields = {}; R.pals(game); R.refresh(game); R.populate(game); game.hp, game.scan = game.stats.hp, 0
