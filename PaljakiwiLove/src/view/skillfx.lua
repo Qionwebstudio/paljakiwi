@@ -211,7 +211,7 @@ function X.init3(Art)                               -- 쥐·소·용·양·닭
     end, AMBER, Art)
   end
   G.boulder = { boulder(13), boulder(19), boulder(29), boulder(43) }
-  G.star = Art.glyph({ "....k....", "...kwk...", "...kyk...", ".kkwydkk.", "kwyykyydk", ".kkydykk.", "...kyk...", "...kdk...", "....k...." }, GOLD)      -- 닭의 네 갈래 별 표창
+  G.blade = Art.glyph({ "....kkkkk...", ".kkkwwwwwkk.", "kykdyyyyyyyk", ".kkkdddddkk.", "....kkkkk..." }, GOLD)      -- 닭의 칼날 수리검
   G.pillar = shape(16, 34, function(x, y)           -- 땅에서 솟는 모난 돌기둥: 왼쪽 면이 밝다
     local dx = x - 8.5
     local top = 3 + math.abs(dx + 1.5) * 1.1
@@ -379,7 +379,7 @@ function X.hit(g, u, animal, e, k, tier)
       local f = add("dawn", .7, g.x, g.y); f.small = not lead
       local r = add("ring3", .5, g.x, g.y); r.n = 210; local q = add("ring3", .5, g.x, g.y); q.n, q.t = 210, -.14
     else
-      local far = R.isFar(9, tier)                    -- 원거리 등급은 별 표창, 왕은 날개 칼, 새끼는 콕콕 쪼기만
+      local far = R.isFar(9, tier)                    -- 원거리 등급은 칼날 수리검, 왕은 날개 칼, 새끼는 콕콕 쪼기만
       if tier == 3 then local f = add("claw", .28, x, y); f.a, f.n, f.big, f.small, f.gold = x < fx and -1 or 1, 2, 1.1, not lead, true end
       for i = 1, lead and R.PECK or 2 do
         if far and not (lead and i == 1) then local f = add("dart", .1, fx, fy + (i - 2) * 12); f.to, f.n, f.small, f.t, f.a = e, 2, not lead, -(i - 1) * .08, i - 2 end
@@ -613,10 +613,10 @@ function X.over(g)
       for k = 1, 16 do local a, q = k * pi / 8, f.n * (.3 + .7 * (1 - (1 - p) ^ 2)); fire(p < .6 and 3 or p < .85 and 2 or 1, f.x + cos(a) * q, f.y + sin(a) * q * .6, 2, k, true) end
     elseif f.t < 0 then                               -- 아직 차례가 아니다
     elseif X.draw2[kind] then X.draw2[kind](f, p)
-    elseif kind == "dart" then                        -- 날아가 꽂히는 것: 물방울(1) · 별 표창(2)
+    elseif kind == "dart" then                        -- 날아가 꽂히는 것: 물방울(1) · 칼날 수리검(2)
       local x, y = body(f.to)
       y = y + (f.a or 0) * 9
-      local art = f.n == 1 and (f.small and G.drop or G.drop2) or G.star
+      local art = f.n == 1 and (f.small and G.drop or G.drop2) or G.blade
       put(art, f.x + (x - f.x) * p, f.y + (y - f.y) * p - (f.n == 1 and sin(p * pi) * 14 or 0), 2, atan2(y - f.y, x - f.x) + (f.n == 1 and pi / 2 or 0))
     elseif kind == "fan" then
       local d = 24 + 216 * (1 - (1 - p) ^ 2) * (f.small and .8 or 1)
