@@ -1211,8 +1211,8 @@ return function(check)
         if R.isFar(a, 1) then cubs = cubs + 1 end
         turns[a + 1] = (R.isFar(a, 2) and 1 or 0) .. (R.isFar(a, 3) and 1 or 0) .. (R.isFar(a, 4) and 1 or 0)
       end
-      check("새끼는 모두 근거리", cubs, 0)
-      check("진화하면 원거리, 원숭이·양은 다시 근거리", table.concat(turns, " "), "111 000 000 111 011 011 000 100 110 001 000 001")
+      check("새끼는 닭만 원거리", cubs == 1 and R.isFar(9, 1), true)
+      check("쥐·토끼·용·뱀은 성체부터 원거리, 닭은 왕만 근거리", table.concat(turns, " "), "111 000 000 111 111 111 000 000 000 101 000 000")
       local cub = R.new(3, rng(4)); check("토끼 새끼 대장은 근거리", R.leadFar(cub), false)
       cub.alv2[4], cub.tgrade[1] = 1, 2; check("토끼 성체 대장은 원거리", R.leadFar(cub), true)
       check("움직이면 못 쏨", (go(b, 1.5, 1, function() b.x, o.x, o.y = o.hx + 200, o.hx, o.hy end)), 0)
