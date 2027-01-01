@@ -101,33 +101,12 @@ return function(check)
     local n1 = 0; for k = 1, 4 do n1 = n1 + u[R.SH[k]][1] end
     check("×10 뽑기: 리롤 없이 확정해도 조각 10배", n1 - n0, 100)
   end
-  do                                                                  -- 삼합·방합 단추(2026-12-31): 켜고 확정하면 신수 조각
+  do                                                                  -- 명식판 삼합·방합은 없앴다(2027-01-01): 삼합이 서도 네 기둥 모두 동물 조각
     local u = R.new(6, rng(5)); u.luck, u.gold = 99, 1e9
     R.openBoard(u); u.hand[1], u.hand[2], u.hand[3], u.hand[4] = G.index(1, 11), G.index(3, 3), G.index(7, 7), G.index(1, 11)
-    check("꺼 둔 삼합 단추: 조합이 서도 안 뜸(신수는 왕 조각을 합쳐서만)", tostring(R.boardCombo(u)) .. "/" .. tostring(R.toggleHoly(u)), "nil/false")
-    R.BOARD_HOLY = true                                                -- 다시 켜면 그대로 되는지
-    local function put(a, b, c, d) u.hand[1], u.hand[2], u.hand[3], u.hand[4] = a, b, c, d; R.refresh(u) end
-    local function animals() local n = 0; for k = 1, 4 do for a = 1, 12 do n = n + u[R.SH[k]][a] end end return n end
-    local function holies() local n = 0; for h = 1, 8 do n = n + u.holy[h] end return n end
-    local pig, rab, goat, tig = G.index(1, 11), G.index(3, 3), G.index(7, 7), G.index(0, 2)   -- 乙亥·丁卯·辛未 공명 아님, 甲寅 공명
-    local a0, n0 = 0, 0
-    R.openBoard(u); put(pig, rab, goat, pig); check("亥卯未 = 청룡", R.boardCombo(u), 1)
-    a0 = animals(); R.confirmBoard(u); check("단추를 안 켜면 원래대로 동물 조각", (animals() - a0) * 10 + holies(), 40)
-    check("확정 뒤에는 못 켬", R.toggleHoly(u), false)
-    R.openBoard(u); put(pig, rab, goat, pig); check("단추 켬", R.toggleHoly(u) and u.holyPick, 1)
-    a0 = animals(); R.confirmBoard(u); check("공명 0개: 청룡 1개, 남은 돼지 기둥은 새끼 1개", (animals() - a0) * 100 + holies() * 10 + u.holy[1], 111)
-    R.openBoard(u); put(pig, rab, goat, tig); R.toggleHoly(u); R.toggleHoly(u); check("다시 누르면 꺼짐", u.holyPick, nil)
-    -- 조합에 든 세 기둥의 공명 1·2·3개 → ×2·×4·×8, 남은 기둥은 혼자(공명이면 ×2): 寅卯辰 봄(甲寅·乙卯·戊辰 모두 공명)
-    local yin, mao, chen, mao0 = G.index(0, 2), G.index(1, 3), G.index(4, 4), G.index(3, 3)
-    local chen0, yin0 = G.index(0, 4), G.index(2, 2)
-    for _, c in ipairs({ { 2, yin, mao0, chen0, chen0, 1 }, { 4, yin, mao, chen0, chen0, 1 }, { 8, yin, mao, chen, chen0, 1 }, { 8, yin, mao, chen0, chen, 1 }, { 8, yin, mao, chen, chen, 2 }, { 4, yin, mao, yin, chen0, 2 } }) do
-      R.openBoard(u); put(c[2], c[3], c[4], c[5]); R.toggleHoly(u); n0, a0 = holies(), animals(); R.confirmBoard(u)
-      check("봄 조각 ×" .. c[1] .. " + 남은 기둥 ×" .. c[6], (holies() - n0) * 100 + (animals() - a0) * 10 + u.boardGot.holy.h, c[1] * 100 + c[6] * 10 + 5)
-    end
-    R.openBoard(u, true); put(yin, mao, chen0, chen0); R.toggleHoly(u); n0 = holies(); R.confirmBoard(u); check("×10이면 신수 조각도 10배", holies() - n0, 40)
-    R.openBoard(u); put(yin, mao, chen0, chen0); R.toggleHoly(u); u.hand[2] = pig; u.luck = 99; R.flip(u, 4); check("조합이 깨지면 단추 꺼짐", u.holyPick, nil)
-    R.openBoard(u); put(yin, mao, chen0, chen0); R.toggleHoly(u); R.closeBoard(u); check("닫으면 단추 꺼짐", u.holyPick, nil)
-    R.BOARD_HOLY = false
+    check("亥卯未가 서도 새끼 조각 넷", R.confirmBoard(u), 4)
+    local n = 0; for h = 1, 8 do n = n + u.holy[h] end
+    check("명식판에서는 신수 조각이 안 나옴", n, 0)
   end
   R.confirmBoard(t); board(hand0); t.luck = luck0              -- 아래 시험을 위해 명식을 되돌린다
   t.shards[1] = 6

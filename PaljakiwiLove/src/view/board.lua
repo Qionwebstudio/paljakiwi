@@ -252,10 +252,9 @@ end
 local burst = { got = nil, start = 0, played = 0 }
 local GAP, SHAKE, POP = .16, .14, .12             -- 기둥 사이 · 흔들림 · 터져 나오는 시간(초)
 local GRADE_FRAME = { rgb(238, 226, 196), C.tierAdult, C.tierKing, C.tierSpirit }   -- 새끼·성체·왕·영수
-function B.burst(got) burst.got, burst.start, burst.played = got, now, 0 end   -- got.holy가 있으면 네 기둥이 꺼진 뒤 신수 하나가 크게 뜬다
+function B.burst(got) burst.got, burst.start, burst.played = got, now, 0 end
 function B.bursting() return burst.got ~= nil end
-local HOLY_AT = GAP * 3 + SHAKE + .1              -- 신수가 뜨는 때
-function B.burstDone() return burst.got ~= nil and now - burst.start >= (burst.got.holy and HOLY_AT or GAP * 3 + SHAKE) + POP end
+function B.burstDone() return burst.got ~= nil and now - burst.start >= GAP * 3 + SHAKE + POP end
 function B.skipBurst() burst.start = now - 10 end
 function B.endBurst() burst.got = nil end
 local function burstAt(i) return burst.got and now - burst.start - (i - 1) * GAP or -1 end
@@ -279,12 +278,7 @@ function B.update(g, dt, open)
       if burstAt(i) < SHAKE then break end
       burst.played = i
       local p = burst.got[i]
-      if burst.got.holy and burst.got.holy.rest ~= i then Sfx.play("tick")
-      elseif p and p.n > 0 then Sfx.play(p.grade >= 3 and "evolve" or p.grade == 2 and "level" or "chomp") end
-    end
-    if burst.got.holy and burst.played == 4 and now - burst.start >= HOLY_AT then
-      burst.played = 5
-      Sfx.play(burst.got.holy.grade >= 2 and "evolve" or "level")
+      if p and p.n > 0 then Sfx.play(p.grade >= 3 and "evolve" or p.grade == 2 and "level" or "chomp") end
     end
   end
 end
@@ -361,9 +355,8 @@ local function tile(i, row, c, r, a)
 end
 
 local GLOW_PAD = L.glowPad * K
-local function glow(r, gold, a)                   -- 칸 둘레 빛 테: 공명 = 금빛, 삼합·방합 = 청록(또렷하게 선을 하나 더)
-  fill(REF .. "tile-glow", r[1] - GLOW_PAD, r[2] - GLOW_PAD, r[3] + GLOW_PAD * 2, r[4] + GLOW_PAD * 2, a, not gold and C.divine or nil)
-  if not gold then outline(C.divine, r[1] + 1.2, r[2] + 1.2, r[3] - 2.4, r[4] - 2.4, 4, 1.6, a) end
+local function glow(r)                            -- 공명한 칸 둘레 금빛 테
+  fill(REF .. "tile-glow", r[1] - GLOW_PAD, r[2] - GLOW_PAD, r[3] + GLOW_PAD * 2, r[4] + GLOW_PAD * 2)
 end
 -- 누르는 자리(칸 단위 r → 화면, grow = 화면 px로 넓히기, shrink = 칸 단위로 줄이기)
 local function hit(id, arg, r, grow, shrink)
@@ -442,12 +435,6 @@ local function tierBadge(r, n)                     -- ×2·×4·×8·×16: 바�
   local cx, cy = tierPlate(r, r[2], c)
   times(R.TIMES[n], cx, cy, small, .9, c)
 end
--- 삼합·방합 딱지(2026-12-31 사용자 요청으로 되살림): 세 지지 중 가운데 기둥 아래에. 글자는 "삼합"·"방합"만(2027-01-01 사용자 결정)
-local function comboBadge(r, h, up)
-  local s, ft = h <= 4 and "삼합" or "방합", small.badge[1]
-  local cx, cy = tierPlate(r, r[2] - up, C.divine)
-  inkText(s, cx - inkWidth(s, ft, 1) / 2, cy, ft, 1, C.paper)
-end
 local HOVER = { false, false, false, false, false, false, false, false }
 
 -- 확정 연출 그리기(칸 단위): 터진 기둥은 어둡게, 터지는 순간 빛과 조각 파편, 그 위 기둥 한가운데에 초상화(테두리 = 등급)와 ×조각 수
@@ -456,13 +443,11 @@ local RIGHT_BUTTONS = { cALL, cSTEMS, cBRANCHES }
 function B.drawBurst()
   for i = 1, 4 do
     local p, t = burst.got[i], burstAt(i)
-    local holy = burst.got.holy
-    if holy and holy.rest == i then holy = nil end   -- 신수에 안 든 한 기둥은 제 동물 조각을 따로 보인다
-    if p and (p.n > 0 or holy) and t >= SHAKE then
+    if p and p.n > 0 and t >= SHAKE then
       local top, bot = cTOP[i], cBOTTOM[i]
       local x, y, w, h = top[1], top[2], top[3], bot[2] + bot[4] - top[2]
       local cx, cy = x + w / 2, y + h / 2
-      local frame = holy and C.divine or GRADE_FRAME[p.grade]
+      local frame = GRADE_FRAME[p.grade]
       lg.setColor(.04, .03, .06, .82); lg.rectangle("fill", x, y, w, h, 3)        -- 기둥은 어두워진다
       local e = min(1, (t - SHAKE) / POP)
       if e < 1 then                                 -- 터지는 빛 + 등급 색 파편
@@ -481,14 +466,11 @@ function B.drawBurst()
       lg.setColor(.04, .03, .06, .82)
       local q = cPILL[i]; lg.rectangle("fill", q[1], q[2], q[3], q[4], q[4] / 2)
       q = cCOLUMN[i]; lg.rectangle("fill", q[1], q[2], q[3], q[4], 5)
-      if not holy then
       -- 초상화는 기둥 한가운데(2027-01-01 사용자 결정), 조각 수는 그 오른쪽 아래 귀퉁이에
       local size = w - 14
       B.gotCard(R.TIER_DIRS[p.grade] .. "/" .. ANIMAL_NAME[p.animal + 1], cx, cy + (1 - e) * 6, size, frame, true, p.grade == 4, p.n)
-      end
     end
   end
-  if burst.got.holy then B.drawHolyBurst(burst.got.holy) end
 end
 -- 초상화 한 칸(확정 연출·설명서): 둥근 테두리 = 등급 색, 게임 속 픽셀 동물을 긴 변에 맞춘다
 local INSIDE = { .16, .13, .2 }
@@ -510,58 +492,6 @@ function B.gotCard(name, cx, cy, size, frame, flip, shine, n)
   B.portrait(name, x, y, size, frame, flip, shine)
   B.countText(n, x + size + 1, y + size + 3)
 end
--- 신수 확정 연출: 남은 한 기둥을 비켜 어두워진 기둥들 한가운데에 신수(테두리 = 등급)와 ×조각 수
-function B.drawHolyBurst(q)
-  local t = now - burst.start - HOLY_AT
-  if t < 0 then return end
-  local e = min(1, t / POP)
-  local d, frame = R.HOLY[q.h], GRADE_FRAME[q.grade]
-  local top, bot = cTOP[1], cBOTTOM[1]
-  local from, to = 1, 4                           -- 신수를 그릴 기둥들: 남은 기둥의 넓은 쪽
-  if q.rest <= 2 then from = q.rest + 1 else to = q.rest - 1 end
-  local cx = (cTOP[from][1] + cTOP[to][1] + cTOP[to][3]) / 2
-  local cy = (top[2] + bot[2] + bot[4]) / 2 + (1 - e) * 8
-  local size = 84
-  local x, y = cx - size / 2, cy - size / 2
-  if e < 1 then
-    lg.setColor(frame[1], frame[2], frame[3], 1 - e)
-    for k = 1, 8 do lg.circle("fill", cx + DIRS[k][1] * (20 + e * 90), cy + DIRS[k][2] * (14 + e * 44), 2.4) end
-  end
-  if d.art then B.portrait(d.art, x, y, size, frame, false, q.grade == 4)
-  else                                             -- 계절 동물은 그림이 아직 없다
-    round(frame, x, y, size, size, 3.5); round(INSIDE, x + 1.8, y + 1.8, size - 3.6, size - 3.6, 2.4)
-    text(d.name, x + size / 2, y + size / 2, big, 2, 1, C.ink[d.element + 1])
-  end
-  B.countText(q.n, x + size + 2, y + size + 3)
-end
--- 삼합·방합 단추(2026-12-31 사용자 결정): 판 왼쪽 위. 조합이 서면 뜨고, 켜고 확정하면 신수 조각을 받는다
-local comboKey, comboNow = -1, nil                -- 명식이 바뀔 때만 다시 센다
-local function combo(g)
-  local h = g.hand
-  local key = ((h[1] * 61 + h[2]) * 61 + h[3]) * 61 + h[4]
-  if key ~= comboKey then comboKey, comboNow = key, R.boardCombo(g) end
-  return comboNow
-end
-function B.forget() comboKey = -1 end             -- 규칙을 켜고 끈 뒤 다시 세게(스크린샷용)
-local PICK_BTN = { 24, 284, 276, 84 }
-local TEAL, DEEP = C.divine, { .07, .16, .17 }
-function B.drawHolyButton(g)
-  local h = combo(g)
-  if not h or burst.got or B.help or B.busy() then return end
-  local d, on, q = R.HOLY[h], g.holyPick == h, PICK_BTN
-  local down = ui.button("holyPick", nil, q[1] - 4, q[2] - 8, q[3] + 8, q[4] + 16) and 4 or 0
-  local x, y, w, h2 = q[1] / 2, (q[2] + down) / 2, q[3] / 2, q[4] / 2
-  lg.push("all"); lg.setLineStyle("smooth"); lg.scale(2)
-  if not on then round(TEAL, x - 2, y - 2, w + 4, h2 + 4, 8, .45 + .4 * sin(now * 5)) end   -- 누를 수 있다고 깜박인다
-  round(on and TEAL or DEEP, x, y, w, h2, 6.5); round(on and DEEP or { .12, .24, .25 }, x + 4, y + 5, 32, 32, 5)
-  if d.art then local a = Art.get(d.art); local k = 30 / max(a.w, a.h); lg.setColor(1, 1, 1); lg.draw(a.img, x + 20, y + 21, 0, k, k, a.cx, a.cy)
-  else text(d.name, x + 20, y + 21, big, 1, 1, C.ink[d.element + 1]) end
-  text(ui.memo("holyName", h, B.comboName), x + 88, y + 13, big, 1, 1, on and BLACK or C.paper)
-  text(ui.memo("holyGive", R.holyCount(g, h), B.holyGive), x + 88, y + 30, big, 1, 1, on and BLACK or TEAL)
-  lg.pop()
-end
-function B.comboName(h) return (h <= 4 and "삼합 " or "방합 ") .. R.HOLY[h].name end
-function B.holyGive(n) return "조각 ×" .. n end
 -- 곱하기 색: ×2 노랑 · ×4 초록 · ×8 파랑 · ×16 보라(×10 확정이면 10으로 나눈 값으로 고른다), ×1은 한지색
 local TIMES_COLOR = { [2] = rgb(255, 214, 64), [4] = rgb(110, 220, 90), [8] = rgb(80, 150, 255), [16] = rgb(190, 110, 255) }
 function B.timesColor(n)
@@ -594,52 +524,25 @@ function B.draw(g)
     end
   end
   -- 빛 테는 칸을 모두 깐 뒤에 그린다(다음 기둥 칸이 오른쪽 테를 덮지 않게)
-  -- 삼합·방합이 서면 단추를 켜지 않아도 그 세 지지에 청록 빛(숨 쉬듯), 켜면 환하게 그대로. 세 기둥이 돌아가는 동안은 쉰다
-  local h, set, mid = not burst.got and combo(g) or nil, nil, 0   -- set = 조합에 안 든 남은 기둥 번호
-  if h then
-    set = R.holyRest(g, h)
-    local k = 0
-    for i = 1, 4 do
-      if i ~= set then
-        if pillarBusy(i) then set = nil; break end
-        k = k + 1
-        if k == 2 then mid = i end
-      end
-    end
-    -- 가운데 기둥에 ×n 딱지가 있으면 딱지 없는 기둥으로 옮긴다(셋 다 공명이면 ×n 위에 얹는다)
-    if set and G.resonates(g.hand[mid]) then
-      for i = 1, 4 do if i ~= set and not G.resonates(g.hand[i]) then mid = i; break end end
-    end
-  end
-  local breath = g.holyPick and 1 or .8 + .2 * sin(now * 3.2)
   for i = 1, 4 do
     local c = g.hand[i]
     if c >= 0 and not burst.got then
       local h0, h1 = HOVER[i * 2 - 1], HOVER[i * 2]
       if not pillarBusy(i) then
-        local join = set and i ~= set
-        if G.resonates(c) then glow(cTOP[i], true); if not join then glow(cBOTTOM[i], true) end end
-        if join then glow(cBOTTOM[i], false, breath)
-        elseif G.resonates(c) then
-        else
-          if h0 then glow(cTOP[i], true) end
-          if h1 then glow(cBOTTOM[i], true) end
-        end
+        local on = G.resonates(c)
+        if on or h0 then glow(cTOP[i]) end
+        if on or h1 then glow(cBOTTOM[i]) end
       end
     end
   end
-  -- 공명·등급 딱지(그 기둥이 연출 중이면 그리지 않는다). 삼합·방합 이름 딱지는 ×n 딱지가 있으면 그 위에
+  -- 공명·등급 딱지(그 기둥이 연출 중이면 그리지 않는다)
   for i = 1, 4 do
     local c = g.hand[i]
     if c >= 0 and not pillarBusy(i) and not burst.got then
-      local up = 0
       if G.resonates(c) then
         resBadge(cRES[i])
-        local n = min(counts[c % 12 + 1], 4)
-        if g.holyPick then n = i == set and 1 or 0 end            -- 켜면 세 기둥은 신수 몫, 남은 기둥은 혼자 ×2
-        if n >= 1 then tierBadge(cTIER[i], n); up = cTIER[i][4] + 1 end
+        tierBadge(cTIER[i], min(counts[c % 12 + 1], 4))
       end
-      if set and mid == i then comboBadge(cTIER[i], h, up) end
     end
   end
   -- 알약·단추
@@ -686,7 +589,6 @@ function B.draw(g)
   if burst.got then B.drawBurst() end
   lg.pop()
   -- 판 아래 명식 효과 칸(오행 글자 수·전체 배율)은 없앴다(2026-12-30 사용자 요청)
-  B.drawHolyButton(g)
   B.drawHelpButton()
   if B.help then ui.button("boardHelp", nil, 0, 0, 720, 1280); B.drawHelp() end   -- 설명서가 떠 있으면 어디를 눌러도 닫는다
 end
@@ -720,12 +622,11 @@ function B.drawPick(g)
 end
 -- 규칙 설명서: 판 위 느낌표 단추를 누르면 뜨고, 아무 곳이나 누르면 닫힌다.
 -- 글 대신 그림으로 설명한다(2026-12-31 사용자 요청). 진짜 명식판 칸·동물 그림·딱지를 그대로 쓴다(한 칸 = 화면 2px)
-B.help, B.page = false, 1                         -- 1 = 동물 조각, 2 = 삼합·방합
+B.help = false
 local HELP_ODDS = {}                              -- B.init에서 확률표(R.GRADE_ODDS)로 한 번 만든다: [공명 기둥 수][등급]
 local function pct(v) return ("%g%%"):format(v) end
-local PAGES = { "동물 조각", "삼합 방합" }
-local HW, HH, HX = 340, { 458, 420 }, 20          -- 설명서 칸 크기(쪽마다 높이), 화면 왼쪽
-local DIMC, SLOT = { .62, .61, .68 }, { .2, .19, .27 }
+local HW, HH, HX = 340, 436, 20                   -- 설명서 칸 크기, 화면 왼쪽
+local SLOT = { .2, .19, .27 }
 local function head(s, y) text(s, HW / 2, y, small, 1, 1, C.resonance) end
 local function arrow(x, y, both)                    -- 글꼴에 없는 화살표는 직접 그린다
   lg.setColor(C.paper); lg.setLineWidth(1.4); lg.line(x - 5, y, x + 4, y); lg.polygon("fill", x + 6.5, y, x + 2, y - 3.2, x + 2, y + 3.2)
@@ -743,7 +644,7 @@ local function pillar(stem, branch, x, y, on, k)  -- 진짜 칸으로 그린 기
   local gap = 2
   lg.push(); lg.translate(x, y); lg.scale(k)
   face(1, 0, stem, 0, 0, tw, th); face(1, 1, branch, 0, th + gap, tw, bh)
-  if on then glow({ 0, 0, tw, th }, true); glow({ 0, th + gap, tw, bh }, true) end
+  if on then glow({ 0, 0, tw, th }); glow({ 0, th + gap, tw, bh }) end
   lg.pop()
   if on then                                       -- 딱지도 칸과 같은 비율로 줄인다(글자가 안 읽혀도 된다, 2027-01-01 사용자 결정)
     local r = cRES[1]
@@ -764,8 +665,8 @@ local function oddsTable(y)                       -- 위: 등급 넷의 초상�
     round(SLOT, 14, y + 35.2 + n * 19, HW - 28, .8, 0)   -- 줄 사이 가는 선
   end
 end
-local function pageShards()                       -- 1쪽: 공명 → 같은 동물 공명 수 = 배수 → 확률표 하나
-  local y = 47
+local function pageShards()                       -- 공명 → 같은 동물 공명 수 = 배수 → 확률표 하나
+  local y = 24
   head("천간과 지지 오행이 같으면 공명", y); y = y + 12
   local w, h = pillar(0, 0, 22, y, false)          -- 甲子: 목·수(공명 아님, 왼쪽. 2027-01-01 사용자 결정)
   local my = y + floor(h / 2)
@@ -792,118 +693,12 @@ local function pageShards()                       -- 1쪽: 공명 → 같은 동
   arrow(142, y + q[4] * K / 2, true)
   text("무료", 224, y + q[4] * K / 2, big, 1, 1, C.free)
 end
--- 12동물을 시계처럼 둥글게(쥐 = 12시, 시계 방향) 놓고 조합을 보인다(2027-01-01 사용자 요청).
--- 왼쪽 원 = 삼합: 네 칸씩 떨어진 셋을 세모로, 오른쪽 원 = 방합: 나란한 셋을 띠로. 색 = 그 조합의 오행.
--- 동물 칸은 이중 원(2027-01-01 사용자 요청): 바깥 = 조합의 오행, 안 = 그 동물의 타고난 오행(寅卯 목, 巳午 화, 辰戌丑未 토, 申酉 금, 亥子 수)
--- 네 조합이 차례로 환해지고, 그때 얻는 것이 한가운데에 크게 뜬다. 아래 줄은 네 이름
-local WHEEL = { { .40, .80, .42 }, { .95, .42, .30 }, { .66, .66, .7 }, { .95, .76, .30 }, { .36, .62, 1 } }
-local WR, NODE = 64, 15.4                          -- 원 반지름, 동물 칸 반지름
-local SPIN = {}                                    -- 지지 번호 → 방향
-for v = 0, 11 do SPIN[v + 1] = { cos(v * pi / 6 - pi / 2), sin(v * pi / 6 - pi / 2) } end
-local GROUP = {}                                   -- 지지 → 조합 번호: [1] 삼합, [2] 방합
-for q = 1, 2 do
-  GROUP[q] = {}
-  for h = q * 4 - 3, q * 4 do for k = 1, 3 do GROUP[q][R.HOLY[h].set[k] + 1] = h end end
-end
-local function shade(c, k) lg.setColor(.07 + (c[1] - .07) * k, .06 + (c[2] - .06) * k, .1 + (c[3] - .1) * k) end   -- 설명서 바탕색 쪽으로 어둡게
-local function band(cx, cy, d, k, wide)            -- 나란한 셋을 잇는 띠
-  local mid = d.set[2] * pi / 6 - pi / 2
-  shade(WHEEL[d.element + 1], k)
-  lg.setLineWidth(wide * 2); lg.arc("line", "open", cx, cy, WR, mid - pi / 6, mid + pi / 6, 24)
-  for q = 1, 3, 2 do local p = SPIN[d.set[q] + 1]; lg.circle("fill", cx + p[1] * WR, cy + p[2] * WR, wide, 32) end
-end
-local function triangle(cx, cy, d, on)             -- 떨어진 셋을 잇는 세모
-  local a, b, c = SPIN[d.set[1] + 1], SPIN[d.set[2] + 1], SPIN[d.set[3] + 1]
-  local col = WHEEL[d.element + 1]
-  local ax, ay, bx, by, ex, ey = cx + a[1] * WR, cy + a[2] * WR, cx + b[1] * WR, cy + b[2] * WR, cx + c[1] * WR, cy + c[2] * WR
-  if on then lg.setColor(col[1], col[2], col[3], .2); lg.polygon("fill", ax, ay, bx, by, ex, ey) end
-  shade(col, on and 1 or .55); lg.setLineWidth(on and 2.6 or 1.3); lg.polygon("line", ax, ay, bx, by, ex, ey)
-end
-local function wheel(cx, cy, q)
-  local pick = (q - 1) * 4 + 1 + floor(now / 1.4) % 4
-  for pass = 1, 2 do                               -- 환한 조합을 맨 위에
-    for h = q * 4 - 3, q * 4 do
-      if (h == pick) == (pass == 2) then
-        if q == 1 then triangle(cx, cy, R.HOLY[h], h == pick) else band(cx, cy, R.HOLY[h], h == pick and 1 or .45, NODE + 1.6) end
-      end
-    end
-  end
-  for v = 0, 11 do
-    local h, p = GROUP[q][v + 1], SPIN[v + 1]
-    local on, x, y = h == pick, cx + p[1] * WR, cy + p[2] * WR
-    shade(WHEEL[R.HOLY[h].element + 1], on and 1 or .6); lg.circle("fill", x, y, NODE, 40)
-    lg.setColor(.13, .11, .18); lg.circle("fill", x, y, NODE - (on and 2 or 1.4), 40)
-    shade(WHEEL[G.branchElement(v) + 1], on and 1 or .8); lg.circle("fill", x, y, NODE - 3, 40)   -- 안쪽 원 = 그 동물의 타고난 오행
-    lg.setColor(.13, .11, .18); lg.circle("fill", x, y, NODE - 4.8, 40)
-    fit(ANIMAL[v + 1], x, y, on and 19 or 18, on and 19 or 18)
-  end
-  local d = R.HOLY[pick]                           -- 한가운데: 지금 환한 조합으로 얻는 것(계절 동물은 그림이 아직 없어 이름)
-  local c = WHEEL[d.element + 1]
-  if d.art then B.portrait(d.art, cx - 21, cy - 21, 42, c)
-  else inkText(d.name, cx - inkWidth(d.name, big[2], 1) / 2, cy, big[2], 1, c) end
-  local gap, w = 7, -7                             -- 아래: 네 이름 한 줄, 지금 것만 환하게
-  for h = q * 4 - 3, q * 4 do w = w + gap + inkWidth(R.HOLY[h].name, small[1], 1.1) end
-  local x = cx - w / 2
-  for h = q * 4 - 3, q * 4 do
-    local e = R.HOLY[h]
-    inkText(e.name, x, cy + WR + NODE + 13, small[1], 1.1, WHEEL[e.element + 1], h == pick and 1 or .5)
-    x = x + gap + inkWidth(e.name, small[1], 1.1)
-  end
-end
-local function pageHoly()                          -- 2쪽: 어떤 띠 셋이 모이나(12동물 원) → 단추 켜고 확정 → 확률
-  local y = 48
-  text("삼합", 88, y, big, 1, 1, C.divine); text("방합", 252, y, big, 1, 1, C.divine)
-  wheel(88, y + 12 + NODE + WR, 1); wheel(252, y + 12 + NODE + WR, 2)
-  y = y + 12 + (NODE + WR) * 2 + 38
-  if not R.BOARD_HOLY then                         -- 2027-01-01: 신수 조각은 왕 조각 셋을 합쳐서만 만든다
-    head("세 동물의 왕 조각을 하나씩 합치면 신수 조각", y); y = y + 14
-    for row = 0, 1 do
-      local d, qy = R.HOLY[1 + row * 4], y + row * 54
-      for q = 1, 3 do
-        local x = 20 + (q - 1) * 58
-        card(R.TIER_DIRS[R.HOLY_FROM] .. "/" .. ANIMAL_NAME[d.set[q] + 1], x, qy, 40, GRADE_FRAME[R.HOLY_FROM])
-        if q < 3 then text("+", x + 49, qy + 20, big, 1, 1, C.paper) end
-      end
-      arrow(192, qy + 20)
-      if d.art then card(d.art, 208, qy, 40, C.divine) else inkText(d.name, 228 - inkWidth(d.name, big[2], 1) / 2, qy + 20, big[2], 1, WHEEL[d.element + 1]) end
-      text(row == 0 and "공격" or "도움", 290, qy + 20, big, 1, 1, row == 0 and C.paper or C.divine)
-    end
-    head("십이지 창 아래 \"신수\"에서 합쳐요", y + 124)
-    return
-  end
-  head("단추를 켜면 셋은 신수, 남은 하나는 따로", y); y = y + 11
-  for k = 1, 2 do
-    local on, qy = k == 1, y + (k - 1) * 38
-    round(C.divine, 14, qy, 92, 32, 5); if not on then round({ .07, .16, .17 }, 15.6, qy + 1.6, 88.8, 28.8, 4) end
-    card(R.HOLY[1].art, 18, qy + 4, 24, on and { .07, .16, .17 } or { .12, .24, .25 })
-    text(on and "켬" or "끔", 74, qy + 16, big, 1, 1, on and { .07, .12, .12 } or C.paper)
-    text("+", 116, qy + 16, big, 1, 1, C.paper)
-    lacquer(126, qy + 1, 60, 30, 0, C.lacquer, C.lacquerEdge); text("확정", 126 + 30, qy + 15, big, 1, 1, C.paper)
-    arrow(200, qy + 16)
-    if on then card(R.HOLY[1].art, 212, qy, 32, C.divine); text("+", 258, qy + 16, big, 1, 1, C.paper); card(R.TIER_DIRS[1] .. "/tiger", 272, qy + 2, 28, GRADE_FRAME[1])
-    else for q = 1, 4 do card(R.TIER_DIRS[1] .. "/" .. ANIMAL_NAME[({ 12, 4, 8, 3 })[q]], 212 + (q - 1) * 30, qy + 2, 28, GRADE_FRAME[1]) end end
-  end
-  y = y + 84
-  head("셋의 공명이 많을수록 조각 더 많이", y); y = y + 18
-  for r = 0, 3 do                                  -- 공명 0~3개 → 배수
-    local x = 53 + r * 78
-    pips(x - 11, y, r, 3); times(2 ^ r, x, y + 17, big, 1, r == 0 and C.paper or B.timesColor(2 ^ r))
-  end
-  y = y + 38
-  head("등급 확률은 동물 조각과 같음", y)
-end
 function B.drawHelp()
-  local h = HH[B.page]
+  local h = HH
   local y = 2 * floor((640 - h) / 2)
   lg.push("all"); lg.setLineStyle("smooth"); lg.translate(HX, y); lg.scale(2)
   round({ .07, .06, .1 }, 0, 0, HW, h, 8); outline(BRASS, 1, 1, HW - 2, h - 2, 7, .8, .8)
-  for k = 1, 2 do                                 -- 쪽 고르기
-    local bx, on = 12 + (k - 1) * 160, B.page == k
-    ui.button("helpPage", k, HX + bx * 2, y + 8, 312, 68)
-    round(on and GOLD or SLOT, bx, 8, 156, 24, 6)
-    text(PAGES[k], bx + 78, 20, big, 1, 1, on and BLACK or DIMC)
-  end
-  if B.page == 1 then pageShards() else pageHoly() end
+  pageShards()
   lg.pop()
 end
 local HELP_BTN = { 316, 280, 88, 88 }           -- 명식판 정가운데 위(2026-12-30 사용자 요청으로 크게)
@@ -924,9 +719,8 @@ function B.init(t)
   ui = t
   for n = 1, 4 do HELP_ODDS[n] = {}; for t = 1, 4 do HELP_ODDS[n][t] = pct(R.GRADE_ODDS[n][t]) end end
   small, big = { font(12), font(24) }, { font(16), font(32) }
-  small.badge = { font(9) }                        -- 공명·삼합 딱지 글자
-  for _, s in ipairs({ "✦", "공명", "삼합", "방합" }) do ink(s, small.badge[1]) end   -- 딱지 글자 범위는 미리 재어 둔다(그릴 때 멈칫하지 않게)
-  for h = 1, 8 do ink(R.HOLY[h].name, small[1]); if h > 4 then ink(R.HOLY[h].name, big[2]) end end
+  small.badge = { font(9) }                        -- 공명 딱지 글자
+  for _, s in ipairs({ "✦", "공명" }) do ink(s, small.badge[1]) end   -- 딱지 글자 범위는 미리 재어 둔다(그릴 때 멈칫하지 않게)
   for _, f in ipairs({ small[1], big[1] }) do
     ink("×", f)
     for _, n in ipairs({ 1, 2, 4, 8, 16, 10, 20, 40, 80, 160 }) do ink(NUM[n], f) end

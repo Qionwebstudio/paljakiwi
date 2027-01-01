@@ -169,7 +169,7 @@ local function shots()
   end
   V.map = true; shoot("map"); V.panX, V.panY = -300, 120; shoot("map-pan"); V.world = true; shoot("world-pan"); V.world, V.panX, V.panY = false, 0, 0; for i = 1, 4 do game.island = i; shoot("map" .. i) end; game.island = M.TOWN; shoot("map-town"); game.island = 5; V.world = true; shoot("world"); V.map, V.world = false, false
   game.x, game.y = M.safe[5][1].padX, M.safe[5][1].padY; run(.1); V.noticeTime = 0; shoot("portal"); V.portal = false
-  -- 명식판: 천명록 참고 그림과 같은 명식(戊辰 己酉 丁亥 戊辰 → 공명 둘·×2 성체), 연출 반쯤 장면, 삼합, 유료 비용
+  -- 명식판: 천명록 참고 그림과 같은 명식(戊辰 己酉 丁亥 戊辰 → 공명 둘·×2 성체), 연출 반쯤 장면, 유료 비용
   local Board, Gz = require("src.view.board"), require("src.saju.ganji")
   local function set(a, b, c, d) local h = game.hand; h[1], h[2], h[3], h[4] = a, b, c, d; R.refresh(game) end
   local function roll(what, i, row, f) local h = game.hand; local old = { h[1], h[2], h[3], h[4] }; f(); Board.startFx(what, i, row, old) end
@@ -179,7 +179,7 @@ local function shots()
   roll("all", nil, nil, function() R.rerollAll(game) end); Board.update(game, .3, true); shoot("pillars-roll"); Board.update(game, 3, true)
   roll("flip", 2, 0, function() R.flip(game, 2) end); Board.update(game, .19, true); shoot("pillars-flip"); Board.update(game, 3, true)
   roll("row", nil, 1, function() R.rerollRow(game, 1) end); Board.update(game, .1, true); shoot("pillars-row"); Board.update(game, 3, true)
-  set(Gz.index(9, 11), Gz.index(3, 3), Gz.index(7, 7), Gz.index(0, 2))   -- 癸亥 丁卯 辛未 甲寅: 삼합 목(亥卯未), 공명 둘
+  set(Gz.index(9, 11), Gz.index(3, 3), Gz.index(7, 7), Gz.index(0, 2))   -- 癸亥 丁卯 辛未 甲寅: 공명 둘(삼합이 서도 아무 표시 없음)
   Board.update(game, 1, true); shoot("pillars-combo")
   game.many = true; shoot("pillars-many"); game.many = false
   for k = 0, 2 do set(k * 4, k * 4 + 1, k * 4 + 2, k * 4 + 3); Board.update(game, 1, true); shoot("glyphs" .. k + 1) end      -- 글씨 확인: 천간 10·지지 12 모두
@@ -193,18 +193,7 @@ local function shots()
     print("한번 더 연출", Board.busy() and not Board.bursting() and "통과" or "실패")
   end
   Board.update(game, .1, true); shoot("board-again1"); Board.update(game, .16, true); shoot("board-again2"); Board.update(game, 2, true); shoot("board-again3")   -- 한번 더: 새 판이 날아든다
-  Board.help = true; shoot("board-help"); Board.page = 2; shoot("board-help2"); Board.update(game, 1.4, true); shoot("board-help2b"); Board.help, Board.page = false, 1
-  R.BOARD_HOLY = true                                          -- 꺼 둔 삼합·방합 단추 화면도 켜서 찍는다
-  R.openBoard(game); set(Gz.index(9, 11), Gz.index(3, 3), Gz.index(7, 7), Gz.index(0, 2)); Board.update(game, 1, true); shoot("holy-off")
-  R.toggleHoly(game); shoot("holy-on")
-  R.confirmBoard(game); game.boardGot.holy.grade, game.boardGot.holy.n = 4, 80
-  Board.burst(game.boardGot); Board.update(game, .3, true); shoot("holy-burst-mid"); Board.update(game, 2, true); shoot("holy-burst"); Board.endBurst()
-  R.openBoard(game); set(Gz.index(0, 2), Gz.index(1, 3), Gz.index(4, 4), Gz.index(0, 0)); Board.update(game, 1, true); shoot("holy-season-off"); R.toggleHoly(game); shoot("holy-season")
-  R.confirmBoard(game); Board.burst(game.boardGot); Board.update(game, 3, true); shoot("holy-season-burst"); Board.endBurst()
-  R.openBoard(game); set(Gz.index(9, 11), Gz.index(0, 2), Gz.index(3, 3), Gz.index(7, 7)); R.toggleHoly(game); R.confirmBoard(game)   -- 남은 기둥이 가운데(둘째)
-  game.boardGot.holy.grade, game.boardGot.holy.n = 4, 80
-  Board.burst(game.boardGot); Board.update(game, 3, true); shoot("holy-burst-side"); Board.endBurst()
-  R.BOARD_HOLY = false; Board.forget()
+  Board.help = true; shoot("board-help"); Board.help = false
   V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
   game.gold = 9000
@@ -457,8 +446,6 @@ local function act(id, arg)
     local Board = require("src.view.board")
     if not Board.burstDone() then Board.skipBurst() end
   elseif id == "boardHelp" then local Board = require("src.view.board"); Board.help = not Board.help   -- 명식판 규칙 설명서
-  elseif id == "helpPage" then require("src.view.board").page = arg
-  elseif id == "holyPick" then R.toggleHoly(game)   -- 삼합·방합 단추: 켜고 확정하면 신수 조각
   elseif id == "boardAgain" then                 -- 한번 더: 같은 뽑기(×1·×10)로 새 명식. 옛 칸이 날아가고 새 칸이 들어온다(2027-01-01 사용자 요청)
     local Board = require("src.view.board")
     local h, old = game.hand, oldHand

@@ -64,7 +64,7 @@ end
 -- 육합(두 지지의 짝) = 쌍마다 최대 체력 +10% · 충(정면으로 부딪침) = 쌍마다 치명타 확률 +8%p
 -- 형(형벌) = 쌍마다 받는 피해 +10% · 자형(같은 지지 둘) = 쌍마다 체력 회복 -20%
 R.SYNERGY = { trio = .5, season = .2, pair = .1, clash = .08, punish = .1, self = .2 }
--- 육합·방합은 전투에서 일단 뺐다(2026-12-31 사용자 결정). true로 바꾸면 돌아온다. 명식판의 방합(계절 동물 조각)은 따로라 그대로다
+-- 육합·방합은 전투에서 일단 뺐다(2026-12-31 사용자 결정). true로 바꾸면 돌아온다.
 R.SYNERGY_ON = { pair = false, season = false }
 R.TRIO_ELEMENT = { 0, 1, 3, 4 }   -- G.trios 순서: 亥卯未 목국 · 寅午戌 화국 · 巳酉丑 금국 · 申子辰 수국
 function R.teamBonus(g)
@@ -1615,7 +1615,7 @@ function R.openBoard(g, many)
   -- 열 때마다 새 명식 네 기둥(2026-12-30 사용자 결정): 잘 나왔으면 리롤 없이 바로 확정해도 된다. 확정 없이 닫으면 남긴 명식으로 되돌린다
   for i = 1, 4 do h[i] = g.draw(60) end
   R.refresh(g)
-  g.freeRolls, g.many, g.rolledMany, g.holyPick = R.FREE_ROLLS, false, false, nil
+  g.freeRolls, g.many, g.rolledMany = R.FREE_ROLLS, false, false
   if many then g.many, g.rolledMany = true, true end
   R.clearGot(g)                                    -- 이번 확정으로 기둥마다 얻은 조각(확정 연출)
   return true
@@ -1628,50 +1628,16 @@ end
 --     조금씩 올려주면 좋겠다. 광고를 보게 하고 싶다" → 리롤로 공명을 하나 더 만들 때마다 공명한 기둥 모두가 좋아진다)
 -- ×10(g.many): 무료 2번은 그대로 있고(2026-12-31 사용자 결정), 그다음 리롤 한 번에 다이아 10개. 이번에 ×10 리롤을 한 번이라도 했고 ×10을 고른 채 확정하면 조각 10배.
 R.MANY = 10
--- 삼합·방합 → 신수 조각(2026-12-31 사용자 결정): 네 지지에 삼합·방합이 서면 왼쪽 단추(g.holyPick)를 켤 수 있다.
---   켜고 확정하면 **조합에 든 세 기둥**이 동물 조각 대신 그 신수·계절 동물 조각 한 묶음이 된다. 끄고 확정하면 위 규칙 그대로.
---   개수 = 그 세 기둥의 공명 수에 따른 배수(0~3개 → ×1·×2·×4·×8), 등급은 동물과 같은 확률표. 공명 0개는 새끼 1개. ×10이면 10배.
---   남은 한 기둥은 따로(2026-12-31 사용자 결정): 자기 동물 조각을 혼자 받는다(공명이면 ×2, 아니면 새끼 1개).
---   네 기둥에서 삼합과 방합은 함께 설 수 없다(두 조합이 겹치는 지지는 많아야 하나라 다섯 글자가 필요).
 -- ▼ 조정하는 곳은 이 두 줄뿐이다. 설명서의 배수·확률 그림은 여기서 저절로 바뀐다
 R.TIMES = { 2, 4, 8, 16 }                -- 공명 1·2·3·4개 → 기둥마다 조각 몇 개(공명 0개는 1개)
-R.GRADE_ODDS = {                         -- 공명한 기둥의 조각이 새끼·성체·왕·영수일 확률(%, 줄마다 합 100, 소수점 셋째 자리까지). 신수도 같다
+R.GRADE_ODDS = {                         -- 공명한 기둥의 조각이 새끼·성체·왕·영수일 확률(%, 줄마다 합 100, 소수점 셋째 자리까지)
   { 82, 14.5, 3, .5 },                   -- 판에 공명 기둥 1개
   { 79, 16.5, 3.8, .7 },                 -- 2개
   { 75, 19, 5, 1 },                      -- 3개
   { 70, 22, 6.5, 1.5 },                  -- 4개
 }
--- 2027-01-01 사용자 결정: 신수 조각은 세 동물의 왕 조각을 합쳐서만 만든다 → 명식판 단추로 바로 받던 것은 껐다. true로 바꾸면 돌아온다(한 단계라 등급은 안 뽑는다)
-R.BOARD_HOLY = false
+-- 명식판의 삼합·방합(신수 조각)은 완전히 없앴다(2027-01-01 사용자 결정). 신수는 세 동물의 왕 조각을 합쳐서만 만든다(R.trade)
 function R.times(n) return n < 1 and 1 or R.TIMES[n] end
-function R.boardCombo(g)        -- 지금 명식의 삼합·방합: R.HOLY 번호(1~4 삼합 신수, 5~8 방합 계절 동물), 없으면 nil
-  local c = R.BOARD_HOLY and G.combo(g.hand) or -1
-  return c >= 0 and c + 1 or nil
-end
-function R.toggleHoly(g)
-  if not g.keep then return false end
-  local h = R.boardCombo(g)
-  if not h then return false end
-  g.holyPick = g.holyPick ~= h and h or nil
-  return true
-end
--- 조합 h에 안 든 남은 기둥 번호와, 조합에 든 세 기둥의 공명 수. 같은 띠가 둘이면 공명한 쪽을 조합에 넣는다(둘 다 같으면 왼쪽)
-function R.holyRest(g, h)
-  local rest, n, set = 10, 0, R.HOLY[h].set
-  for k = 1, 3 do
-    local use
-    for i = 1, 4 do
-      if g.hand[i] % 12 == set[k] and (not use or G.resonates(g.hand[i]) and not G.resonates(g.hand[use])) then use = i end
-    end
-    rest = rest - use
-    if G.resonates(g.hand[use]) then n = n + 1 end
-  end
-  return rest, n
-end
-function R.holyCount(g, h)      -- 단추를 켜고 확정하면 받을 신수 조각 수
-  local _, n = R.holyRest(g, h)
-  return R.times(n) * ((g.many and g.rolledMany) and R.MANY or 1)
-end
 function R.toggleMany(g) g.many = not g.many end
 function R.setMany(g, on) g.many = on and true or false end
 function R.clearGot(g)
@@ -1681,7 +1647,6 @@ function R.clearGot(g)
     p.animal, p.grade, p.n = -1, 0, 0
     got[i] = p
   end
-  got.holy = nil
   g.boardGot = got
 end
 R.ODDS_SIDES = 100000
@@ -1695,28 +1660,19 @@ function R.rollGrade(r, all)           -- r: 0..99999, all = 판 위 공명 기�
   for t = 4, 2, -1 do local w = round(odds[t] * 1000); if r >= R.ODDS_SIDES - w then return t end r = r + w end
   return 1                             -- 남는 몫은 새끼
 end
--- 한 묶음(기둥 하나 또는 신수)의 등급: 그 묶음에 공명(n)이 하나라도 있으면 표의 all째 줄대로 한 번 뽑고, 없으면 새끼
+-- 기둥 하나의 등급: 공명(n)이 있으면 표의 all째 줄대로 한 번 뽑고, 없으면 새끼
 function R.drawGrade(g, n, all) return n < 1 and 1 or R.rollGrade(g.draw(R.ODDS_SIDES), all) end
 function R.confirmBoard(g)
   if not g.keep then return 0 end                -- 판이 열려 있을 때만(확정은 한 번 열 때 한 번)
   g.keep = nil
   R.clearGot(g)
-  local h = g.holyPick
-  g.holyPick = nil
   local counts, k = G.resonanceCounts(g.hand), (g.many and g.rolledMany) and R.MANY or 1
-  local sum, rest, all = 0, nil, R.resonant(g)
-  if h and h == R.boardCombo(g) then               -- 삼합·방합 단추를 켜고 확정: 세 기둥은 신수 조각, 남은 한 기둥(rest)만 아래에서 동물 조각
-    local total
-    rest, total = R.holyRest(g, h)
-    sum = R.times(total) * k
-    g.holy[h] = g.holy[h] + sum
-    g.boardGot.holy = { h = h, grade = 4, n = sum, rest = rest }      -- grade: 확정 연출의 테두리 색
-  end
-  for i = rest or 1, rest or 4 do
+  local sum, all = 0, R.resonant(g)
+  for i = 1, 4 do
     local c = g.hand[i]
     if c >= 0 then
       local a, p = c % 12, g.boardGot[i]
-      local same = G.resonates(c) and (rest and 1 or counts[a + 1]) or 0   -- 이 기둥과 같은 동물 공명 수(공명 안 한 기둥은 0, 남은 한 기둥은 혼자 센다)
+      local same = G.resonates(c) and counts[a + 1] or 0   -- 이 기둥과 같은 동물 공명 수(공명 안 한 기둥은 0)
       local n = R.times(same) * k
       p.animal, p.grade, p.n = a, R.drawGrade(g, same, all), n
       local s = g[R.SH[p.grade]]; s[a + 1] = s[a + 1] + n
@@ -1732,7 +1688,7 @@ function R.closeBoard(g)
   local k = g.keep
   if not k then return false end
   for i = 1, 4 do g.hand[i] = k[i] end
-  g.keep, g.holyPick = nil, nil
+  g.keep = nil
   R.refresh(g)
   return true
 end
@@ -1746,9 +1702,6 @@ local function payRoll(g)
   if (g.freeRolls or 0) > 0 then g.freeRolls = g.freeRolls - 1 else g.luck = g.luck - R.rollCost(g) end
   if g.many then g.rolledMany = true end
   return true
-end
-local function keepPick(g)               -- 판이 바뀌어 고른 삼합·방합이 깨지면 단추를 끈다
-  if g.holyPick and g.holyPick ~= R.boardCombo(g) then g.holyPick = nil end
 end
 -- 기둥 다시 뽑기: 지금과 천간 오행도, 지지 동물도 다른 60갑자 40개 중에서 고르게(rok 규칙)
 function R.redraw(old, draw)
@@ -1776,35 +1729,30 @@ end
 function R.reroll(g, i)                -- 기둥 하나
   if g.hand[i] < 0 or not payRoll(g) then return false end
   g.hand[i] = R.redraw(g.hand[i], g.draw)
-  keepPick(g)
   R.refresh(g)
   return true
 end
 function R.rerollCell(g, i, row)       -- 칸 하나(천명록 규칙: 칸을 누르면 그 칸만). 같은 음양 안 다른 글자로
   if g.hand[i] < 0 or not payRoll(g) then return false end
   g.hand[i] = R.changeCell(g.hand[i], row, g.draw)
-  keepPick(g)
   R.refresh(g)
   return true
 end
 function R.rerollRow(g, row)           -- 행: 0 = 천간 넷, 1 = 지지 넷
   if not payRoll(g) then return false end
   for i = 1, 4 do if g.hand[i] >= 0 then g.hand[i] = R.changeCell(g.hand[i], row, g.draw) end end
-  keepPick(g)
   R.refresh(g)
   return true
 end
 function R.rerollAll(g)                -- 네 기둥 모두
   if not payRoll(g) then return false end
   for i = 1, 4 do if g.hand[i] >= 0 then g.hand[i] = R.redraw(g.hand[i], g.draw) end end
-  keepPick(g)
   R.refresh(g)
   return true
 end
 function R.flip(g, i)                  -- 음양 전환: 비용 없음
   if g.hand[i] < 0 then return false end
   g.hand[i] = G.flip(g.hand[i])
-  keepPick(g)
   R.refresh(g)
   return true
 end
