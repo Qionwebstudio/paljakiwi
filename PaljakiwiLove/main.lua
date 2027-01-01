@@ -26,6 +26,7 @@ local function clock()
   local t = os.date("*t")
   local day = require("src.saju.saju").daysFromCivil(t.year, t.month, t.day)
   if game then R.Tasks.roll(game, day, math.floor((day + 3) / 7)) end       -- 1970-01-01은 목요일
+  V.sv.date = { year = t.year, month = t.month, day = t.day, wday = t.wday, num = day }      -- 오늘의 운세가 보는 날짜
   V.tv.dayLeft = 1440 - t.hour * 60 - t.min
   V.tv.weekLeft = V.tv.dayLeft + (6 - (day + 3) % 7) * 1440
 end
@@ -72,9 +73,19 @@ local function shots()
   end
   love.math.setRandomSeed(8)
   V.birth.year, V.birth.month, V.birth.day, V.birth.hour, V.birth.pillars = 1994, 6, 15, 4, nil
-  shoot("birth")
+  shoot("birth"); V.reading = true; shoot("saju-first"); V.reading = false
   V.birth.hour, V.birth.pillars, V.birth.guess = -1, nil, nil; shoot("birth-unknown")   -- 시 모름: 시주 무작위
   V.birth.hour, V.birth.pillars = 4, nil
+  do                                                          -- 입력 → 내 사주 → 다시 고르기 → 시작 → 프로필 → 부적 → 운세를 실제로 눌러 본다
+    local bad = 0
+    local function touch(x, y) shoot("touch"); x, y = x * scale + offsetX, y * scale + offsetY; love.mousepressed(x, y, 1); love.mousereleased(x, y, 1) end
+    local function want(name, ok) if not ok then bad = bad + 1; print("사주 흐름 실패: " .. name) end end
+    touch(360, 1170); want("내 사주 보기", V.reading and not game); touch(140, 1160); want("다시 고르기", not V.reading and not game)
+    touch(360, 1170); touch(500, 1160); want("시작", game and game.animal == 10 and game.natal[3] == 8 and not V.reading); run(.1)
+    touch(252, 160); want("프로필 = 내 사주", V.profile); touch(140, 1160); want("부적", V.bag); touch(510, 1060); want("부적 닫기", not V.bag and V.profile); touch(500, 1160); want("닫기", not V.profile)
+    touch(56, 370); want("운세 열기", V.fate and not V.sv.news(game)); touch(360, 868); want("운세 닫기", not V.fate)
+    print(bad == 0 and "사주 흐름 확인 통과" or "사주 흐름 확인 실패 " .. bad)
+  end
   game = R.new(R.birth(V.birthPillars()), draw)
   run(.2); V.noticeTime = 0; shoot("village")
   V.hint = false
@@ -147,6 +158,7 @@ local function shots()
     if e.kind == "box" and e.dir == 1 then game.island, game.x, game.y, game.scan = 1, e.hx + 180, e.hy + 40, 0; run(.1); V.noticeTime = 0; shoot("box"); break end
   end
   V.settings = true; shoot("settings"); V.settings = false; V.profile = true; shoot("profile"); V.profile = false
+  V.sv.date = { year = 2027, month = 1, day = 1, wday = 6, num = 20819 }; V.fate = true; shoot("fate"); V.sv.date = { year = 2027, month = 1, day = 4, wday = 2, num = 20822 }; shoot("fate2"); V.fate = false
   V.bag = true; shoot("bag"); V.bag = false
   R.Gear.take(game, 1, 3); game.gearLv[1], game.gearFail[1], game.scrolls, game.incense = 4, 1, 5, 2; V.gear = true; shoot("gear"); V.gv.slot = 2; shoot("gear-empty"); V.gv.slot, V.gear = nil, false; V.shop = true; shoot("shop"); V.shop = false
   for i = 1, 5 do                                   -- 섬마다 큰 지형물(첫째) 앞에서 한 장
@@ -382,7 +394,10 @@ end
 
 local function act(id, arg)
   local ok = true
-  if id == "start" then
+  if id == "birthRead" then V.reading = true          -- 생일을 고른 뒤 내 사주 읽기
+  elseif id == "birthBack" then V.reading = false
+  elseif id == "start" then
+    V.reading = false
     local start = R.birth(V.birthPillars())
     if game then R.setBirth(game, start) else game = R.new(start, draw) end
     V.say(M.REGIONS[game.home].name .. " 마을"); save()
@@ -436,6 +451,9 @@ local function act(id, arg)
     save()
   elseif id == "settings" then V.settings = not V.settings
   elseif id == "profile" then V.profile = not V.profile
+  elseif id == "fate" then                                 -- 오늘의 운세: 열면 오늘 본 것으로
+    V.fate = not V.fate
+    if V.fate then clock(); V.sv.look(game); save() end
   elseif id == "mail" or id == "vip" then V.say("준비 중")
   elseif id == "shop" then V.shop, V.gear, V.quest = not V.shop, false, false
   elseif id == "townQuest" then V.quest, V.shop = not V.quest, false            -- 의뢰소를 누르면 의뢰 창
@@ -532,7 +550,7 @@ local function act(id, arg)
     if old then love.filesystem.write("field-before-restart.txt", old) end
     love.filesystem.remove(SAVE_FILE); love.filesystem.remove(SAVE_FILE .. ".bak")
     game = nil
-    V.settings, V.profile = false, false
+    V.settings, V.profile, V.fate, V.reading = false, false, false, false
     V.restart, V.team, V.panel, V.pick, V.bag, V.map, V.portal, V.shop, V.gear, V.tasks, V.stick = false, false, false, false, false, false, false, false, false, false, nil
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
   elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, R.heroTier(game))

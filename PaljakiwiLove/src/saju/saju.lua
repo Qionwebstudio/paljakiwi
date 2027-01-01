@@ -5,7 +5,7 @@
 local G = require("src.saju.ganji")
 local S = {}
 
-S.minYear, S.maxYear = 1930, 2026
+S.minYear, S.maxYear = 1930, tonumber(os.date("%Y"))      -- 올해 태어난 사람까지
 
 -- 1970-01-01부터 지난 날 수(양력). os.time은 Windows에서 1970년 전을 못 다뤄 직접 계산한다(Howard Hinnant 식).
 function S.daysFromCivil(y, m, d)

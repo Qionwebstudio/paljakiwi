@@ -46,6 +46,37 @@ return function()
   check("1996-12-07 오시 子월", G.branch(S.pillars(1996, 12, 7, 6)[2]), 0)
   check("쥐띠 친구", table.concat(S.friends(0), ","), "8,4,1")
 
+  -- 만세력: 연주는 입춘 시각에, 월주는 절기에, 일주는 60일마다
+  check("2024-01-01 甲子일", G.name(S.pillars(2024, 1, 1, 6)[3]), "甲子"); check("2000-01-07 甲子일", G.name(S.pillars(2000, 1, 7, 6)[3]), "甲子")
+  check("2024-02-04 입춘(17:27) 전 신시 癸卯년", G.name(S.pillars(2024, 2, 4, 8)[1]), "癸卯"); check("입춘 뒤 유시 甲辰년 丙寅월", G.name(S.pillars(2024, 2, 4, 9)[1]) .. G.name(S.pillars(2024, 2, 4, 9)[2]), "甲辰丙寅")
+  check("2025 입춘(2-03 23:10) 앞뒤", G.name(S.pillars(2025, 2, 3, 9)[1]) .. G.name(S.pillars(2025, 2, 4, 1)[1]), "甲辰乙巳")
+  -- 내 사주 풀이 · 오늘의 운세
+  do
+    local D = require("src.saju.daily")
+    local function wide(s) local n = 0; for c in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do n = n + (#c >= 3 and 32 or 16) end return n end      -- 본문 글꼴 32px에서의 너비
+    local p94 = S.pillars(1994, 6, 15, 4)
+    local r = D.read(p94); check("壬일간 = 큰 바다", r.who .. "/" .. r.nick, "끝없는 큰 바다/자유로운 모험가"); check("개띠 단짝", r.friends, "호랑이 · 말 · 토끼")
+    check("별: 壬申일 甲戌년(역마 申 · 화개 없음)", table.concat(D.stars({ G.index(0, 10), G.index(6, 6), G.index(8, 8), G.index(0, 4) }), ","), "horse,canopy")
+    check("壬辰일 甲子년 丁卯월: 귀인 卯 · 괴강 · 화개 辰", table.concat(D.stars({ 0, G.index(3, 3), G.index(8, 4), -1 }), ","), "noble,chief,canopy")
+    check("십신: 壬이 甲 식신 · 丁 정재 · 戊 편관 · 壬 비견", D.god(8, 0) .. D.god(8, 3) .. D.god(8, 4) .. D.god(8, 8), "3671")
+    check("지지 사이", D.bond(0, 1) .. " " .. D.bond(0, 6) .. " " .. D.bond(0, 4) .. " " .. D.bond(0, 0) .. " " .. D.bond(0, 9) .. " " .. D.bond(0, 2), "pair clash trio same peach horse")
+    local a, b = D.fortune(p94, 2027, 1, 1), D.fortune(p94, 2027, 1, 1)
+    check("같은 날은 같은 운세", table.concat(a.lines, "/"), table.concat(b.lines, "/")); check("일진은 만세력의 일주", a.card, S.pillars(2027, 1, 1, 6)[3]); check("운세는 셋만", #a.lines .. #D.AREAS, "33")
+    local bad, long, count, all = 0, 0, { 0, 0, 0 }, {}
+    for me = 0, 59 do for d = 0, 59 do
+      local f = D.fortune({ me, (me * 7) % 60, me, -1 }, 2027, 1, 1 + d)
+      for k = 1, 3 do
+        local n = f.stars[k]; if n < 1 or n > 5 or not f.lines[k] then bad = bad + 1 end
+        if wide(f.lines[k]) > 576 then long = long + 1 end
+        all[f.lines[k]] = true; local tier = n <= 2 and 1 or n == 3 and 2 or 3; count[tier] = count[tier] + 1
+      end
+    end end
+    check("모든 일주 × 60일: 별 1~5, 글 빠짐없음", bad, 0); check("운세 글은 모두 한 줄", long, 0)
+    local n = 0; for _ in pairs(all) do n = n + 1 end; check("운세 글 36개가 모두 나옴", n, 36)
+    print(("운세 별: 1~2개 %d%% · 3개 %d%% · 4~5개 %d%%"):format(count[1] / 108 + .5, count[2] / 108 + .5, count[3] / 108 + .5))
+    local over = 0; for i = 1, 10 do local t = D.ME[i]; if wide(t[1]) > 1860 or wide(t[2]) > 556 or wide(t[3]) > 556 then over = over + 1 end end; check("내 사주 글이 줄을 안 넘침", over, 0)
+  end
+
   require("tests.game")(check)
 
   print(("시험 %d개 통과, %d개 실패"):format(pass, fail))

@@ -66,6 +66,7 @@ function T.init(g)                      -- 새 게임·옛 저장에 빈 칸을 
     for i = 1, n do g[k][i] = g[k][i] or 0 end
   end
   g.taskDay, g.taskWeek = g.taskDay or 0, g.taskWeek or 0
+  g.fateDay = g.fateDay or 0            -- 오늘의 운세를 마지막으로 본 날
   if (g.taskV or 0) < 1 then            -- 옛 저장: 그동안 먹은 동물 수를 업적에 이어 준다
     local n = 0
     for a = 1, 12 do n = n + g.eaten[a] end

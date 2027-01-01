@@ -1833,7 +1833,7 @@ end
 
 -- ── 메뉴: 배경 없이 그림만, 아래에 검은 테두리 흰 글자. 왼쪽 위(설정·우편·프로필·VIP)와 오른쪽 세로(상점·명식·십이지) ──
 local MENU = {                                    -- {단추, 그림, 글자, 가운데 x, 위 y}
-  { "settings", "icons/settings", "설정", 56, 124 }, { "mail", "icons/mail", "우편", 154, 124 }, { "profile", nil, "프로필", 252, 124 }, { "vip", nil, "VIP", 56, 226 }, { "gear", "items/norigae", "장신구", 154, 226 }, { "swift", "items/swift", "축지부", 260, 226 },
+  { "settings", "icons/settings", "설정", 56, 124 }, { "mail", "icons/mail", "우편", 154, 124 }, { "profile", nil, "프로필", 252, 124 }, { "vip", nil, "VIP", 56, 226 }, { "gear", "items/norigae", "장신구", 154, 226 }, { "swift", "items/swift", "축지부", 260, 226 }, { "fate", nil, "운세", 56, 328 },
   { "shop", "icons/shop", "상점", 666, 376 }, { "pillars", "icons/pillars", "명식", 666, 482 }, { "book", "icons/book", "십이지", 666, 588 }, { "tasks", "icons/q-quest", "퀘스트", 666, 694 },
 }
 local function menu(g)
@@ -1844,6 +1844,7 @@ local function menu(g)
     lg.setColor(1, 1, 1)
     if m[2] then Art.menuIcon(Art.get(m[2]), x, y + 34 + dy, 60)
     elseif id == "profile" then local a = Art.get(ART[1][g.animal + 1]); Art.menuIcon(a, x, y + 34 + dy, a.pixel and 74 or 66)      -- 내 동물 얼굴
+    elseif id == "fate" then Art.menuIcon(V.sv.orb, x, y + 34 + dy, 60)      -- 오늘의 운세 구슬
     else                                          -- VIP: 귀인(貴人) 금패. 그림이 오면 바꾼다
       lg.setColor(1, 1, 1); lg.circle("fill", x, y + 34 + dy, 36); color(INK); lg.circle("fill", x, y + 34 + dy, 32); color(GOLD); lg.circle("fill", x, y + 34 + dy, 28)
       color(RED); lg.circle("fill", x, y + 34 + dy, 22); text("貴", x - 30, y + 15 + dy, 60, "center", 36, CREAM)
@@ -1852,7 +1853,7 @@ local function menu(g)
       outlined(memo("swiftT", math.ceil(g.swiftT), function(v) return ("%d:%02d"):format(floor(v / 60), v % 60) end), x - 60, y + 68 + dy, 120, "center", 24, GOLD)
     else outlined(m[3], x - 60, y + 68 + dy, 120, "center", 24, WHITE) end
     if id == "swift" then outlined(memo("swiftN", g.swift, tostring), x, y + 34 + dy, 46, "right", 24, g.swift > 0 and CREAM or DIM) end
-    if id == "pillars" and g.gold >= R.DRAW_COST or id == "book" and news(g) or id == "tasks" and V.tv.news(g) then
+    if id == "pillars" and g.gold >= R.DRAW_COST or id == "book" and news(g) or id == "fate" and V.sv.news(g) or id == "tasks" and V.tv.news(g) then
       color(INK); lg.circle("fill", x + 36, y + 6, 12); color(GOLD); lg.circle("fill", x + 36, y + 6, 8 + sin(V.time * 6) * 2)
     end
   end
@@ -1872,45 +1873,6 @@ local function settingsMenu()
   text("처음부터", 250, 638 + dy, 290, "left", 36, CREAM)
   dy = button("settings", nil, 230, 734, 260, 80) and 4 or 0
   box(230, 738 + dy, 260, 72, GOLD); text("닫기", 230, 754 + dy, 260, "center", 36, INK)
-end
--- 프로필: 내 동물·사주 네 기둥·낀 부적(누르면 부적 창)
-local function profile(g)
-  veil()
-  box(40, 150, 640, 1090, CARD, 18)
-  outlined("프로필", 60, 176, 600, "center", 48, GOLD)
-  lg.setColor(1, 1, 1); Art.center(Art.get(ART[R.heroTier(g)][g.animal + 1]), 200, 430, 200)
-  text(G.animalNames[g.animal + 1], 340, 370, 290, "left", 48, CREAM)
-  text(R.TIER_NAMES[R.heroTier(g)], 340, 436, 90, "left", 36, GOLD); text(memo(SLOT_KEYS[1], R.slotLevel(g, 1), level), 440, 436, 170, "left", 36)
-  text("타고난 명식", 60, 506, 600, "center", 24, GOLD)
-  for i = 1, 4 do
-    local x, c = 100 + (i - 1) * 134, g.natal[i]                  -- 처음 시작할 때 고른 명식(2026-12-30 사용자 요청)
-    text(PILLARS[i], x, 540, 118, "center", 24, CREAM)
-    for k = 0, 1 do
-      local e = c < 0 and 0 or (k == 0 and G.stemElement(c) or G.branchElement(c)) + 1
-      box(x + 26, 570 + k * 64, 60, 60, e > 0 and ELEMENT[e] or INK, 8)
-      if e > 0 then text(k == 0 and G.stems[c % 10 + 1] or G.branches[c % 12 + 1], x + 26, 582 + k * 64, 60, "center", 36, INK) end
-    end
-  end
-  V.natalChips(g.natal, 76, 704, 568, 42, 24)
-  local dy = button("bag", nil, 90, 756, 540, 116) and 4 or 0
-  box(90, 758 + dy, 540, 108, LINE, 12)
-  Art.icon(Art.get("icons/charm"), 136, 812 + dy, 60)
-  text("부적", 176, 794 + dy, 100, "left", 36, CREAM)
-  local n = 0
-  for i = 1, 5 do if g.equip[i] == 1 and n < 4 then charm(320 + n * 76, 812 + dy, 1, i, true); n = n + 1 end end
-  for j = n, 3 do
-    color(INK, j < R.slots(g) and .7 or .3); lg.rectangle("fill", 296 + j * 76, 778 + dy, 48, 68, 5)
-    if j >= R.slots(g) then lock(320 + j * 76, 808 + dy, .35) end
-  end
-  -- 내 동물 스킬 · 레벨 보너스(2026-12-30 사용자 요청: 프로필에서 스킬도 본다)
-  local t, lv = R.heroTier(g), R.slotLevel(g, 1)
-  text("스킬", 70, 884, 300, "left", 24, GOLD)
-  if R.SKILL_COUNT[t] == 0 then text("새끼는 스킬 없음", 70, 884, 580, "right", 24, DIM) end
-  V.av.skillRow(g, t, lv, 70, 916, 580)
-  text("레벨 보너스", 70, 1012, 300, "left", 24, GOLD)
-  V.av.bonusRow(lv, 70, 1044, 580)
-  dy = button("profile", nil, 230, 1150, 260, 80) and 4 or 0
-  box(230, 1154 + dy, 260, 72, GOLD); text("닫기", 230, 1166 + dy, 260, "center", 36, INK)
 end
 local function restartMenu()
   veil()
@@ -2050,8 +2012,10 @@ function V.birthPillars()
   end
   return b.pillars
 end
+-- 시진의 시각(한국 표준시 30분 기준): 子시 23:30~1:30 …
+function V.hourSpan(h) return ((h * 2 + 23) % 24) .. ":30~" .. (h * 2 + 1) .. ":30" end
 local function stepper(field, label, x, w)
-  local y = 262
+  local y = 248
   text(label, x, y - 44, w, "center", 24, DIM)
   local up = button("turnUp", field, x, y, w, 76); box(x, y, w, 72, up and LINE or CARD, 12)
   color(CREAM); lg.polygon("fill", x + w / 2 - 20, y + 48, x + w / 2, y + 22, x + w / 2 + 20, y + 48)
@@ -2074,34 +2038,20 @@ function V.natalChips(natal, x, y, w, h, f)
     text(G.elementHanja[e] .. "+" .. floor((R.natalMult(n[e]) - 1) * 100 + .5) .. "%", cx, y + (h - f) / 2 - 2, cw, "center", f, n[e] > 0 and INK or DIM)
   end
 end
--- 명식이 정하는 것 설명판: 띠 → 기본 동물, 일간 → 시작 섬, 오행 글자 → 그 오행 동물 공격력·주문력, 시주
-function V.birthGuide(p, keep, home)
-  local animal = keep or p[1] % 12
-  panel(36, 818, 648, 290, .9)
-  lg.setColor(0, 0, 0, .25); lg.ellipse("fill", 114, 1000, 54, 12)
-  lg.setColor(1, 1, 1); Art.stand(Art.get("cubs/" .. G.animalIds[animal + 1]), 114, 1000 - abs(sin(V.time * 3)) * 8, 130, true)
-  text(G.animalNames[animal + 1], 44, 1030, 140, "center", 24, CREAM)
-  local lx, vx, vw = 192, 282, 396                -- 줄마다 두 줄 자리(64)
-  local day = p[3]
-  text("띠", lx, 836, 70, "left", 24, GOLD)
-  text(G.branches[p[1] % 12 + 1] .. " → 첫 대장 " .. G.animalNames[animal + 1], vx, 836, vw, "left", 24, CREAM)
-  text("일간", lx, 900, 70, "left", 24, GOLD)
-  text(G.stems[day % 10 + 1] .. "(" .. G.elementNames[home] .. ") = 나 → " .. M.REGIONS[home].name .. "에서 시작", vx, 900, vw, "left", 24, CREAM)
-  text("오행", lx, 964, 70, "left", 24, GOLD)
-  text("글자마다 그 오행 동물 공격력 ×" .. (1 + R.NATAL_PER), vx, 964, vw, "left", 24, CREAM)
-  text("시주", lx, 1028, 70, "left", 24, GOLD)
-  text(V.birth.hour < 0 and "시 모름 → 무작위. 모름을 다시 고르면 새로" or "태어난 시로 정함", vx, 1028, vw, "left", 24, CREAM)
-end
 function V.drawBirth(keep)
   count = 0
   local p = V.birthPillars()
+  if V.reading then                               -- 고른 뒤: 내 사주를 읽고 시작
+    color(INK); lg.rectangle("fill", 0, 0, W, H); V.sv.draw(p, true, keep); return
+  end
   local home = G.stemElement(p[3]) + 1
   local land = LANDS[home]
   color(land[4]); lg.rectangle("fill", 0, 0, W, H)
   for i = 0, 11 do lg.setColor(1, 1, 1, .09); lg.setLineWidth(4); lg.arc("line", "open", (i * 197 + V.time * 14) % 800 - 40, 620 + i * 53, 30, pi * 1.2, pi * 1.8) end
   outlined("팔자키우기", 0, 56, W, "center", 72, GOLD)
-  text("태어난 날 (양력)", 0, 160, W, "center", 24)
+  text(V.birth.hour == 0 and "밤 11:30 뒤에 태어났으면 다음 날로" or "태어난 날 (양력)", 0, 146, W, "center", 24)
   stepper("year", "년", 30, 190); stepper("month", "월", 236, 140); stepper("day", "일", 392, 140); stepper("hour", "시", 548, 142)
+  lg.setFont(V.tagFont); color(CREAM); lg.printf(V.birth.hour < 0 and "몰라도 돼요" or V.hourSpan(V.birth.hour), 520, 482, 198, "center")
   for i = 1, 4 do
     local x, c = 88 + (i - 1) * 140, p[i]
     local me = i == 3
@@ -2115,9 +2065,16 @@ function V.drawBirth(keep)
     if me then color(CREAM); lg.setLineWidth(5); lg.rectangle("line", x + 18, 554, 88, 88, 11) end       -- 일간 = 나
   end
   V.natalChips(p, 40, 750, 640, 52, 24)          -- 명식 오행 = 그 오행 동물 공격력·주문력
-  V.birthGuide(p, keep, home)
-  local held = button("start", nil, 190, 1140, 340, 100)
-  box(190, 1144 + (held and 4 or 0), 340, 88, GOLD, 16); text("시작", 190, 1158 + (held and 4 or 0), 340, "center", 48, INK)
+  panel(36, 830, 648, 250, .9)                      -- 나는 누구: 자세한 풀이는 다음 장(내 사주)에서
+  local animal, define = keep or p[1] % 12, S.define(p)
+  local cut = define:find(" · ", 1, true)
+  lg.setColor(0, 0, 0, .25); lg.ellipse("fill", 140, 1034, 62, 13)
+  lg.setColor(1, 1, 1); Art.stand(Art.get("cubs/" .. G.animalIds[animal + 1]), 140, 1034 - abs(sin(V.time * 3)) * 8, 150, true)
+  text("나는", 252, 866, 410, "left", 24, DIM)
+  text(define:sub(1, cut - 1), 252, 906, 420, "left", 36, GOLD); text(define:sub(cut + #" · "), 252, 950, 420, "left", 36, CREAM)
+  text("첫 대장 " .. G.animalNames[animal + 1], 252, 1008, 420, "left", 24, ELEMENT[home])
+  local held = button("birthRead", nil, 150, 1124, 420, 100)
+  box(150, 1128 + (held and 4 or 0), 420, 88, GOLD, 16); text("내 사주 보기", 150, 1142 + (held and 4 or 0), 420, "center", 48, INK)
 end
 
 -- 연습 모드 단추: ◀ 동물 ▶ · 새끼·성체·왕·영수
@@ -2139,7 +2096,7 @@ local function practicePanel(g)
   lg.pop()
 end
 
-function V.blocked(g) return V.got ~= nil or V.settings or V.profile or V.bag or V.panel or V.pick or V.team or V.restart or V.portal or V.map or V.shop or V.gear or V.tasks or g.pending > 0 end
+function V.blocked(g) return V.got ~= nil or V.settings or V.profile or V.fate or V.bag or V.panel or V.pick or V.team or V.restart or V.portal or V.map or V.shop or V.gear or V.tasks or g.pending > 0 end
 function V.draw(g)
   count = 0
   world(g)
@@ -2173,7 +2130,7 @@ function V.draw(g)
   end
   if V.flash > 0 then lg.setColor(1, 1, .9, V.flash * .8); lg.rectangle("fill", 0, 0, W, H) end
   if V.got then V.drawGot(g) elseif g.pending > 0 then fortune(g) elseif V.bag then bag(g)
-  elseif V.restart then restartMenu() elseif V.settings then settingsMenu() elseif V.profile then profile(g)
+  elseif V.restart then restartMenu() elseif V.settings then settingsMenu() elseif V.profile then V.sv.draw(V.sv.natal(g), false, g.natal[1] < 0 and g.animal or nil) elseif V.fate then V.sv.drawFate(g)
   elseif V.shop then V.gv.shop(g) elseif V.gear then V.gv.gear(g) elseif V.quest then V.gv.quest(g)
   elseif V.tasks then V.tv.draw(g)
   elseif V.portal then portalMenu(g) elseif V.map then (V.world and worldMap or bigMap)(g)
@@ -2221,6 +2178,9 @@ function V.load()
   V.pv = require("src.view.palview"); V.pv.init({ ART = ART, ELEMENT = ELEMENT, fx = V.fx })      -- 소환 동물(요정)
   V.sky = require("src.view.sky"); V.sky.load()
   V.av = require("src.view.animalview")
+  V.sv = require("src.view.sajuview")               -- 내 사주(시작·프로필)·오늘의 운세
+  V.sv.init({ button = button, text = text, outlined = outlined, box = box, memo = memo, veil = veil, prect = prect, pframe = pframe, pring = pring, natalChips = V.natalChips, birth = V.birthPillars, time = function() return V.time end,
+    ELEMENT = ELEMENT, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD })
   local function close(id)                            -- 창 오른쪽 위 닫기(×)
     local dy = button(id, nil, 612, 22, 90, 86) and 4 or 0
     color({ .5, .14, .14 }); prect(624, 38, 64, 64, 10); color(RED); prect(624, 32 + dy, 64, 64, 10); color(INK); pframe(624, 32 + dy, 64, 64, 10, 2)
