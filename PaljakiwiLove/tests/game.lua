@@ -1030,9 +1030,31 @@ return function(check)
         local n = mark(b, "push", 6, function() b.hp = b.stats.hp; far = math.max(far, b.x - o.x) end); check("양은 밀어낸다", n >= 1 and far > 130, true)
         b, o = duel(7, "elite"); b.x = o.x + 100; b.tgrade[1] = 1; check("우두머리는 안 밀림", mark(b, "push", 6, function() b.hp = b.stats.hp end), 0)
         b, o = duel(11, "lone"); b.x = o.x + 100; b.hp = b.stats.hp * .5; check("돼지는 때리면 회복", mark(b, "heal", 3) >= 4, true)
-        b, o = duel(5, "lone"); b.x = o.x + 100; mark(b, "hit", 2); local hp = o.hp; b.x = o.x + 380; b.pecks = {}; mark(b, "hit", 1); check("뱀의 독은 떨어져도 남는다", o.hp < hp, true)
-        b, o = duel(6, "lone"); b.x = o.x + 100; b.runT = 2; go(b, .3); check("말은 달려온 첫 방만 세게", b.charge == true and select(2, go(b, 1)) >= 1 and b.charge == false, true)
-        b, o = duel(3, "lone"); b.x = o.x + 100; b.tgrade[1] = 1; go(b, .5); check("토끼는 때리면 빨라짐", b.hopT > 0 and b.hop == R.HOP[1], true)
+        -- 호랑이·토끼·뱀·말(style.lua)
+        b, o = duel(2, "lone"); b.x = o.x + 100; b.stats.regen, b.stats.regenFlat, b.hp = 0, 0, b.stats.hp * .5; local hp = b.hp; go(b, 6)
+        check("호랑이는 때리면 회복(6초에 3~6%)", b.hp - hp > b.stats.hp * .03 and b.hp - hp < b.stats.hp * .06, true)
+        b, o = duel(3, "lone"); b.x = o.x + 100; b.stats.regen, b.stats.regenFlat, b.hp = 0, 0, b.stats.hp * .5; hp = b.hp; go(b, 6)
+        check("토끼는 쏘면 회복(6초에 2~4%)", b.hp - hp > b.stats.hp * .02 and b.hp - hp < b.stats.hp * .04, true)
+        b, o = duel(5, "lone"); b.x = o.x + 100; local _, n0, cold = go(b, 1); go(b, 4, 0, function() b.hp = b.stats.hp; o.x, o.y = b.x - 100, b.y end); local hot = b.heat; local _, n1, warm = go(b, 1)
+        check("뱀은 버틸수록 세짐", hot > .95 and warm / n1 > cold / n0 * 1.3, true); go(b, 2, 1, function() o.x, o.y = o.hx, o.hy end); check("걸으면 천천히 식음", b.heat < .8 and b.heat > .4, true)
+        local function rush(t) b, o = duel(6, "lone"); b.x = o.x + 100; b.runT = t; local _, _, first = go(b, .3); return first, b.charge end
+        local walk, run = rush(0), rush(2.3); check("말은 달려온 만큼 첫 방이 셈", math.floor(run / walk * 10 + .5), 22); check("조금 달리면 조금만", rush(1.2) > walk * 1.3 and rush(1.2) < run * .9, true)
+        b, o = duel(6, "lone"); local mv = R.move; R.move = function(_, x, y, dx, dy) return x + dx, y + dy end
+        go(b, 1.5, 1); R.move = mv; local n1 = #b.fields; check("말이 지나온 자리에 불길", n1 >= 4 and b.fields[1].kind, "fire")
+        o.x, o.y, o.angry, b.bite = b.fields[n1].x, b.fields[n1].y, 4, 9; b.hp = b.stats.hp; local h0 = o.hp; go(b, .3); check("불길은 싸우는 몬스터만 아프게", o.hp < h0, true); go(b, 3); check("불길은 3초 뒤 꺼짐", #b.fields, 0)
+        -- 스킬 셋이 차례로 나가고(대장·부하) 오류가 없다
+        for _, a in ipairs({ 2, 3, 5, 6 }) do for _, lead in ipairs({ true, false }) do
+          b = duel(lead and a or 1, "lone"); b.alv4[a + 1] = 30; b.level = 30
+          R.place(b, lead and 1 or 2, a, 4); b.stats.crit = 0; R.pals(b)
+          local live = 0; for _, q in ipairs(b.enemies) do if q.kind == "wild" and q.dir == 1 and live < 3 then live = live + 1; q.dead, q.hp, q.maxHp, q.atk, q.evade = 0, 1e12, 1e12, 0, 0; q.hx, q.hy, q.x, q.y = b.x - 70 - live * 18, b.y - 30 + live * 22, b.x - 70 - live * 18, b.y - 30 + live * 22; q.pack = nil end end
+          local seen, bloom, other = {}, false, 0; b.scan = 0
+          for i = 1, 60 * 25 do
+            b.hp = b.stats.hp * .5; R.step(b, 1 / 60, 0, 0); if b.heat then other = math.max(other, b.sun or 0) end
+            for _, f in ipairs(b.fields) do if f.kind == "bloom" then bloom = true end end
+            for _, ev in ipairs(b.events) do if (ev.kind == "bite" and lead or ev.kind == "palCast" and not lead) and ev.b > 0 then seen[ev.b] = true end end; clear(b)
+          end
+          check("스킬 셋 " .. G.animalNames[a + 1] .. (lead and " 대장" or " 부하"), tostring(seen[1]) .. tostring(seen[2]) .. tostring(seen[3]) .. (a == 3 and tostring(bloom) or ""), a == 3 and "truetruetruetrue" or "truetruetrue")
+        end end
         local ox, pig = R.new(1, rng(4)), R.new(11, rng(4)); check("소는 가장 튼튼", ox.stats.hp > pig.stats.hp * 1.1, true)
       end
       -- 쏜 직후 길을 벗어나면 1초에 걸쳐 천천히 느려진다. 쏘지 않았으면 바로 보통 걸음

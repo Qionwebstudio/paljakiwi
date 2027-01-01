@@ -300,6 +300,41 @@ local function shots()
   for a = 0, 11 do V.animal = a; V.grade = a % 4 + 1; shoot("animal-" .. a) end                -- 십이지 음양·오행 표시 확인
   V.animal, V.grade = nil, 1
   for a = 1, 12 do game.shards3[a] = 2 end; R.trade(game, 1); game.holy[2], game.hlv[3] = 3, 2; V.filter = 6; shoot("team-holy")
+  do                                                          -- 호랑이·토끼·뱀·말의 공격 모습(평타·스킬 셋): 묶어 둔 몬스터 셋 앞에서
+    local keep = { game.x, game.y, game.island, game.animal, game.level }
+    local team, filter = V.team, V.filter; V.team, V.filter, V.animal = false, nil, nil
+    local t, gr, lv = {}, {}, {}
+    for k = 1, 6 do t[k], gr[k] = game.team[k], game.tgrade[k] end
+    for _, a in ipairs({ 2, 3, 5, 6 }) do lv[a] = { game.alv[a + 1], game.alv2[a + 1], game.alv3[a + 1], game.alv4[a + 1] }; for k = 1, 4 do game[R.LV[k]][a + 1] = 30 end end
+    for k = 2, 6 do R.place(game, k, -1) end
+    local foes = {}
+    for _, e in ipairs(game.enemies) do if e.dir == 1 and e.kind == "wild" and #foes < 3 then foes[#foes + 1] = e end end
+    local function stage(a, tier, n)
+      R.place(game, 1, a, tier); game.island, game.x, game.y = 1, M.along(1, .3); game.scan, game.bite, game.hits, game.turn, game.fields, game.heat, game.sun = 0, 0, 0, n or 0, {}, 0, 0
+      for i, e in ipairs(foes) do e.dead, e.maxHp, e.hp, e.atk, e.evade, e.angry = 0, 1e12, 1e12, 0, 0, 0; e.hx, e.hy = game.x + (i == 1 and 120 or 90 + i * 34), game.y + (i == 1 and 0 or i == 2 and -70 or 66); e.x, e.y = e.hx, e.hy end
+      game.hp, game.events = game.stats.hp * .6, {}
+    end
+    local function till(k, after)                     -- 그 스킬이 나간 뒤 after초
+      for _ = 1, 1500 do
+        local hit; R.step(game, STEP, 0, 0)
+        for _, ev in ipairs(game.events) do if ev.kind == "bite" and ev.b == k then hit = true end end
+        V.consume(game, quiet); V.update(game, STEP)
+        if hit then run(after); V.flash, V.noticeTime = 0, 0; return end
+      end
+      print("스킬이 안 나감 " .. k)
+    end
+    for _, a in ipairs({ 2, 3, 5, 6 }) do
+      for tier = 1, 4 do stage(a, tier); till(0, .1); if a == 5 then run(3.4) end; shoot("style-" .. a .. "-t" .. tier) end
+      for k = 1, 3 do stage(a, 4, k - 1); game.hits = 4; till(k, a == 3 and k == 3 and .9 or .12); shoot("style-" .. a .. "-k" .. k) end
+    end
+    stage(6, 3); game.y = game.y; for _, e in ipairs(foes) do e.dead = 1e9 end; run(1.6, -1, .3); shoot("style-6-run")
+    for _, e in ipairs(foes) do e.dead = 0 end
+    stage(0, 1); R.place(game, 2, 2, 4); R.place(game, 3, 3, 4); R.place(game, 4, 5, 4); R.place(game, 5, 6, 4); run(2.3); V.flash, V.noticeTime = 0, 0; shoot("style-pals")
+    V.team, V.animal, V.grade, V.av.tab = true, 3, 3, 3; shoot("style-skills"); V.animal, V.grade, V.av.tab = nil, 1, 1; V.team, V.filter = team, filter
+    for a, q in pairs(lv) do for k = 1, 4 do game[R.LV[k]][a + 1] = q[k] end end
+    for k = 1, 6 do game.team[k], game.tgrade[k] = t[k], gr[k] end
+    game.x, game.y, game.island, game.animal, game.level = unpack(keep); game.fields = {}; R.pals(game); R.refresh(game); R.populate(game); game.hp, game.scan = game.stats.hp, 0
+  end
   do                                                          -- 신수 창(여덟)과 팀에 넣은 모습
     local t, gr, lv = {}, {}, {}
     for k = 1, 6 do t[k], gr[k] = game.team[k], game.tgrade[k] end

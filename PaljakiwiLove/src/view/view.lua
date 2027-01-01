@@ -302,19 +302,21 @@ function V.consume(g, play)
       V.pushDmg(e.c or g, V.number(e.a) .. (e.b and "!" or ""), (e.rel or 0) > 0 and V.STRONG or (e.rel or 0) < 0 and V.WEAK or WHITE, e.b, e.small)
       if not e.small then play("hit") end
     elseif k == "bite" then
-      if not R.leadFar(g) then V.lunge, V.lungeX, V.lungeY = 1, e.x - g.x, e.y - g.y end
-      V.fx.add(g.animal, e.x, e.y - e.c.size * .4, R.heroTier(g), ELEMENT[R.element(g.animal) + 1], e.x < g.x and -1 or 1, e.b > 0 or g.charge and g.animal == 6, false)      -- 말이 달려와 친 첫 방은 크게
+      if not R.leadFar(g) and g.animal ~= 5 then V.lunge, V.lungeX, V.lungeY = 1, (e.x - g.x) * (g.animal == 6 and g.charge and 2 or 1), (e.y - g.y) * (g.animal == 6 and g.charge and 2 or 1) end      -- 뱀은 서서 뿜고, 달려온 말은 크게 들이받는다
+      if not V.sx.hit(g, g, g.animal, e.c, e.b, R.heroTier(g)) then V.fx.add(g.animal, e.x, e.y - e.c.size * .4, R.heroTier(g), ELEMENT[R.element(g.animal) + 1], e.x < g.x and -1 or 1, e.b > 0, false) end
       if e.b > 0 then V.shake = max(V.shake or 0, 4) end
     elseif k == "shoot" then                      -- 쏠 때: 쏜 동물이 살짝 뒤로 밀린다
       if e.a == g then V.lunge, V.lungeX, V.lungeY = 1, e.c.x < g.x and 28 or -28, 0; play("hit") else V.pv.kick(e.a) end
     elseif k == "heal" then V.pushDmg(g, "+" .. V.number(max(1, e.a)), ELEMENT[1], false, true)      -- 돼지: 때리면 회복
+    elseif k == "vineShot" then V.sx.vineShot(g, e.a, e.c) elseif k == "leap" then V.sx.leap(e.x, e.y, e.c) elseif k == "fireRing" then V.sx.ring(e.x, e.y, e.a)      -- 토끼·뱀 스킬
     elseif k == "push" then ring(e.x, e.y, 60, CREAM, .25)      -- 양: 밀어내기
     elseif k == "swing" then e.a.lunge = 1
     elseif k == "palCast" then                    -- 부하 한 대: 근거리 평타는 몸으로 부딪치기만, 원거리와 스킬(b > 0)은 동물마다 다른 공격 모양(스킬은 크게)
       local p, c = e.a, ELEMENT[e.a.element + 1]
       V.pv.hit(g, p, e.x, e.y, e.c.size, e.b > 0)          -- 근거리 부하: 부딪치고 튕겨 돌아온다
-      if e.b > 0 or R.slotFar(g, p.slot) then V.fx.add(p.animal, e.x + (p.slot - 4) * 12, e.y - e.c.size * .45 + (p.slot % 2) * 16, max(1, R.slotGrade(g, p.slot)), c, p.x > e.x and -1 or 1, e.b > 0, true) end
-      if e.b > 0 and R.slotFar(g, p.slot) then rings[#rings + 1] = { line = true, fx = p.x, fy = p.y - p.lift - 14, x = e.x, y = e.y, c = c, t = 0, life = .25 } end
+      if V.sx.hit(g, p, p.animal, e.c, e.b, R.slotGrade(g, p.slot)) then
+      elseif e.b > 0 or R.slotFar(g, p.slot) then V.fx.add(p.animal, e.x + (p.slot - 4) * 12, e.y - e.c.size * .45 + (p.slot % 2) * 16, max(1, R.slotGrade(g, p.slot)), c, p.x > e.x and -1 or 1, e.b > 0, true) end
+      if e.b > 0 and R.slotFar(g, p.slot) and not R.MOVES[p.animal] then rings[#rings + 1] = { line = true, fx = p.x, fy = p.y - p.lift - 14, x = e.x, y = e.y, c = c, t = 0, life = .25 } end
     elseif k == "shards" then                     -- 확정으로 조각을 얻으면 소리(무엇을 얼마나는 확정 결과 창)
       if e.a > 0 then play("evolve") end
     elseif k == "trade" then V.say(R.HOLY[e.a].name .. " 조각 +" .. e.b); V.cardGlow, V.cardAnimal = 1, 100 + e.a; play("level")
@@ -375,7 +377,7 @@ local TIMERS = { "lunge", "heroFlash", "gulp", "gourd" }
 function V.update(g, dt)
   V.time, V.dt = V.time + dt, dt
   if g then Board.update(g, dt, V.panel); V.sky.update(g, dt) end
-  fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt); V.dmgUpdate(dt); V.fx.update(dt)
+  fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt); V.dmgUpdate(dt); V.fx.update(dt); V.sx.update(g, dt)
   V.shake = max(0, V.shake - 30 * dt)
   V.noticeTime = max(0, V.noticeTime - dt)
   for i = 1, #TIMERS do local k = TIMERS[i]; V[k] = max(0, (V[k] or 0) - 6 * dt) end
@@ -888,6 +890,7 @@ local function heroTop(g)
   -- 참고 그림(2026-12-30 사용자 첨부) 비율: 테두리까지 길이 = 발밑 표시 원 폭(크기)의 1.25배, 안쪽 높이 24, 숫자 높이 20
   local w = V.BAR_W
   hpBar(g.x - w / 2, g.y - V.heroSize(g) - 33, w, 24, ratio, V.heroColor(ratio), hpText(g), true)
+  V.sx.gauge(g, g.x - w / 2, g.y - V.heroSize(g) - 7, w)
 end
 
 -- 다시 나오기까지: 다시 나올 자리 땅에 둥근 시계(찬 만큼 다 됨)와 남은 시간(분:초)
@@ -1111,6 +1114,7 @@ local function world(g)
     if abs(s.x - g.x) < 520 and abs(s.y - g.y) < 1000 then t.x, t.y, t.to = s.x, s.y - 10, s.to; order[#order + 1] = t end
   end
   table.sort(order, byFoot)
+  V.sx.ground(g, heroZ)                            -- 말의 불길·토끼의 꽃밭
   for i = 1, #order do
     local o = order[i]
     local thing = not (o == g or o.pal or o.kind)       -- 장식·집·포탈은 밤 색, 동물은 밝게
@@ -1137,7 +1141,7 @@ local function world(g)
     end
     for i = 1, n do V.pv.draw(g, palOrder[i]) end
   end
-  for i = 1, #g.arrows do local a = g.arrows[i]; V.fx.shot(a.animal, a.x, a.y, a.e.x > a.x) end
+  for i = 1, #g.arrows do local a = g.arrows[i]; if a.animal == 3 then V.sx.shot(a) else V.fx.shot(a.animal, a.x, a.y, a.e.x > a.x) end end
   for i = 1, #g.shots do
     local s = g.shots[i]
     if s.element == 1 then color(ELEMENT[2]); lg.circle("fill", s.x, s.y, 15); color(GOLD); lg.circle("fill", s.x, s.y, 8)
@@ -1160,7 +1164,7 @@ local function world(g)
       lg.line(sx, sy, mx, my, r.x, r.y - 30); lg.circle("fill", r.x, r.y - 30, 22 * (1 - p))
     else lg.setLineWidth(14 * (1 - p) + 2); lg.circle("line", r.x, r.y, r.r * (.4 + .6 * p)); color(r.c, .25 * (1 - p)); lg.circle("fill", r.x, r.y, r.r * (.4 + .6 * p)) end
   end
-  V.fx.draw()                                      -- 대장·부하 공격 모양
+  V.fx.draw(); V.sx.over(g)                        -- 대장·부하 공격 모양
   for i = 1, #sparks do
     local s = sparks[i]
     local p = min(1, s.t / s.life)
@@ -2167,6 +2171,7 @@ function V.load()
   V.fx = require("src.view.strikefx")
   V.fx.load(Art)
   V.pv = require("src.view.palview"); V.pv.init({ ART = ART, ELEMENT = ELEMENT, fx = V.fx })      -- 소환 동물(요정)
+  V.sx = require("src.view.skillfx"); V.sx.init({ Art = Art, pv = V.pv })      -- 호랑이·토끼·뱀·말의 공격 모습
   V.sky = require("src.view.sky"); V.sky.load()
   V.av = require("src.view.animalview")
   V.sv = require("src.view.sajuview")               -- 내 사주(시작·프로필)·오늘의 운세

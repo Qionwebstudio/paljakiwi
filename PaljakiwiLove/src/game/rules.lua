@@ -505,7 +505,7 @@ function R.start(g, draw)
   g.dun = nil                             -- 경험치 던전은 저장하지 않는다(중간에 끄면 끝)
   for t = 1, 4 do local k = R.RANK[t]; g[k] = g[k] or {}; for a = 1, 12 do g[k][a] = g[k][a] or 0 end end
   g.bite, g.calm, g.face, g.down = 0, 9, 1, 0
-  g.pecks, g.hopT, g.hop, g.runT = {}, 0, 0, 0
+  g.pecks, g.fields, g.runT = {}, {}, 0
   g.cool, g.spin = { .3, .3, .3, .3, .3 }, 0
   -- 동물 칸 다듬기(옛 저장 포함): 1번째 칸은 언제나 내 동물. 없는 동물·겹친 동물·닫힌 칸은 비운다
   g.spins = g.spins or 0
@@ -648,13 +648,12 @@ R.FAR = {
 }
 R.FAR_REACH, R.FAR_STOP, R.FAR_COOL, R.FAR_POWER, R.FAR_SPEED = 250, .4, .9, .9, 760
 -- ── 동물마다 하나씩 특징(2026-12-31 사용자 결정) ── 새끼부터 영수까지 같다. 부하일 때도 작게 붙는다. 한 대의 세기를 맞춰 초당 피해는 서로 비슷하다
-R.TRAIT = { [0] = "약하지만 빠름", "가장 튼튼", "느리고 세게", "때리면 빨라짐", "여럿을 함께", "독이 남음", "달려와 세게", "밀어내기", "4번째 치명타", "세 번 연달아", "부하가 세짐", "때리면 회복" }
-R.PACE = { [0] = .5, [2] = 2 }                       -- 쥐는 2배 빠르게 반만큼, 호랑이는 2배 느리게 2배만큼
+R.TRAIT = { [0] = "약하지만 빠름", "가장 튼튼", "세게, 체력 흡수", "쏘며 체력 회복", "여럿을 함께", "버틸수록 세짐", "달릴수록 세짐", "밀어내기", "4번째 치명타", "세 번 연달아", "부하가 세짐", "때리면 회복" }
+R.PACE = { [0] = .5, [2] = 2, [5] = .5 }             -- 쥐·뱀은 2배 빠르게 반만큼, 호랑이는 2배 느리게 2배만큼
 R.OX_HP = { 1.15, 1.5 }                              -- 소: 대장일 때 체력, 부하일 때 보태는 체력
-R.HOP, R.HOP_TIME = { .15, .05 }, 1                  -- 토끼: 때린 뒤 1초 동안 걸음(대장, 부하). 쏜 뒤 길 밖에서는 안 붙는다(길 밖 카이팅은 어렵게)
 R.SPLASH, R.SPLASH_N = { .9, .4 }, 2                 -- 용: 한 상대 .9배 + 둘레 둘까지 .4배
-R.VENOM, R.VENOM_TICK = { .7, .4 }, .5               -- 뱀: 바로 .7배 + 뒤에 독으로 .4배(.5초마다 남은 독의 1/3)
-R.CHARGE, R.CHARGE_TIME = 1.6, 1                     -- 말: 1초 넘게 달린 뒤 첫 한 방
+R.VENOM_TICK = .5                                    -- 주작 불 깃털: .5초마다 남은 불의 1/3
+-- 호랑이·토끼·뱀·말의 특징과 스킬 수치는 style.lua
 R.PUSH, R.PUSH_EVERY, R.DAZE, R.DAZE_REST = 45, 4, .7, 2.5   -- 양: 4번째마다 밀고 잠깐 멈추게(우두머리·신수·상자는 안 밀림), 다시 밀릴 때까지
 R.SURE, R.SURE_EVERY = .92, 4                        -- 원숭이: 4번째마다 꼭 치명타
 R.PECK = 3                                           -- 닭: 한 번에 세 번
@@ -988,6 +987,7 @@ R.DAY_TIME, R.SKY_POWER = 600, 1.1                  -- 낮 10분, 밤 10분
 function R.isDay(g) return (g.clock or 0) < R.DAY_TIME end
 function R.skyLeft(g) return R.DAY_TIME - (g.clock or 0) % R.DAY_TIME end     -- 바뀔 때까지 남은 초
 function R.skyRate(g, a) return a < 12 and G.isYang(a) == R.isDay(g) and R.SKY_POWER or 1 end
+local Style
 local function strike(g, e, mult, element, palAtk, sure)      -- sure: 꼭 치명타. 돌려주는 값 = 준 피해
   if e.dead > 0 then return end
   if e.evade > g.stats.accuracy and g.draw(1000) < (e.evade - g.stats.accuracy) * 1000 then emit(g, "miss", e.x, e.y - e.size * .8); return end
@@ -999,9 +999,12 @@ local function strike(g, e, mult, element, palAtk, sure)      -- sure: 꼭 치�
   emit(g, "hit", e.x, e.y - e.size * .8, damage, crit, e)
   local ev = g.events[#g.events]
   ev.rel, ev.small = rel, palAtk ~= nil              -- 숫자 색 = 강약, 숫자 크기 = 대장·부하
-  if e.hp <= 0 then e.venom, e.venomT = nil, nil; eat(g, e) end
+  if e.wound then Style.struck(g, e) end
+  if e.hp <= 0 then e.venom, e.venomT, e.wound = nil, nil, nil; eat(g, e) end
   return damage, rel
 end
+Style = require("src.game.style")(R, strike, emit)
+R.fireMult = Style.fireMult
 
 local function hurt(g, damage)
   if g.down > 0 or g.dun and g.dun.over then return end
@@ -1126,15 +1129,14 @@ local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 
     sk = k and R.holyOf(animal) and R.HOLY[R.holyOf(animal)].skills[k]
   end
   local n = palAtk and 2 or 1                       -- 특징 표의 자리: 대장, 부하
-  if animal == 3 then g.hopT, g.hop = R.HOP_TIME, max(g.hopT > 0 and g.hop or 0, R.HOP[n])
-  elseif animal == 11 then
+  if animal == 11 then
     local heal = min(g.stats.hp * R.PIG[n], g.stats.hp - g.hp)
     if heal > 0 then g.hp = g.hp + heal; if not palAtk then emit(g, "heal", g.x, g.y, heal) end end
   end
   u.count = (u.count or 0) + 1
   local sure = animal == 8 and u.count % R.SURE_EVERY == 0
   if animal == 8 then rate = rate * R.SURE
-  elseif animal == 6 and g.charge and (not palAtk or u.charged ~= g.charged) then u.charged = g.charged; rate = rate * R.CHARGE end      -- 부하 말도 달려온 뒤 한 번만
+  end
   emit(g, palAtk and "palCast" or "bite", e.x, e.y, u, k or 0, e)
   if animal == 7 and u.count % R.PUSH_EVERY == 0 and (e.dazeCd or 0) <= 0 and (e.kind == "wild" or e.kind == "lone") then
     local dx, dy = e.x - g.x, e.y - g.y
@@ -1142,7 +1144,8 @@ local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 
     e.pushX, e.pushY, e.daze, e.dazeCd = dx / d, dy / d, R.DAZE, R.DAZE_REST
     emit(g, "push", e.x, e.y, e)
   end
-  if not k and animal == 9 or palAtk and not k and animal == 0 then      -- 닭 세 번 · 부하 쥐 두 번: 첫 대는 지금, 나머지는 잠깐 뒤
+  if R.MOVES[animal] then Style[animal](g, u, e, k, power, rate, el, palAtk)      -- 호랑이·토끼·뱀·말(style.lua)
+  elseif not k and animal == 9 or palAtk and not k and animal == 0 then      -- 닭 세 번 · 부하 쥐 두 번: 첫 대는 지금, 나머지는 잠깐 뒤
     local many = animal == 9 and R.PECK or 2
     strike(g, e, rate / many, el, palAtk)
     g.pecks[#g.pecks + 1] = { e = e, n = many - 1, t = .08, rate = rate / many, el = el, atk = palAtk }
@@ -1153,9 +1156,6 @@ local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 
       local o = g.near[i]
       if left > 0 and o ~= e and o.dead <= 0 and o.kind ~= "box" and (o.x - x) ^ 2 + (o.y - y) ^ 2 < R.SKILL_WIDE ^ 2 then left = left - 1; strike(g, o, rate * R.SPLASH[2], el, palAtk) end
     end
-  elseif not k and animal == 5 then                 -- 뱀: 독이 남는다
-    local dealt, rel = strike(g, e, rate * R.VENOM[1], el, palAtk)
-    if dealt and e.dead <= 0 then e.venom, e.venomRel, e.venomT = (e.venom or 0) + dealt * R.VENOM[2] / R.VENOM[1], rel, e.venomT or R.VENOM_TICK end
   elseif not k then strike(g, e, rate, el, palAtk, sure)
   elseif sk then                                    -- 신수의 센 스킬: 둘레까지(wide) · 꼭 치명타(sure) · 불이 남음(burn) · 내 체력 회복(heal) · 느려짐(slow)
     local x, y, dealt, rel = e.x, e.y, nil, nil
@@ -1193,7 +1193,7 @@ local function pecks(g, dt)
     end
   end
 end
--- 뱀의 독: .5초마다 남은 독의 1/3씩, 조금 남으면 한꺼번에
+-- 남은 불(주작): .5초마다 남은 것의 1/3씩, 조금 남으면 한꺼번에
 local function venom(g, e, dt)
   e.venomT = e.venomT - dt
   if e.venomT > 0 then return end
@@ -1214,6 +1214,10 @@ local function palHit(g, p, e)
 end
 -- 날아가는 것(원거리 대장·부하): 상대를 따라가 닿으면 때린다
 local function fire(g, u, slot, animal, e, x, y)
+  if animal == 5 then                               -- 뱀의 불길은 날아가지 않고 바로 닿는다
+    if slot == 1 then g.shotT = R.FAR_CALM; attack(g, g, 1, animal, e, R.SKILL_HITS, nil, R.leadPower(g)) else palHit(g, u, e) end
+    return
+  end
   g.arrows[#g.arrows + 1] = { u = u, slot = slot, animal = animal, e = e, x = x, y = y, life = 1.5 }
   if slot == 1 then g.shotT = R.FAR_CALM end
   emit(g, "shoot", x, y, u, slot, e)
@@ -1490,14 +1494,14 @@ function R.step(g, dt, mx, my)
   g.swiftT = max(0, g.swiftT - dt)
   -- 부스터: 끝까지 밀고 있으면 0.4초에 걸쳐 붙고, 놓으면 금방 식는다
   g.shotT = max(0, (g.shotT or 0) - dt)
-  g.hopT, g.runT = max(0, g.hopT - dt), g.moving and g.runT + dt or max(0, g.runT - dt * 3)      -- 토끼 걸음 · 말이 달린 시간
+  g.runT = g.moving and min(R.CHARGE_FULL + .3, g.runT + dt) or max(0, g.runT - dt * 3)      -- 말이 달린 시간
   local road, was = M.onRoad(g.island, g.x, g.y), g.roadT or 0
   g.roadT = road and 1 or (was < 1 or g.shotT > 0) and max(0, was - dt / R.ROAD_FADE) or 0      -- 1 = 길 위, 0 = 길 밖
   if len >= .98 and (road or g.shotT <= 0) then g.boost = min(1, (g.boost or 0) + dt * 2.5)
   else g.boost = max(0, (g.boost or 0) - dt * (len >= .98 and g.roadT > 0 and 1 / R.ROAD_FADE or 5)) end
   if g.moving then
     g.road = road
-    local v = s.speed * (1 + (R.ROAD - 1) * g.roadT) * (1 + R.BOOST * g.boost) * (g.swiftT > 0 and 1 + R.SWIFT or 1) * (g.hopT > 0 and (g.shotT <= 0 or g.roadT > 0) and 1 + g.hop or 1) * dt       -- 길 위에서는 빠르다
+    local v = s.speed * (1 + (R.ROAD - 1) * g.roadT) * (1 + R.BOOST * g.boost) * (g.swiftT > 0 and 1 + R.SWIFT or 1) * dt       -- 길 위에서는 빠르다
     g.x, g.y = R.move(g.island, g.x, g.y, mx * v, my * v)
     if g.dun then                                                  -- 던전에서는 결투장 밖으로 못 나간다
       local A = M.ARENA
@@ -1543,7 +1547,7 @@ function R.step(g, dt, mx, my)
       g.bite = R.leadCool(g)
       g.face = e.x > g.x and 1 or -1
       g.target = e
-      g.charge = g.runT >= R.CHARGE_TIME; g.runT = 0
+      g.charge = g.runT > R.CHARGE_FROM and min(1, (g.runT - R.CHARGE_FROM) / (R.CHARGE_FULL - R.CHARGE_FROM)) or false; g.runT = 0      -- 0~1
       if g.charge then g.charged = (g.charged or 0) + 1 end
       if far then fire(g, g, 1, g.animal, e, g.x, g.y - 40) else attack(g, g, 1, g.animal, e, R.SKILL_HITS, nil, R.leadPower(g)) end
     end
@@ -1553,6 +1557,7 @@ function R.step(g, dt, mx, my)
   pals(g, dt, shelter)
   arrows(g, dt, shelter)
   pecks(g, dt)
+  Style.step(g, dt)
   if shelter then g.shots = #g.shots > 0 and {} or g.shots else charms(g, dt) end
   enemies(g, dt, shelter)
 end
