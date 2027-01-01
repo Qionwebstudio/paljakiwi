@@ -473,8 +473,9 @@ function R.natalCounts(natal, out)
 end
 -- 내 사주로 시작할 때의 재료. pillars: 연·월·일·시주(모르면 -1). 동물은 띠, 시작 섬은 일간 오행
 -- date: 고른 생일 { 년, 월, 일, 시(0 자시 … 11 해시, -1 모름) }. 운세 창에 보여 주려고 이 기기의 저장에만 남긴다
-function R.birth(pillars, date)
-  return { animal = G.branch(pillars[1]), date = date, home = G.stemElement(pillars[3]) + 1, natal = { pillars[1], pillars[2], pillars[3], pillars[4] } }
+-- sex: 1 남자, 2 여자, 0 모름(옛 저장). 대운의 방향을 정하는 데만 쓰고 능력치에는 영향이 없다
+function R.birth(pillars, date, sex)
+  return { sex = sex or 0, animal = G.branch(pillars[1]), date = date, home = G.stemElement(pillars[3]) + 1, natal = { pillars[1], pillars[2], pillars[3], pillars[4] } }
 end
 -- start: R.birth() 결과, 또는 동물 번호만(그 동물 지지의 오행 섬에서 시작)
 function R.new(start, draw)
@@ -487,7 +488,7 @@ function R.new(start, draw)
     pillars = { 0, 0, 0, 0 }, hand = { -1, -1, -1, -1 },
     absorb = { 0, 0, 0, 0, 0 }, power = { 0, 0, 0, 0, 0 }, beaten = { 0, 0, 0, 0, 0 },
     eaten = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, fortunes = { 0, 0, 0, 0, 0, 0 },
-    birth = start.date or { 0, 0, 0, -1 },
+    birth = start.date or { 0, 0, 0, -1 }, sex = start.sex or 0,
     team = { -1, -1, -1, -1, -1, -1 }, tgrade = { 0, 0, 0, 0, 0, 0 }, spins = 0,
     shards = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, gradeV = 1, powerV = 1,
   }
@@ -1703,7 +1704,7 @@ end
 
 -- 옛 저장에 사주를 붙인다: 자란 것은 그대로 두고 시작 섬과 새길 간지만 정한다
 function R.setBirth(g, start)
-  g.home, g.natal, g.born, g.birth = start.home, start.natal, 1, start.date or { 0, 0, 0, -1 }
+  g.home, g.natal, g.born, g.birth, g.sex = start.home, start.natal, 1, start.date or { 0, 0, 0, -1 }, start.sex or 0
   g.island, g.x, g.y, g.restAt, g.restX, g.restY = M.TOWN, 0, 90, M.TOWN, 0, 90
   g.scan, g.pad = 0, false
   R.carve(g); R.refresh(g)

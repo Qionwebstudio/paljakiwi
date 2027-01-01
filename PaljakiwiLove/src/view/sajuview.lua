@@ -86,6 +86,7 @@ local function birthOf(g, p)
   if not d and sameCards(born.cards, p) and not born.y then return born end
   born = { cards = { p[1], p[2], p[3], p[4] } }
   if d then born.y, born.m, born.d, born.h = d[1], d[2], d[3], d[4] else d = S.findDate(p) end
+  born.date = d and { d[1], d[2], d[3], d[4] or p[4] >= 0 and G.branch(p[4]) or -1 } or nil
   born.day = d and ("%d년 %d월 %d일"):format(d[1], d[2], d[3]) or "태어난 날 기록 없음"
   local h = d and d[4] or not born.y and G.branch(p[4])
   born.hour = born.y and h < 0 and "태어난 시 모름" or HOURS[h + 1] .. "시 " .. K.hourSpan(h)
@@ -119,12 +120,16 @@ local function wide(s, x, y, w, h, c)
     if f == 36 or font:getWidth(s) <= w then K.text(s, x, y + floor((h - font:getHeight()) / 2), w + 8, "left", f, c); return end
   end
 end
-local function small(s, x, y, w, align, c) c = K.skin.pen(c); lg.setFont(K.small); lg.setColor(c[1], c[2], c[3]); lg.printf(s, x, y, w, align) end
+local function small(s, x, y, w, align, c) c = K.skin.pen(c); K.skin.setFont(K.small); lg.setColor(c[1], c[2], c[3]); K.skin.printf(s, x, y, w, align) end
 
+local info = {}
 -- first: 처음 시작할 때(다시·시작 단추). lead: 첫 대장 동물(옛 저장을 이어 하면 그 동물)
 function SV.draw(p, first, lead, g)
   local b = birthOf(g, p)
-  if SV.deep then DP.draw(p, b.both); return end
+  if SV.deep then                                  -- 대운: 태어난 날과 남·여, 올해
+    info.date, info.sex, info.year = b.date, g and g.sex or not g and K.sex() or 0, SV.date and SV.date.year or tonumber(os.date("%Y"))
+    DP.draw(p, b.both, info); return
+  end
   local t = read(p)
   local animal = lead or t.zodiac
   if not first then K.veil() end

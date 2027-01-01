@@ -169,14 +169,17 @@ end
 function TV.news(g) for i = 1, #TABS do if T.news(g, i) then return true end end return false end
 
 -- 던전 안: 남은 시간 · 잡은 수 · 나가기
+-- 던전 안에 남는 단 하나의 표시(2027-01-01 사용자 요청 "전투 화면만"): 맨 위 한 줄에 남은 시간 · 막대 · 나가기
 function TV.hud(g)
-  local u = g.dun
-  K.panel(110, 338, 500, 92, .9)
-  K.outlined(K.memo("tvht", max(0, math.ceil(u.time)), function(v) return v .. "초" end), 126, 346, 110, "center", 36, u.time < 10 and K.RED or K.GOLD)
-  K.outlined(K.memo("tvhk", u.kills, function(v) return v .. "/" .. T.DUN_COUNT .. " 마리" end), 236, 346, 210, "center", 36, K.CREAM)
-  K.bar(126, 390, 310, 26, u.kills / T.DUN_COUNT, K.GREEN)
-  local dy = K.button("dunLeave", nil, 456, 342, 144, 84) and 4 or 0
-  K.box(462, 350 + dy, 132, 64, K.LINE, 10); K.text("나가기", 462, 365 + dy, 132, "center", 24, K.CREAM)
+  local u, rock = g.dun, nil
+  if u.rock then for i = 1, #g.enemies do if g.enemies[i].rock then rock = g.enemies[i] end end end
+  K.outlined(K.memo("tvht", max(0, math.ceil(u.time)), function(v) return v .. "초" end), 24, 30, 100, "left", 48, u.time < 10 and K.RED or K.GOLD)
+  local f = not u.rock and u.kills / T.DUN_COUNT or rock and max(0, rock.hp) / rock.maxHp or 0
+  K.bar(136, 38, 424, 36, f, u.rock and K.RED or K.GREEN)
+  K.outlined(u.rock and K.memo("tvhr", u.rock * 1000 + math.ceil(f * 100), function(v) return T.rockName(floor(v / 1000)) .. "  " .. v % 1000 .. "%" end)
+    or K.memo("tvhk", u.kills, function(v) return v .. "/" .. T.DUN_COUNT .. " 마리" end), 136, 40, 424, "center", 24, K.CREAM)
+  local dy = K.button("dunLeave", nil, 576, 14, 140, 88) and 4 or 0
+  K.box(584, 24 + dy, 120, 64, K.LINE, 10); K.text("나가기", 584, 39 + dy, 120, "center", 24, K.CREAM)
 end
 
 return TV

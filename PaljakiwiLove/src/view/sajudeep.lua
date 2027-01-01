@@ -5,6 +5,7 @@ local D = require("src.saju.daily")
 local S = require("src.saju.saju")
 local P = require("src.view.paper")
 local Art = require("src.view.art")
+local Wheel = require("src.view.sajuwheel")
 local lg = love.graphics
 local floor, min, max, abs, pi = math.floor, math.min, math.max, math.abs, math.pi
 local DP = { at = 0 }
@@ -14,13 +15,6 @@ local X, W, TOP, H = 68, 584, 226, 912            -- 글이 보이는 곳
 local NAMES, LIFE = { "연주", "월주", "일주", "시주" }, { "조상·어린 시절", "부모·청년 시절", "나·배우자", "자식·노년" }
 local GOD = { "비견", "겁재", "식신", "상관", "편재", "정재", "편관", "정관", "편인", "정인" }
 local GROUP = { "비겁", "식상", "재성", "관성", "인성" }
-local GROUP_TEXT = {
-  "비견·겁재 · 나와 같은 오행. 친구, 경쟁, 스스로 서는 힘",
-  "식신·상관 · 내가 낳는 오행. 말솜씨, 재주, 표현하는 힘",
-  "편재·정재 · 내가 이기는 오행. 돈, 결과를 만드는 힘",
-  "편관·정관 · 나를 이기는 오행. 일, 규칙, 책임지는 힘",
-  "편인·정인 · 나를 낳는 오행. 공부, 도움받는 힘",
-}
 local GROUP_ME = {
   "비겁이 많은 편이에요. 내 생각과 자존심이 뚜렷하고, 혼자서도 잘 해내는 사람으로 봐요. 마음 맞는 친구와 함께하면 힘이 더 커져요.",
   "식상이 많은 편이에요. 말과 손끝에 재주가 많고, 떠오른 것을 밖으로 보여 줄 때 빛나는 사람으로 봐요.",
@@ -30,14 +24,14 @@ local GROUP_ME = {
 }
 local MAIN = { 9, 5, 0, 1, 4, 2, 3, 5, 6, 7, 4, 8 }      -- 지지의 본기(지지마다 대표 천간): 子癸 丑己 寅甲 卯乙 辰戊 巳丙 午丁 未己 申庚 酉辛 戌戊 亥壬
 local STARS = {                                   -- 타고난 별 = 신살의 쉬운 이름
-  noble = { "천을귀인", "일간마다 정해진 두 지지가 사주 안에 있으면 붙는 별이에요. 어려울 때 도와주는 사람을 만난다고 봐요." },
-  peach = { "도화", "복숭아꽃이라는 뜻이에요. 사람을 끄는 매력과 인기가 있다고 봐요." },
-  horse = { "역마", "먼 길을 달리던 말이라는 뜻이에요. 이동과 여행, 변화가 많다고 봐요." },
-  canopy = { "화개", "화려한 덮개라는 뜻이에요. 예술과 공부에 깊이 빠져드는 기운으로 봐요." },
-  chief = { "괴강", "일주가 庚辰·庚戌·壬辰·壬戌·戊戌일 때 붙어요. 기세가 세고 앞장서는 기질로 봐요." },
+  noble = { "천을귀인", "일간마다 정해진 두 지지가 사주 안에 있으면 붙는 별이에요. 어려울 때 도와주는 사람을 만난다고 봐요.", "도와주는 사람 복" },
+  peach = { "도화", "복숭아꽃이라는 뜻이에요. 사람을 끄는 매력과 인기가 있다고 봐요.", "매력과 인기" },
+  horse = { "역마", "먼 길을 달리던 말이라는 뜻이에요. 이동과 여행, 변화가 많다고 봐요.", "이동과 여행" },
+  canopy = { "화개", "화려한 덮개라는 뜻이에요. 예술과 공부에 깊이 빠져드는 기운으로 봐요.", "예술과 공부" },
+  chief = { "괴강", "일주가 庚辰·庚戌·壬辰·壬戌·戊戌일 때 붙어요. 기세가 세고 앞장서는 기질로 봐요.", "센 기세" },
   late = { "없음", "눈에 띄는 별이 없는 사주예요. '노력별'은 게임이 붙인 이름이고, 꾸준히 쌓아 가는 사람이라는 뜻이에요." },
 }
-local REL = { trio = { "삼합", { .8, .5, .05 } }, pair = { "육합", { .2, .55, .28 } }, clash = { "충", { .8, .24, .16 } }, punish = { "형", { .5, .28, .68 } }, self = { "자형", { .5, .28, .68 } } }
+local REL = { season = { "방합", { .2, .45, .7 } }, trio = { "삼합", { .8, .5, .05 } }, pair = { "육합", { .2, .55, .28 } }, clash = { "충", { .8, .24, .16 } }, punish = { "형", { .5, .28, .68 } }, self = { "자형", { .5, .28, .68 } } }
 
 -- ── 내용: { h = 높이, draw = function(y) } 차례로. 사주가 바뀔 때만 새로 만든다 ──
 local items, tall, seen = {}, 0, nil
@@ -52,7 +46,7 @@ local function head(s, note)
   add(52, function(y)
     P.ball(X + 12, y + 20, 9, { 1, .8, .3 }, { .6, .34, .06 })
     P.text(s, X + 32, y, W, "left", 36, P.GOLD)
-    if note then P.text(note, X + 44 + P.width(s, 36), y + 10, W, "left", 22, P.SOFT) end
+    if note then P.text(note, X + 44 + P.width(s, 36), y + 10, W, "left", 22, P.RED) end      -- 부제는 빨간 글씨(2027-01-01 사용자 요청)
   end)
 end
 local function banner(s, sub)
@@ -75,19 +69,72 @@ local function fours(p, y0, top, bottom)            -- 내 네 기둥(명식판 
     end
   end
 end
+-- ── 용어 설명에 쓰는 표(전통 명리) ──
+-- 십신 열 가지: 갈래마다 { 이름, 사이, 뜻 } 둘(음양이 같은 것 · 다른 것)
+local GODS = {
+  { "내가 둘이 되는 사이 · 나와 같은 오행", { "비견", "어깨를 나란히 한 친구예요. 독립심과 자존심, 내 힘으로 서는 기운이에요." }, { "겁재", "겨루는 형제예요. 승부욕이 세고, 돈과 사람을 나눠 가질 일도 생긴다고 봐요." } },
+  { "내가 낳는 오행 · 밖으로 내보내는 힘", { "식신", "먹을 복과 여유예요. 좋아하는 것을 꾸준히 만들어 내는 재주예요." }, { "상관", "톡톡 튀는 말솜씨와 끼예요. 틀을 깨는 힘이라 답답한 규칙과는 부딪힌다고 봐요." } },
+  { "내가 이기는 오행 · 내 손으로 다루는 것", { "편재", "크게 움직이는 돈이에요. 사업과 기회, 넓은 사람 사이를 뜻해요." }, { "정재", "차곡차곡 모으는 돈이에요. 월급과 저축, 성실함을 뜻해요." } },
+  { "나를 이기는 오행 · 나를 다잡는 것", { "편관", "센 압박과 도전이에요. 견뎌 내면 결단력과 카리스마가 된다고 봐요. 칠살이라고도 해요." }, { "정관", "바른 규칙이에요. 직장과 명예, 맡은 일을 지키는 책임감이에요." } },
+  { "나를 낳는 오행 · 나를 채워 주는 것", { "편인", "남다른 생각과 직감이에요. 특별한 기술과 깊은 취미를 뜻해요." }, { "정인", "어머니 같은 도움이에요. 공부와 자격증, 나를 아껴 주는 사람을 뜻해요." } },
+}
+-- 지지끼리의 사이: { 원 그림, 이름, 부제, 설명 }
+local CIRCLES = {
+  { "pair", "육합", "짝꿍 둘", "나란한 줄로 이어지는 두 동물이에요. 옛사람들은 그달에 북두칠성이 가리키는 자리와 해가 머무는 자리를 짝지었어요. 그래서 서로 끌리고 마음이 맞는 사이로 봐요." },
+  { "trio", "삼합", "한 팀 셋", "네 칸씩 떨어진 세 동물이 세모를 이뤄요. 한 기운이 태어나고(첫째), 가장 세지고(둘째), 거두어지는(셋째) 자리라서, 셋이 모이면 그 오행이 아주 커져요." },
+  { "season", "방합", "이웃 셋", "옆에 나란히 앉은 세 동물이에요. 같은 계절, 같은 방향을 나눠 가진 가족 같은 사이예요. 봄은 목, 여름은 화, 가을은 금, 겨울은 수예요." },
+  { "clash", "충", "정반대 둘", "원에서 똑바로 마주 보는 두 동물이에요. 계절도 방향도 정반대라 부딪혀요. 나쁜 것만은 아니고, 이사·이직처럼 멈춘 것을 움직이는 변화로 봐요." },
+  { "punish", "형", "부대끼는 사이", "세 동물이 서로 힘을 겨루는 寅巳申·丑戌未와, 예의를 잃기 쉬운 子卯예요. 힘이 넘쳐 다투기 쉬우니, 깎고 다듬어 바로잡는 사이로 봐요." },
+  { "self", "자형", "같은 글자 둘", "辰·午·酉·亥는 같은 글자가 둘이면 스스로 부대껴요. 남이 아니라 나를 몰아세우는 모습이라, 쉬어 가라는 뜻으로 읽어요." },
+}
+-- 신살: 삼합 묶음마다 도화·역마·화개 글자(daily.lua의 표). 寅午戌부터
+local TRIO_ROWS = {}
+for k, n in ipairs({ 2, 4, 3, 1 }) do TRIO_ROWS[k] = { G.trios[n], D.SIGNS[1][n], D.SIGNS[2][n], D.SIGNS[3][n] } end
+local NOBLE_ROWS = { { { 0, 4, 6 }, 1, 7 }, { { 1, 5 }, 0, 8 }, { { 2, 3 }, 11, 9 }, { { 7 }, 6, 2 }, { { 8, 9 }, 5, 3 } }      -- 천을귀인: 일간 → 두 지지
+local WHY = {
+  peach = { "子·午·卯·酉 네 글자만 도화가 돼요. 계절 한가운데에서 기운이 활짝 핀 글자예요. 삼합의 첫 글자 바로 다음 자리인데, 갓 태어난 기운이 몸을 씻고 곱게 꾸미는 때라고 해요. 그래서 눈길을 끄는 매력과 인기로 읽어요." },
+  horse = { "寅·申·巳·亥 네 글자만 역마가 돼요. 계절이 막 시작되는, 출발하는 글자예요. 삼합의 첫 글자와 정반대에서 부딪히는(충) 자리라 가만히 있지 못하고 달려 나가요. 그래서 이동·여행·변화로 읽어요." },
+  canopy = { "辰·戌·丑·未 네 글자만 화개가 돼요. 계절을 마무리하며 거두어 담는 창고 글자예요. 삼합의 마지막 글자로, 화려한 기운을 덮개로 덮어 안에 간직해요. 그래서 혼자 깊이 파고드는 예술·공부·마음공부로 읽어요." },
+}
+local function small(b, x, y, r) P.ball(x, y, r, P.EL[G.branchElement(b) + 1]); P.animal(b, x, y, r * 1.7) end
+local function tag(s, x, y, c, size) size = size or 26; local w = P.width(s, size) + 26; P.box(x, y, w, size + 14, { 1, .97, .9 }, 11, c); P.text(s, x, y + 6, w, "center", size, c); return w end
+local function card(h, draw) add(h + 12, function(y) P.box(X, y, W, h, P.CARD, 16); draw(y) end) end
 local function terms(p)
+  local me = G.stem(p[3])
   head("사주팔자가 뭐예요?")
   para("태어난 해·달·날·시각을 네 개의 기둥으로 세운 것이 사주예요. 기둥마다 글자가 두 개씩, 모두 여덟 글자라서 팔자라고 불러요.")
   gap(8)
   add(K.pillarH(76) + 104, fours(p, 36, function(i, x, y) P.text(NAMES[i], x, y, 140, "center", 26, i == 3 and P.RED or P.BROWN) end,
     function(i, x, y) P.text(({ "태어난 해", "태어난 달", "태어난 날", "태어난 시" })[i], x, y, 140, "center", 22, P.SOFT); P.text(LIFE[i], x - 4, y + 26, 148, "center", 20, P.BROWN) end))
   para("이 그림이 바로 내 여덟 글자예요. 맨 아래 글은 기둥마다 주로 살펴보는 것이에요.", P.SOFT, 22)
+  head("일간", "바로 '나'를 뜻하는 글자")
+  para("태어난 날(일주)의 위쪽 글자를 일간이라고 해요. 사주에서는 이 글자를 '나'로 놓고, 나머지 일곱 글자가 나와 어떤 사이인지 살펴요.")
+  gap(6)
+  card(92, function(y)
+    P.ball(X + 58, y + 46, 35, P.EL[G.stemElement(p[3]) + 1]); P.hanja(G.stems[me + 1], X + 58, y + 46, 50)
+    P.text("내 일간은 " .. G.stemNames[me + 1] .. G.elementNames[G.stemElement(p[3]) + 1], X + 112, y + 14, 450, "left", 30, P.RED)
+    P.text(S.define(p), X + 112, y + 52, 450, "left", 24)
+  end)
   head("천간", "위쪽 글자 열 개")
   para("하늘의 기운을 나타내요. 겉으로 드러나는 모습과 생각을 봐요.")
   add(92, function(y) for s = 0, 9 do chip(X + s * 58.6, y + 4, 54, 76, floor(s / 2), G.stems[s + 1], G.stemNames[s + 1]) end end)
   head("지지", "아래쪽 글자 열두 개")
   para("땅의 기운을 나타내요. 열두 띠 동물이 바로 이 지지예요. 속마음과 놓인 자리를 봐요.")
-  add(216, function(y) for b = 0, 11 do chip(X + b % 6 * 98, y + 4 + floor(b / 6) * 106, 92, 98, G.branchElement(b), G.branches[b + 1], G.branchNames[b + 1], G.animalNames[b + 1]) end end)
+  add(216, function(y) for b = 0, 11 do                -- 명식판처럼: 한자와 한글은 왼쪽, 동물은 오른쪽 아래
+    local x, y2 = X + b % 6 * 98, y + 4 + floor(b / 6) * 106
+    P.box(x, y2, 92, 98, P.EL[G.branchElement(b) + 1], 10, { .42, .28, .18 })
+    P.hanja(G.branches[b + 1], x + 27, y2 + 28, 38); P.text(G.branchNames[b + 1], x + 1, y2 + 50, 50, "center", 22)
+    P.animal(b, x + 65, y2 + 69, 50)
+  end end)
+  head("음양", "두 가지 결")
+  para("같은 나무라도 양은 큰 나무처럼 크게 드러나고, 음은 꽃과 덩굴처럼 섬세해요. 천간도 지지도 양과 음이 번갈아 나와요. 어느 쪽이 더 좋은 것은 아니에요.")
+  gap(6)
+  for yin = 0, 1 do card(76, function(y)
+    P.box(X + 10, y + 12, 62, 52, yin == 0 and { 1, .84, .42 } or { .47, .42, .66 }, 14); P.text(yin == 0 and "양" or "음", X + 10, y + 21, 62, "center", 30, yin == 1 and { 1, .97, .9 } or nil)
+    for i = 0, 4 do P.hanja(G.stems[i * 2 + yin + 1], X + 100 + i * 42, y + 38, 36, P.PEN[i + 1]) end
+    lg.setColor(.8, .58, .36); lg.rectangle("fill", X + 300, y + 16, 2, 44)
+    for i = 0, 5 do local b = i * 2 + yin; P.hanja(G.branches[b + 1], X + 332 + i * 44, y + 38, 36, P.PEN[G.branchElement(b) + 1]) end
+  end) end
   head("오행", "세상을 이루는 다섯 기운")
   local like = { "나무. 자라나고 도전하는 기운", "불. 뜨겁게 표현하는 기운", "흙. 품어 주고 지키는 기운", "쇠. 맺고 끊는 결단의 기운", "물. 지혜롭고 유연한 기운" }
   for e = 0, 4 do add(46, function(y)
@@ -97,32 +144,153 @@ local function terms(p)
   head("상생과 상극", "오행이 만나는 법")
   para("초록 화살표는 상생이에요. 나무가 불을 키우듯 다음 기운을 도와요. 붉은 화살표는 상극이에요. 물이 불을 끄듯 눌러요. 나쁜 것이 아니라 넘치지 않게 잡아 주는 사이예요.")
   add(330, function(y) P.wheel(X + W / 2, y + 170, 122, { 36, 36, 36, 36, 36 }, G.elementHanja, function(e) return G.elementNames[e + 1] end) end)
-  head("음과 양")
-  para("같은 나무라도 양은 큰 나무처럼 크게 드러나고, 음은 꽃과 덩굴처럼 섬세해요. 천간도 지지도 양과 음이 번갈아 나와요. 어느 쪽이 더 좋은 것은 아니에요.")
-  head("일간", "바로 '나'를 뜻하는 글자")
-  para("태어난 날의 위쪽 글자를 일간이라고 해요. 사주에서는 이 글자를 '나'로 놓고, 나머지 일곱 글자가 나와 어떤 사이인지 살펴요.")
+  -- 십신
   head("십신", "나와 다른 글자의 사이")
-  para("일간을 기준으로 나머지 글자에 붙이는 열 가지 이름이에요. 둘씩 묶어 다섯 갈래로 봐요.")
-  for i = 1, 5 do add(70, function(y)
-    P.box(X, y + 2, 82, 56, P.SHADE, 12); P.text(GROUP[i], X, y + 14, 82, "center", 26)
-    P.text(GROUP_TEXT[i], X + 96, y, W - 96, "left", 23)
-  end) end
-  head("합·충·형", "지지끼리의 사이")
-  para("육합은 두 글자가 짝이 되는 사이, 삼합은 세 글자가 모여 한 기운을 크게 이루는 사이예요. 충은 정반대 글자가 부딪혀 변화를 부르는 사이, 형은 서로 부대끼며 다듬는 사이예요. 같은 글자가 부대끼면 자형이라고 해요.")
-  head("신살", "게임 속 '타고난 별'")
-  para("특정한 글자 조합에 옛사람들이 붙인 별 이름이에요. 게임에서는 쉬운 이름으로 바꿔서 보여 줘요.")
-  for _, k in ipairs({ "noble", "peach", "horse", "canopy", "chief" }) do
-    local s, h = STARS[k], P.height(STARS[k][2], W - 20, 23)
-    add(h + 48, function(y) P.pic("star", X + 16, y + 18, 32); P.text(s[1], X + 40, y + 2, 200, "left", 27, P.GOLD); P.text("= " .. D.STARS[k][1], X + 52 + P.width(s[1], 27), y + 4, 300, "left", 24, P.SOFT); P.text(s[2], X + 20, y + 36, W - 20, "left", 23) end)
+  para("일간인 '나'를 기준으로 나머지 일곱 글자에 붙이는 열 가지 이름이에요. 두 가지만 보면 정해져요.")
+  gap(4)
+  para("1. 오행: 나와 같은지, 내가 낳는지, 내가 이기는지, 나를 이기는지, 나를 낳는지. 여기서 다섯 갈래가 나와요.", nil, 24, X + 14, W - 14)
+  para("2. 음양: 나와 같으면 앞 이름, 다르면 뒤 이름이에요. '편'은 한쪽으로 치우쳐 센 것, '정'은 음양이 짝을 이뤄 고른 것을 뜻해요.", nil, 24, X + 14, W - 14)
+  gap(8)
+  card(150, function(y)
+    P.text("내 일간 " .. G.stemNames[me + 1] .. "에게 열 천간은 이런 사이예요", X, y + 10, W, "center", 23, P.RED)
+    for s = 0, 9 do
+      local x, mine2 = X + 12 + s * 56.4, s == me
+      P.box(x, y + 46, 52, 54, P.EL[floor(s / 2) + 1], 10, mine2 and P.RED or { .42, .28, .18 }); P.hanja(G.stems[s + 1], x + 26, y + 73, 36)
+      P.text(GOD[D.god(me, s)], x - 6, y + 108, 64, "center", 20, mine2 and P.RED or P.BROWN)
+    end
+  end)
+  for i = 1, 5 do
+    local g = GODS[i]
+    local h1, h2 = P.height(g[2][2], W - 124, 23), P.height(g[3][2], W - 124, 23)
+    card(64 + h1 + h2 + 16, function(y)
+      local w = tag(GROUP[i], X + 14, y + 12, P.GOLD); P.text(g[1], X + 26 + w, y + 20, W - w - 30, "left", 22, P.SOFT)
+      local y2 = y + 62
+      for k = 2, 3 do P.text(g[k][1], X + 18, y2, 80, "left", 25, P.RED); P.text(g[k][2], X + 104, y2 + 1, W - 124, "left", 23); y2 = y2 + (k == 2 and h1 or h2) + 6 end
+    end)
   end
-  head("만세력과 절기")
-  para("만세력은 날짜를 간지로 바꿔 주는 달력이에요. 사주의 해는 1월 1일이 아니라 입춘(2월 4일쯤)에 바뀌고, 달은 경칩·청명 같은 절기에 바뀌어요. 그래서 1월생은 띠가 지난해 동물일 수 있어요.")
-  head("시진")
-  para("옛날에는 하루를 두 시간씩 열둘로 나눴어요. 우리나라 시계는 해의 움직임보다 30분쯤 빨라서, 자시는 밤 11시 30분부터 새벽 1시 30분까지로 봐요.")
-  head("대운")
-  para("10년마다 바뀌는 큰 흐름이에요. 태어난 달의 기둥에서 시작해 차례로 이어져요. 성별에 따라 흐르는 방향이 달라서 여기서는 계산하지 않아요.")
+  -- 합·충·형
+  head("합·충·형", "지지끼리의 사이")
+  para("열두 동물을 시계처럼 둥글게 놓으면 보여요. 쥐가 12시예요. 선이나 띠로 이어진 동물이 한 묶음이고, 차례로 환해져요.")
+  gap(8)
+  for _, c in ipairs(CIRCLES) do
+    local h = max(312, 124 + P.height(c[4], 262, 23))
+    card(h, function(y)
+      local now, ink, el = Wheel.draw(c[1], X + 154, y + h / 2, 112, 23, love.timer.getTime())
+      tag(c[2], X + 308, y + 16, REL[c[1]][2], 28); P.text(c[3], X + 346 + P.width(c[2], 28), y + 26, 180, "left", 22, P.RED)
+      P.text(now.name .. (el and " → " .. el or ""), X + 308, y + 66, 270, "left", 26, ink)
+      P.text(c[4], X + 308, y + 106, 262, "left", 23)
+    end)
+  end
+  -- 신살
+  head("신살", "게임 속 '타고난 별'")
+  para("특정한 글자가 짝을 이룰 때 옛사람들이 붙인 별 이름이에요. 무서운 것이 아니라 성격의 양념 같은 것이에요. 게임에서는 쉬운 이름으로 바꿔서 보여 줘요.")
+  gap(4)
+  para("도화·역마·화개는 이렇게 찾아요", P.GOLD, 28)
+  para("1. 내 띠(연지)와 태어난 날의 지지(일지)가 어느 세 동물 묶음(삼합)에 드는지 봐요.", nil, 24, X + 14, W - 14)
+  para("2. 그 줄의 도화·역마·화개 동물이 내 다른 기둥에 있으면 그 별을 타고난 거예요.", nil, 24, X + 14, W - 14)
+  gap(6)
+  card(4 * 66 + 58, function(y)
+    P.text("내 띠·일지", X + 10, y + 14, 210, "center", 24, P.SOFT)
+    for k = 1, 3 do P.text(({ "도화", "역마", "화개" })[k], X + 250 + (k - 1) * 110, y + 12, 110, "center", 26, P.GOLD) end
+    for n = 1, 4 do
+      local r, y2 = TRIO_ROWS[n], y + 84 + (n - 1) * 66
+      lg.setColor(.9, .76, .58); lg.rectangle("fill", X + 14, y2 - 34, W - 28, 2)
+      for k = 1, 3 do small(r[1][k], X + 48 + (k - 1) * 64, y2, 25) end
+      P.arrow(X + 212, y2, X + 250, y2, 0, 0, P.SOFT, 4)
+      for k = 1, 3 do small(r[k + 1], X + 305 + (k - 1) * 110, y2, 25) end
+    end
+  end)
+  para("예: 말띠라면 첫 줄이에요. 다른 기둥에 토끼(卯)가 있으면 도화, 원숭이(申)가 있으면 역마, 개(戌)가 있으면 화개예요.", P.SOFT, 22)
+  for _, k in ipairs({ "peach", "horse", "canopy", "noble", "chief" }) do
+    local s = STARS[k]
+    local text = WHY[k] and WHY[k][1] or k == "noble" and "천을은 하늘에서 가장 귀하다는 별 이름이에요. 그 별이 돌보는 자리가 일간마다 두 글자씩 정해져 있고, 내 지지에 있으면 어려울 때 도와주는 사람을 만난다고 봐요. 낮에 돕는 귀인과 밤에 돕는 귀인이라 둘이에요."
+      or "일주가 庚辰·庚戌·壬辰·壬戌·戊戌인 날에 붙어요. 辰과 戌은 하늘의 우두머리 별(괴·강)이 머무는 자리라고 해요. 그 위에 양의 센 천간이 앉아 기세가 아주 강해요. 그래서 앞장서는 힘과 카리스마로 읽어요."
+    local h = P.height(text, W - 40, 23)
+    local more = k == "noble" and 92 or 0
+    gap(4)
+    card(h + 72 + more, function(y)
+      P.pic("star", X + 32, y + 32, 36); P.text(s[1], X + 58, y + 15, 200, "left", 28, P.GOLD); P.text("= " .. D.STARS[k][1] .. " · " .. s[3], X + 70 + P.width(s[1], 28), y + 19, 380, "left", 23, P.RED)
+      if more > 0 then
+        for n = 1, 5 do
+          local r, x = NOBLE_ROWS[n], X + 14 + (n - 1) * 112
+          P.box(x, y + 58, 106, 76, { .97, .88, .74 }, 10)
+          for q = 1, #r[1] do P.hanja(G.stems[r[1][q] + 1], x + 53 + (q - (#r[1] + 1) / 2) * 28, y + 76, 26, P.PEN[floor(r[1][q] / 2) + 1]) end
+          small(r[2], x + 31, y + 112, 18); small(r[3], x + 75, y + 112, 18)
+        end
+      end
+      P.text(text, X + 20, y + 58 + more, W - 40, "left", 23)
+    end)
+  end
+  -- 만세력
+  head("만세력과 절기", "왜 내 띠가 다르지?")
+  para("만세력은 날짜를 간지로 바꿔 주는 달력이에요. 사주를 볼 때는 대부분 이 만세력을 써요.")
+  gap(6)
+  para("사주의 해는 1월 1일이나 설날이 아니라 입춘(2월 4일쯤)에 바뀌어요. 달도 1일이 아니라 경칩·청명 같은 절기에 바뀌어요. 그래서 1월이나 2월 초에 태어났으면, 평소 알던 띠와 다르게 지난해 동물로 나올 수 있어요. 틀린 것이 아니라 세는 기준이 다른 거예요.")
+  -- 대운
+  head("대운", "10년마다 바뀌는 큰 흐름")
+  para("사주가 타고난 씨앗이라면 대운은 그 씨앗이 지나는 계절이에요. 10년마다 새 기둥 하나가 찾아와 내 여덟 글자와 만나요. '크게 좋은 운'이라는 뜻이 아니라 '큰 단위의 운'이라는 뜻이에요.")
+  gap(8)
+  para("어디서 시작해요?", P.GOLD, 28)
+  para("태어난 달의 기둥(월주)이에요. 달은 계절을 뜻하니까, 다음 계절로 한 칸씩 걸어가는 셈이에요.", nil, 24)
+  gap(8)
+  para("왜 남녀가 달라요?", P.GOLD, 28)
+  para("옛사람들은 남자를 양, 여자를 음으로 봤어요. 태어난 해의 음양과 맞으면 앞으로, 어긋나면 뒤로 걸어가요.", nil, 24)
+  gap(6)
+  card(150, function(y)
+    P.text("양의 해 (甲丙戊庚壬)", X + 110, y + 12, 230, "center", 22, P.SOFT); P.text("음의 해 (乙丁己辛癸)", X + 345, y + 12, 230, "center", 22, P.SOFT)
+    for k = 1, 2 do
+      local y2 = y + 44 + (k - 1) * 50
+      P.text(k == 1 and "남자" or "여자", X + 16, y2 + 6, 90, "center", 26)
+      for q = 1, 2 do
+        local go = k == q
+        P.box(X + 120 + (q - 1) * 235, y2, 210, 42, go and { .8, .93, .74 } or { .99, .86, .74 }, 12); P.text(go and "앞으로 →" or "← 뒤로", X + 120 + (q - 1) * 235, y2 + 7, 210, "center", 24, go and P.PEN[1] or P.PEN[2])
+      end
+    end
+  end)
+  para("몇 살에 바뀌어요?", P.GOLD, 28)
+  para("태어난 날에서 걸어갈 쪽의 절기까지 며칠인지 세어 3으로 나눠요. 한 달 30일이 10년에 해당하니 사흘이 1년이 되는 거예요. 9일이면 세 살, 열세 살, 스물세 살마다 바뀌어요.", nil, 24)
+  gap(8)
+  para("어떻게 읽어요?", P.GOLD, 28)
+  para("새 기둥의 글자가 나와 어떤 십신인지 봐요. 앞의 5년은 위 글자, 뒤의 5년은 아래 글자를 더 살피기도 해요. 해마다 바뀌는 작은 흐름은 세운이라고 불러요. 대운이 큰길이라면 세운은 그날의 날씨예요.", nil, 24)
 end
-local function mine(p, when)
+-- 대운 십 년의 주제: 천간이 나와 맺는 갈래(문구는 게임이 지은 것)
+local TEN = { "내 힘으로 서고 친구가 늘어나는 때", "재주를 펼치고 표현하는 때", "일한 만큼 결과와 돈이 모이는 때", "맡은 일이 커지고 이름이 알려지는 때", "배우고 도움받으며 속을 채우는 때" }
+local function myLuck(p, info)
+  DP.luckAt = tall
+  head("내 대운", "10년마다 걷는 길")
+  if info.sex == 0 then
+    para("남자인지 여자인지에 따라 걷는 방향이 달라요. 골라 주세요.")
+    add(96, function(y) for k = 1, 2 do
+      local x = X + 60 + (k - 1) * 240
+      local dy = y > TOP - 10 and y + 76 < TOP + H and K.button("sex", k, x, y, 224, 84) and 4 or 0
+      P.button(x, y + 6 + dy, 224, 64, k == 1 and "남자" or "여자", false, 32)
+    end end)
+    return
+  end
+  local d = info.date
+  if not d then para("태어난 날 기록이 없어 대운을 셀 수 없어요."); return end
+  local luck = S.luck(p, d[1], d[2], d[3], d[4], info.sex)
+  local age, me = info.year - d[1] + 1, G.stem(p[3])
+  local at = 0
+  for i = 1, #luck.cards do if age >= luck.start + (i - 1) * 10 then at = i end end
+  para((G.stem(p[1]) % 2 == 0 and "양" or "음") .. "의 해에 난 " .. (info.sex == 1 and "남자" or "여자") .. "라서 " .. (luck.forward and "앞으로" or "뒤로") .. " 걸어요. " .. (luck.forward and "다음" or "지난") .. " 절기까지 약 " .. floor(luck.days + .5) .. "일이라 " .. luck.start .. "살부터 10년마다 바뀌어요.")
+  gap(6)
+  local half = K.pillarH(66) + 96
+  add(half * 2 + 8, function(y) for i = 1, 8 do
+    local x, y2, now = X + (i - 1) % 4 * 148, y + floor((i - 1) / 4) * half, i == at
+    P.box(x, y2, 140, half - 10, now and { 1, .9, .55 } or P.CARD, 14, now and P.RED or nil)
+    P.text(luck.start + (i - 1) * 10 .. "살~" .. (now and " 지금" or ""), x, y2 + 8, 140, "center", 23, now and P.RED or P.BROWN)
+    K.pillar(luck.cards[i], x + 37, y2 + 38, 66)
+    P.text(GOD[D.god(me, G.stem(luck.cards[i]))] .. "·" .. GOD[D.god(me, MAIN[G.branch(luck.cards[i]) + 1])], x - 4, y2 + half - 44, 148, "center", 21)
+  end end)
+  if at > 0 then
+    local c = luck.cards[at]
+    local a, b = (floor(G.stem(c) / 2) - floor(me / 2)) % 5 + 1, (floor(MAIN[G.branch(c) + 1] / 2) - floor(me / 2)) % 5 + 1
+    para("지금은 " .. G.stemNames[G.stem(c) + 1] .. G.branchNames[G.branch(c) + 1] .. " 대운이에요. " .. TEN[a] .. (a == b and "로, 위아래 글자가 같은 쪽이라 그 흐름이 더 뚜렷해요." or "이고, 뒤로 갈수록 " .. TEN[b] .. "가 돼요."))
+  else para("아직 첫 대운이 오기 전이에요. 그때까지는 태어난 달의 기둥으로 봐요.") end
+  para("나이는 세는나이예요. 보는 곳마다 한 살쯤 다를 수 있어요.", P.SOFT, 22)
+end
+local function mine(p, when, info)
   local me, el = G.stem(p[3]), G.stemElement(p[3])
   local t = D.read(p)
   local function groupOf(stem) return (floor(stem / 2) - el) % 5 + 1 end
@@ -231,6 +399,7 @@ local function mine(p, when)
       P.text(s[2], X + 102, y + 50, W - 116, "left", 24)
     end)
   end
+  myLuck(p, info)
   -- 띠
   head("나의 띠", G.animalNames[t.zodiac + 1] .. "띠")
   local story, h = S.animalStories[t.zodiac + 1], P.height(S.animalStories[t.zodiac + 1], W - 150, 25)
@@ -242,17 +411,17 @@ local function mine(p, when)
 end
 
 function DP.init(kit) K = kit end
-local function build(p, when)
-  if seen and seen[1] == p[1] and seen[2] == p[2] and seen[3] == p[3] and seen[4] == p[4] and seen.when == when then return end
-  seen = { p[1], p[2], p[3], p[4], when = when }
+local function build(p, when, info)
+  if seen and seen[1] == p[1] and seen[2] == p[2] and seen[3] == p[3] and seen[4] == p[4] and seen.when == when and seen.sex == info.sex and seen.year == info.year then return end
+  seen = { p[1], p[2], p[3], p[4], when = when, sex = info.sex, year = info.year }
   items, tall = {}, 0
-  terms(p); DP.mineAt = tall; mine(p, when)
+  terms(p); DP.mineAt = tall; mine(p, when, info)
 end
 local T = { on = false }
 local function limit() return max(0, tall - H) end
 function DP.open() DP.at, DP.v, T.on = 0, nil, false end
-function DP.draw(p, when)
-  build(p, when)
+function DP.draw(p, when, info)                    -- info: date 태어난 { 년, 월, 일, 시 }(모르면 nil) · sex · year 올해
+  build(p, when, info)
   lg.setLineStyle("smooth")
   P.scroll()
   P.text("사주 자세히 보기", 0, 116, 720, "center", 42, P.GOLD)

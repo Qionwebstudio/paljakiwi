@@ -59,6 +59,28 @@ function S.pillars(year, month, day, hour)
   return { yearCard, G.index(monthStem, monthBranch), dayCard, hourCard }
 end
 
+-- 대운(전통): 태어난 달의 기둥에서 시작해 10년마다 한 칸씩 간다. 양의 해(연간이 양)에 난 남자·음의 해에 난 여자는 앞으로(순행), 반대는 뒤로(역행).
+-- 시작 나이(대운수) = 태어난 때부터 다음(순행) 또는 지난(역행) 절기까지의 날수 ÷ 3(사흘 = 1년, 반올림, 적어도 1).
+-- sex: 1 남자, 2 여자. 돌려주는 값 { forward, days, start, cards = 기둥 여덟 }
+S.LUCKS = 8
+function S.luck(pillars, year, month, day, hour, sex)
+  local forward = (G.stem(pillars[1]) % 2 == 0) == (sex == 1)
+  local way = forward and 1 or -1
+  local function left(d)                           -- d일 뒤(앞)에 절기까지 남은 황경(도)
+    local past = (S.sunLongitude(year, month, day + way * d, hour) - 315) % 30
+    return forward and 30 - past or past
+  end
+  local days, goal = 0, left(0)
+  for _ = 1, 6 do                                  -- 해는 하루에 약 1도 간다: 남은 만큼씩 다가간다
+    local now = left(days)
+    if now > 15 and days > 0 and goal - days < 15 then now = now - 30 end      -- 절기를 살짝 지나쳤다
+    days = days + now / .9856
+  end
+  local cards = {}
+  for i = 1, S.LUCKS do cards[i] = (pillars[2] + way * i) % 60 end
+  return { forward = forward, days = days, start = math.max(1, math.floor(days / 3 + .5)), cards = cards }
+end
+
 -- 네 기둥으로 생일을 거꾸로 찾는다(생일을 저장하지 않던 옛 저장). 연·월·일주가 맞는 날이 하나뿐일 때만 { 년, 월, 일 }, 아니면 nil
 function S.findDate(p)
   local found

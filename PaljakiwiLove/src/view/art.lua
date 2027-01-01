@@ -139,19 +139,19 @@ function Art.stand(a, x, y, size, flip, sx, sy, angle)
   love.graphics.draw(a.img, x, y, angle or 0, s * tweak(a, sx) * (flip and -1 or 1), s * tweak(a, sy), a.cx, a.foot)
 end
 
--- 부드러운 그림(2027-01-01, 덜 픽셀스러운 배꽃 마을): 화면에 그릴 크기 그대로 만든 그림이라 한 칸 = 화면 1px로 그린다
+-- 배꽃 마을·바위 그림(2027-01-01): 1px 그림을 tools/art/mid_pixel.py로 줄인 한 칸 = 화면 2px 픽셀 그림. 여백을 재지 않고 그림 아래 끝이 발끝이다
 local fines = {}
 function Art.fine(path)
   local a = fines[path]
   if a then return a end
   local img = love.graphics.newImage("assets/art/" .. path .. ".png")
-  img:setFilter("linear", "linear")
+  img:setFilter("nearest", "nearest")
   local w, h = img:getDimensions()
-  a = { img = img, pixel = true, cell = 1, cx = floor(w / 2), cy = floor(h / 2), foot = h, w = w, h = h, ow = w / 2, oh = h / 2 }
+  a = { img = img, pixel = true, cx = floor(w / 2), cy = floor(h / 2), foot = h, w = w, h = h }
   fines[path] = a
   return a
 end
--- 들판 장식: 배꽃 마을(town/)은 부드러운 그림, 나머지는 한 칸 2px(2027-01-01 사용자 요청 "조금만 덜 픽셀스럽게"로 4px에서 되돌림)
+-- 들판 장식: 모두 한 칸 2px(2027-01-01 사용자 결정: 4px과 1px의 중간)
 function Art.field(path) if path:sub(1, 5) == "town/" then return Art.fine(path) end return Art.get(path) end
 -- 들판 장식용 반 해상도 그림(2026-12-30): 2×2칸을 1칸으로(가장 많은 색, 같으면 어두운 색). 한 칸 = 화면 4px(cell)로 그려
 -- 크기는 원래와 같고 픽셀만 굵어진다. ow·oh = 원래 칸 수(그림자·가림 계산은 이것으로)

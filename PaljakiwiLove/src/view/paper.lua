@@ -1,4 +1,4 @@
--- 고화질 두루마리(2027-01-01 사용자 결정): 오늘의 운세와 사주 자세히 창이 함께 쓰는 종이·글자·별·그림(명식판처럼 부드럽게 그린다, 픽셀풍 통일의 예외).
+-- 고화질 두루마리(2027-01-01 사용자 결정): 오늘의 운세·사주 자세히 창과 밝은 창 모두(skin.lua)가 함께 쓰는 종이·글자·별·그림(명식판처럼 부드럽게 그린다, 픽셀풍 통일의 예외).
 -- 그림은 Codex가 그린 assets/art/ui/fate. 글꼴은 명식판과 같은 jua(본문·제목) + 문카이(간지 한자).
 local P = {}
 local lg = love.graphics
@@ -12,14 +12,19 @@ local PX = { body = 56, head = 96 }
 P.LINE = 1.24                                     -- 본문 줄 간격
 local SPLIT, MID = 560, 120                       -- 두루마리에서 늘이는 민무늬 가운데(그림 픽셀)
 
+-- 주아·문카이에 없는 글자(→ 陽 陰 등)는 Galmuri11로
+local spares = {}
+function P.spare(px) if not spares[px] then spares[px] = lg.newFont("assets/fonts/Galmuri11.ttf", px); spares[px]:setFilter("linear", "linear") end return spares[px] end
 function P.load()
+  if P.w then return end
   for _, n in ipairs({ "scroll", "total", "money", "love", "health", "star", "star-off" }) do
     local im = lg.newImage("assets/art/ui/fate/" .. n .. ".png", { mipmaps = true })
     im:setFilter("linear", "linear"); img[n] = im
   end
+  for v, name in ipairs({ "rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig" }) do v = v - 1; local im = lg.newImage("assets/art/ui/myeongsik/animal-" .. name .. ".png", { mipmaps = true }); im:setFilter("linear", "linear"); img[v] = im end      -- 명식판의 동물 그림
   for k, px in pairs(PX) do
     local f, kai = lg.newFont("assets/fonts/jua-board.ttf", px), lg.newFont("assets/fonts/kai-board.ttf", px)
-    f:setFilter("linear", "linear"); kai:setFilter("linear", "linear"); f:setFallbacks(kai)
+    f:setFilter("linear", "linear"); kai:setFilter("linear", "linear"); f:setFallbacks(kai, P.spare(px))
     fonts[k] = f
   end
   fonts.body:setLineHeight(P.LINE)
@@ -27,6 +32,41 @@ function P.load()
   local w, h = img.scroll:getDimensions()
   P.quad = { lg.newQuad(0, 0, w, SPLIT, w, h), lg.newQuad(0, SPLIT, w, MID, w, h), lg.newQuad(0, SPLIT + MID, w, h - SPLIT - MID, w, h) }
   P.w, P.h = w, h
+  -- 창 조각: 가로 셋(양 끝 300칸 · 구름 없는 가운데) × 세로 셋(위 막대 · 종이 · 아래 막대)
+  P.cut = {}
+  for j, v in ipairs({ { 8, 74 }, { 330, 180 }, { 1148, 68 } }) do for i, u in ipairs({ { 0, 300 }, { 300, 32 }, { w - 300, 300 } }) do P.cut[(j - 1) * 3 + i] = lg.newQuad(u[1], v[1], u[2], v[2], w, h) end end
+end
+P.FACE = 56                                       -- P.face 글꼴의 원래 크기
+local faces = {}
+function P.face(size, line)                        -- 창 글꼴: 화면 size로 줄여 그릴 때 줄 간격이 line이 되는 주아
+  local key = size .. ":" .. line
+  if not faces[key] then
+    local f, kai = lg.newFont("assets/fonts/jua-board.ttf", P.FACE), lg.newFont("assets/fonts/kai-board.ttf", P.FACE)
+    f:setFilter("linear", "linear"); kai:setFilter("linear", "linear"); f:setFallbacks(kai, P.spare(P.FACE))
+    f:setLineHeight(line / size * P.FACE / f:getHeight()); faces[key] = f
+  end
+  return faces[key]
+end
+-- 어떤 크기의 창이든 두루마리로: 종이 가장자리를 (x, y, w, h)에 맞추고 위아래에 나무 막대를 걸친다
+function P.window(x, y, w, h)
+  local k = .56                                   -- 막대 굵기(그림 1칸 = 화면 k)
+  local x0, full = x - 50 * k, w + 98 * k          -- 그림에서 종이 왼쪽 끝 50칸, 오른쪽 끝 48칸 안쪽
+  local side = math.min(300, full / k / 2 - 8)
+  local mid = (full - 2 * side * k) / 32
+  lg.setColor(1, 1, 1)
+  for j = 1, 3 do
+    local py = j == 2 and y - 4 or j == 1 and y - 34 or y + h - 12
+    local ky = j == 2 and (h + 4) / 180 or k
+    for i = 1, 3 do
+      local q = P.cut[(j - 1) * 3 + i]
+      if side < 300 and i ~= 2 then               -- 좁은 창: 양 끝을 덜 쓴다
+        local _, v, _, hh = q:getViewport(); q = P.narrow or lg.newQuad(0, 0, 1, 1, P.w, P.h); P.narrow = q
+        q:setViewport(i == 1 and 0 or P.w - side, v, side, hh)
+      end
+      lg.draw(img.scroll, q, i == 1 and x0 or i == 2 and x0 + side * k or x0 + full - side * k, py, 0, i == 2 and mid or k, ky)
+    end
+    if j == 2 then lg.setColor(1, 1, 1) end
+  end
 end
 -- 화면 가득 두루마리
 function P.scroll()
@@ -39,6 +79,7 @@ function P.scroll()
   lg.draw(img.scroll, P.quad[3], 0, y0 + SPLIT * k + my, 0, k, k)
 end
 function P.pic(name, x, y, size, a) local im = img[name]; lg.setColor(1, 1, 1, a or 1); lg.draw(im, x - size / 2, y - size / 2, 0, size / im:getWidth()) end
+function P.animal(v, cx, cy, size, a) local im = img[v]; local w, h = im:getDimensions(); local k = size / math.max(w, h); lg.setColor(1, 1, 1, a or 1); lg.draw(im, cx, cy, 0, k, k, w / 2, h / 2) end      -- 지지 번호의 동물
 function P.stars(x, y, size, n, step) for i = 1, 5 do P.pic(i <= n and "star" or "star-off", x + (i - 1) * (step or size * 1.06), y, size) end end
 
 -- 글: 크기 30까지는 본문 글꼴, 그보다 크면 제목 글꼴(줄여 그려서 또렷하다)
@@ -64,9 +105,9 @@ function P.box(x, y, w, h, c, r, edge)
   lg.setColor(c[1], c[2], c[3], c[4] or 1); lg.rectangle("fill", x, y, w, h, r)
   if edge ~= false then edge = edge or P.EDGE; lg.setColor(edge[1], edge[2], edge[3]); lg.setLineWidth(2.5); lg.rectangle("line", x, y, w, h, r) end
 end
-function P.button(x, y, w, h, s, on, size)         -- 단추: 금빛(고름) · 한지색
-  P.box(x, y + 5, w, h, on and { .78, .48, .1 } or { .78, .6, .4 }, h / 2.6, on and { .5, .27, .05 } or { .6, .42, .25 })
-  P.box(x, y, w, h, on and { 1, .82, .34 } or P.CARD, h / 2.6, on and { .5, .27, .05 } or { .6, .42, .25 })
+function P.button(x, y, w, h, s, on, size, r)         -- 단추: 금빛(고름) · 한지색
+  P.box(x, y + 5, w, h, on and { .78, .48, .1 } or { .78, .6, .4 }, r or h / 2.6, on and { .5, .27, .05 } or { .6, .42, .25 })
+  P.box(x, y, w, h, on and { 1, .82, .34 } or P.CARD, r or h / 2.6, on and { .5, .27, .05 } or { .6, .42, .25 })
   if s then size = size or 36; P.text(s, x, y + h / 2 - size * .58, w, "center", size, P.BROWN) end
 end
 function P.ball(x, y, r, c, edge) lg.setColor(c[1], c[2], c[3]); lg.circle("fill", x, y, r, 48); edge = edge or P.BROWN; lg.setColor(edge[1], edge[2], edge[3]); lg.setLineWidth(2.5); lg.circle("line", x, y, r, 48) end

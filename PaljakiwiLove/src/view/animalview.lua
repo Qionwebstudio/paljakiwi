@@ -94,7 +94,7 @@ local function check(x, y) color(GREEN); love.graphics.setLineWidth(6); love.gra
 local function tag(x, y, w, h, c, s, sc, left)             -- left: 왼쪽에 비워 둘 폭(아이콘 자리)
   dark(); K.prect(x - 4, y - 4, w + 8, h + 8, 10); love.graphics.setColor(c[1], c[2], c[3]); K.prect(x, y, w, h, 8)
   local f = K.tagFont
-  love.graphics.setFont(f); love.graphics.setColor(sc[1], sc[2], sc[3]); love.graphics.printf(s, x + (left or 0), y + floor((h - f:getHeight()) / 2) + 2, w - (left or 0), "center")
+  K.skin.setFont(f); love.graphics.setColor(sc[1], sc[2], sc[3]); K.skin.printf(s, x + (left or 0), y + floor((h - f:getHeight()) / 2) + 2, w - (left or 0), "center")
 end
 -- 속성 단추의 말풍선: 마우스를 올린 동안, 또는 누른 뒤 TIP_TIME초(폰). k = 1 거리, 2 음양. 단추 바로 위에 뜬다
 local TIP_TIME = 3
@@ -112,7 +112,7 @@ local function tip(cx, s)                          -- cx = 단추 가운데
   local w = K.tagFont:getWidth(s) + 36
   dark(); K.prect(cx - w / 2 - 4, 458, w + 8, 52, 10); love.graphics.polygon("fill", cx - 14, 508, cx + 14, 508, cx, 524)
   love.graphics.setColor(1, .97, .9); K.prect(cx - w / 2, 462, w, 44, 8); love.graphics.polygon("fill", cx - 9, 506, cx + 9, 506, cx, 517)
-  love.graphics.setFont(K.tagFont); dark(); love.graphics.printf(s, cx - w / 2, 462 + floor((44 - K.tagFont:getHeight()) / 2) + 2, w, "center")
+  K.skin.setFont(K.tagFont); dark(); K.skin.printf(s, cx - w / 2, 462 + floor((44 - K.tagFont:getHeight()) / 2) + 2, w, "center")
 end
 local function skyText(yang) return (yang == 1 and "낮에 +" or "밤에 +") .. floor((R.SKY_POWER - 1) * 100 + .5) .. "%" end
 -- 드는 것 한 칸: 그림 + 가진 수/드는 수
@@ -244,12 +244,12 @@ local function skillTab(t, lv, h, a)
     if k > n then K.text("이 등급에는 없음", 150, y + 52, 400, "left", 24, K.DIM)
     else                                           -- 윗줄: 이름 · 세기(아직이면 열리는 레벨) · 강화 점, 아래 두 줄: 쉬운 설명
       local c = K.skin.pen(on and K.GOLD or K.DIM)
-      love.graphics.setFont(K.tagFont); love.graphics.setColor(c[1], c[2], c[3])
-      love.graphics.printf(on and K.memo(key("avsp", k), (h or 0) * 100 + k * 10 + st + a * 1e4 + t * 1e6, function() return h and skillValue(h, k, st) or "피해 ×" .. R.skillPower(k, st) end)
+      K.skin.setFont(K.tagFont); love.graphics.setColor(c[1], c[2], c[3])
+      K.skin.printf(on and K.memo(key("avsp", k), (h or 0) * 100 + k * 10 + st + a * 1e4 + t * 1e6, function() return h and skillValue(h, k, st) or "피해 ×" .. R.skillPower(k, st) end)
         or K.memo(key("avso", k), R.SKILL_OPEN[k], function(v) return "LV " .. v .. " 열림" end), 400, y + 13, 150, "right")
       for p = 1, R.SKILL_MAX do color(p <= st and K.GOLD or K.LINE); K.prect(562 + (p - 1) * 22, y + 16, 16, 16, 0) end
       c = K.skin.pen(on and K.CREAM or K.DIM); love.graphics.setColor(c[1], c[2], c[3])
-      love.graphics.printf(h and R.HOLY[h].skills[k].tell or move and move[2] or "", 150, y + 45, 528, "left")
+      K.skin.printf(h and R.HOLY[h].skills[k].tell or move and move[2] or "", 150, y + 45, 528, "left")
     end
   end
 end
@@ -314,7 +314,7 @@ function AV.draw(g, a)
   tag(180, 528, 120, 48, far and FAR_C or NEAR_C, far and "원거리" or "근거리", K.INK, 42)
   lg.setColor(1, 1, 1); Art.center(AV.reach[far and 2 or 1], 202, 552, 36, true)
   if h then tag(316, 532, 104, 40, R.HOLY[h].season and GREEN or K.RED, R.HOLY[h].season and "도움" or "공격", K.INK)
-  else tag(316, 532, 104, 40, yang and YANG or YIN, yang and "양 陽" or "음 陰", yang and K.INK or K.CREAM) end
+  else tag(316, 532, 104, 40, yang and YANG or YIN, yang and "양" or "음", yang and K.INK or K.CREAM) end
   tag(436, 532, 104, 40, el, K.memo("avel", e, function(v) return G.elementNames[v] .. " " .. G.elementHanja[v] end), K.INK)
   local show = tipOn(1, a, 176, 516, 128, 72) and 1 or tipOn(2, a, 308, 516, 120, 72) and 2
   if show == 1 then tip(240, far and "사거리 " .. R.FAR_REACH or "사거리 " .. R.REACH)

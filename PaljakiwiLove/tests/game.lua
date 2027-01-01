@@ -635,6 +635,28 @@ return function(check)
     -- 고른 생일은 이 기기 저장에만 남는다
     u = R.new(R.birth(S.pillars(2000, 1, 1, 6), { 2000, 1, 1, 6 }), rng(5)); u = R.start(Save.decode(Save.encode(u, 1)), rng(3))
     check("생일 저장", table.concat(u.birth, "-"), "2000-1-1-6"); check("생일을 모르는 옛 저장", R.start(Save.decode((Save.encode(u, 1):gsub("birth=[^\n]*\n", ""))), rng(3)).birth[1], 0)
+    do                                               -- 대운: 방향·시작 나이·기둥, 절기까지 날수는 월주가 바뀌는 날과 맞대 본다
+      local p = S.pillars(1994, 6, 15, 4)           -- 甲戌년 庚午월: 남자는 순행 → 辛未부터
+      local a, b = S.luck(p, 1994, 6, 15, 4, 1), S.luck(p, 1994, 6, 15, 4, 2)
+      check("대운: 양의 해 남자는 앞으로, 여자는 뒤로", tostring(a.forward) .. tostring(b.forward), "truefalse")
+      check("대운 기둥: 월주 다음·이전부터", a.cards[1] .. "/" .. a.cards[8] .. "/" .. b.cards[1], (p[2] + 1) % 60 .. "/" .. (p[2] + 8) % 60 .. "/" .. (p[2] - 1) % 60)
+      check("대운수: 소서까지 22일 → 7살", a.start, 7)
+      local off = 0
+      for n = 0, 299 do
+        local y, m, d, sex = 1931 + n * 7 % 90, n * 5 % 12 + 1, n * 11 % 28 + 1, n % 2 + 1
+        local q = S.pillars(y, m, d, -1)
+        local l = S.luck(q, y, m, d, -1, sex)
+        local way, k = l.forward and 1 or -1, 0
+        while k < 40 do                              -- 하루씩 걸어 월주가 바뀌는 날
+          if math.floor((S.sunLongitude(y, m, d + way * k, -1) - 315) % 360 / 30) ~= math.floor((S.sunLongitude(y, m, d, -1) - 315) % 360 / 30) then break end
+          k = k + 1
+        end
+        if l.days > k + .05 or l.days < k - 1.05 or l.start < 1 or l.start > 11 or l.forward ~= ((q[1] % 2 == 0) == (sex == 1)) then off = off + 1 end
+      end
+      check("대운: 절기까지 날수가 맞음(300명)", off, 0)
+      local g2 = R.new(R.birth(p, { 1994, 6, 15, 4 }, 2), rng(3))
+      check("저장: 성별", Save.decode(Save.encode(g2, 1)).sex, 2); check("옛 저장: 성별 모름", Save.decode("version=5\nanimal=1\nlevel=3\n").sex, 0)
+    end
     check("사주로 생일 찾기", table.concat(S.findDate(S.pillars(1994, 6, 15, 4)) or {}, "-"), "1994-6-15")
     -- 십이지 창 "전체": 센 차례, 없는 것은 맨 뒤
     u.alv2[6], u.alv4[1], u.alv[9], u.hlv[3] = 12, 3, 40, 5; R.refresh(u)

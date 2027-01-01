@@ -10,7 +10,7 @@
 |---|---|---|
 | 게임 실행 | `게임 실행` | `powershell -ExecutionPolicy Bypass -File tools/love/run.ps1` |
 | 규칙 시험 | `시험` | `… run.ps1 --test` (실패 있으면 종료 코드 1) |
-| 스크린샷 | — | `… run.ps1 --shot` → `%APPDATA%\LOVE\paljakiwi\shot-<장면>.png` 13장(저장 파일은 안 건드림) |
+| 스크린샷 | — | `… run.ps1 --shot`(셋으로 나눠 함께 찍어 17초쯤. `--only deep,shop`처럼 붙이면 그 장면만) → `%APPDATA%\LOVE\paljakiwi\shot-<장면>.png` 13장(저장 파일은 안 건드림) |
 | 연습 모드 | 바탕 화면 `팔자키우기 연습` | `… run.ps1 --practice` 저장 안 함·쓰러지지 않음. 위쪽 단추 또는 Q·E(동물)·1~4(새끼·성체·왕·영수) |
 | .love 묶기 | `.love 묶기` | `… tools/love/pack.ps1` → `build/paljakiwi.love` |
 

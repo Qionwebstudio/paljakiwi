@@ -64,8 +64,12 @@ GPT 픽셀아트 그림에서 실제 픽셀 간격(색이 바뀌는 자리의 �
 Codex 원본(`ArtConcepts/2027-01-01_중세배꽃마을/`·`2027-01-01_수섬연못통나무/`)에서 배꽃 마을 건물·소품(`assets/art/town/`)과 땅(`assets/art/ground/`: 풀밭·돌길·광장·연못·통나무)을 만든다. 그림 1px = 화면 1px.
 - `python tools/art/fine_land.py` (저장소 루트에서)
 
+## mid_pixel.py (Python, Pillow·numpy)
+배꽃 마을·땅·바위의 1px 그림(`ArtConcepts/2027-01-01_중간픽셀/원본-1px/`)을 한 칸 2px 픽셀 그림으로 줄여 `assets/art/{town,ground,rocks}/`에 둔다. `fine_land.py`·`rocks.py`로 새로 만들었으면 결과를 원본-1px로 옮긴 뒤 돌린다.
+- `python tools/art/mid_pixel.py` (저장소 루트에서)
+
 ## ui_parts.py (Python, Pillow)
-밝은 창의 틀·단추·카드 조각(`assets/art/ui/window/`)과 운세 창 그림(`assets/art/ui/fate/`)을 만든다.
+전에 쓰던 픽셀 창 조각(2027-01-01부터 안 씀, `ArtConcepts/2027-01-01_두루마리창과사주/전의창조각/`)과 운세 창 그림(`assets/art/ui/fate/`)을 만든다.
 - `python tools/art/ui_parts.py` (저장소 루트에서)
 
 ## rocks.py · week_icon.py (Python, Pillow·numpy)

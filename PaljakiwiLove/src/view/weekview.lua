@@ -115,19 +115,6 @@ function W.draw(g)
   if W.tab == 1 then week(g) else rocks(g) end
 end
 
--- 바위 깨는 중: 바위 이름 · 남은 시간 · 큰 체력 막대 · 나가기
-local function theRock(g) for i = 1, #g.enemies do if g.enemies[i].rock then return g.enemies[i] end end end
-function W.rockHud(g)
-  local u, e = g.dun, theRock(g)                  -- 바위를 가리지 않게 내 동물 아래쪽에
-  K.panel(110, 884, 500, 92, .9)
-  K.outlined(K.memo("rkt", math.max(0, math.ceil(u.time)), function(v) return v .. "초" end), 126, 892, 110, "center", 36, u.time < 10 and K.RED or K.GOLD)
-  K.outlined(K.memo("rkn", u.rock, T.rockName), 236, 892, 210, "center", 36, K.CREAM)
-  local f = e and math.max(0, e.hp) / e.maxHp or 0
-  K.bar(126, 936, 310, 26, f, K.RED)
-  K.outlined(K.memo("rkp", math.ceil(f * 100), function(v) return v .. "%" end), 126, 932, 310, "center", 24, K.CREAM)
-  local dy = K.button("dunLeave", nil, 456, 888, 144, 84) and 4 or 0
-  K.box(462, 896 + dy, 132, 64, K.LINE, 10); K.text("나가기", 462, 911 + dy, 132, "center", 24, K.CREAM)
-end
 -- 들판의 바위: 맞으면 움찔, 깨질수록 금이 번진다
 local CRACKS = {}
 do
@@ -154,15 +141,15 @@ function W.drawRock(g, e, dt)
   if e.hp < W.last then hitT = .14; W.last = e.hp end
   hitT = math.max(0, hitT - dt)
   local x, y = e.x + (hitT > 0 and math.sin(hitT * 90) * 5 or 0), e.y + 24
-  lg.setColor(.1, .12, .08, .35); lg.ellipse("fill", e.x, e.y + 8, a.w * .5, 44)
-  lg.setColor(1, 1, 1); lg.draw(a.img, math.floor(x), y, 0, 1, hitT > 0 and .985 or 1, a.w / 2, a.h)
+  lg.setColor(.1, .12, .08, .35); lg.ellipse("fill", e.x, e.y + 8, a.w, 44)
+  lg.setColor(1, 1, 1); lg.draw(a.img, math.floor(x / 2) * 2, math.floor(y / 2) * 2, 0, 2, hitT > 0 and 1.97 or 2, math.floor(a.w / 2), a.h)
   local lost = (1 - e.hp / e.maxHp) * 10
   lg.setLineJoin("bevel")
   for k = 1, 9 do
     local c = CRACKS[k]
     if c and lost > k - .5 then
       for i = #pts, 1, -1 do pts[i] = nil end
-      for i = 1, #c, 2 do pts[i], pts[i + 1] = x + c[i] * a.w, y + c[i + 1] * a.h end
+      for i = 1, #c, 2 do pts[i], pts[i + 1] = x + c[i] * a.w * 2, y + c[i + 1] * a.h * 2 end
       lg.setColor(1, 1, 1, .35); lg.setLineWidth(9); lg.line(pts); lg.setColor(.12, .08, .08); lg.setLineWidth(5); lg.line(pts)
     end
   end

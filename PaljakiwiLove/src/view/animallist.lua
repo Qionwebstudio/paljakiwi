@@ -47,10 +47,10 @@ local function card(g, i, c, x, y, swap)
   if c.own then lg.setColor(1, 1, 1) else lg.setColor(.3, .24, .2, .55) end       -- 아직 없는 동물은 그림자
   Art.center(K.face(c.a, t), x + CW / 2, y + 56, 92)
   local pen = K.skin.pen(el)
-  lg.setFont(K.small); lg.setColor(pen[1], pen[2], pen[3]); lg.print(h and G.elementHanja[R.element(c.a) + 1] or G.branches[c.a + 1], x + 12, y + 10)
+  K.skin.setFont(K.small); lg.setColor(pen[1], pen[2], pen[3]); K.skin.print(h and G.elementHanja[R.element(c.a) + 1] or G.branches[c.a + 1], x + 12, y + 10)
   if c.own then K.outlined(K.memo(KEY[i][1], c.lv, K.level), x, y + 76, CW - 10, "right", 24, K.CREAM) end
-  lg.setFont(K.small); local p = K.skin.pen(c.own and K.CREAM or K.DIM); lg.setColor(p[1], p[2], p[3])
-  lg.printf(K.memo(KEY[i][2], t * 100 + c.a, function() return nameOf(c) end), x - 10, y + 109, CW + 20, "center")
+  K.skin.setFont(K.small); local p = K.skin.pen(c.own and K.CREAM or K.DIM); lg.setColor(p[1], p[2], p[3])
+  K.skin.printf(K.memo(KEY[i][2], t * 100 + c.a, function() return nameOf(c) end), x - 10, y + 109, CW + 20, "center")
   -- 모은 조각
   if swap then
     local can = not h and R.canExchange(g, c.a, t)

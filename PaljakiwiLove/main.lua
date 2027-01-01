@@ -66,11 +66,21 @@ local function shots()
     workers[i] = love.thread.newThread('require("love.image")\nlocal a, b = ... while true do local j = a:demand() if not j then break end j[1]:encode("png", j[2]) b:push(1) end')
     workers[i]:start(todo, done)
   end
+  -- --only 이름,이름 : 그 이름으로 시작하는 장면만. --part 2/4 : 장면을 넷으로 나눈 둘째 몫만(run.ps1이 넷을 함께 돌린다). 흐름 확인은 늘 끝까지 한다
+  local only, part, parts, turn = nil, 1, 1, 0
+  for n, a in ipairs(arg) do
+    if a == "--only" then only = {}; for w in arg[n + 1]:gmatch("[^,]+") do only[#only + 1] = w end end
+    if a == "--part" then part, parts = arg[n + 1]:match("(%d+)/(%d+)"); part, parts = tonumber(part), tonumber(parts) end
+  end
   local function shoot(name)
+    turn = turn + 1
     love.graphics.setCanvas({ canvas, stencil = true })
     love.graphics.clear()
     paint()
     love.graphics.setCanvas()
+    local want = turn % parts == part - 1
+    if only then want = false; for _, w in ipairs(only) do if name:sub(1, #w) == w then want = true end end end
+    if not want or name == "touch" then return end
     todo:push({ canvas:newImageData(), "shot-" .. name .. ".png" }); sent = sent + 1
     while sent - done:getCount() > 8 do love.timer.sleep(.001) end
     if sent % 20 == 0 then collectgarbage() end
@@ -81,20 +91,20 @@ local function shots()
   end
   love.math.setRandomSeed(8)
   V.birth.year, V.birth.month, V.birth.day, V.birth.hour, V.birth.pillars = 1994, 6, 15, 4, nil
-  shoot("birth"); V.reading = true; shoot("saju-first"); V.sv.toggleDeep(); for n = 1, 9 do V.sv.deepView.at = (n - 1) * 860; shoot("deep" .. n) end; V.sv.toggleDeep(); V.reading = false
+  V.birth.sex = 1; shoot("birth"); V.reading = true; shoot("saju-first"); V.sv.toggleDeep(); for n = 1, 14 do V.sv.deepView.at = (n - 1) * 870; shoot("deep" .. n) end; V.sv.deepView.at = V.sv.deepView.luckAt or 0; shoot("deep-luck"); V.birth.sex = 0; V.sv.deepView.at = V.sv.deepView.luckAt or 0; shoot("deep-sex"); V.birth.sex = 1; V.sv.toggleDeep(); V.reading = false
   V.birth.hour, V.birth.pillars, V.birth.guess = -1, nil, nil; shoot("birth-unknown")   -- 시 모름: 시주 무작위
   V.birth.hour, V.birth.pillars = 4, nil
   do                                                          -- 입력 → 내 사주 → 다시 고르기 → 시작 → 프로필 → 부적 → 운세를 실제로 눌러 본다
     local bad = 0
     local function touch(x, y) shoot("touch"); x, y = x * scale + offsetX, y * scale + offsetY; love.mousepressed(x, y, 1); love.mousereleased(x, y, 1) end
     local function want(name, ok) if not ok then bad = bad + 1; print("사주 흐름 실패: " .. name) end end
-    touch(360, 1170); want("내 사주 보기", V.reading and not game); touch(604, 44); want("처음에도 사주 자세히", V.sv.deep); touch(360, 1200); want("자세히 닫기", not V.sv.deep and V.reading); touch(140, 1200); want("다시 고르기", not V.reading and not game)
-    touch(360, 1170); touch(500, 1200); want("시작", game and game.animal == 10 and game.natal[3] == 8 and not V.reading); run(.1)
+    V.birth.sex = 0; touch(360, 1190); want("남·여 먼저", V.askSex and not V.reading); touch(460, 530); want("여자", V.birth.sex == 2); touch(250, 530); want("남자", V.birth.sex == 1); touch(360, 1190); want("내 사주 보기", V.reading and not game); touch(604, 44); want("처음에도 사주 자세히", V.sv.deep); touch(360, 1200); want("자세히 닫기", not V.sv.deep and V.reading); touch(140, 1200); want("다시 고르기", not V.reading and not game)
+    touch(360, 1190); touch(500, 1200); want("시작", game and game.sex == 1 and game.animal == 10 and game.natal[3] == 8 and not V.reading); run(.1)
     touch(62, 58); want("프로필 = 내 사주", V.profile); touch(604, 44); want("사주 자세히", V.sv.deep); touch(580, 1198); want("내 풀이로", V.sv.deepView.at > 1000); touch(360, 1200); want("자세히 닫기", not V.sv.deep and V.profile); touch(360, 1200); want("닫기", not V.profile)
     touch(252, 262); want("운세 열기", V.fate and not V.sv.news(game)); touch(540, 150); want("내일의 운세", V.sv.ahead == 1); touch(180, 150); want("오늘의 운세", V.sv.ahead == 0); touch(360, 1200); want("운세 닫기", not V.fate)
     print(bad == 0 and "사주 흐름 확인 통과" or "사주 흐름 확인 실패 " .. bad)
   end
-  game = R.new(R.birth(V.birthPillars(), { V.birth.year, V.birth.month, V.birth.day, V.birth.hour }), draw)
+  game = R.new(R.birth(V.birthPillars(), { V.birth.year, V.birth.month, V.birth.day, V.birth.hour }, V.birth.sex), draw)
   run(.2); V.noticeTime = 0; shoot("village")
   V.hint = false
   -- 확인용으로 힘을 올려 섬마다 한 장
@@ -185,7 +195,12 @@ local function shots()
       end
       game.rockNo = was
     end
-    R.enterDungeon(game, 1); run(3); V.flash, V.noticeTime = 0, 0; shoot("dungeon"); R.leaveDungeon(game); V.consume(game, quiet); V.flash, V.noticeTime = 0, 0
+    R.enterDungeon(game, 1); run(3); V.flash, V.noticeTime = 0, 0; shoot("dungeon")
+    do local seen, n = {}, 0                       -- 던전 안에서는 나가기 말고 누를 것이 없다
+      for y = 0, 1279, 8 do for x = 0, 719, 8 do local id = V.hit(x, y); if id and not seen[id] then seen[id] = true; n = n + 1 end end end
+      print(n == 1 and seen.dunLeave and "던전 화면 확인 통과" or "던전 화면 확인 실패")
+    end
+    R.leaveDungeon(game); V.consume(game, quiet); V.flash, V.noticeTime = 0, 0
   end
   for _, e in ipairs(game.enemies) do                -- 아이템 상자 옆에서 한 장
     if e.kind == "box" and e.dir == 1 then game.island, game.x, game.y, game.scan = 1, e.hx + 180, e.hy + 40, 0; run(.1); V.noticeTime = 0; shoot("box"); break end
@@ -541,13 +556,16 @@ end
 
 local function act(id, arg)
   local ok = true
-  if id == "birthRead" then V.reading = true          -- 생일을 고른 뒤 내 사주 읽기
+  if id == "birthRead" then                          -- 생일을 고른 뒤 내 사주 읽기(남·여를 안 골랐으면 그 칸이 반짝인다)
+    if V.birth.sex == 0 then V.askSex = 1.2 else V.reading = true end
+  elseif id == "sex" then                              -- 남자·여자(대운 방향). 옛 저장은 사주 자세히 창에서 고른다
+    V.birth.sex = arg; if game then game.sex = arg; save() end
   elseif id == "birthBack" then V.reading = false
   elseif id == "sajuDeep" then V.sv.toggleDeep()           -- 사주 자세히 창
   elseif id == "sajuJump" then V.sv.jump()
   elseif id == "start" then
     V.reading = false
-    local start = R.birth(V.birthPillars(), { V.birth.year, V.birth.month, V.birth.day, V.birth.hour })
+    local start = R.birth(V.birthPillars(), { V.birth.year, V.birth.month, V.birth.day, V.birth.hour }, V.birth.sex)
     if game then R.setBirth(game, start) else game = R.new(start, draw) end
     V.say(M.REGIONS[game.home].name .. " 마을"); save()
   elseif id == "turnUp" or id == "turnDown" then V.turn(arg, id == "turnUp" and 1 or -1)
@@ -750,6 +768,7 @@ function love.update(dt)
     if saveTimer >= 10 then saveTimer = 0; save() end
   end
   V.update(game, dt)
+  if V.askSex then V.askSex = V.askSex > dt and V.askSex - dt or nil end
   -- 생년월일은 누르고 있으면 이어진다
   if V.held == "turnUp" or V.held == "turnDown" then
     heldTime = heldTime + dt
