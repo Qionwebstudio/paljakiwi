@@ -305,13 +305,13 @@ local function shots()
     local team, filter = V.team, V.filter; V.team, V.filter, V.animal = false, nil, nil
     local t, gr, lv = {}, {}, {}
     for k = 1, 6 do t[k], gr[k] = game.team[k], game.tgrade[k] end
-    for _, a in ipairs({ 2, 3, 5, 6, 8, 10, 11 }) do lv[a] = { game.alv[a + 1], game.alv2[a + 1], game.alv3[a + 1], game.alv4[a + 1] }; for k = 1, 4 do game[R.LV[k]][a + 1] = 30 end end
+    for _, a in ipairs({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }) do lv[a] = { game.alv[a + 1], game.alv2[a + 1], game.alv3[a + 1], game.alv4[a + 1] }; for k = 1, 4 do game[R.LV[k]][a + 1] = 30 end end
     for k = 2, 6 do R.place(game, k, -1) end
     local foes = {}
     for _, e in ipairs(game.enemies) do if e.dir == 1 and e.kind == "wild" and #foes < 3 then foes[#foes + 1] = e end end
     local function stage(a, tier, n)
-      R.place(game, 1, a, tier); game.island, game.x, game.y = 1, M.along(1, .3); game.scan, game.bite, game.hits, game.turn, game.fields, game.heat, game.sun = 0, 0, 0, n or 0, {}, 0, 0; game.iron, game.wall, game.door = nil, nil, nil
-      for i, e in ipairs(foes) do e.dead, e.maxHp, e.hp, e.atk, e.evade, e.angry = 0, 1e12, 1e12, 0, 0, 0; e.hx, e.hy = game.x + (i == 1 and 120 or 90 + i * 34), game.y + (i == 1 and 0 or i == 2 and -70 or 66); e.x, e.y = e.hx, e.hy end
+      R.place(game, 1, a, tier); game.island, game.x, game.y = 1, M.along(1, .3); game.scan, game.bite, game.hits, game.turn, game.fields, game.heat, game.sun = 0, 0, 0, n or 0, {}, 0, 0; game.iron, game.wall, game.door, game.rock, game.dawn = nil, nil, nil, nil, nil; V.sx.clear()
+      for i, e in ipairs(foes) do e.dead, e.maxHp, e.hp, e.atk, e.evade, e.angry, e.cage, e.bubble, e.root, e.wet, e.daze = 0, 1e12, 1e12, 0, 0, 0; e.hx, e.hy = game.x + (i == 1 and 120 or 90 + i * 34), game.y + (i == 1 and 0 or i == 2 and -70 or 66); e.x, e.y = e.hx, e.hy end
       game.hp, game.events = game.stats.hp * .6, {}
     end
     local function till(k, after)                     -- 그 스킬이 나간 뒤 after초
@@ -323,14 +323,15 @@ local function shots()
       end
       print("스킬이 안 나감 " .. k)
     end
-    for _, a in ipairs({ 2, 3, 5, 6, 8, 10, 11 }) do
+    for _, a in ipairs({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }) do
       for tier = 1, 4 do stage(a, tier); till(0, .1); if a == 5 then run(3.4) end; shoot("style-" .. a .. "-t" .. tier) end
-      for k = 1, 3 do stage(a, 4, k - 1); game.hits = 4; till(k, a == 3 and k == 3 and .9 or a == 11 and k > 1 and .26 or a == 8 and k == 1 and .2 or .12); shoot("style-" .. a .. "-k" .. k) end
+      for k = 1, 3 do stage(a, 4, k - 1); game.hits = 4; till(k, a == 3 and k == 3 and .9 or a == 11 and k > 1 and .26 or a == 8 and k == 1 and .2 or a == 0 and k == 3 and .25 or a == 1 and k == 2 and .22 or a == 4 and .2 or a == 7 and k == 2 and .25 or a == 9 and k == 3 and .25 or .12); shoot("style-" .. a .. "-k" .. k) end
     end
     stage(6, 3); game.y = game.y; for _, e in ipairs(foes) do e.dead = 1e9 end; run(1.6, -1, .3); shoot("style-6-run")
     for _, e in ipairs(foes) do e.dead = 0 end
     stage(0, 1); R.place(game, 2, 2, 4); R.place(game, 3, 3, 4); R.place(game, 4, 5, 4); R.place(game, 5, 6, 4); run(2.3); V.flash, V.noticeTime = 0, 0; shoot("style-pals")
     R.place(game, 2, 8, 4); R.place(game, 3, 10, 4); R.place(game, 4, 11, 4); R.place(game, 5, -1); run(2.3); V.flash, V.noticeTime = 0, 0; shoot("style-pals2")
+    R.place(game, 2, 0, 4); R.place(game, 3, 1, 4); R.place(game, 4, 4, 4); R.place(game, 5, 7, 4); R.place(game, 6, 9, 4); run(2.3); V.flash, V.noticeTime = 0, 0; shoot("style-pals3")
     V.team, V.animal, V.grade, V.av.tab = true, 3, 3, 3; shoot("style-skills"); V.animal, V.grade, V.av.tab = nil, 1, 1; V.team, V.filter = team, filter
     for a, q in pairs(lv) do for k = 1, 4 do game[R.LV[k]][a + 1] = q[k] end end
     for k = 1, 6 do game.team[k], game.tgrade[k] = t[k], gr[k] end
@@ -399,20 +400,21 @@ local function shots()
       for _, e in ipairs(game.enemies) do if e.dir == i then e.dead = 1e9 end end
       run(.3); V.drop.clear(); V.flash, V.noticeTime = 0, 0
       for q = 1, 5 do V.consume({ events = { { kind = "gear", x = game.x - 200 + (q - 1) * 90, y = game.y + 130 + q % 2 * 130, a = ({ 1, 2, 6, 5, 7 })[q], b = q } }, island = i, x = game.x, y = game.y }, quiet) end
+      V.consume({ events = { { kind = "kingShard", x = game.x + 190, y = game.y - 20, a = i == 1 and 8 or 4, b = 10 } }, island = i, x = game.x, y = game.y }, quiet)
       V.consume({ events = { { kind = "scroll", x = game.x - 130, y = game.y - 130, a = 1 }, { kind = "stone", x = game.x, y = game.y - 150, a = 1 }, { kind = "luck", x = game.x + 130, y = game.y - 130, a = 3 } }, island = i, x = game.x, y = game.y }, quiet)
       for _ = 1, 15 do V.update(game, STEP) end; shoot("drop" .. i .. "a"); for _ = 1, 50 do V.update(game, STEP) end; shoot("drop" .. i .. "b")
       for _ = 1, 260 do V.update(game, STEP) end; print(#V.drop.list == 0 and "떨어진 아이템 확인 통과" or "떨어진 아이템 확인 실패 " .. #V.drop.list)
     end
     R.populate(game); game.x, game.y, game.island = keep[1], keep[2], keep[3]; game.hp, game.scan = game.stats.hp, 0; V.flash, V.noticeTime = 0, 0
   end
-  do                                                          -- 열두 동물 굴: 입구 열둘, 굴 안 세 층, 왕, 지도
+  do                                                          -- 열두 동물 굴: 입구 열둘, 굴 안 두 층, 왕, 지도
     local keep = { game.x, game.y, game.island }; R.populate(game)
     for i = 1, 5 do for _, o in ipairs(M.doors[i]) do
       game.island, game.x, game.y, game.hp, game.scan = i, o.x + 40, o.y + 330, game.stats.hp, 0; run(.1); V.flash, V.noticeTime = 0, 0; shoot("den-door" .. o.animal)
       if i ~= 3 or o.animal == 1 then
         if o.animal % 2 == 1 or o.animal == 2 then
           local t0 = love.timer.getTime()
-          for n = 1, 3 do
+          for n = 1, M.DEN_FLOORS do
             local id = M.denId(o.animal, n); local d = M.dens[id]
             game.island, game.x, game.y, game.scan = id, d.inX, d.inY, 0; run(.2); V.flash, V.noticeTime = 0, 0; shoot("den" .. o.animal .. "-" .. n .. "a")
             if n == 1 then print(("굴 첫 그림 %.0fms"):format((love.timer.getTime() - t0) * 1000)) end

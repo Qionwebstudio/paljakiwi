@@ -334,6 +334,9 @@ function V.consume(g, play)
       V.drop.add(g, e.x, e.y, q, V.dropArt[e.a], R.Gear.GRADES[q] .. " " .. s, function() V.say(R.Gear.GRADES[q] .. " " .. s); V.flash = .6; play("evolve") end)
     elseif k == "scroll" then local n = e.a; V.drop.add(g, e.x, e.y, 2, V.dropArt.scrolls, "주문서", function() V.gain.push("scrolls", n, V.gainIcon.scrolls); play("level") end)
     elseif k == "stone" then local n = e.a; V.drop.add(g, e.x, e.y, 3, V.dropArt.stones, "승급석", function() V.gain.push("stones", n, V.gainIcon.stones); play("level") end)
+    elseif k == "kingShard" then                -- 굴의 왕: 영수 조각
+      local s = ("%s 영수 조각 %d개"):format(G.animalNames[e.a + 1], e.b)
+      V.drop.add(g, e.x, e.y, 5, V.dropArt["soul" .. R.element(e.a) + 1], s, function() V.say(s); V.flash = .6; play("evolve") end)
     elseif k == "luck" then local n = e.a; V.drop.add(g, e.x, e.y, 4, V.dropArt.luck, "다이아", function() V.gain.push("luck", n, V.gainIcon.luck); play("level") end)
     elseif k == "quest" then V.say("의뢰 완료 · 주문서 +" .. e.a); V.gain.push("scrolls", e.a, V.gainIcon.scrolls); play("level")
     elseif k == "gearUp" then V.say(R.Gear.SLOTS[e.a].name .. " +" .. e.b .. " 성공"); play("evolve")
@@ -2232,6 +2235,12 @@ function V.load()
   V.drop.init({ outlined = outlined, time = function() return V.time end, land = function() V.gain.ring() end })
   V.dropArt = { gold = function(x, y) coin(x, y, 9) end }
   V.dropArt.scrolls, V.dropArt.stones = V.drop.icon("items/scroll"), V.drop.icon("items/stone"); V.dropArt.luck = function(x, y) diamond(x, y) end
+  for e = 1, 5 do                                   -- 영수 조각: 금테 두른 그 오행 색 보석(코드 그림)
+    local c = ELEMENT[e]
+    local gem = Art.glyph({ ".......kkk.......", "......kyyyk......", ".....kywwcyk.....", "....kywwcccyk....", "...kywwccwccyk...", "..kywwcccccccyk..", ".kywwcccwccccdyk.", "kywwcccwwwccccdyk", "kywccwwwwwwwccdyk", "kywcccwwwwwcccdyk", ".kywcccwwwcccdyk.", "..kywcwwcwwcdyk..", "...kycwcccwdyk...", "....kycccddyk....", ".....kycddyk.....", "......kyyyk......", ".......kkk......." },
+      { k = INK, y = GOLD, w = { .6 + c[1] * .4, .6 + c[2] * .4, .6 + c[3] * .4 }, c = c, d = { c[1] * .6, c[2] * .6, c[3] * .6 } })
+    V.dropArt["soul" .. e] = function(x, y) lg.setColor(1, 1, 1); lg.draw(gem.img, x, y, 0, 3, 3, gem.w / 2, gem.h / 2) end
+  end
   for k = 1, R.Gear.N do V.dropArt[k] = V.drop.icon("items/" .. V.gv.ITEMS[k]) end
   V.tv.init({ close = close, time = function() return V.time end, diamond = diamond, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
     EDGE = EDGE, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED, GREEN = ELEMENT[1] })

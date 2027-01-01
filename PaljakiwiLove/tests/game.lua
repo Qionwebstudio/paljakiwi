@@ -504,12 +504,12 @@ return function(check)
       local d = M.dens[e.dir]
       if d then
         if e.animal ~= d.animal or not e.den then same = false end
-        if e.king then kings = kings + 1; if d.floor ~= 3 or e.kind ~= "elite" then same = false end else kinds[e.animal * 20 + e.monster] = true end
+        if e.king then kings = kings + 1; if d.floor ~= M.DEN_FLOORS or e.kind ~= "elite" then same = false end else kinds[e.animal * 20 + e.monster] = true end
       end
     end
     local n = 0; for _ in pairs(kinds) do n = n + 1 end
-    check("굴에는 그 동물만, 3굴에 왕 하나씩, 동물마다 18종 모두", tostring(same) .. kings .. "/" .. n, "true12/" .. 12 * 18)
-    for i = M.TOWN + 1, M.TOWN + 36 do                 -- 문에서 모든 몬스터·문까지 걸어갈 수 있다
+    check("굴에는 그 동물만, 2굴에 왕 하나씩, 동물마다 18종 모두", tostring(same) .. kings .. "/" .. n, "true12/" .. 12 * 18)
+    for i = M.TOWN + 1, M.TOWN + 24 do                 -- 문에서 모든 몬스터·문까지 걸어갈 수 있다
       local d, seen, list = M.dens[i], {}, { { M.dens[i].inX, M.dens[i].inY } }
       for _, o in ipairs(M.doors[i]) do if M.doorAt(i, o.inX, o.inY) or not M.walk(i, o.inX, o.inY) then lost = lost + 1 end end
       while #list > 0 do
@@ -524,7 +524,7 @@ return function(check)
       for _, o in ipairs(M.doors[i]) do doors = doors + 1; if not got(o.x, o.y + (o.up and -30 or 20)) then lost = lost + 1; print("못 가는 문", i, o.x, o.y) end end
       if d.floor > 1 and d.ring <= M.dens[i - 1].ring then rise = false end
     end
-    check("굴 안 모든 자리와 문에 걸어갈 수 있음", lost .. "/" .. doors, "0/60"); check("깊은 굴일수록 셈", rise, true)
+    check("굴 안 모든 자리와 문에 걸어갈 수 있음", lost .. "/" .. doors, "0/36"); check("깊은 굴일수록 셈", rise, true)
     local w, out = R.new(0, rng(3)), 0
     for i = 1, 5 do for _, o in ipairs(M.doors[i]) do
       w.island, w.x, w.y, w.scan = i, o.inX, o.inY, 0
@@ -533,8 +533,9 @@ return function(check)
       walk(0, 1, 2); if w.island ~= i then out = out + 1; print("못 나옴", i, o.animal, w.island) end
     end end
     check("동굴 문: 걸어 들어가고 걸어 나옴", out, 0)
-    local id = M.denId(5, 3); w.island, w.x, w.y = id, M.dens[id].inX, M.dens[id].inY
-    for _, e in ipairs(w.enemies) do if e.king and e.dir == id then R.eat(w, e) end end
+    local id = M.denId(5, 2); w.island, w.x, w.y = id, M.dens[id].inX, M.dens[id].inY
+    local souls = w.shards4[6]; for _, e in ipairs(w.enemies) do if e.king and e.dir == id then R.eat(w, e) end end
+    check("왕을 잡으면 그 동물 영수 조각 10개", w.shards4[6] - souls, 10)
     R.snapshot(w); local back = R.start(Save.decode(Save.encode(w, 1)), rng(3)); local king; for _, e in ipairs(back.enemies) do if e.king and e.dir == id then king = e end end
     check("굴에서 저장해도 그 굴에서 이어지고, 왕은 20분 뒤", back.island == id and king.dead > 19 * 60 and king.dead <= 20 * 60, true)
     back.x, back.y = 5, 5; local fixed = R.start(Save.decode(Save.encode(back, 1)), rng(3)); check("벽 속이면 문 앞으로", M.walk(id, fixed.x, fixed.y), true)
@@ -1109,8 +1110,28 @@ return function(check)
         b, o = duel(6, "lone"); local mv = R.move; R.move = function(_, x, y, dx, dy) return x + dx, y + dy end
         go(b, 1.5, 1); R.move = mv; local n1 = #b.fields; check("말이 지나온 자리에 불길", n1 >= 4 and b.fields[1].kind, "fire")
         o.x, o.y, o.angry, b.bite = b.fields[n1].x, b.fields[n1].y, 4, 9; b.hp = b.stats.hp; local h0 = o.hp; go(b, .3); check("불길은 싸우는 몬스터만 아프게", o.hp < h0, true); go(b, 3); check("불길은 3초 뒤 꺼짐", #b.fields, 0)
+        do -- 쥐·소·용·양·닭의 스킬
+        local function ready(a, turn)                   -- 영수 대장, 다음 한 대가 turn+1번 스킬. 둘레에 보통 몬스터 둘
+          local b, o = duel(a, "wild"); b.alv4[a + 1], b.tgrade[1], b.level, b.alv[2] = 30, 4, 30, 10; R.refresh(b); b.stats.crit, b.stats.critDamage = 0, 2
+          local foes = { o }; for _, q in ipairs(b.enemies) do if q.kind == "wild" and q.dir == 1 and q ~= o and #foes < 3 then foes[#foes + 1] = q end end
+          b.x = o.x + 90; for i, q in ipairs(foes) do q.dead, q.hp, q.maxHp, q.evade, q.atk, q.angry = 0, 1e12, 1e12, 0, 0, 9; q.x, q.y = o.x - (i - 1) * 60, o.y + (i - 2) * (i > 1 and 120 or 0); q.hx, q.hy = q.x, q.y end
+          b.hits, b.turn, b.bite, b.scan, b.aim = 4, turn, 0, 0, 9; R.pals(b); clear(b)
+          return b, o, foes
+        end
+        local function pain(armor) b, o = ready(1, 2); go(b, .1); if not armor then b.rock = nil end; o.atk = 50; for _ = 1, 180 do b.bite, o.angry = 9, 9; R.step(b, 1 / 60, 0, 0); for _, ev in ipairs(b.events) do if ev.kind == "hurt" then clear(b); return ev.a end end; clear(b) end; print("안 맞음", o.x - b.x, o.y - b.y, o.dead, b.hp, o.back) end
+        check("소의 바위 갑옷: 약 30% 덜 아픔", math.abs(pain(true) / pain(false) - .7) < .03, true); pain(true); go(b, 5.1, 0, function() b.hits, b.hp = 0, b.stats.hp end); check("바위 갑옷은 5초 뒤 끝남", b.rock, nil)
+        b, o = ready(1, 0); go(b, .1); check("소의 땅 울림: 발이 멈춤", (o.root or 0) > .5, true)
+        local foes; b, o, foes = ready(4, 1); local wide = math.abs(foes[3].y - o.y); go(b, 1.2, 0, function() b.hits = 0; o.angry, foes[3].angry = 9, 9 end); check("용의 흙바람: 끌려 모임", math.abs(foes[3].y - foes[1].y) < wide, true)
+        b, o = ready(7, 2); go(b, .5); ox = o.x; local caged = o.cage; b.x = b.x + 250; b.bite = 9; go(b, 1, 0, function() o.angry, b.bite = 9, 9 end); check("양의 수정 동굴: 갇혀서 못 움직임", caged and caged > 1 and math.abs(o.x - ox) < 1, true)
+        b, o = ready(7, 0); go(b, .6); check("양의 큰 박치기: 멀리 밀림", b.x - o.x > 220, true)
+        local sawLead, sawPal = false, false
+        b, o = ready(9, 2); R.place(b, 2, 1, 1); R.pals(b); b.stats.crit = 0; for _ = 1, 100 do R.step(b, 1 / 60, 0, 0); for _, ev in ipairs(b.events) do if ev.kind == "hit" and ev.b then if ev.small then sawPal = true else sawLead = true end end end; clear(b) end
+        check("닭의 새벽 울음: 나와 부하의 다음 한 대가 치명타", sawLead and sawPal and not b.pals[1].dawn, true)
+        b, o = ready(0, 2); R.place(b, 2, 1, 1); R.pals(b); b.pals[1].cool = .6; local palHits = mark(b, "palCast", .15); check("쥐의 밀물: 부하가 바로 때림", palHits, 1)
+        b, o = ready(0, 1); go(b, .6); check("쥐의 큰 물방울: 느려짐", o.bubble and o.slow > 1, true)
+        end
         -- 스킬 셋이 차례로 나가고(대장·부하) 오류가 없다
-        for _, a in ipairs({ 2, 3, 5, 6, 8, 10, 11 }) do for _, lead in ipairs({ true, false }) do
+        for _, a in ipairs({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }) do for _, lead in ipairs({ true, false }) do
           b = duel(lead and a or 1, "lone"); b.alv4[a + 1] = 30; b.level = 30
           R.place(b, lead and 1 or 2, a, 4); b.stats.crit = 0; R.pals(b)
           local live = 0; for _, q in ipairs(b.enemies) do if q.kind == "wild" and q.dir == 1 and live < 3 then live = live + 1; q.dead, q.hp, q.maxHp, q.atk, q.evade = 0, 1e12, 1e12, 0, 0; q.hx, q.hy, q.x, q.y = b.x - 70 - live * 18, b.y - 30 + live * 22, b.x - 70 - live * 18, b.y - 30 + live * 22; q.pack = nil end end

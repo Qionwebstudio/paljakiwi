@@ -121,7 +121,7 @@ end
 function P.labels(g, lift)                          -- 아이템 이름(등급 색, 원래 해상도)
   for i = 1, #list do
     local o = list[i]
-    if o.name and o.landed and not o.fly and o.island == g.island then K.outlined(o.name, o.x - 150, o.y - lift + 8, 300, "center", 24, P.COLOR[o.grade]) end
+    if o.name and o.landed and not o.fly and o.island == g.island then K.outlined(o.name, o.x - 210, o.y - lift + 8, 420, "center", 24, P.COLOR[o.grade]) end
   end
 end
 -- 아이템 그림은 3분의 2로 줄여 들판 캐릭터와 같은 한 칸 2px로 그린다(또렷하게)

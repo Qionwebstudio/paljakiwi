@@ -409,7 +409,7 @@ end
 -- 글자(원래 해상도): 굴 이름, 안쪽 문의 행선지, 왕 이름
 local NAME, KING = {}, {}
 for a = 0, 11 do NAME[a], KING[a] = G.animalNames[a + 1] .. "굴", G.animalNames[a + 1] .. " 왕" end
-local STEP = { "1굴", "2굴", "3굴" }
+local STEP = { "1굴", "2굴" }
 function D.labels(g)
   local list, den = M.doors[g.island], M.dens[g.island]
   for k = 1, #list do

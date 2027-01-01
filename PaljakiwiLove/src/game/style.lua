@@ -1,12 +1,17 @@
--- 오행별 공격 개성(2027-01-01 사용자 결정, 기획은 docs/CONCEPT.md "오행별 공격 개성"). 호랑이·토끼·뱀·말, 이어서 개·돼지·원숭이.
+-- 오행별 공격 개성(2027-01-01 사용자 결정, 기획은 docs/CONCEPT.md "오행별 공격 개성"). 열두 동물 모두.
 -- 동물마다 평타의 특징 하나와 스킬 셋(1 성체 · 2 왕 · 3 영수). 대장일 때가 온전하고 부하일 때는 작게 붙는다.
 -- 순수 규칙만 있다. 모습은 src/view/skillfx.lua. 수치는 모두 임시(한 동물의 초당 피해는 서로 ±17% 안).
 -- 목 = 체력을 되찾는다 · 화 = 공격이 세진다 · 토 = 땅으로 버틴다 · 금 = 무기와 갑옷 · 수 = 부하와 함께
 return function(R, strike, emit)
   local min, max, sqrt = math.min, math.max, math.sqrt
   local S = {}
-  -- 스킬 이름·한마디(동물 창). 아직 안 만든 동물은 이름 없이 "스킬 1·2·3"
+  -- 스킬 이름·한마디(동물 창)
   R.MOVES = {
+    [0] = { { "물방울 연발", "연달아 다섯 방울" }, { "큰 물방울", "가둬서 느리게" }, { "밀물", "부하가 바로 공격" } },
+    [1] = { { "땅 울림", "둘레 + 잠깐 멈춤" }, { "돌기둥 줄", "앞으로 한 줄" }, { "바위 갑옷", "5초간 덜 아픔" } },
+    [4] = { { "돌비", "둘레에 돌이 쏟아짐" }, { "흙바람", "한곳으로 모음" }, { "땅 뒤집기", "아주 넓게 모두" } },
+    [7] = { { "큰 박치기", "세게 + 멀리 밀기" }, { "구르는 바위", "한 줄로 굴러감" }, { "수정 동굴", "2초간 가둠" } },
+    [9] = { { "깃털 부채", "앞을 넓게" }, { "쇠발톱", "두 번 세게 할큄" }, { "새벽 울음", "모두 다음은 치명타" } },
     [2] = { { "깊은 발톱", "세게 + 체력 2배로" }, { "덩굴 상처", "3초간 때리면 회복" }, { "숲의 왕", "다칠수록 세게" } },
     [3] = { { "새순 화살", "세게 + 회복 3배" }, { "덩굴 화살", "세 발 + 느려짐" }, { "목련 꽃밭", "안에 서면 회복" } },
     [5] = { { "불덩이", "옆으로 옮겨붙음" }, { "불의 고리", "내 둘레를 모두" }, { "태양 숨결", "3초간 아주 세게" } },
@@ -31,6 +36,11 @@ return function(R, strike, emit)
   R.BURY = 2                                            -- 파묻기: 발이 묶이는 초(우두머리·신수는 느려지기만)
   R.DOOR, R.DOOR_TIME, R.DOOR_R = { .12, .03 }, 5, 190  -- 돌문: 대신 맞는 양(최대 체력의 배), 서 있는 초, 터지는 반지름
   R.WET, R.WET_TIME = { 1.2, 1.06 }, 4                  -- 돼지: 젖은 상대가 부하에게 더 아픈 배율(대장, 부하), 마르는 초
+  R.STUN = .8                                           -- 소의 땅 울림: 발이 멈추는 초
+  R.ROCK, R.ROCK_TIME = { .3, .08 }, 5                  -- 바위 갑옷: 이만큼 덜 아프다(대장, 부하), 남는 초
+  R.PUSH_BIG = 300                                      -- 양의 큰 박치기: 나에게서 이만큼 멀어지게
+  R.CAGE = 2                                            -- 수정 동굴: 갇히는 초(우두머리·신수는 느려지기만)
+  R.BUBBLE = 2.5                                        -- 쥐의 큰 물방울: 느려지는 초
 
   -- 되찾은 체력은 모았다가 한 번에 보인다(.5초마다)
   local function heal(g, v)
@@ -179,6 +189,93 @@ return function(R, strike, emit)
     if k == 2 then others(g, e, within(g.x, g.y, 210), function(o) wet(o); strike(g, o, power * .5 * rate, el, palAtk) end)
     elseif k == 3 then others(g, e, ahead(fx, fy, dx, dy, 360, 64), function(o) wet(o); strike(g, o, power * .7 * rate, el, palAtk) end) end
   end
+  -- ③ 쥐·소·용·양·닭
+  local function heavy(o) return o.kind == "elite" or o.kind == "boss" end
+  local function combo(g, e, n, mult, el, palAtk)       -- n번 연달아: 첫 대는 지금, 나머지는 .08초마다(rules의 pecks)
+    strike(g, e, mult, el, palAtk)
+    g.pecks[#g.pecks + 1] = { e = e, n = n - 1, t = .08, rate = mult, el = el, atk = palAtk, sure = g.dawnHit }
+  end
+  local function shove(e, dx, dy, by, time, rest)       -- 한쪽으로 미끄러뜨리고 잠깐 멈추게(우두머리·신수·상자는 안 밀림)
+    if e.kind ~= "wild" and e.kind ~= "lone" or e.dead > 0 then return false end
+    e.pushX, e.pushY, e.pushBy, e.daze, e.dazeCd = dx, dy, by, time or R.DAZE, rest or R.DAZE_REST
+    return true
+  end
+  S[0] = function(g, u, e, k, power, rate, el, palAtk)  -- 쥐: 약하지만 빠르고, 부하를 재촉한다
+    if not k then
+      if palAtk then combo(g, e, 2, rate / 2, el, palAtk) else strike(g, e, rate, el, palAtk) end
+      return
+    end
+    if k == 1 then combo(g, e, 5, power * 1.2 * rate / 5, el, palAtk); return end
+    local x, y = e.x, e.y
+    if k == 2 then e.slow, e.bubble = max(e.slow or 0, R.BUBBLE), R.BUBBLE end
+    strike(g, e, power * (k == 2 and 1.2 or 1) * rate, el, palAtk)
+    if k == 3 then                                      -- 밀물: 부하들의 쿨타임이 바로 끝난다(부하 쥐면 다른 부하들만 반으로)
+      for i = 1, #g.pals do local p = g.pals[i]; if p ~= u then p.cool = palAtk and p.cool * .5 or 0 end end
+      others(g, e, within(x, y, 130), function(o) strike(g, o, power * .5 * rate, el, palAtk) end)
+    end
+  end
+  S[1] = function(g, u, e, k, power, rate, el, palAtk)  -- 소: 체력이 가장 많다(R.OX_HP)
+    local fx, fy, dx, dy = aim(g, u, e, palAtk)
+    local function stun(o) if o.dead > 0 then return elseif heavy(o) then o.slow = max(o.slow or 0, R.STUN) else o.root = max(o.root or 0, R.STUN) end end
+    if k == 1 then stun(e) end
+    strike(g, e, k and power * rate or rate, el, palAtk)
+    if k == 1 then others(g, e, within(g.x, g.y, 210), function(o) if o.angry > 0 then stun(o) end; strike(g, o, power * .5 * rate, el, palAtk) end)
+    elseif k == 2 then others(g, e, ahead(fx, fy, dx, dy, 340, 44), function(o) strike(g, o, power * .6 * rate, el, palAtk) end)
+    elseif k == 3 then g.rock, g.rockT = max(g.rock or 0, R.ROCK[share(palAtk)]), R.ROCK_TIME end
+  end
+  S[4] = function(g, u, e, k, power, rate, el, palAtk)  -- 용: 평타도 둘레까지
+    local x, y = e.x, e.y
+    if not k then
+      local left = R.SPLASH_N
+      strike(g, e, rate * R.SPLASH[1], el, palAtk)
+      others(g, e, function(o) return (o.x - x) ^ 2 + (o.y - y) ^ 2 < R.SKILL_WIDE ^ 2 end, function(o) if left > 0 then left = left - 1; strike(g, o, rate * R.SPLASH[2], el, palAtk) end end)
+      return
+    end
+    strike(g, e, power * rate, el, palAtk)
+    if k == 1 then others(g, e, within(x, y, 170), function(o) strike(g, o, power * .6 * rate, el, palAtk) end)
+    elseif k == 2 then                                  -- 흙바람: 때린 상대 곁으로 끌어모은다
+      others(g, e, within(x, y, 230), function(o)
+        local px, py = x - o.x, y - o.y
+        local d = max(1, sqrt(px * px + py * py))
+        if o.angry > 0 and d > 60 and (o.dazeCd or 0) <= 0 then shove(o, px / d, py / d, min(d - 50, palAtk and 60 or 180)) end
+        strike(g, o, power * .5 * rate, el, palAtk)
+      end)
+    else others(g, e, within(g.x, g.y, 300), function(o) strike(g, o, power * .6 * rate, el, palAtk) end) end
+  end
+  S[7] = function(g, u, e, k, power, rate, el, palAtk)  -- 양: 4번째마다 밀어내고, 큰 박치기는 언제나 더 멀리
+    local fx, fy, dx, dy = aim(g, u, e, palAtk)
+    local x, y = e.x - g.x, e.y - g.y
+    local d = max(1, sqrt(x * x + y * y))
+    if k == 1 or k ~= 3 and u.count % R.PUSH_EVERY == 0 and (e.dazeCd or 0) <= 0 then
+      if shove(e, x / d, y / d, max(R.PUSH, (k == 1 and not palAtk and R.PUSH_BIG or R.PUSH_TO) - d)) then emit(g, "push", e.x, e.y, e) end
+    end
+    if k == 3 then                                      -- 수정 동굴: 셋까지 가둔다. 갇힌 동안 못 움직이고 못 때린다
+      local left = palAtk and 0 or 2
+      local function lock(o) if heavy(o) then o.slow = max(o.slow or 0, R.CAGE) elseif shove(o, 0, 0, 0, R.CAGE, R.CAGE + R.DAZE_REST) then o.cage = R.CAGE end end
+      lock(e)
+      others(g, e, within(e.x, e.y, 170), function(o) if left > 0 and o.angry > 0 then left = left - 1; lock(o) end end)
+    end
+    strike(g, e, k and power * (k == 1 and 1.2 or 1) * rate or rate, el, palAtk)
+    if k == 2 then others(g, e, ahead(fx, fy, dx, dy, 360, 56), function(o) strike(g, o, power * .65 * rate, el, palAtk) end) end
+  end
+  S[9] = function(g, u, e, k, power, rate, el, palAtk)  -- 닭: 한 번에 세 번
+    if not k then combo(g, e, R.PECK, rate / R.PECK, el, palAtk)
+    elseif k == 2 then combo(g, e, 2, power * .65 * rate, el, palAtk)
+    else
+      local fx, fy, dx, dy = aim(g, u, e, palAtk)
+      strike(g, e, power * rate, el, palAtk)
+      if k == 1 then                                    -- 부채꼴 120도
+        others(g, e, function(o)
+          local px, py = o.x - fx, o.y - fy
+          local q = sqrt(px * px + py * py)
+          return q < 240 + o.size * .25 and px * dx + py * dy > .5 * q
+        end, function(o) strike(g, o, power * .6 * rate, el, palAtk) end)
+      else                                              -- 새벽 울음: 다음 한 대가 꼭 치명타(부하 닭이면 부하들만)
+        if not palAtk then g.dawn = true end
+        for i = 1, #g.pals do g.pals[i].dawn = true end
+      end
+    end
+  end
   local function burst(g)                               -- 돌문이 터진다
     local power, atk, el = g.doorPower, g.doorAtk, g.doorEl
     g.door, g.doorT = nil, 0
@@ -194,7 +291,7 @@ return function(R, strike, emit)
       return 0
     end
     if (g.wall or 0) > 0 then g.wall = g.wall - 1; emit(g, "block", g.x, g.y, 1); return 0 end
-    return damage * (1 - (g.iron or 0))
+    return damage * (1 - (g.iron or 0)) * (1 - (g.rock or 0))
   end
   local function shelter(g, dt)                         -- 흙벽이 다시 서고, 금 갑옷과 돌문의 때가 간다
     local every = g.animal == 10 and R.WALL_TIME[1] or nil
@@ -206,6 +303,7 @@ return function(R, strike, emit)
       else g.wallT = 0 end
     elseif g.wall then g.wall, g.wallT = nil, nil end
     if g.door then g.doorT = g.doorT - dt; if g.doorT <= 0 then burst(g) end end
+    if g.rock then g.rockT = g.rockT - dt; if g.rockT <= 0 then g.rock = nil end end
     if g.iron then g.ironT = g.ironT - dt; if g.ironT <= 0 then g.iron = nil end end
   end
   -- 덩굴 상처: 누가 때려도(strike가 부른다)
@@ -240,6 +338,8 @@ return function(R, strike, emit)
       if e.wound then e.wound = e.wound > dt and e.wound - dt or nil end
       if e.wet then e.wet = e.wet > dt and e.wet - dt or nil end
       if e.root then e.root = e.root > dt and e.root - dt or nil end
+      if e.cage then e.cage = e.cage > dt and e.cage - dt or nil end
+      if e.bubble then e.bubble = e.bubble > dt and e.bubble - dt or nil end
       -- 불길: 나와 싸우는 몬스터만 아프다(지나가며 순한 몬스터를 깨우지 않게). 겹쳐도 가장 센 것 하나만
       if fire and e.dead <= 0 and e.angry > 0 and e.kind ~= "box" then
         e.burnT = (e.burnT or 0) - dt

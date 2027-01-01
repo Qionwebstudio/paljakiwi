@@ -170,7 +170,6 @@ R.SKILL_UP, R.SKILL_EVERY, R.SKILL_MAX = 40, 10, 5
 -- 피해 = 그 자리의 평타 × 배율(첫째·둘째·셋째) + 강화 한 단계마다 +.3. 모양은 오행으로: 목·금 한 상대, 화·토·수 둘레까지(임시)
 R.SKILL_HITS, R.SKILL_POWER, R.SKILL_STEP, R.SKILL_WIDE = 5, { 2.5, 3, 3.5 }, .3, 100
 function R.skillPower(k, step) return R.SKILL_POWER[k] + R.SKILL_STEP * step end
-function R.wide(element) return element == 1 or element == 2 or element == 4 end
 -- out[k] = -1 잠김(그 등급에 없거나 아직), 0~5 강화 단계
 function R.skills(t, lv, out)
   out = out or {}
@@ -664,7 +663,7 @@ R.PACE = { [0] = .5, [2] = 2, [5] = .5 }             -- 쥐·뱀은 2배 빠르�
 R.OX_HP = { 1.15, 1.5 }                              -- 소: 대장일 때 체력, 부하일 때 보태는 체력
 R.SPLASH, R.SPLASH_N = { .9, .4 }, 2                 -- 용: 한 상대 .9배 + 둘레 둘까지 .4배
 R.VENOM_TICK = .5                                    -- 주작 불 깃털: .5초마다 남은 불의 1/3
--- 호랑이·토끼·뱀·말·원숭이·개·돼지의 특징과 스킬 수치는 style.lua
+-- 열두 동물의 스킬과 나머지 특징의 수치는 style.lua
 R.PUSH, R.PUSH_TO, R.PUSH_EVERY, R.DAZE, R.DAZE_REST = 45, 180, 4, .7, 2.5   -- 양: 4번째마다 (적어도 PUSH, 나에게서 PUSH_TO px까지) 밀고 잠깐 멈추게(우두머리·신수·상자는 안 밀림), 다시 밀릴 때까지
 R.PECK = 3                                           -- 닭: 한 번에 세 번
 -- 원거리 대장을 쫓는 걸음 = 180 + 고리 × 3. 길 밖 보통 걸음(R.WALK 230)보다 조금 느려 쏘면서 벌리기 어렵고, 길 위(276)·빠른 신발이면 쉽다(2027-01-01 내 걸음을 낮추며 같은 비율로: 전 215)
@@ -726,9 +725,9 @@ function R.roadCuts(dir)
   cut[R.RINGS + 1] = last
   return cut, free
 end
--- 열두 동물 굴의 몬스터(2027-01-01): 굴마다 그 동물만. 1굴 01~06 · 2굴 07~12 · 3굴 13~18번 모습이라 세 굴을 다 돌면 18종을 모두 만난다.
--- 3굴 끝에는 그 동물의 왕: 우두머리의 2.5배 체력에 신수처럼 내려친다. 자리와 모습은 늘 같다(난수를 쓰지 않는다)
-R.DEN_KING = { hp = 2.5, atk = 1.2, reward = 3, size = 230 }
+-- 열두 동물 굴의 몬스터(2027-01-01): 굴마다 그 동물만. 1굴 01~09 · 2굴 10~18번 모습이라 두 굴을 다 돌면 18종을 모두 만난다.
+-- 2굴 끝에는 그 동물의 왕: 우두머리의 2.5배 체력에 신수처럼 내려친다. 잡으면 그 동물의 영수 조각 10개(사용자 결정). 자리와 모습은 늘 같다(난수를 쓰지 않는다)
+R.DEN_KING = { hp = 2.5, atk = 1.2, reward = 3, size = 230, shards = 10 }
 function R.fillDens(g)
   for a = 0, 11 do
     for n = 1, M.DEN_FLOORS do
@@ -742,7 +741,7 @@ function R.fillDens(g)
           e.hp = e.maxHp
           g.timed[#g.timed + 1] = e
         else
-          local e = place(g, m.kind == "L" and "lone" or "wild", d.ring, i, m.x, m.y, a, (n - 1) * 6 + look % 6)
+          local e = place(g, m.kind == "L" and "lone" or "wild", d.ring, i, m.x, m.y, a, (n - 1) * 9 + look % 9)
           e.den = true
           look = look + 1
         end
@@ -1010,6 +1009,11 @@ local function eat(g, e)
       if not left then p.dead = R.respawn(p) end
     else e.dead = R.respawn(e) end
     if e.kind == "elite" then R.gainCharm(g, e.element, 1) end
+    if e.king then                                            -- 굴의 왕: 그 동물의 영수 조각
+      local n = R.DEN_KING.shards
+      g.shards4[e.animal + 1] = g.shards4[e.animal + 1] + n
+      emit(g, "kingShard", e.x, e.y, e.animal, n)
+    end
     if e.kind == "box" and g.draw(1000) < R.BOX_STONE * 1000 then g.stones = (g.stones or 0) + 1; emit(g, "stone", e.x, e.y, 1) end   -- 승급석
   end
   R.gainExp(g, grow)
@@ -1027,7 +1031,7 @@ local Style
 local function strike(g, e, mult, element, palAtk, sure)      -- sure: 꼭 치명타. 돌려주는 값 = 준 피해
   if e.dead > 0 then return end
   if e.evade > g.stats.accuracy and g.draw(1000) < (e.evade - g.stats.accuracy) * 1000 then emit(g, "miss", e.x, e.y - e.size * .8); return end
-  local crit = g.draw(1000) < g.stats.crit * 1000 or sure
+  local crit = g.draw(1000) < g.stats.crit * 1000 or sure or g.dawnHit      -- dawnHit: 닭의 새벽 울음을 받은 한 대
   local rel = e.town and 0 or R.relation(element, e.element)
   local damage = (palAtk or g.stats.atk * R.skyRate(g, g.animal)) * mult * g.stats.element[element + 1] * (e.town and 1 or R.elementRate(element, e.element)) *   -- 배꽃 마을 상대는 상극 없음(2026-12-30 사용자 결정)
      (crit and g.stats.critDamage or 1) * ((e.kind == "elite" or e.kind == "boss") and g.stats.bossDamage or 1)
@@ -1037,7 +1041,7 @@ local function strike(g, e, mult, element, palAtk, sure)      -- sure: 꼭 치�
   local ev = g.events[#g.events]
   ev.rel, ev.small = rel, palAtk ~= nil              -- 숫자 색 = 강약, 숫자 크기 = 대장·부하
   if e.wound then Style.struck(g, e) end
-  if e.hp <= 0 then e.venom, e.venomT, e.wound, e.wet, e.root = nil, nil, nil, nil, nil; eat(g, e) end
+  if e.hp <= 0 then e.venom, e.venomT, e.wound, e.wet, e.root, e.cage, e.bubble = nil, nil, nil, nil, nil, nil, nil; eat(g, e) end
   return damage, rel
 end
 Style = require("src.game.style")(R, strike, emit)
@@ -1169,24 +1173,8 @@ local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 
   end
   u.count = (u.count or 0) + 1
   emit(g, palAtk and "palCast" or "bite", e.x, e.y, u, k or 0, e)
-  if animal == 7 and u.count % R.PUSH_EVERY == 0 and (e.dazeCd or 0) <= 0 and (e.kind == "wild" or e.kind == "lone") then
-    local dx, dy = e.x - g.x, e.y - g.y
-    local d = max(1, sqrt(dx * dx + dy * dy))
-    e.pushX, e.pushY, e.daze, e.dazeCd, e.pushBy = dx / d, dy / d, R.DAZE, R.DAZE_REST, max(R.PUSH, R.PUSH_TO - d)
-    emit(g, "push", e.x, e.y, e)
-  end
-  if R.MOVES[animal] then Style[animal](g, u, e, k, power, rate, el, palAtk)      -- 특징을 가진 동물(style.lua)
-  elseif not k and animal == 9 or palAtk and not k and animal == 0 then      -- 닭 세 번 · 부하 쥐 두 번: 첫 대는 지금, 나머지는 잠깐 뒤
-    local many = animal == 9 and R.PECK or 2
-    strike(g, e, rate / many, el, palAtk)
-    g.pecks[#g.pecks + 1] = { e = e, n = many - 1, t = .08, rate = rate / many, el = el, atk = palAtk }
-  elseif not k and animal == 4 then                 -- 용: 둘레까지
-    local x, y, left = e.x, e.y, R.SPLASH_N
-    strike(g, e, rate * R.SPLASH[1], el, palAtk)
-    for i = 1, #g.near do
-      local o = g.near[i]
-      if left > 0 and o ~= e and o.dead <= 0 and o.kind ~= "box" and (o.x - x) ^ 2 + (o.y - y) ^ 2 < R.SKILL_WIDE ^ 2 then left = left - 1; strike(g, o, rate * R.SPLASH[2], el, palAtk) end
-    end
+  g.dawnHit, u.dawn = u.dawn, nil
+  if R.MOVES[animal] then Style[animal](g, u, e, k, power, rate, el, palAtk)      -- 십이지: 저마다 특징과 스킬(style.lua)
   elseif not k then strike(g, e, rate, el, palAtk)
   elseif sk then                                    -- 신수의 센 스킬: 둘레까지(wide) · 꼭 치명타(sure) · 불이 남음(burn) · 내 체력 회복(heal) · 느려짐(slow)
     local x, y, dealt, rel = e.x, e.y, nil, nil
@@ -1203,22 +1191,16 @@ local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 
         end
       end
     end
-  elseif R.wide(el) then
-    local x, y = e.x, e.y
-    power = power * rate
-    strike(g, e, power, el, palAtk)
-    for i = 1, #g.near do                            -- 둘레: 맞은 상대 말고 가까운 상대에게 절반
-      local o = g.near[i]
-      if o ~= e and o.dead <= 0 and (o.x - x) ^ 2 + (o.y - y) ^ 2 < R.SKILL_WIDE ^ 2 then strike(g, o, power * .5, el, palAtk) end
-    end
-  else strike(g, e, power * 1.2 * rate, el, palAtk) end
+  end
+  g.dawnHit = nil
 end
+-- 연달아 때리는 나머지 대(닭·쥐)
 local function pecks(g, dt)
   for i = #g.pecks, 1, -1 do
     local p = g.pecks[i]
     p.t = p.t - dt
     if p.t <= 0 then
-      if p.e.dir == g.island then strike(g, p.e, p.rate, p.el, p.atk) end
+      if p.e.dir == g.island then strike(g, p.e, p.rate, p.el, p.atk, p.sure) end
       p.n, p.t = p.n - 1, p.t + .08
       if p.n <= 0 or p.e.dead > 0 then table.remove(g.pecks, i) end
     end
