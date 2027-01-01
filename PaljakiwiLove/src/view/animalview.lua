@@ -92,6 +92,25 @@ local function tag(x, y, w, h, c, s, sc, left)             -- left: 왼쪽에 �
   local f = K.tagFont
   love.graphics.setFont(f); color(sc); love.graphics.printf(s, x + (left or 0), y + floor((h - f:getHeight()) / 2) + 2, w - (left or 0), "center")
 end
+-- 속성 단추의 말풍선: 마우스를 올린 동안, 또는 누른 뒤 TIP_TIME초(폰). k = 1 거리, 2 음양. 단추 바로 위에 뜬다
+local TIP_TIME = 3
+function AV.touchTip(k)
+  if AV.tip == k and K.time() - AV.tipAt < TIP_TIME then AV.tip = nil else AV.tip, AV.tipAt = k, K.time() end
+end
+local function tipOn(k, a, x, y, w, h)
+  if AV.tipFor ~= a then AV.tip, AV.tipFor = nil, a end      -- 다른 동물로 넘기면 닫는다
+  K.button("animalTip", k, x, y, w, h)
+  if AV.tip == k and K.time() - AV.tipAt < TIP_TIME then return true end
+  local mx, my = K.mouse()
+  return mx and mx >= x and mx <= x + w and my >= y and my <= y + h
+end
+local function tip(cx, s)                          -- cx = 단추 가운데
+  local w = K.tagFont:getWidth(s) + 36
+  color(K.INK); K.prect(cx - w / 2 - 4, 458, w + 8, 52, 10); love.graphics.polygon("fill", cx - 14, 508, cx + 14, 508, cx, 524)
+  color(K.CREAM); K.prect(cx - w / 2, 462, w, 44, 8); love.graphics.polygon("fill", cx - 9, 506, cx + 9, 506, cx, 517)
+  love.graphics.setFont(K.tagFont); color(K.INK); love.graphics.printf(s, cx - w / 2, 462 + floor((44 - K.tagFont:getHeight()) / 2) + 2, w, "center")
+end
+local function skyText(yang) return (yang == 1 and "낮에 +" or "밤에 +") .. floor((R.SKY_POWER - 1) * 100 + .5) .. "%" end
 -- 드는 것 한 칸: 그림 + 가진 수/드는 수
 local function cost(slotName, x, y, w, have, need, draw)
   local ok = have >= need
@@ -260,14 +279,14 @@ function AV.draw(g, a)
   K.outlined(h and R.HOLY[h].name or R.TIER_NAMES[t], 40, 112, 220, "left", 72, GRADE_COLOR[t])
   K.outlined(K.memo("avname", a, function() return h and (R.HOLY[h].season and "계절 신수" or "신수") or G.branches[i] .. " " .. G.animalNames[i] end), 40, 184, 260, "left", 36, K.CREAM)
   if rank > 0 then K.outlined(K.memo("avrk", rank, rankName), 40, 226, 200, "left", 36, K.GOLD) end
-  -- 동물마다 하나뿐인 특징(R.TRAIT)
-  local ty = rank > 0 and 266 or 230
-  color(K.INK, .8); K.prect(28, ty, 212, 36, 8)
-  K.text(R.TRAIT[a], 28, ty + 5, 212, "center", 24, K.GOLD)
   -- 큰 그림: 없으면 그림자
   if own then lg.setColor(1, 1, 1) else lg.setColor(.05, .05, .1, .85) end
   Art.center(costArt, 360, 336, 330)
   if h then costArt = K.face(a) end                 -- 조각 칸에는 작은 그림
+  -- 동물마다 하나뿐인 특징(R.TRAIT). 큰 그림에 글자가 가리지 않게 그림 위에
+  local ty = rank > 0 and 266 or 230
+  color(K.INK, .8); K.prect(28, ty, 264, 36, 8)
+  K.text(R.TRAIT[a], 28, ty + 5, 264, "center", 24, K.GOLD)
   -- 앞·뒤 동물
   for way = -1, 1, 2 do
     local x = way < 0 and 28 or 612
@@ -285,14 +304,16 @@ function AV.draw(g, a)
   local yang = G.isYang(a)
   -- 근거리·원거리(2026-12-31 사용자 요청): 셋 가운데 가장 크게, 음양·오행은 그보다 조금 작게
   local far = R.isFar(a, t)
-  tag(32, 528, 120, 48, far and FAR_C or NEAR_C, far and "원거리" or "근거리", K.INK, 42)
-  lg.setColor(1, 1, 1); Art.center(AV.reach[far and 2 or 1], 54, 552, 36, true)
-  if h then tag(168, 532, 104, 40, R.HOLY[h].season and GREEN or K.RED, R.HOLY[h].season and "도움" or "공격", K.INK)
-  else tag(168, 532, 104, 40, yang and YANG or YIN, yang and "양 陽" or "음 陰", yang and K.INK or K.CREAM) end
-  tag(288, 532, 104, 40, el, K.memo("avel", e, function(v) return G.elementNames[v] .. " " .. G.elementHanja[v] end), K.INK)
-  if h then K.text(R.HOLY[h].season and K.memo("avaura", R.HOLY_AURA, function(v) return "늘 팀 공격 +" .. floor(v * 100 + .5) .. "%" end) or "공격 ×" .. R.HOLY[h].atk, 412, 536, 284, "left", 24, GREEN)
-  else K.text(yang and "낮에 +10%" or "밤에 +10%", 412, far and 520 or 536, 272, "left", 24, R.skyRate(g, a) > 1 and GREEN or K.DIM) end
-  if far and not h then K.text("멈추면 쏨", 412, 552, 272, "left", 24, K.CREAM) end
+  -- 단추 셋만 가운데에(2027-01-01 사용자 결정). 설명은 마우스를 올리거나 누르면 위에 말풍선으로: 거리 → 사거리, 음양 → 낮/밤에 +10%
+  tag(180, 528, 120, 48, far and FAR_C or NEAR_C, far and "원거리" or "근거리", K.INK, 42)
+  lg.setColor(1, 1, 1); Art.center(AV.reach[far and 2 or 1], 202, 552, 36, true)
+  if h then tag(316, 532, 104, 40, R.HOLY[h].season and GREEN or K.RED, R.HOLY[h].season and "도움" or "공격", K.INK)
+  else tag(316, 532, 104, 40, yang and YANG or YIN, yang and "양 陽" or "음 陰", yang and K.INK or K.CREAM) end
+  tag(436, 532, 104, 40, el, K.memo("avel", e, function(v) return G.elementNames[v] .. " " .. G.elementHanja[v] end), K.INK)
+  local show = tipOn(1, a, 176, 516, 128, 72) and 1 or tipOn(2, a, 308, 516, 120, 72) and 2
+  if show == 1 then tip(240, far and "사거리 " .. R.FAR_REACH or "사거리 " .. R.REACH)
+  elseif show and h then tip(368, R.HOLY[h].season and K.memo("avaura", R.HOLY_AURA, function(v) return "늘 팀 공격 +" .. floor(v * 100 + .5) .. "%" end) or "공격 ×" .. R.HOLY[h].atk)
+  elseif show then tip(368, K.memo("avsky", yang and 1 or 0, skyText)) end
   -- 전투력 · 레벨 · 공격 · 체력(다음 레벨에 오를 만큼 초록)
   local atk, hp, power = R.animalPower(g, a, t, max(1, lv), rank)
   local atk2, hp2 = R.animalPower(g, a, t, lv + (own and lv < R.MAX_ALV and 1 or 0), rank)

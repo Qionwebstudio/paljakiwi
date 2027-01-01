@@ -12,7 +12,7 @@ R.Gear, R.Tasks = Gear, Tasks
 R.RINGS = M.RINGS           -- 멀수록 센 고리 1..6
 -- 걸음(2027-01-01 사용자 요청 "길 위는 많이, 주변 땅도 낮춰줘"): 땅 280 → 230, 길 위 420 → 276(배수 1.5 → 1.2). 끝까지 밀면 땅 322, 길 386(전 392·588)
 R.WALK = 230
-R.ROAD, R.BOOST = 1.2, .4     -- 길 위 걸음 배수, 조이스틱을 끝까지 밀었을 때(부스터) 더해지는 빠르기
+R.ROAD, R.BOOST = 1.35, .4    -- (길은 2027-01-01 사용자 요청으로 1.2 → 1.35: 길에서는 쫓아오는 몬스터를 떼어 낼 수 있게. 몬스터는 길에서도 그대로) 길 위 걸음 배수, 조이스틱을 끝까지 밀었을 때(부스터) 더해지는 빠르기
 R.NEAR = 1150               -- 이 안의 상대만 움직인다(넓은 맵에서도 가볍게)
 R.EVOLVE = { 1, 15, 25, 35 }   -- 새끼·성체·왕·영수가 되는 동물 레벨(내 사냥 레벨이 아니다, 사용자 결정 2026-12-29)
 R.TIER_DIRS = { "cubs", "adults", "kings", "spirits" }
@@ -362,8 +362,22 @@ function R.charmGrade(count)
   while grade < 5 and count >= need do grade, need = grade + 1, need * 3 end
   return grade
 end
--- 쓸 수 있는 스킬(부적) 수 = 내 동물 단계: 새끼 1 · 성체 2 · 왕 3 · 영수 4(2026-12-29 사용자 결정)
-function R.slots(g) return min(4, R.heroTier(g)) end      -- 신수도 4개
+-- 쓸 수 있는 스킬(부적) 수 = 내 동물 단계: 새끼 0 · 성체 2 · 왕 3 · 영수 4(2026-12-29 사용자 결정, 새끼는 2027-01-01 사용자 결정으로 스킬이 아예 없다)
+function R.slots(g) local t = R.heroTier(g); return t < 2 and 0 or min(4, t) end      -- 신수도 4개
+-- 단계가 낮아지면 넘친 스킬을 빼고, 높아지면 가진 부적 가운데 많이 모은 것부터 저절로 낀다(새끼 → 성체가 되면 바로 스킬이 나가게)
+local function fitCharms(g)
+  local n = R.slots(g)
+  for i = 5, 1, -1 do if g.equip[i] == 1 and R.equipped(g) > n then g.equip[i] = 0 end end
+  if n > (g.slotWas or n) then
+    while R.equipped(g) < n do
+      local best
+      for i = 1, 5 do if g.equip[i] == 0 and g.charms[i] > 0 and (not best or g.charms[i] > g.charms[best]) then best = i end end
+      if not best then break end
+      g.equip[best] = 1
+    end
+  end
+  g.slotWas = n
+end
 
 R.EARTH_REGEN = .01  -- 토 100 = 초당 체력 회복 +1 (2027-01-01 사용자 요청 "회복이 너무 빠르다": 전 토 10 = +1. 다 차는 데 20~40초 → 1분 40초쯤)
 -- ── 먹은 오행(2026-12-31 사용자 결정: 다섯을 골고루 올려야 강해지고, 서로 물고 물린다) ──
@@ -385,7 +399,8 @@ function R.eaten(absorb, out)
   for i = 1, 5 do out[i] = min(absorb[i], out.cap) end
   return out
 end
--- 속성 공격력(2027-01-01 사용자 요청): 몬스터를 잡으면 오행 능력치와 함께 **그 몬스터를 이기는 오행**의 속성 공격력도 같은 수만큼 오른다.
+-- 속성 공격력(2027-01-01 사용자 요청): 잡으면 **그 몬스터를 이기는 오행**의 속성 공격력이 오르는 몬스터가 있다.
+-- 몬스터 하나는 오행 능력치와 속성 공격력 가운데 하나만 준다(e.gift, 2027-01-01 사용자 결정). 반반이고, 어느 쪽인지는 머리 위 아이콘으로 보인다.
 -- 화 몬스터는 보통 수 동물로 잡으니 수 공격력이 는다. 1 = 그 속성 피해 +R.POWER_PER(50마다 +1%). 대장·부하·스킬 모두에 곱하고, 잠기는 한도가 없다
 R.POWER_PER = .0002
 function R.winner(e) return (e + 3) % 5 end        -- 오행 e를 이기는 오행(0~4)
@@ -460,7 +475,7 @@ function R.refresh(g)
   s.haste = 1                                                   -- 공격속도(수에서 뺐다. 지금은 고정)
   s.gold, s.exp = 1 + .25 * f[3], 1 + .25 * f[4]
   g.bonus = hb
-  for i = 5, 1, -1 do if g.equip[i] == 1 and R.equipped(g) > R.slots(g) then g.equip[i] = 0 end end   -- 단계가 낮아지면 넘친 스킬을 뺀다
+  fitCharms(g)
   g.hp = min(g.hp or s.hp, s.hp)
 end
 
@@ -496,7 +511,7 @@ function R.new(start, draw)
     absorb = { 0, 0, 0, 0, 0 }, power = { 0, 0, 0, 0, 0 }, charms = { 0, 0, 0, 0, 0 }, equip = { 0, 0, 0, 0, 0 }, beaten = { 0, 0, 0, 0, 0 },
     eaten = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, fortunes = { 0, 0, 0, 0, 0, 0 },
     team = { -1, -1, -1, -1, -1, -1 }, tgrade = { 0, 0, 0, 0, 0, 0 }, spins = 0,
-    shards = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, gradeV = 1,
+    shards = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, gradeV = 1, powerV = 1,
   }
   local e = home
   g.charms[e], g.equip[e] = 1, 1          -- 내 오행 부적 하나로 시작
@@ -525,9 +540,10 @@ function R.start(g, draw)
   end
   for h = 1, 8 do g.hlv[h] = min(g.hlv[h], R.MAX_ALV) end
   g.power = g.power or { 0, 0, 0, 0, 0 }
-  if g.power[1] + g.power[2] + g.power[3] + g.power[4] + g.power[5] == 0 then      -- 옛 저장: 지금까지 먹은 만큼 속성 공격력도 채워 준다
+  if (g.powerV or 0) < 1 and g.power[1] + g.power[2] + g.power[3] + g.power[4] + g.power[5] == 0 then      -- 옛 저장: 지금까지 먹은 만큼 속성 공격력도 채워 준다
     for e = 0, 4 do g.power[R.winner(e) + 1] = g.absorb[e + 1] end
   end
+  g.powerV = 1
   g.x, g.y = M.fixDen(g.island, g.x, g.y)
   if g.restAt ~= M.TOWN then g.restAt, g.restX, g.restY = M.TOWN, 0, 90 end   -- 옛 저장: 쓰러지면 가운데 마을에서 깬다(섬 쉼터는 없앴다)
   for t = 2, 4 do
@@ -667,7 +683,7 @@ R.VENOM_TICK = .5                                    -- 주작 불 깃털: .5초
 -- 열두 동물의 스킬과 나머지 특징의 수치는 style.lua
 R.PUSH, R.PUSH_TO, R.PUSH_EVERY, R.DAZE, R.DAZE_REST = 45, 180, 4, .7, 2.5   -- 양: 4번째마다 (적어도 PUSH, 나에게서 PUSH_TO px까지) 밀고 잠깐 멈추게(우두머리·신수·상자는 안 밀림), 다시 밀릴 때까지
 R.PECK = 3                                           -- 닭: 한 번에 세 번
--- 원거리 대장을 쫓는 걸음 = 180 + 고리 × 3. 길 밖 보통 걸음(R.WALK 230)보다 조금 느려 쏘면서 벌리기 어렵고, 길 위(276)·빠른 신발이면 쉽다(2027-01-01 내 걸음을 낮추며 같은 비율로: 전 215)
+-- 원거리 대장을 쫓는 걸음 = 180 + 고리 × 3. 길 밖 보통 걸음(R.WALK 230)보다 조금 느려 쏘면서 벌리기 어렵고, 길 위(310)·빠른 신발이면 쉽다(2027-01-01 내 걸음을 낮추며 같은 비율로: 전 215)
 -- 쏜 뒤 R.FAR_CALM초 동안 길 밖에서는 부스터(+40%)가 안 붙는다
 R.FAR_CHASE, R.FAR_CALM = 180, 2
 -- 쏜 직후 길을 벗어나면 길 빠르기와 부스터가 R.ROAD_FADE초에 걸쳐 천천히 준다: 길 끝에서 한 바퀴 돌아 길로 돌아올 틈(2026-12-31 사용자 결정)
@@ -691,7 +707,11 @@ local function place(g, kind, ring, dir, x, y, animal, look)
   e.maxHp, e.atk, e.gold, e.exp = R.enemyStats(ring, kind, g.era)
   e.hp = e.maxHp
   e.evade = KIND[kind].evade                -- 회피: 센 상대일수록 내 공격을 피한다(장신구 비녀의 명중이 깎는다)
-  e.gain = R.absorbAmount(ring, kind)       -- 먹으면 얻는 오행(e.element)의 양
+  e.gain = R.absorbAmount(ring, kind)       -- 먹으면 얻는 양
+  -- 무엇을 주나: "stat" 오행 능력치, "power" 속성 공격력. 섬·종류마다 번갈아라 다섯 섬이 똑같다. 신수는 언제나 능력치
+  local key = dir .. kind
+  g.gifts[key] = (g.gifts[key] or 0) + 1
+  e.gift = kind ~= "boss" and g.gifts[key] % 2 == 0 and "power" or "stat"
   g.enemies[#g.enemies + 1] = e
   return e
 end
@@ -751,7 +771,7 @@ function R.fillDens(g)
   end
 end
 function R.populate(g)
-  g.enemies, g.bosses, g.near, g.scan, g.timed, g.waiting, g.packs = {}, {}, {}, 0, {}, {}, {}
+  g.enemies, g.bosses, g.near, g.scan, g.timed, g.waiting, g.packs, g.gifts = {}, {}, {}, 0, {}, {}, {}, {}
   local function open(dir, x, y) return not M.nearDoor(dir, x, y, 420) and not M.nearGate(dir, x, y, R.GATE_CLEAR) and M.inside(dir, x, y, 260 * M.S) and not M.safeAt(dir, x, y, 420 * M.S) and not M.lakeAt(dir, x, y, 270 * M.S) and not (M.WOODED[dir] and M.forest(dir, x, y) >= M.FOREST) end   -- 숲 속에는 두지 않는다(가려짐). 나무 없는 섬(토·금·수)은 안 따진다
   local function apart(spots, x, y, gap)                    -- 이미 놓은 자리들과 gap 넘게 떨어졌나
     for k = 1, #spots, 2 do if (x - spots[k]) ^ 2 + (y - spots[k + 1]) ^ 2 < gap * gap then return false end end
@@ -965,13 +985,13 @@ end
 
 local function eat(g, e)
   local gold = e.gold * g.stats.gold
-  local w = R.winner(e.element) + 1                             -- 속성 공격력: 이 몬스터를 이기는 오행 것이 오른다(화 몬스터 → 수)
-  g.power[w] = g.power[w] + e.gain
   g.pouch = g.pouch + gold
   local a = e.element + 1
-  g.absorb[a] = g.absorb[a] + e.gain
+  local stat = e.gift ~= "power"
+  if stat then g.absorb[a] = g.absorb[a] + e.gain
+  else local w = R.winner(e.element) + 1; g.power[w] = g.power[w] + e.gain end   -- 이 몬스터를 이기는 오행 것이 오른다(화 몬스터 → 수)
   R.refresh(g)                                                  -- 흡수 연출과 상관없이 잡는 순간 능력치가 오른다
-  if a == 1 then g.hp = min(g.stats.hp, g.hp + e.gain) end      -- 목으로 늘어난 최대 체력만큼 지금 체력도 찬다
+  if stat and a == 1 then g.hp = min(g.stats.hp, g.hp + e.gain) end      -- 목으로 늘어난 최대 체력만큼 지금 체력도 찬다
   emit(g, "eat", e.x, e.y, e, gold)
   if g.pouch >= g.stats.pouch then R.bank(g, 1.1) end        -- 가득 차면 그 자리에서 내 것이 된다(덤 10%)
   local grow = e.exp * g.stats.exp
@@ -1125,7 +1145,7 @@ local function charms(g, dt)
       local reach = e.size * .4 + (s.element == 4 and 45 or 12)
       if e.dead <= 0 and not s.seen[e] and (e.x - s.x) ^ 2 + (e.y - e.size * .35 - s.y) ^ 2 < reach * reach then
         if s.element == 1 then
-          emit(g, "boom", s.x, s.y, 95); around(g, s.x, s.y, 95, .9 * s.power, 1); gone = true
+          emit(g, "emberBoom", s.x, s.y, 95); around(g, s.x, s.y, 95, .9 * s.power, 1); gone = true
         else s.seen[e] = true; e.slow = 1.5; strike(g, e, .9 * s.power, 4) end
       end
     end
@@ -1153,10 +1173,13 @@ function R.pals(g)
 end
 -- 소환 동물 자리(2027-01-01 사용자 결정: 돌지 않고 한 자리에 가만히. 전에는 내 둘레를 돌았다): 내 머리 둘레 반원.
 -- 칸 2·3 = 체력 막대 왼쪽·오른쪽, 4·5 = 그 아래 바깥, 6 = 막대 위. 돌려주는 값: 땅 자리(그림자), 떠 있는 높이
+-- 아래는 오른쪽을 볼 때의 자리다. 왼쪽을 보면 좌우를 뒤집는다(2027-01-01 사용자 결정: 대장이 돌면 반대편 대칭 자리로 날아간다).
+-- 싸우며 잠깐씩 돌아볼 때마다 부산하게 오가지 않게, 돌아본 채 PAL_TURN초가 지나야 자리를 바꾼다(g.palSide)
+R.PAL_TURN = .12
 local SPOTS = { [2] = { -100, 0, 0, 1, 8 }, [3] = { 100, 0, 0, 1, 8 }, [4] = { -54, -.5, 6, .6, 0 }, [5] = { 54, .5, 6, .6, 0 }, [6] = { 0, 0, -6, 1, 46 } }   -- 가로 px, 가로 크기 배, 세로 px, 높이 크기 배, 높이 px
 function R.palSpot(g, slot)
   local s, size = SPOTS[slot], R.heroSize(g)
-  return g.x + s[1] + s[2] * size, g.y + s[3], s[4] * size + s[5]
+  return g.x + (s[1] + s[2] * size) * (g.palSide or g.face or 1), g.y + s[3], s[4] * size + s[5]
 end
 -- 따라가기(2027-01-01 사용자 결정: 한 템포 살짝 늦게 출발해 빠르게 따라붙는다). 내가 움직이면 PAL_LATE초(칸마다 PAL_LATE_EACH씩 더) 가만히 있다가,
 -- 남은 거리 × PAL_CHASE의 빠르기로 쫓아온다. 따라붙은 뒤에는 바로 뒤를 따르고, 내가 멈추면 제자리에 선다. 자리는 보이기만 할 뿐 피해와 상관없다
@@ -1274,9 +1297,18 @@ end
 local function pals(g, dt, home)
   local reach, e = R.leadReach(g), nil
   if not home and g.down <= 0 then e = palTarget(g, reach) end
+  g.palSide = g.palSide or g.face
+  if g.palSide == g.face then g.palTurn = 0
+  else
+    g.palTurn = (g.palTurn or 0) + dt
+    if g.palTurn >= R.PAL_TURN then g.palSide, g.palTurn = g.face, 0 end
+  end
   for k = 1, #g.pals do
     local p = g.pals[k]
     local tx, ty, lift = R.palSpot(g, p.slot)
+    local half, off = math.abs(tx - g.x) * .6, math.abs(p.x - g.x)
+    if off < half then lift = lift + (p.slot % 2 == 0 and 34 or 14) * (1 - (off / half) ^ 2) end      -- 반대편으로 건너갈 때는 대장 머리 위로 넘어간다
+    p.side = g.palSide
     local dx, dy = tx - p.x, ty - p.y
     local far = dx * dx + dy * dy
     p.lift = lift
@@ -2102,11 +2134,11 @@ local keepT, keepG, keepE = {}, {}, {}
 local function trial(g, fn)
   for k = 1, R.TEAM do keepT[k], keepG[k] = g.team[k], g.tgrade[k] end
   for k = 1, 5 do keepE[k] = g.equip[k] end
-  local animal, hp = g.animal, g.hp
+  local animal, hp, slots = g.animal, g.hp, g.slotWas
   local out = fn()
   for k = 1, R.TEAM do g.team[k], g.tgrade[k] = keepT[k], keepG[k] end
   for k = 1, 5 do g.equip[k] = keepE[k] end
-  g.animal = animal
+  g.animal, g.slotWas = animal, slots
   R.teamBonus(g); R.refresh(g)
   g.hp = hp
   return out

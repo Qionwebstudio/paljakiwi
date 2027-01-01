@@ -221,6 +221,75 @@ function Art.third(path)
   return h
 end
 
+-- 몸 넓이를 area칸에 맞춘 그림(소환 동물, 2027-01-01 사용자 결정: 등급이 올라도 크기는 그대로). 한 칸 = 화면 1px로 그린다.
+-- 키울 때는 먼저 계단을 다듬어 두 배로 늘리고(Scale2x), 그다음 겹치는 칸의 평균에 가장 가까운 원래 색으로 줄인다(가장 넓은 색으로 고르면 얼굴과 무늬가 지글거린다)
+local sizes = {}
+function Art.sized(path, area)
+  local h = sizes[path]
+  if h then return h end
+  local a = Art.get(path)
+  if not a.pixel then sizes[path] = a; return a end
+  local src = a.data or love.image.newImageData("assets/art/" .. path .. ".png")
+  local w, hh = src:getDimensions()
+  local px, n = {}, 0                            -- 색 번호(투명 = -1)
+  for y = 0, hh - 1 do
+    for x = 0, w - 1 do
+      local r, g, b, al = src:getPixel(x, y)
+      if al > .5 then n = n + 1; px[y * w + x] = floor(r * 255 + .5) * 65536 + floor(g * 255 + .5) * 256 + floor(b * 255 + .5) else px[y * w + x] = -1 end
+    end
+  end
+  local s, cx, foot = math.sqrt(area / max(1, n)), a.cx, a.foot
+  if s > 1 then
+    local big, W = {}, w * 2
+    for y = 0, hh - 1 do
+      for x = 0, w - 1 do
+        local p = px[y * w + x]
+        local u, d = y > 0 and px[(y - 1) * w + x] or -1, y < hh - 1 and px[(y + 1) * w + x] or -1
+        local l, r = x > 0 and px[y * w + x - 1] or -1, x < w - 1 and px[y * w + x + 1] or -1
+        local at = y * 2 * W + x * 2
+        big[at] = l == u and l ~= d and u ~= r and u or p
+        big[at + 1] = u == r and u ~= l and r ~= d and r or p
+        big[at + W] = d == l and d ~= r and l ~= u and l or p
+        big[at + W + 1] = r == d and r ~= u and d ~= l and d or p
+      end
+    end
+    px, w, hh, s, cx, foot = big, W, hh * 2, s / 2, cx * 2, foot * 2
+  end
+  local W, H, k = math.ceil(w * s), math.ceil(hh * s), 1 / s
+  local d = love.image.newImageData(W, H)
+  local pal, seen = {}, {}                       -- 원래 그림의 색 {빨강, 초록, 파랑}
+  for i = 0, w * hh - 1 do
+    local c = px[i]
+    if c >= 0 and not seen[c] then seen[c] = true; pal[#pal + 1] = { floor(c / 65536), floor(c / 256) % 256, c % 256 } end
+  end
+  for y = 0, H - 1 do
+    for x = 0, W - 1 do
+      local x0, x1, y0, y1, full, r, g, b = x * k, (x + 1) * k, y * k, (y + 1) * k, 0, 0, 0, 0
+      for v = floor(y0), min(hh - 1, math.ceil(y1) - 1) do
+        for u = floor(x0), min(w - 1, math.ceil(x1) - 1) do
+          local c, way = px[v * w + u], (min(x1, u + 1) - max(x0, u)) * (min(y1, v + 1) - max(y0, v))
+          if c >= 0 then full, r, g, b = full + way, r + floor(c / 65536) * way, g + floor(c / 256) % 256 * way, b + c % 256 * way end
+        end
+      end
+      if full >= k * k * .5 then
+        r, g, b = r / full, g / full, b / full
+        local best, bestN = pal[1], 1e9
+        for q = 1, #pal do
+          local c = pal[q]
+          local off = (c[1] - r) ^ 2 + (c[2] - g) ^ 2 + (c[3] - b) ^ 2
+          if off < bestN then best, bestN = c, off end
+        end
+        d:setPixel(x, y, best[1] / 255, best[2] / 255, best[3] / 255, 1)
+      end
+    end
+  end
+  local img = love.graphics.newImage(d)
+  img:setFilter("nearest", "nearest")
+  h = { img = img, pixel = true, cx = floor(cx * s + .5), foot = math.ceil(foot * s) }
+  sizes[path] = h
+  return h
+end
+
 -- 코드로 만든 그림을 경로 이름으로 등록한다(그림 파일처럼 Art.get·Art.half로 꺼낸다)
 function Art.put(path, a) cache[path], halves[path], thirds[path] = a, a, a end
 

@@ -62,17 +62,28 @@ return function()
     check("지지 사이", D.bond(0, 1) .. " " .. D.bond(0, 6) .. " " .. D.bond(0, 4) .. " " .. D.bond(0, 0) .. " " .. D.bond(0, 9) .. " " .. D.bond(0, 2), "pair clash trio same peach horse")
     local a, b = D.fortune(p94, 2027, 1, 1), D.fortune(p94, 2027, 1, 1)
     check("같은 날은 같은 운세", table.concat(a.lines, "/"), table.concat(b.lines, "/")); check("일진은 만세력의 일주", a.card, S.pillars(2027, 1, 1, 6)[3]); check("운세는 셋만", #a.lines .. #D.AREAS, "33")
-    local bad, long, count, all = 0, 0, { 0, 0, 0 }, {}
+    local bad, long, count, all, first, story, most = 0, 0, { 0, 0, 0 }, {}, {}, {}, 0
+    local function wrap(s, room)                     -- 낱말 단위로 접었을 때의 줄 수(화면의 printf와 같게)
+      local lines, at = 1, 0
+      for word in s:gmatch("%S+") do
+        local w = wide(word)
+        if at > 0 and at + 16 + w > room then lines, at = lines + 1, w else at = at + (at > 0 and 16 or 0) + w end
+      end
+      return lines
+    end
     for me = 0, 59 do for d = 0, 59 do
       local f = D.fortune({ me, (me * 7) % 60, me, -1 }, 2027, 1, 1 + d)
+      local w = wrap(f.story, 600); most = math.max(most, w); if not f.title or f.total < 1 or f.total > 5 then bad = bad + 1 end
+      story[f.title .. f.story] = true
       for k = 1, 3 do
         local n = f.stars[k]; if n < 1 or n > 5 or not f.lines[k] then bad = bad + 1 end
-        if wide(f.lines[k]) > 576 then long = long + 1 end
-        all[f.lines[k]] = true; local tier = n <= 2 and 1 or n == 3 and 2 or 3; count[tier] = count[tier] + 1
+        if wrap(f.lines[k], 600) > 3 then long = long + 1; print(f.lines[k]) end
+        first[f.lines[k]:match("^(.-[.!]) ") or "?"] = true; all[f.lines[k]] = true; local tier = n <= 2 and 1 or n == 3 and 2 or 3; count[tier] = count[tier] + 1
       end
     end end
-    check("모든 일주 × 60일: 별 1~5, 글 빠짐없음", bad, 0); check("운세 글은 모두 한 줄", long, 0)
-    local n = 0; for _ in pairs(all) do n = n + 1 end; check("운세 글 36개가 모두 나옴", n, 36)
+    check("모든 일주 × 60일: 별 1~5, 글 빠짐없음", bad, 0); check("재물·연애·건강은 세 줄까지", long, 0); check("총운은 열한 줄까지", most <= 11, true); print("총운 가장 긴 것 " .. most .. "줄")
+    local n, m, o = 0, 0, 0; for _ in pairs(first) do n = n + 1 end; for _ in pairs(all) do m = m + 1 end; for _ in pairs(story) do o = o + 1 end
+    check("운세 첫 문장 36개가 모두 나옴", n, 36); print("운세 글 " .. m .. "가지 · 총운 " .. o .. "가지")
     print(("운세 별: 1~2개 %d%% · 3개 %d%% · 4~5개 %d%%"):format(count[1] / 108 + .5, count[2] / 108 + .5, count[3] / 108 + .5))
     local over = 0; for i = 1, 10 do local t = D.ME[i]; if wide(t[1]) > 1860 or wide(t[2]) > 556 or wide(t[3]) > 556 then over = over + 1 end end; check("내 사주 글이 줄을 안 넘침", over, 0)
   end

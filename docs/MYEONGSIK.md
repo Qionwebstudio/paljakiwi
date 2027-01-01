@@ -30,8 +30,8 @@
 |---|---|
 | `myeongsik/` | 지금 천명록에서 쓰는 명식판 부품(판, 칸, 동물 아이콘 등)과 배치값 `layout.json`(1584×801 판 기준 좌표) |
 | `myeongsik-gold/` | 금장 판·버튼·공명 딱지 부품(README 포함). 지금은 안 씀 |
-| `myeongsik-glyphs/` | 천간·지지 한자 글자 그림 |
-| `myeongsik-hangul/` | 천간·지지 한글 글자 그림. 투명한 칸의 숨은 색도 글자 색이어야 한다(검정이면 줄여 그릴 때 획이 깎인다: `ArtConcepts/2027-01-01_명식판한글글씨/투명색고치기.py`). 갑·병·정·경·신·인·진·술은 2027-01-01 다시 그림 |
+| (글꼴) `assets/fonts/kai-board.ttf` | 천간·지지·오행 한자. LXGW WenKai TC Bold에서 27자만(OFL, `tools/art/board_font.py`). 2027-01-01 글자 그림을 글꼴로 바꿈 |
+| (글꼴) `assets/fonts/gangwonedu-bold.ttf` | 천간·지지·음양 한글. 강원교육모두 Bold 원본 그대로. 자리·크기는 전 글자 그림과 같다(`src/view/boardglyphs.lua`). 전 그림은 `ArtConcepts/2027-01-01_명식판글꼴글씨/손그림글자/` |
 | `myeongsik-badges/` | 등급(성체·왕·영수)·공명·× 딱지 |
 | `myeongsik-reference/` | 칸(오행·음양별)·음양 알약·딱지 기준 그림 |
 | `four-pillars/` | 초기 명식판 부품(한글 파일 이름, 참고용) |

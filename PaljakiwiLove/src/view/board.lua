@@ -1,20 +1,22 @@
 -- 명식판 창: 천명록 Unity 최신 명식판과 같은 모양·자리·크기·글자·연출을 세로 화면(720×1280) 가운데에 그린다(2026-12-29).
 -- 숫자(자리·손질값·색·연출 시간)는 모두 src/view/boardlayout.lua(판 그림 1584×801 픽셀)에서 읽는다.
 -- 게임 규칙(리롤 무료 2회 뒤 다이아 1·리롤 후보·음양 전환 무료·확정)은 팔자키우기 rules.lua 그대로다.
--- 고화질(2026-12-31 사용자 결정): 픽셀풍으로 바꾸기 전 천명록 손그림 부품(ui/myeongsik·-reference·-glyphs·-hangul)과 jua 글꼴로 그린다.
+-- 고화질(2026-12-31 사용자 결정): 픽셀풍으로 바꾸기 전 천명록 손그림 부품(ui/myeongsik·-reference)과 jua 글꼴로 그린다.
+-- 간지·오행·음양 글자는 그림이 아니라 글꼴이다(2027-01-01 사용자 결정): 한자 LXGW 문카이(OFL), 한글 강원교육모두 Bold. 자리와 크기는 전 글자 그림과 똑같다(boardglyphs.lua).
 -- 이 창만 픽셀이 아니다. 자리 단위는 칸(1칸 = 화면 2px = 판 그림 1/K px)이고, 작은 캔버스 없이 화면에 바로 부드럽게 그린다.
 local G = require("src.saju.ganji")
 local R = require("src.game.rules")
 local L = require("src.view.boardlayout")
 local Art = require("src.view.art")
 local Sfx = require("src.view.sfx")
+local Glyphs = require("src.view.boardglyphs")
 local lg = love.graphics
 local floor, min, max, sin, cos, abs, pi = math.floor, math.min, math.max, math.sin, math.cos, math.abs, math.pi
 
 local B = {}
 local ui                                          -- view.lua의 그리기 도움 함수(B.init로 받는다)
 local T, C = L.tune, L.color
-local DIR, REF, GLY, HAN = "ui/myeongsik/", "ui/myeongsik-reference/", "ui/myeongsik-glyphs/", "ui/myeongsik-hangul/"
+local DIR, REF = "ui/myeongsik/", "ui/myeongsik-reference/"
 local function rgb(r, g, b, a) return { r / 255, g / 255, b / 255, (a or 255) / 255 } end
 local ELEMENT_NAME = { "wood", "fire", "earth", "metal", "water" }
 local ANIMAL_NAME = { "rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig" }
@@ -28,13 +30,9 @@ local CW, CH = floor(BW * K + .5), floor((BH + COST_GAP + COST_H) * K + .5)   --
 local OX, OY = 360 - CW, 2 * floor((640 - CH) / 2)                           -- 짝수 자리(2px 격자)
 
 -- 그림 이름 표(매 프레임 문자열을 만들지 않게 미리)
-local TILE, STEM_G, STEM_H, BRANCH_G, BRANCH_H, ELEMENT_G, ANIMAL = {}, {}, {}, {}, {}, {}, {}
-for e = 1, 5 do TILE[e] = { REF .. "tile-" .. ELEMENT_NAME[e] .. "-yang", REF .. "tile-" .. ELEMENT_NAME[e] .. "-yin" }; ELEMENT_G[e] = GLY .. "element-" .. (e - 1) end
-for v = 0, 9 do STEM_G[v + 1], STEM_H[v + 1] = ("%sstem-%02d"):format(GLY, v), ("%sstem-%02d"):format(HAN, v) end
-for v = 0, 11 do
-  BRANCH_G[v + 1], BRANCH_H[v + 1] = ("%sbranch-%02d"):format(GLY, v), ("%sbranch-%02d"):format(HAN, v)
-  ANIMAL[v + 1] = DIR .. "animal-" .. ANIMAL_NAME[v + 1]
-end
+local TILE, ANIMAL = {}, {}
+for e = 1, 5 do TILE[e] = { REF .. "tile-" .. ELEMENT_NAME[e] .. "-yang", REF .. "tile-" .. ELEMENT_NAME[e] .. "-yin" } end
+for v = 0, 11 do ANIMAL[v + 1] = DIR .. "animal-" .. ANIMAL_NAME[v + 1] end
 
 -- ── 판 위 자리 계산(한 번만) ──
 local PILL, TOP, BOTTOM, RES, TIER, COLUMN = {}, {}, {}, {}, {}, {}
@@ -186,13 +184,18 @@ local function lacquer(x, y, w, h, down, c, edge)
 end
 local YELLOW, YELLOW_EDGE, BLACK = rgb(250, 204, 48), rgb(170, 120, 18), rgb(20, 16, 12)     -- 한번 더
 
--- 글자 그림(256px 캔버스, 본체 약 204px): 자리 가운데 + 옮김에 size 크기로. 색을 곱한다(판 그림 px 단위)
-local function glyph(name, slot, item, k, c, a)
-  local im = img(name)
-  local iw, ih = im:getDimensions()
-  local side = item.size * 256 / 204
-  lg.setColor(c[1], c[2], c[3], a or 1)
-  lg.draw(im, slot[1] + slot[3] / 2 + item.x * k, slot[2] + slot[4] / 2 + item.y, 0, side / iw * k, side / ih, iw / 2, ih / 2)
+-- 글자 하나(판 그림 px 단위): 자리 가운데 + 옮김에, 칠해진 범위의 긴 변이 size가 되게. q = boardglyphs.lua의 글자, k = 가로만 줄이기(뒤집기)
+-- 획이 손그림만큼 굵어 보이게 글꼴의 bold(글자 크기의 비율)만큼 네 귀퉁이로 밀어 겹쳐 찍는다
+local HANJA, HANGUL = { bold = .009 }, { bold = .007 }        -- big = 큰 글자, small = 작은 글자(B.init에서 불러온다)
+local function glyph(q, face, slot, item, k, c, a)
+  local f = item.size > 60 and face.big or face.small
+  local em = item.size * q[7] / q[4]               -- 화면에 놓일 글자 크기
+  local s = em / f.px
+  local x = slot[1] + slot[3] / 2 + (item.x + q[5] * item.size - q[2] * em) * k
+  local y = slot[2] + slot[4] / 2 + item.y + q[6] * item.size + q[3] * em - f.base * s
+  local d = face.bold * em
+  lg.setFont(f.font); lg.setColor(c[1], c[2], c[3], a or 1)
+  for i = -1, 1, 2 do for j = -1, 1, 2 do lg.print(q[1], x + i * d * k, y + j * d, 0, s * k, s) end end
 end
 -- TileSlot: 원본 칸(orig) 기준 자리(slot)를 지금 칸(x, y, w, h)으로 옮긴다. 결과는 재사용 표에
 local PLACE = { 0, 0, 0, 0 }
@@ -211,13 +214,13 @@ local function face(i, row, v, x, y, w, h, a)
   local k, ink = w / orig[3], C.ink[e + 1]
   fill(TILE[e + 1][v % 2 + 1], x, y, w, h, a)
   if row == 0 then
-    glyph(STEM_G[v + 1], place(p.stemText, orig, x, y, w, h), T.stemHanja, k, ink, a)
-    glyph(STEM_H[v + 1], place(p.stemNameText, orig, x, y, w, h), T.stemName, k, ink, a)
-    glyph(ELEMENT_G[e + 1], place(p.elementTopText, orig, x, y, w, h), T.elementMark, k, ink, a)
+    glyph(Glyphs.hanja.stem[v + 1], HANJA, place(p.stemText, orig, x, y, w, h), T.stemHanja, k, ink, a)
+    glyph(Glyphs.hangul.stem[v + 1], HANGUL, place(p.stemNameText, orig, x, y, w, h), T.stemName, k, ink, a)
+    glyph(Glyphs.hanja.element[e + 1], HANJA, place(p.elementTopText, orig, x, y, w, h), T.elementMark, k, ink, a)
   else
-    glyph(BRANCH_G[v + 1], place(p.branchText, orig, x, y, w, h), T.branchHanja, k, ink, a)
-    glyph(BRANCH_H[v + 1], place(p.nameText, orig, x, y, w, h), T.branchName, k, ink, a)
-    glyph(ELEMENT_G[e + 1], place(p.elementBottomText, orig, x, y, w, h), T.elementMark, k, ink, a)
+    glyph(Glyphs.hanja.branch[v + 1], HANJA, place(p.branchText, orig, x, y, w, h), T.branchHanja, k, ink, a)
+    glyph(Glyphs.hangul.branch[v + 1], HANGUL, place(p.nameText, orig, x, y, w, h), T.branchName, k, ink, a)
+    glyph(Glyphs.hanja.element[e + 1], HANJA, place(p.elementBottomText, orig, x, y, w, h), T.elementMark, k, ink, a)
     local q, t = place(p.animal, orig, x, y, w, h), T.animal
     fit(ANIMAL[v + 1], q[1] + q[3] / 2 + t.x * k, q[2] + q[4] / 2 + t.y, q[3] / k * t.scale, q[4] * t.scale, a, k)
   end
@@ -395,7 +398,7 @@ local function drawPill(yang, r)                   -- r: 판 그림 px
   local cx, cy, w = r[1] + r[3] / 2, r[2] + r[4] / 2, r[3]
   local ww, side = w * .36, r[4] * .74 * T.pillMark.scale
   PILL_WORD[1], PILL_WORD[2], PILL_WORD[3], PILL_WORD[4] = cx + (yang and -.32 or .32) * w / 2 - ww / 2, r[2] - 1, ww, r[4]
-  glyph(HAN .. (yang and "yang" or "yin"), PILL_WORD, T.pillWord, 1, C.letter)
+  glyph((yang and Glyphs.hangul.yang or Glyphs.hangul.yin)[1], HANGUL, PILL_WORD, T.pillWord, 1, C.letter)
   fit(DIR .. "icon-taegeuk", cx + (yang and .36 or -.36) * w / 2 + T.pillMark.x, cy + T.pillMark.y, side, side)
   lg.pop()
 end
@@ -437,7 +440,8 @@ local function tierBadge(r, n)                     -- ×2·×4·×8·×16: 바�
 end
 local HOVER = { false, false, false, false, false, false, false, false }
 
--- 확정 연출 그리기(칸 단위): 터진 기둥은 어둡게, 터지는 순간 빛과 조각 파편, 그 위 기둥 한가운데에 초상화(테두리 = 등급)와 ×조각 수
+-- 확정 연출 그리기(칸 단위): 터진 기둥은 어둡게, 터지는 순간 빛과 조각 파편, 그 위 왼쪽에 초상화(테두리 = 등급), 오른쪽에 ×조각 수
+local GOT_SIZE = 35                                -- 초상화 크기(칸). 남은 오른쪽에 ×조각 수
 local DIRS = { { 1, 0 }, { .7, -.7 }, { 0, -1 }, { -.7, -.7 }, { -1, 0 }, { -.7, .7 }, { 0, 1 }, { .7, .7 } }
 local RIGHT_BUTTONS = { cALL, cSTEMS, cBRANCHES }
 function B.drawBurst()
@@ -466,9 +470,11 @@ function B.drawBurst()
       lg.setColor(.04, .03, .06, .82)
       local q = cPILL[i]; lg.rectangle("fill", q[1], q[2], q[3], q[4], q[4] / 2)
       q = cCOLUMN[i]; lg.rectangle("fill", q[1], q[2], q[3], q[4], 5)
-      -- 초상화는 기둥 한가운데(2027-01-01 사용자 결정), 조각 수는 그 오른쪽 아래 귀퉁이에
-      local size = w - 14
-      B.gotCard(R.TIER_DIRS[p.grade] .. "/" .. ANIMAL_NAME[p.animal + 1], cx, cy + (1 - e) * 6, size, frame, true, p.grade == 4, p.n)
+      -- 기둥마다 왼쪽 초상화, 오른쪽 곱하기 몇(2027-01-01 사용자 결정: 한가운데 크게 놓던 것을 되돌림)
+      local py = cy + (1 - e) * 6
+      B.portrait(R.TIER_DIRS[p.grade] .. "/" .. ANIMAL_NAME[p.animal + 1], x + 3, py - GOT_SIZE / 2, GOT_SIZE, frame, true, p.grade == 4)
+      local room = w - GOT_SIZE - 7
+      times(p.n, x + GOT_SIZE + 4.5 + room / 2, py, big, min(1, room / timesWidth(p.n, big, 1)), B.timesColor(p.n))
     end
   end
 end
@@ -480,17 +486,6 @@ function B.portrait(name, x, y, size, frame, flip, shine)
   local k = (size - 6) / max(a.w, a.h)
   lg.setColor(1, 1, 1); lg.draw(a.img, x + size / 2, y + size / 2, 0, flip and -k or k, k, a.cx, a.cy)
   if shine then outline({ 1, .9, .5 }, x - 1.5, y - 1.5, size + 3, size + 3, 5, 1, .5 + .4 * sin(now * 8)) end
-end
--- 받은 조각 한 장: (cx, cy)가 그림 가운데. 조각 수는 귀퉁이에 먹색 테두리 글자로
-function B.countText(n, x, y)                      -- (x, y) = 글자 오른쪽 아래
-  local cx, cy = x - timesWidth(n, big, 1) / 2, y - 8
-  for k = 1, 8 do times(n, cx + DIRS[k][1] * 1.4, cy + DIRS[k][2] * 1.4, big, 1, INSIDE, true) end
-  times(n, cx, cy, big, 1, B.timesColor(n), true)
-end
-function B.gotCard(name, cx, cy, size, frame, flip, shine, n)
-  local x, y = cx - size / 2, cy - size / 2
-  B.portrait(name, x, y, size, frame, flip, shine)
-  B.countText(n, x + size + 1, y + size + 3)
 end
 -- 곱하기 색: ×2 노랑 · ×4 초록 · ×8 파랑 · ×16 보라(×10 확정이면 10으로 나눈 값으로 고른다), ×1은 한지색
 local TIMES_COLOR = { [2] = rgb(255, 214, 64), [4] = rgb(110, 220, 90), [8] = rgb(80, 150, 255), [16] = rgb(190, 110, 255) }
@@ -719,6 +714,13 @@ function B.init(t)
   ui = t
   for n = 1, 4 do HELP_ODDS[n] = {}; for t = 1, 4 do HELP_ODDS[n][t] = pct(R.GRADE_ODDS[n][t]) end end
   small, big = { font(12), font(24) }, { font(16), font(32) }
+  for face, file in pairs({ [HANJA] = "kai-board", [HANGUL] = "gangwonedu-bold" }) do      -- 화면 크기의 두 배쯤으로 만들어 줄여 그린다
+    for key, px in pairs(face == HANJA and { big = 128, small = 40 } or { small = 44 }) do
+      local f = lg.newFont("assets/fonts/" .. file .. ".ttf", px)
+      f:setFilter("linear", "linear")
+      face[key] = { font = f, px = px, base = f:getBaseline() }
+    end
+  end
   small.badge = { font(9) }                        -- 공명 딱지 글자
   for _, s in ipairs({ "✦", "공명" }) do ink(s, small.badge[1]) end   -- 딱지 글자 범위는 미리 재어 둔다(그릴 때 멈칫하지 않게)
   for _, f in ipairs({ small[1], big[1] }) do
@@ -730,10 +732,9 @@ function B.init(t)
   quadTop, quadBottom = lg.newQuad(0, 0, iw, ih / 2, iw, ih), lg.newQuad(0, ih / 2, iw, ih / 2, iw, ih)
   -- 처음 열 때 멈칫하지 않게 미리 읽는다
   for _, n in ipairs({ DIR .. "board", DIR .. "button-wood-square", DIR .. "icon-reroll", DIR .. "icon-taegeuk", REF .. "pill-yang", REF .. "pill-yin",
-    REF .. "badge-resonance", REF .. "badge-tier", REF .. "tile-glow", HAN .. "yang", HAN .. "yin" }) do img(n) end
-  for e = 1, 5 do img(TILE[e][1]); img(TILE[e][2]); img(ELEMENT_G[e]) end
-  for v = 1, 10 do img(STEM_G[v]); img(STEM_H[v]) end
-  for v = 1, 12 do img(BRANCH_G[v]); img(BRANCH_H[v]); img(ANIMAL[v]) end
+    REF .. "badge-resonance", REF .. "badge-tier", REF .. "tile-glow" }) do img(n) end
+  for e = 1, 5 do img(TILE[e][1]); img(TILE[e][2]) end
+  for v = 1, 12 do img(ANIMAL[v]) end
 end
 
 return B

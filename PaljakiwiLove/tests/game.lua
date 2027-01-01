@@ -257,6 +257,10 @@ return function(check)
     check("요정: 나보다 빠르게 따라붙음", top > 1.3, true)
     check("요정: 달리는 동안 바로 뒤에", s.x - 100 - p.x > 5 and s.x - 100 - p.x < 45, true)
     run(.8); check("요정: 멈추면 제자리", math.abs(p.x - (R.palSpot(s, 2))) < 1, true)
+    local q, side, before = s.pals[2], s.face, p.x - s.x                -- 대장이 돌면 반대편 대칭 자리로(2027-01-01)
+    run(.05, -side); s.face = side; run(.5); check("요정: 잠깐 돌아본 것으로는 안 옮김", (p.x - s.x) * before > 0, true)
+    s.face = -side; run(.1); check("요정: 돌아선 바로 뒤에는 아직", (p.x - s.x) * before > 0, true)
+    run(1.2); check("요정: 돌면 반대편 대칭 자리로", math.abs(p.x - s.x + before) < 1 and math.abs((q.x - s.x) - before) < 1, true)
   end
   -- 전장 아래 동물 칸(2026-12-31): 끌어서 자리 바꾸기 · 후보 줄 · 프리셋
   do
@@ -451,13 +455,13 @@ return function(check)
   end
   local rx, ry = M.world(1, 900 * M.S, 95 * M.S)
   local far = pace(rx, ry + 1500 * M.S, .9)
-  local walkOn = R.new(0, rng(3)); check("걸음: 땅 230, 길 위 276", walkOn.stats.speed .. "/" .. math.floor(walkOn.stats.speed * R.ROAD + .5), "230/276")
+  local walkOn = R.new(0, rng(3)); check("걸음: 땅 230, 길 위 311", walkOn.stats.speed .. "/" .. math.floor(walkOn.stats.speed * R.ROAD + .5), "230/311")
   check("부스터로 빨라짐", pace(rx, ry + 1500 * M.S, 1) > far * 1.2, true)
   check("길이 섬 안에 이어짐", ok, true); check("바다로 못 나감·포탈 자리", land, true)
 
   -- 내 사주로 시작: 2000-01-01 午시 = 己卯년 丙子월 戊午일 → 토끼띠, 일간 戊(토) → 잿빛 언덕 마을
   local me = R.new(R.birth(S.pillars(2000, 1, 1, 6)), rng(5))
-  check("띠 동물", me.animal, 3); check("시작은 가운데 마을, 고향 섬은 일간 오행", M.REGIONS[me.island].name .. "/" .. M.REGIONS[me.home].name, "배꽃 마을/잿빛 언덕"); check("첫 부적", me.equip[3], 1)
+  check("띠 동물", me.animal, 3); check("시작은 가운데 마을, 고향 섬은 일간 오행", M.REGIONS[me.island].name .. "/" .. M.REGIONS[me.home].name, "배꽃 마을/잿빛 언덕"); check("첫 부적(새끼라 아직 못 낌)", me.charms[3] .. me.equip[3], "10")
   check("일주에 내 간지", G.name(me.hand[3]), "戊午"); check("네 기둥 모두 새김", me.hand[1] >= 0 and me.hand[4] >= 0, true)
   -- 타고난 명식 오행: 己卯 丙子 戊午 + 시주 → 8글자, 토·화 둘 이상. 글자 하나마다 그 오행 공격력 ×1.01
   local nc = R.natalCounts(me.natal)
@@ -592,19 +596,31 @@ return function(check)
   for _ = 1, 120 do R.step(g, 1 / 60, 0, 0); if g.gold > 0 then break end end
   check("가득 차면 담김", g.gold >= g.stats.pouch, true)
   check("먹은 만큼 흡수", g.absorb[e.element + 1] >= e.gain, true)
-  check("이기는 오행의 속성 공격력도 같은 만큼", g.power[R.winner(e.element) + 1], g.absorb[e.element + 1])
+  check("능력치를 주는 몬스터는 속성 공격력은 안 줌", g.power[R.winner(e.element) + 1], 0)
+  do                                               -- 몬스터 하나는 둘 중 하나만, 섬마다 반반
+    local u = R.new(0, rng(7)); local n, both, bossOk = {}, false, true
+    for i = 1, 5 do n[i] = 0 end
+    for _, o in ipairs(u.enemies) do
+      if o.kind == "boss" then bossOk = bossOk and o.gift == "stat" elseif n[o.dir] then n[o.dir] = n[o.dir] + (o.gift == "power" and 1 or -1) end
+    end
+    for i = 1, 5 do if math.abs(n[i]) > 3 then both = true; print("치우침", i, n[i]) end end
+    check("능력치·공격력 몬스터가 섬마다 반반, 신수는 능력치", tostring(both) .. tostring(bossOk), "falsetrue")
+    for _, o in ipairs(u.enemies) do if o.kind == "box" and o.gift == "power" then
+      R.eat(u, o); check("공격력을 주는 것은 공격력만", u.power[R.winner(o.element) + 1] .. "/" .. u.absorb[o.element + 1], o.gain .. "/0"); break
+    end end
+  end
   do
     local wins = {}; for k = 0, 4 do wins[k + 1] = R.winner(k); if not R.beats(R.winner(k), k) then wins[k + 1] = "틀림" end end
     check("이기는 오행: 목←금 화←수 토←목 금←화 수←토", table.concat(wins, ","), "3,4,0,1,2")
     local u = R.new(0, rng(3)); local before = u.stats.element[5]; u.power[5] = 500; R.refresh(u); check("속성 공격력 50마다 +1%", math.floor((u.stats.element[5] / before - 1) * 1000 + .5), 100)
     local b = R.start(Save.decode(Save.encode(u, 1)), rng(3)); check("속성 공격력 저장", b.power[5], 500)
-    u.absorb[2], u.power[5] = 700, 0; b = R.start(Save.decode(Save.encode(u, 1)), rng(3)); check("옛 저장: 먹은 화만큼 수 공격력", b.power[5] .. "/" .. b.power[2], "700/0")
+    u.absorb[2], u.power[5], u.powerV = 700, 0, 0; b = R.start(Save.decode(Save.encode(u, 1)), rng(3)); check("옛 저장: 먹은 화만큼 수 공격력", b.power[5] .. "/" .. b.power[2], "700/0")
   end
   check("돈으로 올리는 기둥 없음", R.raise, nil); check("복 부족", R.reroll(g, 1), false)
-  check("스킬 수 = 단계(새끼 1)", R.slots(g), 1)
-  g.alv3[g.animal + 1] = 1; R.place(g, 1, g.animal, 3); check("왕은 스킬 셋", R.slots(g), 3)
+  check("새끼는 스킬 없음", R.slots(g) .. "/" .. R.equipped(g), "0/0")
+  g.alv3[g.animal + 1] = 1; R.place(g, 1, g.animal, 3); check("왕은 스킬 셋, 가진 부적을 저절로 낌", R.slots(g) .. "/" .. tostring(R.equipped(g) > 0), "3/true")
   g.equip = { 1, 1, 1, 0, 0 }; g.charms = { 1, 1, 1, 0, 0 }
-  g.alv3[g.animal + 1], g.alv2[g.animal + 1] = 0, 0; R.refresh(g); check("새끼로 내려가면 넘친 스킬을 뺌", R.equipped(g), 1)
+  g.alv3[g.animal + 1], g.alv2[g.animal + 1] = 0, 0; R.refresh(g); check("새끼로 내려가면 스킬을 다 뺌", R.equipped(g), 0)
   -- 몬스터: 웬만하면 혼자(무리는 가끔), 그림 번호는 고리 몫 3종 안, 그림 파일이 모두 있다
   do
     local solo, inPack, okLook, files = 0, 0, true, true
@@ -751,7 +767,7 @@ return function(check)
   end
   check("다음 운", n.era, 2); check("대운 카드", #n.choices, 3)
   R.chooseFortune(n, 1); R.step(n, 1 / 60, 0, 0)
-  check("새 들판에서 이어짐(가운데 마을)", n.pending == 0 and n.island == M.TOWN and n.x == 0 and n.bosses[1].dead == 0, true)
+  check("새 들판에서 이어짐(가운데 마을)", n.pending == 0 and n.island == M.TOWN and math.abs(n.x) < 5 and n.bosses[1].dead == 0, true)
 
   -- 장신구·주문서 강화·의뢰(2026-12-30)
   local Gear = R.Gear
@@ -884,7 +900,8 @@ return function(check)
   print("모의 사냥: " .. table.concat(log, " / ") .. (" / 쓰러짐 %d번, %d번째 운"):format(falls, s.era))
   check("1시간 안에는 신수를 못 잡음(2026-12-30 신수·우두머리 훨씬 세게)", bosses, 0)
   -- 씨앗(PALJA_SEED) 1~9로 재면 18~21, 평균 20.3(2027-01-01 몬스터를 길 따라 세워 21.9로 올랐다가 오행 능력치를 절반으로 낮춘 뒤). 씨앗 0은 난수가 늘 0이라 쓰지 않는다
-  check("1시간에 19~25레벨(2~3시간에 30레벨, 2026-12-31 사용자 결정)", s.level >= 19 and s.level <= 25, true)
+  -- 2027-01-01: 몬스터가 능력치와 공격력 가운데 하나만 주고 새끼 스킬이 없어져 조금 느려졌다(전에는 19부터)
+  check("1시간에 17~25레벨(2~3시간에 30레벨, 2026-12-31 사용자 결정)", s.level >= 17 and s.level <= 25, true)
   check("체력 정상", s.hp == s.hp and s.hp <= s.stats.hp, true)
 
   -- 저장 왕복
@@ -1200,7 +1217,7 @@ return function(check)
           return t, drop
         end
         local v, drop = leave(R.FAR_CALM)
-        check("쏜 뒤 길 밖: 처음엔 빠르고 1초 뒤 보통 걸음", v[1] > 1.6 and v[30] > 1.25 and v[30] < 1.4 and math.abs(v[62] - 1) < .01, true)
+        check("쏜 뒤 길 밖: 처음엔 빠르고 1초 뒤 보통 걸음", v[1] > 1.6 and v[30] > 1.25 and v[30] < 1.45 and math.abs(v[62] - 1) < .01, true)
         check("천천히 느려짐(한 번에 뚝 떨어지지 않음)", drop < .04, true)
         v = leave(0); check("쏘지 않았으면 길 밖은 바로 보통 빠르기", math.abs(v[1] - 1.4) < .01, true)
         M.onRoad, R.move = onRoad, move

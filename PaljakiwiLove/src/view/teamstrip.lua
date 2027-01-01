@@ -83,7 +83,7 @@ end
 -- ── 프리셋 1~5: 지금 팀과 같으면 금색, 저장돼 있으면 밝게, 비었으면 어둡게 ──
 function S.presets(g, window)
   for n = 1, R.PRESETS do
-    local x = 56 + (n - 1) * 72
+    local x = (window and 56 or 188) + (n - 1) * 72   -- 전장에서는 화면 한가운데(2027-01-01 사용자 요청), 십이지 창에서는 저장 단추 왼쪽
     local dy = K.button("preset", n, x - 8, 1048, 72, 50) and 2 or 0
     local used = R.presetUsed(g, n)
     local on = used and R.presetOn(g, n)

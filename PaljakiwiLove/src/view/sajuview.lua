@@ -1,5 +1,5 @@
 -- 내 사주 창(시작할 때 읽고, 프로필을 누르면 다시 나온다)과 오늘의 운세 창(2027-01-01). 풀이는 src/saju/daily.lua, 여기서는 그리기만 한다.
--- 단추 id(main.lua가 받는다): profile(닫기) · bag(부적) · birthBack(다시 고르기) · start(시작) · fate(운세 창 열고 닫기)
+-- 단추 id(main.lua가 받는다): profile(닫기) · bag(부적) · birthBack(다시 고르기) · start(시작) · fate(운세 창 열고 닫기) · fateDay(0 오늘, 1 내일)
 local G = require("src.saju.ganji")
 local R = require("src.game.rules")
 local M = require("src.game.map")
@@ -63,14 +63,17 @@ local function read(p)
   end
   return page
 end
-local todayFor, todayNum, today
-function SV.today(p)
-  local d = SV.date
-  if not sameCards(todayFor, p) or todayNum ~= d.num then
-    todayFor, todayNum, today = { p[1], p[2], p[3], p[4] }, d.num, D.fortune(p, d.year, d.month, d.day)
-    today.date = ("%d월 %d일 %s요일"):format(d.month, d.day, WEEK[d.wday])
+-- after: 0 오늘, 1 내일. 날마다 한 번만 만든다
+local made = {}
+function SV.day(p, after)
+  local d, m = SV.date, made[after]
+  if not m or not sameCards(m.cards, p) or m.num ~= d.num then
+    local at = os.date("*t", os.time({ year = d.year, month = d.month, day = d.day + after, hour = 12 }))
+    m = { cards = { p[1], p[2], p[3], p[4] }, num = d.num, read = D.fortune(p, at.year, at.month, at.day) }
+    m.read.date = ("%d월 %d일 %s요일"):format(at.month, at.day, WEEK[at.wday])
+    made[after] = m
   end
-  return today
+  return m.read
 end
 
 -- 네 기둥: 위 천간, 아래 지지. 일간(나)에 하얀 테두리
@@ -137,21 +140,37 @@ function SV.draw(p, first, lead)
   else push("bag", X, 1120, 210, 88, K.LINE, "부적"); push("profile", X + 230, 1120, W - 230, 88, K.GOLD, "닫기") end
 end
 
--- 오늘의 운세: 작은 창에 셋만. 이름표 · 별 다섯 · 한 줄
+-- 운세 창(2027-01-01 사용자 요청): 위에 오늘·내일 칸, 맨 위 총운(이름 · 별 · 여러 문장), 아래 재물·연애·건강(별 · 두 문장)
+SV.ahead = 0                                      -- 보고 있는 날: 0 오늘, 1 내일
+local TABS = { "오늘의 운세", "내일의 운세" }
+local function label(x, y, name, c, stars)         -- 이름표와 별 다섯
+  K.box(x, y, 124, 40, c, 8); K.text(name, x, y + 3, 124, "center", 24, K.INK)
+  for n = 1, 5 do star(x + 156 + (n - 1) * 36, y + 20, 27, n <= stars) end
+end
 function SV.drawFate(g)
-  local t = SV.today(SV.natal(g))
-  K.veil()
-  K.box(X, 310, W, 620, K.CARD, 18)
-  K.outlined("오늘의 운세", 0, 336, 720, "center", 48, K.GOLD)
-  K.text(t.date, 0, 398, 720, "center", 24, K.DIM)
-  for k = 1, 3 do
-    local y = 450 + (k - 1) * 122
-    K.box(X + 20, y, W - 40, 110, K.INK, 12)
-    K.box(X + 36, y + 12, 124, 42, K.ELEMENT[AREA_COLOR[k]], 8); K.text(D.AREAS[k][1], X + 36, y + 16, 124, "center", 24, K.INK)
-    for n = 1, 5 do star(X + 192 + (n - 1) * 40, y + 33, 27, n <= t.stars[k]) end
-    K.text(t.lines[k], X + 36, y + 66, W - 72, "left", 24, K.CREAM)
+  local p = SV.natal(g)
+  K.veil(); color(K.INK); K.prect(0, 0, 720, 1280, 0)
+  for n = 0, 1 do
+    local x, on = X + n * (W / 2 + 4), n == SV.ahead
+    local dy = K.button("fateDay", n, x, 8, W / 2 - 4, 92) and 3 or 0
+    K.box(x, 12 + dy, W / 2 - 4, 84, on and K.GOLD or K.CARD, 12)
+    K.text(TABS[n + 1], x, 16 + dy, W / 2 - 4, "center", 36, on and K.INK or K.DIM)
+    K.text(SV.day(p, n).date, x, 58 + dy, W / 2 - 4, "center", 24, on and K.INK or K.DIM)
   end
-  push("fate", 220, 832, 280, 76, K.GOLD, "닫기")
+  local t = SV.day(p, SV.ahead)
+  K.leading(1.14)
+  K.box(X, 104, W, 518, K.CARD, 14)
+  label(X + 20, 116, "총운", K.GOLD, t.total)
+  K.text(t.title, X + 24, 168, W - 48, "left", 48, K.GOLD)
+  K.text(t.story, X + 24, 226, W - 48, "left", 24, K.CREAM)
+  for k = 1, 3 do
+    local y = 630 + (k - 1) * 174
+    K.box(X, y, W, 166, K.CARD, 14)
+    label(X + 20, y + 10, D.AREAS[k][1], K.ELEMENT[AREA_COLOR[k]], t.stars[k])
+    K.text(t.lines[k], X + 24, y + 56, W - 48, "left", 24, K.CREAM)
+  end
+  K.leading(1)
+  push("fate", 220, 1164, 280, 84, K.GOLD, "닫기")
 end
 -- 메뉴의 새 소식 점: 오늘 아직 안 봤다
 function SV.news(g) return SV.date and g.fateDay ~= SV.date.num end

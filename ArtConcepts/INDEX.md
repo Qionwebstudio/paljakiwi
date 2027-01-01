@@ -71,3 +71,6 @@
 - `2027-01-01_명식판한글임글씨체/` · Claude(`짜맞춤-임글씨체.py`) · 갑·병·정·경·신·인·진·술을 원래 글씨체의 자모로 "임" 자리·획 굵기에 맞춰 다시 짬(코덱스판은 글씨체가 달라 바꿈) · 최종본 `PaljakiwiLove/assets/art/ui/myeongsik-hangul/`
 - `2027-01-01_길픽셀입체/` · Claude(`tools/art/road_depth.py`) · 곧은 픽셀 길에 살짝 파인 입체감, 포탈 둘레 몬스터 비움, 입히기 전 타일 원본 여섯 · 최종본 `PaljakiwiLove/assets/art/tiles/`
 - `2026-12-30_배꽃마을건물/`에 더함(2027-01-01) · Claude(`prop_pixel.py --size 92 --colors 24`, 둘레 풀은 걷어 냄) · 합본의 대장간을 마을 건물 크기로, 이전 상점 그림 보관 · 최종본 `PaljakiwiLove/assets/art/field/town-smith.png`
+- `2027-01-01_명식판글꼴글씨/` · Claude(`tools/art/board_font.py`·`board_glyphs.py`) · 명식판 글자 그림을 글꼴(LXGW 문카이·강원교육모두 Bold)로 바꾼 전후 비교, 글꼴 후보 비교, 확정 연출 왼쪽 초상화, 전에 쓰던 글자 그림 51장(`손그림글자/`) · 최종본 `PaljakiwiLove/assets/fonts/`
+- `2027-01-01_운세프로필소환동물지도/` · Claude 화면 스크린샷 · 총운·내일 운세, 빈 프로필 칸, 가운데 프리셋, 같은 크기 소환 동물과 좌우 대칭, 동물 창 말풍선, 지도 돌담·막힌 숲 · 최종본 없음(코드로 그림)
+- `references/외부게임참고/참고-네이버운세-총운길이.png` · 사용자 첨부 · 운세 글 길이와 짜임 참고(문구는 쓰지 않음)

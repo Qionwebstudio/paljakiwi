@@ -54,7 +54,7 @@ local function paint(name, c)
   end end
   local img = love.graphics.newImage(data)
   img:setFilter("nearest", "nearest")
-  return { img = img, pixel = true, cx = 32, cy = 32, foot = 62, w = 62, h = 62 }
+  return { img = img, data = data, pixel = true, cx = 32, cy = 32, foot = 62, w = 62, h = 62 }
 end
 function Season.load(Art) for name, c in pairs(LOOK) do Art.put(name, paint(name, c)) end end
 return Season
