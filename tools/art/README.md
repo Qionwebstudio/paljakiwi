@@ -86,13 +86,14 @@ VfxSmith "Level up" 시트(`ArtConcepts/2027-01-01_레벨업이펙트/`)에서 �
 - 초록 바탕은 `--green`, 초록 동물은 자홍 바탕에 그려 `--magenta`.
 - `python tools/art/paper_gap.py 그림.png [x,y ...]`: 한지 시안에서 뗀 그림의 다리·꼬리 사이에 남은 종이색을 지운다.
 - `python tools/art/line_even.py 분리폴더 최종폴더`: 바깥 외곽선 굵기를 모두 같게 맞추고 떠다니는 조각을 뺀다(기준은 사용자의 소·호랑이).
+- `python tools/art/snake_cub_dark.py 원본 결과 [밝기]`: 뱀 새끼의 주홍 피부만 어둡게 한다(쓴 값 .88. 원래 색은 `분리/뱀1-밝은색.png`).
 - `python tools/art/style_check.py 최종폴더 [동물 ...]`: 외곽선 굵기·색·가로세로 비율을 잰다. 3:4를 넘으면 ★. "잔무늬"(안쪽 선의 빽빽함, 31 넘으면 ☆)와 "얼룩"(색면의 흔들림)이 다른 동물보다 튀면 그림체가 다른 것이다.
 - `python tools/art/pig_cub_navy.py 원본.png 결과.png`: 돼지 새끼의 분홍 살색만 성체·왕의 남색으로 바꾼다.
 - `python tools/art/zodiac_sheet.py 최종폴더 결과.png`
 - `python tools/art/snake_spirit_black.py 원본.png 결과.png`: 뱀 영수의 흰 피부만 검게 바꾼다.
 
 ## zodiac_pixel.py (Python, Pillow·numpy·opencv)
-`최종/`의 12동물 그림을 게임용 픽셀로 줄인다. 칸마다 가장 많은 색을 고르고 짙은 외곽선을 살리며, 단계별 몸 면적(748·1685·3094·3274칸)을 맞춘다.
+`최종/`의 12동물 그림을 게임용 픽셀로 줄인다. 칸마다 가장 많은 색을 고르고 짙은 외곽선을 살리며, 성체·왕·영수는 몸 면적(1685·3094·3274칸), 새끼는 가로·세로 길이(√(가로×세로) 34칸)를 맞춘다.
 - `python tools/art/zodiac_pixel.py ArtConcepts/2027-01-01_12동물새디자인/최종 PaljakiwiLove/assets/art [닭4 용4 …]` (저장소 루트에서, 이름을 적으면 그 그림만)
 
 ## vfx_sheet.py (Python, Pillow·numpy·opencv)

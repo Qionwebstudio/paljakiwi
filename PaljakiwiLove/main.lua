@@ -389,9 +389,9 @@ local function shots()
       print("스킬이 안 나감 " .. k)
     end
     for _, a in ipairs({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }) do
-      if a == 3 then                                  -- 토끼 영수의 나비 둘: 서 있을 때, 달릴 때(한 박자 늦게 따라온다), 돌아볼 때
+      if a == 3 then                                  -- 토끼 영수의 나비: 서 있을 때, 달릴 때(한 박자 늦게 따라온다), 돌아볼 때
         stage(a, 4); for _, e in ipairs(foes) do e.hx, e.x = e.hx + 900, e.x + 900 end
-        print("나비 " .. V.bugs.count() .. (V.bugs.count() == 2 and "마리 확인 통과" or "마리: 두 마리여야 한다 오류"))
+        print("나비 " .. V.bugs.count() .. (V.bugs.count() == 1 and "마리 확인 통과" or "마리: 한 마리여야 한다 오류"))
         run(.6); shoot("bugs1"); run(.07); shoot("bugs2"); run(.5, 1, 0); shoot("bugs3"); run(.08, -1, 0); shoot("bugs4"); run(.4, -1, 0); shoot("bugs5")
       end
       for tier = 1, 4 do stage(a, tier); till(0, .1); if a == 5 then run(3.4) end; shoot("style-" .. a .. "-t" .. tier) end

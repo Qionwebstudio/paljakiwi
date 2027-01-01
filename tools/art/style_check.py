@@ -5,13 +5,13 @@ import os, sys
 import numpy as np, cv2
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
-from zodiac_sheet import ROWS, TALL, WIDE
+from zodiac_sheet import ROWS, fit
 def measure(path, k):
     a = Image.open(path).convert("RGBA"); raw = np.asarray(a); ys, xs = np.nonzero(raw[..., 3] > 60)
     a = a.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)); w, h = a.size
     step = np.asarray(a).astype(int)[h // 4:3 * h // 4, w // 4:3 * w // 4, :3]
     flat = (np.abs(np.diff(step, axis=1)).sum(-1) < 6).mean()               # 이웃 칸이 똑같은 비율(픽셀·민무늬일수록 큼)
-    s = min(TALL[k] / h, WIDE[k] / w); a = a.resize((round(w * s), round(h * s)), Image.LANCZOS)
+    s = fit(k, w, h); a = a.resize((round(w * s), round(h * s)), Image.LANCZOS)
     b = np.pad(np.asarray(a).astype(np.float32), ((8, 8), (8, 8), (0, 0)))
     m = (b[..., 3] > 128).astype(np.uint8); dist = cv2.distanceTransform(m, cv2.DIST_L2, 5)
     lum = b[..., :3] @ np.array([.3, .59, .11], np.float32)

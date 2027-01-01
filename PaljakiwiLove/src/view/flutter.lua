@@ -1,9 +1,9 @@
--- 토끼 영수의 나비 두 마리(2027-01-02 사용자 결정 "몸 위쪽에서 따라다니는 컨셉"): 그림에서 몸과 떨어진 조각 둘을 떼어,
+-- 토끼 영수의 나비 한 마리(2027-01-02 사용자 결정 "몸 위쪽에서 따라다니는 컨셉", 둘에서 하나로): 그림에서 몸과 떨어진 조각을 떼어,
 -- 전장에서는 몸 위에서 날갯짓하며 한 박자 늦게 따라온다. 보이기만 할 뿐 규칙과 상관없다. 창·초상화·부하는 그림 그대로(나비도 함께) 그린다
 local B = {}
 local floor, sin, min, abs = math.floor, math.sin, math.min, math.abs
 local PATH, CELL, FAR = "assets/art/spirits/rabbit.png", 2, 260
-local set                                            -- { bare = 나비 없는 몸 그림, 나비 둘… }
+local set                                            -- { bare = 나비 없는 몸 그림, 나비 }
 
 -- 붙어 있는 덩어리마다 칸 번호를 모은다(가장 큰 것이 몸)
 local function blobs(data, w, h)
@@ -34,7 +34,7 @@ local function build()
   local w, h = data:getDimensions()
   local list = blobs(data, w, h)
   set = {}
-  for n = 2, min(3, #list) do
+  for n = 2, min(2, #list) do
     local b, x0, y0, x1, y1 = list[n], w, h, 0, 0
     for _, i in ipairs(b) do local x, y = i % w, floor(i / w); x0, x1, y0, y1 = min(x0, x), math.max(x1, x), min(y0, y), math.max(y1, y) end
     local bw, bh = x1 - x0 + 1, y1 - y0 + 1
@@ -63,7 +63,7 @@ function B.update(x, y, flip, dt)
     local b = set[i]
     local tx, ty = x + (b.mx - bare.cx) * CELL * (flip and -1 or 1), y + (b.my - bare.foot) * CELL
     if not b.x or abs(tx - b.x) + abs(ty - b.y) > FAR then b.x, b.y = tx, ty end
-    local k = min(1, dt * (15 - i * 4))              -- 둘째가 조금 더 늦다
+    local k = min(1, dt * 10)
     b.x, b.y = b.x + (tx - b.x) * k, b.y + (ty - b.y) * k
     b.up = min(44, abs(tx - b.x) * .5)               -- 돌아볼 때는 얼굴 앞이 아니라 머리 위로 넘어간다
   end

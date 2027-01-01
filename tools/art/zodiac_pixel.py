@@ -1,6 +1,6 @@
 # 12동물 새 그림(최종/<동물><단계>.png) 48장을 게임용 픽셀로 줄인다: 색을 섞지 않고 칸마다 가장 많은 색을 고르고, 가장자리는 짙은 외곽선을 살린다.
 #   python tools/art/zodiac_pixel.py 최종폴더 결과폴더 [동물단계 …]      결과: <결과폴더>/cubs|adults|kings|spirits/<영어 이름>.png
-# 같은 단계 크기 규칙: 몸 면적(불투명 칸 수) 새끼 748 · 성체 1685 · 왕 3094 · 영수 3274 (±1%). 반투명 없음, 색 28 이하, 여백 6칸.
+# 같은 단계 크기 규칙: 새끼는 √(가로×세로) 34칸(가로·세로가 얼추 비슷하게, line_even.py가 비율을 미리 맞춘다), 나머지는 몸 면적(불투명 칸 수) 성체 1685 · 왕 3094 · 영수 3274 (±1%). 반투명 없음, 색 28 이하, 여백 6칸.
 import os, sys
 import numpy as np, cv2
 from PIL import Image
@@ -8,8 +8,9 @@ NAMES = dict(쥐="rat", 소="ox", 호랑이="tiger", 토끼="rabbit", 용="drago
 # 줄이면서 뭉개진 곳(토끼 왕의 눈, 토끼 영수의 작은 나비)을 칸으로 다시 찍는다: 그림 → (왼쪽 위 칸, 줄마다 색 글자. . 그대로, _ 투명). 그 그림을 새로 그리면 자리를 다시 잡는다
 INKS = dict(A=(14, 5, 0), W=(253, 253, 252), G=(100, 160, 28), I=(96, 152, 29), C=(253, 241, 205), Y=(255, 225, 0), L=(255, 240, 110), O=(247, 165, 0))
 TOUCH = {"토끼3": ((31, 35), ("IAWAWWI", "IAAAWWA", "CAGGWWA", "CCAA...")),
-         "토끼4": ((66, 28), ("________AAA__", "__A_A__ALYYA_", "___A_AALLYYA_", "____AAYYYYAA_", "___AWAYYYYYYA", "___AAAYYYOOYA", "____AAAOOOOA_", "_____AAAAAA__"))}
-DIRS, AREA, COLORS = ("cubs", "adults", "kings", "spirits"), (748, 1685, 3094, 3274), (20, 24, 28, 28)
+         "토끼4": ((64, 26), ("..___________", "..______AAA__", "..A_A__ALYYA_", ".._A_AALLYYA_", "..__AAYYYYAA_", ".._AWAYYYYYYA", ".._AAAYYYOOYA", "..__AAAOOOOA_", "..___AAAAAA__"))}
+DIRS, AREA, COLORS = ("cubs", "adults", "kings", "spirits"), (0, 1685, 3094, 3274), (20, 24, 28, 28)
+CUB = 34
 
 def palette(a, k):
     """평평한 곳(경계 번짐 아님)의 색을 k개로 묶는다"""
@@ -30,14 +31,15 @@ def convert(path, tier):
     idx = np.stack([((px - c) ** 2).sum(-1) for c in lab]).argmin(0)
     solid = (a[..., 3] > 128).astype(np.float32)
     dark = lab[:, 0] < min(22, lab[:, 0].min() + 7)          # 외곽선 색만(검은 몸은 선이 아니다)
-    size = 60.
+    size = CUB * (max(a.shape[:2]) / min(a.shape[:2])) ** .5 if tier == 0 else 60.
     for _ in range(12):                                # 면적이 맞을 때까지 긴 변을 고친다
         k = size / max(a.shape[:2]); w, h = max(1, round(a.shape[1] * k)), max(1, round(a.shape[0] * k))
         cover = cv2.resize(solid, (w, h), interpolation=cv2.INTER_AREA); m = cover > .5; got = int(m.sum())
+        if tier == 0: break
         if abs(got - AREA[tier]) <= AREA[tier] * .008: break
         size *= (AREA[tier] / got) ** .5
     cut = .5
-    if abs(got - AREA[tier]) > AREA[tier] * .01:       # 크기 한 칸 차이로도 면적이 안 맞으면 가장자리 기준을 조금 옮긴다
+    if tier and abs(got - AREA[tier]) > AREA[tier] * .01:       # 크기 한 칸 차이로도 면적이 안 맞으면 가장자리 기준을 조금 옮긴다
         cut = min(np.arange(.4, .601, .005), key=lambda t: abs(int((cover > t).sum()) - AREA[tier])); m = cover > cut; got = int(m.sum())
     vote = np.stack([cv2.resize((idx == i) * solid, (w, h), interpolation=cv2.INTER_AREA) for i in range(len(col))])
     ink = vote[dark].sum(0) / np.maximum(cover, 1e-6)

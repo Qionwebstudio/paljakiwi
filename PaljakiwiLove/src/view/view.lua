@@ -921,7 +921,7 @@ local function drawHero(g)
   local puff = 1 + .16 * (V.gulp or 0)
   local red = (V.heroFlash or 0) * .6
   lg.setColor(1, 1 - red, 1 - red)
-  local bugs = g.animal == 3 and R.heroTier(g) == 4      -- 토끼 영수: 나비 두 마리는 몸과 따로 날며 따라온다
+  local bugs = g.animal == 3 and R.heroTier(g) == 4      -- 토끼 영수: 나비는 몸과 따로 날며 따라온다
   Art.stand(bugs and V.bugs.body(art) or art, x, y, Art.fixed(art, size), g.face > 0 and not turned, puff, puff, tilt)
   if bugs then lg.setColor(1, 1, 1); V.bugs.draw(g.face > 0 and not turned, V.time) end
 end
