@@ -939,6 +939,16 @@ function R.gainExp(g, amount)
   end
 end
 local function eat(g, e)
+  if e.rock then                                    -- 바위 깨기: 보상을 주고 다음 바위로
+    e.dead = R.HOLD
+    local kind, n = Tasks.rockGift(e.rock)
+    g[kind] = g[kind] + n
+    g.rockNo = math.max(g.rockNo, e.rock + 1)
+    if g.dun then g.dun.kills, g.dun.broken = 1, Tasks.ROCK_END end
+    emit(g, "rockBreak", e.x, e.y, e.rock)
+    emit(g, "task", g.x, g.y, kind, n)
+    return
+  end
   local gold = e.gold * g.stats.gold
   g.pouch = g.pouch + gold
   local a = e.element + 1
@@ -952,6 +962,11 @@ local function eat(g, e)
   local grow = e.exp * g.stats.exp
   Tasks.kill(g, e.kind)                                           -- 일일·주간·업적
   if e.dun and g.dun then g.dun.kills, g.dun.exp = g.dun.kills + 1, g.dun.exp + grow end
+  if e.dun and g.dun and g.dun.week then             -- 요일 던전: 한 마리에 그 동물 새끼 조각 하나
+    g.dun.shards, g.dun.gained = g.dun.shards + 1, g.dun.gained + e.gain
+    R.addShards(g, e.animal, 1, 1)
+    emit(g, "shard", e.x, e.y, e.animal, 1)
+  end
   local slot, grade, scroll = Gear.roll(g, e.kind)                -- 장신구·주문서: 우두머리·신수만, 아주 낮은 확률
   if slot then emit(g, "gear", e.x, e.y, slot, grade) elseif scroll and scroll > 0 then emit(g, "scroll", e.x, e.y, scroll) end
   if Gear.count(g, e.kind, M.homeOf(e.dir)) then emit(g, "questDone", g.x, g.y) end   -- 의뢰를 다 채움: 가운데 마을 NPC에게 가면 주문서
@@ -993,6 +1008,9 @@ local function eat(g, e)
   R.gainExp(g, grow)
 end
 
+local SHARDS = { "shards", "shards2", "shards3", "shards4" }
+function R.addShards(g, a, t, n) local s = g[SHARDS[t]]; s[a + 1] = s[a + 1] + n end
+
 R.eat = eat                                       -- 시험용
 -- palAtk: 부하가 때리면 그 부하의 한 대 피해(s.palAtk), 아니면 대장 공격력(평타·스킬). 오행 속성 공격력 보너스를 곱한다
 -- 낮과 밤(2026-12-31 사용자 결정): 양 동물은 낮에, 음 동물은 밤에 공격력 +10%. 내 동물만, 몬스터는 그대로다.
@@ -1006,8 +1024,8 @@ local function strike(g, e, mult, element, palAtk, sure)      -- sure: 꼭 치�
   if e.dead > 0 then return end
   if e.evade > g.stats.accuracy and g.draw(1000) < (e.evade - g.stats.accuracy) * 1000 then emit(g, "miss", e.x, e.y - e.size * .8); return end
   local crit = g.draw(1000) < g.stats.crit * 1000 or sure or g.dawnHit      -- dawnHit: 닭의 새벽 울음을 받은 한 대
-  local rel = e.town and 0 or R.relation(element, e.element)
-  local damage = (palAtk or g.stats.atk * R.skyRate(g, g.animal)) * mult * g.stats.element[element + 1] * (e.town and 1 or R.elementRate(element, e.element)) *   -- 배꽃 마을 상대는 상극 없음(2026-12-30 사용자 결정)
+  local rel = e.rock and 1 or e.town and 0 or R.relation(element, e.element)
+  local damage = (palAtk or g.stats.atk * R.skyRate(g, g.animal)) * mult * g.stats.element[element + 1] * (e.rock and R.STRONG or e.town and 1 or R.elementRate(element, e.element)) *   -- 배꽃 마을 상대는 상극 없음(2026-12-30 사용자 결정)
      (crit and g.stats.critDamage or 1) * ((e.kind == "elite" or e.kind == "boss") and g.stats.bossDamage or 1)
   if palAtk and e.wet then damage = damage * e.wetBy end        -- 돼지가 적신 상대
   e.hp, e.angry = e.hp - damage, 4
@@ -1188,15 +1206,16 @@ end
 local function forget(g)
   if g.target and not palTarget(g, teamReach(g) + 50) then g.target = nil end
 end
+-- 원거리 부하는 대장이 가만히 서서 겨눈 뒤에만 쏜다: 대장이 근거리여도 원거리 대장과 같은 규칙(2027-01-01 사용자 결정).
 -- 원거리 대장은 멈춰 겨누는 동안 부하도 기다린다. 근거리 대장은 이미 때린 상대이므로 바로. 돌려주는 값 = 때려도 될 때까지 남은 시간(초), 0이면 지금
-local function palGate(g)
-  return R.leadFar(g) and max(0, R.FAR_STOP - (g.aim or 0)) or 0
+local function palGate(g, slot)
+  return (R.leadFar(g) or R.slotFar(g, slot)) and max(0, R.FAR_STOP - (g.aim or 0)) or 0
 end
 -- 보이기용: 부하가 노려볼 상대(대장 사거리보다 조금 넓게)와, 부하 p가 다음에 때리기까지 남은 시간(초). 싸우는 중이 아니면 nil
 function R.palFoe(g) return not g.sheltered and g.down <= 0 and palTarget(g, teamReach(g) + 50) or nil end
 function R.palNext(g, p, e)
-  if R.leadFar(g) and g.moving then return nil end                   -- 원거리 대장은 걷는 동안 쏘지 않는다
-  local t, gate = max(0, p.cool / (g.stats.haste * g.stats.palHaste * (g.cheer or 1))), palGate(g)
+  if g.moving and (R.leadFar(g) or R.slotFar(g, p.slot)) then return nil end                   -- 원거리 대장은 걷는 동안 쏘지 않는다
+  local t, gate = max(0, p.cool / (g.stats.haste * g.stats.palHaste * (g.cheer or 1))), palGate(g, p.slot)
   if gate > 0 then t = max(t, gate + R.PAL_LAG[p.animal]) end
   if (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 >= R.palReach(g, p.slot) ^ 2 then t = max(t, .5) end      -- 아직 안 닿는다: 앞에 나서서 기다린다
   return t
@@ -1235,7 +1254,7 @@ local function pals(g, dt, home)
     -- 자기 쿨타임대로 때린다. 못 때리는 동안에도 쿨타임은 돌아서, 물러났다가 다시 싸우면 다 같이 때린다
     local e = fight and palTarget(g, R.palReach(g, p.slot)) or nil      -- 대장 자리에서 잰 거리가 이 부하의 사거리 안인가
     p.cool = p.cool - dt * g.stats.haste * g.stats.palHaste * (g.cheer or 1)
-    if not e or palGate(g) > 0 then p.cool = max(p.cool, R.PAL_LAG[p.animal])
+    if not e or palGate(g, p.slot) > 0 then p.cool = max(p.cool, R.PAL_LAG[p.animal])
     elseif p.cool <= 0 then
       p.cool = p.cool + R.PAL_COOL[p.animal]                         -- 지나친 만큼 빼서 간격이 프레임에 밀리지 않는다
       if R.slotFar(g, p.slot) then fire(g, p, p.slot, p.animal, e, p.x, p.y - p.lift - 14) else palHit(g, p, e) end
@@ -1472,24 +1491,41 @@ end
 -- ── 경험치 던전(2026-12-31): 가운데 마을 결투장에서 싸운다. 끝나면 들어온 자리로 돌아간다 ──
 function R.enterDungeon(g, i)
   if g.dun or g.down > 0 or not Tasks.dunOpen(g, i) then return false end
-  local d, A = Tasks.DUNGEONS[i], M.ARENA
+  local week = i == Tasks.WEEK_DUN                  -- 요일 던전: 경험치 대신 조각과 오행 능력치
+  local d, A = week and Tasks.WEEK_STAGE[Tasks.weekStage(g)] or Tasks.DUNGEONS[i], M.ARENA
   g.dunUsed[i] = g.dunUsed[i] + 1
-  Tasks.add(g, Tasks.DUNGEON)
-  g.dun = { i = i, time = Tasks.DUN_TIME, kills = 0, born = 0, exp = 0, each = R.expNeed(g.level) * d.exp, island = g.island, x = g.x, y = g.y }
+  if not week then Tasks.add(g, Tasks.DUNGEON) end
+  g.dun = { i = i, time = Tasks.DUN_TIME, kills = 0, born = 0, exp = 0, each = week and 0 or R.expNeed(g.level) * d.exp, ring = d.ring, week = week and Tasks.weekday(g.taskDay) or nil, stage = d, shards = 0, gained = 0, island = g.island, x = g.x, y = g.y }
   g.island, g.x, g.y, g.scan, g.pad, g.hp = M.TOWN, A.x, A.y, 0, false, g.stats.hp
   for k = #g.near, 1, -1 do g.near[k] = nil end
   for k = #g.waiting, 1, -1 do g.waiting[k] = nil end
   emit(g, "dunStart", g.x, g.y, i)
   return true
 end
+-- 바위 깨기: 결투장 한가운데 바위 하나. 상자처럼 가만히 있고 때리지도 낫지도 않는다
+function R.enterRock(g)
+  if g.dun or g.down > 0 then return false end
+  local A = M.ARENA
+  g.dun = { rock = g.rockNo, time = Tasks.ROCK_TIME, kills = 0, born = 1, exp = 0, island = g.island, x = g.x, y = g.y }
+  g.island, g.x, g.y, g.scan, g.pad, g.hp, g.target = M.TOWN, A.x, A.y + 110, 0, false, g.stats.hp, nil
+  for k = #g.near, 1, -1 do g.near[k] = nil end
+  for k = #g.waiting, 1, -1 do g.waiting[k] = nil end
+  local e = place(g, "box", 1, M.TOWN, A.x, A.y)
+  e.rock, e.dun, e.town, e.size, e.evade, e.atk = g.rockNo, true, true, R.ROCK_SIZE, 0, 0
+  e.maxHp = Tasks.rockHp(g.rockNo); e.hp = e.maxHp
+  emit(g, "rockStart", g.x, g.y, g.rockNo)
+  return true
+end
+R.ROCK_SIZE = 230                                 -- 맞는 연출이 놓이는 몸 크기(그림은 더 크다)
 local function wave(g)                -- 다음 한 떼: 결투장 가장자리에서 둘러싸고 온다
   local u, A = g.dun, M.ARENA
-  local d = Tasks.DUNGEONS[u.i]
+  local pool = u.week and Tasks.WEEK_ANIMALS[u.week]
   for k = 1, Tasks.DUN_WAVE do
     local at = (k + g.draw(100) / 100) / Tasks.DUN_WAVE * 2 * pi
-    local animal = g.draw(12)
-    local e = place(g, "wild", d.ring, M.TOWN, A.x + cos(at) * (A.w / 2 - 80), A.y + sin(at) * (A.h / 2 - 60), animal)
+    local animal = pool and pool[g.draw(#pool) + 1] or g.draw(12)
+    local e = place(g, "wild", u.ring, M.TOWN, A.x + cos(at) * (A.w / 2 - 80), A.y + sin(at) * (A.h / 2 - 60), animal)
     e.element, e.town, e.dun, e.exp, e.angry = G.branchElement(animal), true, true, u.each, Tasks.DUN_TIME
+    if u.week then e.gift, e.gain = "stat", e.gain * Tasks.WEEK_GAIN end
     u.born = u.born + 1
   end
   g.scan = 0
@@ -1503,12 +1539,29 @@ function R.leaveDungeon(g)
   for k = #g.enemies, n + 1, -1 do g.enemies[k] = nil end
   for k = #g.near, 1, -1 do g.near[k] = nil end
   g.island, g.x, g.y, g.scan, g.pad, g.hp = u.island, u.x, u.y, 0, true, max(g.hp, g.stats.hp * .5)   -- pad: 포탈 위에서 들어왔어도 창이 바로 열리지 않게
-  if u.kills >= Tasks.DUN_COUNT then g.gold = g.gold + Tasks.amount(g, "gold", Tasks.DUNGEONS[u.i].gold) end
-  emit(g, "dunEnd", g.x, g.y, u.kills, u.exp)
+  if u.rock then emit(g, "rockEnd", g.x, g.y, u.rock, u.kills, u.part); return true end
+  if u.week then
+    if u.kills >= Tasks.DUN_COUNT then              -- 다 잡음: 그날 동물 하나의 더 높은 등급 조각
+      local pool, t = Tasks.WEEK_ANIMALS[u.week], u.stage.grade
+      local a = pool[g.draw(#pool) + 1]
+      R.addShards(g, a, t, u.stage.bonus)
+      emit(g, "weekBonus", g.x, g.y, a * 10 + t, u.stage.bonus)
+    end
+  elseif u.kills >= Tasks.DUN_COUNT then g.gold = g.gold + Tasks.amount(g, "gold", Tasks.DUNGEONS[u.i].gold) end
+  emit(g, "dunEnd", g.x, g.y, u.kills, u.exp, u)
   return true
 end
 local function dungeon(g, dt)
   local u = g.dun
+  if u.rock then
+    if u.broken then u.broken = u.broken - dt; if u.broken <= 0 then R.leaveDungeon(g) end; return end
+    if u.time <= 0 then
+      for k = 1, #g.enemies do local e = g.enemies[k]; if e.rock then u.part = 1 - e.hp / e.maxHp end end      -- 얼마나 깼나(다음에 견주어 보게)
+      R.leaveDungeon(g); return
+    end
+    u.time = u.time - dt
+    return
+  end
   u.time = u.time - dt
   if u.over or u.time <= 0 or u.kills >= Tasks.DUN_COUNT then R.leaveDungeon(g)
   elseif u.kills >= u.born then wave(g) end
@@ -1559,7 +1612,7 @@ function R.step(g, dt, mx, my)
     g.x, g.y = R.move(g.island, g.x, g.y, mx * v, my * v)
     if g.dun then                                                  -- 던전에서는 결투장 밖으로 못 나간다
       local A = M.ARENA
-      g.x, g.y = max(A.x - A.w / 2 + 40, min(A.x + A.w / 2 - 40, g.x)), max(A.y - A.h / 2 + 40, min(A.y + A.h / 2 - 40, g.y))
+      g.x, g.y = max(A.x - A.w / 2 + 40, min(A.x + A.w / 2 - 40, g.x)), max(g.dun.rock and A.y + 30 or A.y - A.h / 2 + 40, min(A.y + A.h / 2 - 40, g.y))      -- 바위 뒤로는 못 간다
     end
     if math.abs(mx) > .1 then g.face = mx > 0 and 1 or -1 end
   end

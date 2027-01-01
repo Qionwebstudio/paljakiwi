@@ -67,3 +67,7 @@ Codex 원본(`ArtConcepts/2027-01-01_중세배꽃마을/`·`2027-01-01_수섬연
 ## ui_parts.py (Python, Pillow)
 밝은 창의 틀·단추·카드 조각(`assets/art/ui/window/`)과 운세 창 그림(`assets/art/ui/fate/`)을 만든다.
 - `python tools/art/ui_parts.py` (저장소 루트에서)
+
+## rocks.py · week_icon.py (Python, Pillow·numpy)
+- `python tools/art/rocks.py [확인용.png]`: 바위 깨기 원본 두 장을 덩어리별로 잘라 `assets/art/rocks/1~12.png`로.
+- `python tools/art/week_icon.py`: `icon_sheet.py`로 줄인 던전 아이콘(`icons/week.png`)의 해·달 장식과 보석을 또렷하게 다시 찍는다.

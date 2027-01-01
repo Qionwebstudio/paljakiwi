@@ -994,6 +994,52 @@ return function(check)
   check("경험치 오름", q.level > lv0 or q.exp > xp0, true)
   R.enterDungeon(q, 1); q.dun.over = true; q.pouch = 5; R.step(q, 1 / 30, 0, 0); check("쓰러져 나와도 호리병 그대로", q.dun == nil and q.pouch == 5 and q.down == 0, true)
   check("하루 두 번", R.enterDungeon(q, 1), false)
+  -- 요일 던전: 그 요일 동물만, 그 동물 조각과 오행 능력치, 경험치 없음, 하루 두 번, 날이 바뀌면 다시
+  do
+    local monday = 4                                  -- 1970-01-05 = 월요일
+    local want = { "음", "화", "수", "목", "금", "토", "양" }
+    local bad, sum = 0, ""
+    for d = 0, 6 do
+      T.roll(q, monday + d, 1)
+      local w = T.weekday(q.taskDay)
+      local yy, el, count = d == 0 and 1 or d == 6 and 0, ({ [1] = 1, [2] = 4, [3] = 0, [4] = 3, [5] = 2 })[d], 0
+      for a = 0, 11 do if yy and a % 2 == yy or el and G.branchElement(a) == el then count = count + 1 end end
+      if w ~= d or #T.WEEK_ANIMALS[w] ~= count then bad = bad + 1 end
+      for _, a in ipairs(T.WEEK_ANIMALS[w]) do if yy and a % 2 ~= yy or el and G.branchElement(a) ~= el then bad = bad + 1 end end
+      sum = sum .. want[d + 1] .. count
+    end
+    check("요일마다 맞는 동물", sum .. bad, "음6화2수2목2금2토4양60")
+    T.roll(q, monday + 1, 2); q.island, q.x, q.y, q.level, q.exp = 2, 500, 600, 20, 0; R.refresh(q)
+    local function bag(k) local n = 0; for a = 1, 12 do n = n + q[k][a] end return n end
+    local s1, s2, f1, xp = bag("shards"), bag("shards2"), q.absorb[2], 0
+    check("요일 던전 입장", R.enterDungeon(q, T.WEEK_DUN), true)
+    local only = true
+    for _ = 1, 60 * 30 do
+      for _, e in ipairs(q.enemies) do if e.dun and e.dead <= 0 then if G.branchElement(e.animal) ~= 1 then only = false end; R.eat(q, e) end end
+      R.step(q, 1 / 30, 0, 0); clear(q)
+      if not q.dun then break end
+    end
+    check("화요일엔 뱀·말만", only, true); check("한 마리에 새끼 조각 하나", bag("shards") - s1, T.DUN_COUNT); check("다 잡으면 성체 조각 덤(15레벨부터)", bag("shards2") - s2, 5)
+    check("화 능력치 = 마리 × 고리 2 × 3배", q.absorb[2] - f1, T.DUN_COUNT * 2 * T.WEEK_GAIN); check("경험치는 없음", q.exp, xp)
+    check("요일 던전 두 번째", R.enterDungeon(q, T.WEEK_DUN), true); R.leaveDungeon(q); check("하루 두 번까지", R.enterDungeon(q, T.WEEK_DUN), false)
+    -- 바위 깨기: 가만히 있고, 모든 오행이 강하게, 깨면 보상과 다음 바위, 못 깨면 그대로
+    local rises = true; for n = 2, 20 do if T.rockHp(n) <= T.rockHp(n - 1) then rises = false end end
+    check("바위는 갈수록 단단", rises, true); check("처음엔 흙바위, 열두째는 다이아몬드", T.rockName(1) .. T.rockName(12) .. T.rockName(13), "흙바위다이아몬드다이아몬드 2")
+    q.rockNo, q.scrolls = 1, 0; clear(q); q.hp = q.stats.hp
+    check("바위 입장", R.enterRock(q), true); check("겹쳐 입장 못 함(바위)", R.enterRock(q), false)
+    local r = q.enemies[#q.enemies]; r.maxHp, r.hp = 1e9, 1e9
+    local rx, ry, hp, rel = r.x, r.y, q.hp, {}
+    for _ = 1, 60 do R.step(q, 1 / 30, 0, 0); for _, ev in ipairs(q.events) do if ev.kind == "hit" and ev.c == r then rel[#rel + 1] = ev.rel end end; clear(q) end
+    local all = #rel > 0; for _, v in ipairs(rel) do if v ~= 1 then all = false end end
+    check("바위는 가만히, 때리지 않음", r.x == rx and r.y == ry and q.hp >= hp, true); check("모든 공격이 강함", all, true)
+    for _ = 1, 31 * 30 do R.step(q, 1 / 30, 0, 0); clear(q) end
+    check("시간이 다 되면 나옴, 바위는 그대로", tostring(q.dun == nil) .. q.rockNo .. q.scrolls, "true10")
+    R.enterRock(q); q.enemies[#q.enemies].hp = 1
+    for _ = 1, 4 * 30 do R.step(q, 1 / 30, 0, 0) end
+    check("깨면 보상 + 다음 바위", tostring(q.dun == nil) .. q.rockNo .. q.scrolls, "true21"); clear(q)
+    check("저장: 바위 번호", Save.decode(Save.encode(q, 1)).rockNo, 2); check("옛 저장: 첫 바위부터", Save.decode("version=5\nanimal=1\nlevel=3\n").rockNo, 1)
+    T.roll(q, monday + 2, 2); check("다음 날 다시", T.dunOpen(q, T.WEEK_DUN), true)
+  end
 
   -- 승급 · 축지부 · 음양
   q.alv2[4], q.shards2[4], q.stones, q.rank2[4] = 34, 60, 6, 0
@@ -1060,6 +1106,21 @@ return function(check)
         end
       end
       check("부하 사거리는 대장 자리에서 잰다(근거리 " .. near .. "·원거리 " .. far .. ")", bad, 0)
+      u.x, u.y, u.bite, u.scan, u.target = e.hx - 80, e.hy, 0, 0, nil
+    end
+    do                                                -- 원거리 부하는 대장이 가만히 서 있어야 쏜다(대장이 근거리여도)
+      local shot, hit, far = 0, 0, nil
+      u.alv2[4] = 1; R.place(u, 2, 3, 2); R.pals(u)   -- 토끼 성체 = 원거리
+      for _, p in ipairs(u.pals) do if p.slot == 2 then far = p end end
+      for pass = 1, 2 do
+        for f = 1, 90 do
+          u.x, u.y, u.target, u.scan, u.bite, u.hp, e.x, e.y = e.hx - 90, e.hy, e, 0, 99, u.stats.hp, e.hx, e.hy
+          local was = far.cool
+          R.step(u, 1 / 60, pass == 1 and (f % 2 == 0 and .3 or -.3) or 0, 0); clear(u)
+          if far.cool > was + .2 then if pass == 1 then shot = shot + 1 else hit = hit + 1 end end
+        end
+      end
+      check("원거리 부하: 걷는 동안 안 쏨, 서면 쏨", shot .. ":" .. tostring(hit > 0), "0:true")
       u.x, u.y, u.bite, u.scan, u.target = e.hx - 80, e.hy, 0, 0, nil
     end
     check("부하는 저마다 자기 공격속도로 때림", bites >= 10 and math.abs(pals - want) <= 5, true)

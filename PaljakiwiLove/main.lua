@@ -168,6 +168,23 @@ local function shots()
     R.claimTask(game, "day", 1); R.claimTask(game, "day", 2); R.claimTask(game, "dayBox", 1); V.consume(game, quiet); V.noticeTime = 0
     for tab = 1, 4 do V.tv.tab = tab; shoot("tasks" .. tab) end
     V.tasks = false
+    V.week = true                                    -- 요일 던전: 화(둘)·토(넷)·일(여섯)과 던전 안
+    for n, day in ipairs({ 103, 100, 101 }) do T.roll(game, day, 14); shoot("week" .. n) end
+    V.week = false
+    T.roll(game, 103, 14); R.enterDungeon(game, T.WEEK_DUN); run(2)
+    for _, e in ipairs(game.enemies) do if e.dun then e.hp = 1 end end
+    run(1.2); V.flash, V.noticeTime = 0, 0; shoot("week-dungeon"); R.leaveDungeon(game); V.consume(game, quiet); V.flash, V.noticeTime = 0, 0
+    do                                                 -- 바위 깨기: 창과 때리는 모습(처음 · 반쯤 · 깨짐)
+      V.week, V.wv.tab = true, 2; local was = game.rockNo; game.rockNo = 4; shoot("rock-menu"); V.week, V.wv.tab = false, 1
+      for n, stage in ipairs({ 1, 3, 8, 12 }) do
+        game.rockNo = stage; R.enterRock(game); run(.4)
+        for _, e in ipairs(game.enemies) do if e.rock then e.hp = e.maxHp * (n == 1 and 1 or .35) end end
+        run(.5); V.flash, V.noticeTime = 0, 0; shoot("rock" .. n)
+        if n == 4 then for _, e in ipairs(game.enemies) do if e.rock then e.hp = 1 end end; for _ = 1, 90 do if game.dun.broken then break end; run(.02) end; run(.1); shoot("rock-break") end
+        R.leaveDungeon(game); V.consume(game, quiet); V.flash, V.noticeTime = 0, 0
+      end
+      game.rockNo = was
+    end
     R.enterDungeon(game, 1); run(3); V.flash, V.noticeTime = 0, 0; shoot("dungeon"); R.leaveDungeon(game); V.consume(game, quiet); V.flash, V.noticeTime = 0, 0
   end
   for _, e in ipairs(game.enemies) do                -- 아이템 상자 옆에서 한 장
@@ -651,6 +668,16 @@ local function act(id, arg)
     ok = R.enterDungeon(game, arg)
     if ok then V.tasks = false else V.say(game.dun and "던전 안" or game.down > 0 and "쓰러짐" or "오늘 입장 끝") end
     save()
+  elseif id == "week" then V.week = not V.week; if V.week then clock() end       -- 요일 던전 창
+  elseif id == "dunTab" then V.wv.tab = arg
+  elseif id == "rockEnter" then                -- 바위 깨기
+    ok = R.enterRock(game)
+    if ok then V.week = false else V.say(game.dun and "던전 안" or "쓰러짐") end
+  elseif id == "weekEnter" then
+    clock()
+    ok = R.enterDungeon(game, R.Tasks.WEEK_DUN)
+    if ok then V.week = false else V.say(game.dun and "던전 안" or game.down > 0 and "쓰러짐" or "오늘 입장 끝") end
+    save()
   elseif id == "dunLeave" then R.leaveDungeon(game); save()
   elseif id == "swift" then
     ok = R.useSwift(game)
@@ -689,7 +716,7 @@ local function act(id, arg)
     love.filesystem.remove(SAVE_FILE); love.filesystem.remove(SAVE_FILE .. ".bak")
     game = nil
     V.settings, V.profile, V.fate, V.reading = false, false, false, false
-    V.restart, V.team, V.panel, V.pick, V.map, V.portal, V.shop, V.gear, V.tasks, V.stick = false, false, false, false, false, false, false, false, false, nil
+    V.restart, V.team, V.panel, V.pick, V.map, V.portal, V.shop, V.gear, V.tasks, V.week, V.stick = false, false, false, false, false, false, false, false, false, false, nil
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
   elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, math.min(4, R.heroTier(game)))
   elseif id == "pTier" then practiceSet(game.animal, arg)

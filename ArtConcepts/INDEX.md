@@ -77,3 +77,5 @@
 - `2027-01-01_밝은창운세디자인/` · Codex(gpt-6-sol medium) + Claude(`ui_parts.py`) · 운세 두루마리·아이콘과 밝은 창틀 원본, 사용자 첨부 내 사주 화면, 바뀐 창 스크린샷, 전 목 능력치 아이콘 · 최종본 `PaljakiwiLove/assets/art/ui/fate/`·`ui/window/`·`icons/stat-wood.png`
 - `2027-01-01_수섬연못통나무/` · Codex(gpt-6-sol medium) + Claude(`fine_land.py`) · 연못 물결·통나무다리·나무 마당 원본, 프롬프트, 수 섬 스크린샷 · 최종본 `PaljakiwiLove/assets/art/ground/`
 - `2027-01-01_중세배꽃마을/` · Codex(gpt-6-sol medium) + Claude(`fine_land.py`) · 성·대장간·의뢰소·민가·소품·돌길 원본, 프롬프트, 마을과 덜 픽셀스러운 섬 스크린샷 · 최종본 `PaljakiwiLove/assets/art/town/`·`ground/`
+- `2027-01-01_요일던전아이콘/` · Codex(gpt-6-sol medium) + Claude(`icon_sheet.py`·`week_icon.py`) · 해·달과 다섯 보석이 박힌 돌문 아이콘 원본, 프롬프트, 요일 던전 창 스크린샷 · 최종본 `PaljakiwiLove/assets/art/icons/week.png`
+- `2027-01-01_바위깨기/` · Codex(gpt-6-sol medium) + Claude(`rocks.py`) · 흙바위부터 다이아몬드까지 큰 바위 12개 원본 두 장, 프롬프트, 바위 깨기 스크린샷 · 최종본 `PaljakiwiLove/assets/art/rocks/`

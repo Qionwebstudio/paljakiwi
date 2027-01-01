@@ -58,7 +58,36 @@ T.DUNGEONS = {
 }
 T.DUN_FREE, T.DUN_TIME, T.DUN_COUNT, T.DUN_WAVE = 2, 60, 24, 6      -- 하루 입장(던전마다) · 초 · 마리 · 한 번에 나오는 수
 
-local LISTS = { dayN = 7, dayGot = 6, dayBox = 5, weekN = 7, weekGot = 6, weekBox = 5, total = 7, achGot = 8, dunUsed = 4 }
+-- ── 요일 던전(2027-01-01 사용자 결정): 그 요일의 동물만 나오고, 그 동물 조각과 그 오행 능력치를 많이 준다 ──
+-- 월 = 음, 화 = 화, 수 = 수, 목 = 목, 금 = 금, 토 = 토, 일 = 양. 음양은 전통대로 지지 차례의 홀짝(쥐 = 양, 소 = 음), 월·일은 달(태음)과 해(태양)라 전통과도 맞는다
+-- 단계는 레벨에 맞춰 저절로(고를 것 없이 입장 한 번). 조각·능력치 수는 임시
+T.WEEK_DUN = 5                                    -- g.dunUsed의 칸 번호(1~4는 경험치 던전)
+T.WEEK_STAGE = {                                  -- 다 잡으면 그날 동물 하나의 조각 덤: 등급·수
+  { level = 1,  ring = 1, grade = 1, bonus = 10 },
+  { level = 15, ring = 2, grade = 2, bonus = 5 },
+  { level = 25, ring = 3, grade = 3, bonus = 3 },
+  { level = 35, ring = 4, grade = 4, bonus = 2 },
+}
+T.WEEK_GAIN = 3                                   -- 오행 능력치: 같은 고리 들판 몬스터의 몇 배
+T.WEEK_ANIMALS = { [0] = { 1, 3, 5, 7, 9, 11 }, { 5, 6 }, { 0, 11 }, { 2, 3 }, { 8, 9 }, { 1, 4, 7, 10 }, { 0, 2, 4, 6, 8, 10 } }
+T.WEEK_ELEMENT = { [0] = -1, 1, 4, 0, 3, 2, -1 }  -- 그날의 오행(-1 = 음양의 날)
+function T.weekday(day) return (day + 3) % 7 end  -- 0 월 … 6 일(1970-01-01은 목요일)
+function T.weekStage(g) local s = 1; for i = 2, #T.WEEK_STAGE do if g.level >= T.WEEK_STAGE[i].level then s = i end end return s end
+
+-- ── 바위 깨기(2027-01-01 사용자 결정): 가만히 있는 아주 큰 바위를 제한 시간 안에 온 힘으로 깬다. 모든 오행이 강하게(강함 ×2, R.STRONG) 때린다 ──
+-- 깨면 보상을 받고 다음 바위가 나온다. 못 깨도 잃는 것이 없고 몇 번이든 다시(보상은 바위마다 처음 깰 때 한 번뿐이라 되풀이해 벌 수 없다). 수치는 임시
+T.ROCKS = { "흙바위", "이끼 돌", "화강암", "석탄 바위", "구리 바위", "철 바위", "은 바위", "황금 바위", "자수정", "에메랄드", "루비", "다이아몬드" }
+T.ROCK_TIME, T.ROCK_END = 30, 1.6                 -- 제한 시간 · 깨진 뒤 나갈 때까지(초)
+-- 단단함: 모의로 잰 팀의 30초 피해(가운데 값)에 맞춤. 1분 1200 · 5분 2700 · 20분 5500 · 1시간 1만 2천 · 3시간 4만 4천 · 6시간 14만 7천
+T.ROCK_HP = { 900, 2000, 3500, 6500, 12000, 20000, 40000, 70000, 130000, 260000, 520000, 1.1e6 }
+T.ROCK_MORE = 1.6                                 -- 다이아몬드 다음부터는 같은 다이아몬드가 이만큼씩 단단해진다
+local ROCK_GIFT = { { "scrolls", 1 }, { "stones", 1 }, { "luck", 2 } }
+function T.rockLook(n) return min(n, #T.ROCKS) end
+function T.rockHp(n) return T.ROCK_HP[T.rockLook(n)] * T.ROCK_MORE ^ (n - T.rockLook(n)) end
+function T.rockName(n) return T.ROCKS[T.rockLook(n)] .. (n > #T.ROCKS and " " .. n - #T.ROCKS + 1 or "") end
+function T.rockGift(n) local a = ROCK_GIFT[(n - 1) % 3 + 1]; return a[1], a[2] + floor((n - 1) / 6) * a[2] end      -- 여섯 바위마다 한 몫씩 늘어난다
+
+local LISTS = { dayN = 7, dayGot = 6, dayBox = 5, weekN = 7, weekGot = 6, weekBox = 5, total = 7, achGot = 8, dunUsed = 5 }
 local function zero(t, n) for i = 1, n do t[i] = 0 end end
 function T.init(g)                      -- 새 게임·옛 저장에 빈 칸을 붙인다
   for k, n in pairs(LISTS) do
@@ -66,6 +95,7 @@ function T.init(g)                      -- 새 게임·옛 저장에 빈 칸을 
     for i = 1, n do g[k][i] = g[k][i] or 0 end
   end
   g.taskDay, g.taskWeek = g.taskDay or 0, g.taskWeek or 0
+  g.rockNo = math.max(1, g.rockNo or 1)     -- 다음에 깰 바위(1부터)
   g.fateDay = g.fateDay or 0            -- 오늘의 운세를 마지막으로 본 날
   if (g.taskV or 0) < 1 then            -- 옛 저장: 그동안 먹은 동물 수를 업적에 이어 준다
     local n = 0
@@ -77,7 +107,7 @@ end
 function T.roll(g, day, week)
   if g.taskDay ~= day then
     g.taskDay = day
-    zero(g.dayN, 7); zero(g.dayGot, 6); zero(g.dayBox, 5); zero(g.dunUsed, 4)
+    zero(g.dayN, 7); zero(g.dayGot, 6); zero(g.dayBox, 5); zero(g.dunUsed, 5)
   end
   if g.taskWeek ~= week then g.taskWeek = week; zero(g.weekN, 7); zero(g.weekGot, 6); zero(g.weekBox, 5) end
 end
@@ -152,6 +182,7 @@ function T.news(g, tab)
   return false
 end
 function T.dunOpen(g, i)
+  if i == T.WEEK_DUN then return g.dunUsed[i] < T.DUN_FREE end
   local d = T.DUNGEONS[i]
   return d ~= nil and g.level >= d.level and g.dunUsed[i] < T.DUN_FREE
 end
