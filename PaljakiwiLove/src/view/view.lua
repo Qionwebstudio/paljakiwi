@@ -309,6 +309,7 @@ function V.consume(g, play)
       if e.a == g then V.lunge, V.lungeX, V.lungeY = 1, e.c.x < g.x and 28 or -28, 0; play("hit") else V.pv.kick(e.a) end
     elseif k == "heal" then V.pushDmg(g, "+" .. V.number(max(1, e.a)), ELEMENT[1], false, true)      -- 돼지: 때리면 회복
     elseif k == "vineShot" then V.sx.vineShot(g, e.a, e.c) elseif k == "leap" then V.sx.leap(e.x, e.y, e.c) elseif k == "fireRing" then V.sx.ring(e.x, e.y, e.a)      -- 토끼·뱀 스킬
+    elseif k == "orb" then V.sx.orb(e.x, e.y, e.c, e.a) elseif k == "iron" or k == "wallUp" or k == "block" or k == "doorBurst" then V.sx.guard(g, k, e.a); if k == "block" then play("hit") end      -- 원숭이·개
     elseif k == "push" then ring(e.x, e.y, 60, CREAM, .25)      -- 양: 밀어내기
     elseif k == "swing" then e.a.lunge = 1
     elseif k == "palCast" then                    -- 부하 한 대: 근거리 평타는 몸으로 부딪치기만, 원거리와 스킬(b > 0)은 동물마다 다른 공격 모양(스킬은 크게)

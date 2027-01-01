@@ -305,12 +305,12 @@ local function shots()
     local team, filter = V.team, V.filter; V.team, V.filter, V.animal = false, nil, nil
     local t, gr, lv = {}, {}, {}
     for k = 1, 6 do t[k], gr[k] = game.team[k], game.tgrade[k] end
-    for _, a in ipairs({ 2, 3, 5, 6 }) do lv[a] = { game.alv[a + 1], game.alv2[a + 1], game.alv3[a + 1], game.alv4[a + 1] }; for k = 1, 4 do game[R.LV[k]][a + 1] = 30 end end
+    for _, a in ipairs({ 2, 3, 5, 6, 8, 10, 11 }) do lv[a] = { game.alv[a + 1], game.alv2[a + 1], game.alv3[a + 1], game.alv4[a + 1] }; for k = 1, 4 do game[R.LV[k]][a + 1] = 30 end end
     for k = 2, 6 do R.place(game, k, -1) end
     local foes = {}
     for _, e in ipairs(game.enemies) do if e.dir == 1 and e.kind == "wild" and #foes < 3 then foes[#foes + 1] = e end end
     local function stage(a, tier, n)
-      R.place(game, 1, a, tier); game.island, game.x, game.y = 1, M.along(1, .3); game.scan, game.bite, game.hits, game.turn, game.fields, game.heat, game.sun = 0, 0, 0, n or 0, {}, 0, 0
+      R.place(game, 1, a, tier); game.island, game.x, game.y = 1, M.along(1, .3); game.scan, game.bite, game.hits, game.turn, game.fields, game.heat, game.sun = 0, 0, 0, n or 0, {}, 0, 0; game.iron, game.wall, game.door = nil, nil, nil
       for i, e in ipairs(foes) do e.dead, e.maxHp, e.hp, e.atk, e.evade, e.angry = 0, 1e12, 1e12, 0, 0, 0; e.hx, e.hy = game.x + (i == 1 and 120 or 90 + i * 34), game.y + (i == 1 and 0 or i == 2 and -70 or 66); e.x, e.y = e.hx, e.hy end
       game.hp, game.events = game.stats.hp * .6, {}
     end
@@ -323,13 +323,14 @@ local function shots()
       end
       print("스킬이 안 나감 " .. k)
     end
-    for _, a in ipairs({ 2, 3, 5, 6 }) do
+    for _, a in ipairs({ 2, 3, 5, 6, 8, 10, 11 }) do
       for tier = 1, 4 do stage(a, tier); till(0, .1); if a == 5 then run(3.4) end; shoot("style-" .. a .. "-t" .. tier) end
-      for k = 1, 3 do stage(a, 4, k - 1); game.hits = 4; till(k, a == 3 and k == 3 and .9 or .12); shoot("style-" .. a .. "-k" .. k) end
+      for k = 1, 3 do stage(a, 4, k - 1); game.hits = 4; till(k, a == 3 and k == 3 and .9 or a == 11 and k > 1 and .26 or a == 8 and k == 1 and .2 or .12); shoot("style-" .. a .. "-k" .. k) end
     end
     stage(6, 3); game.y = game.y; for _, e in ipairs(foes) do e.dead = 1e9 end; run(1.6, -1, .3); shoot("style-6-run")
     for _, e in ipairs(foes) do e.dead = 0 end
     stage(0, 1); R.place(game, 2, 2, 4); R.place(game, 3, 3, 4); R.place(game, 4, 5, 4); R.place(game, 5, 6, 4); run(2.3); V.flash, V.noticeTime = 0, 0; shoot("style-pals")
+    R.place(game, 2, 8, 4); R.place(game, 3, 10, 4); R.place(game, 4, 11, 4); R.place(game, 5, -1); run(2.3); V.flash, V.noticeTime = 0, 0; shoot("style-pals2")
     V.team, V.animal, V.grade, V.av.tab = true, 3, 3, 3; shoot("style-skills"); V.animal, V.grade, V.av.tab = nil, 1, 1; V.team, V.filter = team, filter
     for a, q in pairs(lv) do for k = 1, 4 do game[R.LV[k]][a + 1] = q[k] end end
     for k = 1, 6 do game.team[k], game.tgrade[k] = t[k], gr[k] end

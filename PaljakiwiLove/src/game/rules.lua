@@ -414,7 +414,7 @@ function R.refresh(g)
     local a = g.team[k]
     if a and a >= 0 then
       local m, b = R.gradeMult(max(1, R.slotGrade(g, k)), R.slotLevel(g, k)) * R.rankMult(R.slotRank(g, k)), lb[R.element(a) + 1]
-      s.palAtk[k] = (s.spell + R.EAT_OWN * A[R.element(a) + 1]) * m * R.holyAtk(a) * b[5] * R.PAL_SHARE * (g.animal == 10 and R.DOG[1] or 1) * (a == 10 and R.DOG[2] or 1)
+      s.palAtk[k] = (s.spell + R.EAT_OWN * A[R.element(a) + 1]) * m * R.holyAtk(a) * b[5] * R.PAL_SHARE
       s.palSum = s.palSum + s.palAtk[k]
       body = body + m * b[1] * R.PAL_SHARE * (a == 1 and R.OX_HP[2] or 1)
     else s.palAtk[k] = 0 end
@@ -511,6 +511,7 @@ function R.start(g, draw)
   for t = 1, 4 do local k = R.RANK[t]; g[k] = g[k] or {}; for a = 1, 12 do g[k][a] = g[k][a] or 0 end end
   g.bite, g.calm, g.face, g.down = 0, 9, 1, 0
   g.pecks, g.fields, g.runT = {}, {}, 0
+  g.wall, g.wallT, g.door, g.iron = nil, nil, nil, nil
   g.cool, g.spin = { .3, .3, .3, .3, .3 }, 0
   -- 동물 칸 다듬기(옛 저장 포함): 1번째 칸은 언제나 내 동물. 없는 동물·겹친 동물·닫힌 칸은 비운다
   g.spins = g.spins or 0
@@ -657,17 +658,14 @@ R.FAR = {
 }
 R.FAR_REACH, R.FAR_STOP, R.FAR_COOL, R.FAR_POWER, R.FAR_SPEED = 250, .4, .9, .9, 760
 -- ── 동물마다 하나씩 특징(2026-12-31 사용자 결정) ── 새끼부터 영수까지 같다. 부하일 때도 작게 붙는다. 한 대의 세기를 맞춰 초당 피해는 서로 비슷하다
-R.TRAIT = { [0] = "약하지만 빠름", "가장 튼튼", "세게, 체력 흡수", "쏘며 체력 회복", "여럿을 함께", "버틸수록 세짐", "달릴수록 세짐", "밀어내기", "4번째 치명타", "세 번 연달아", "부하가 세짐", "때리면 회복" }
+R.TRAIT = { [0] = "약하지만 빠름", "가장 튼튼", "세게, 체력 흡수", "쏘며 체력 회복", "여럿을 함께", "버틸수록 세짐", "달릴수록 세짐", "밀어내기", "치명타마다 단단", "세 번 연달아", "흙벽이 막아 줌", "젖게 해 부하 강화" }
 R.PACE = { [0] = .5, [2] = 2, [5] = .5 }             -- 쥐·뱀은 2배 빠르게 반만큼, 호랑이는 2배 느리게 2배만큼
 R.OX_HP = { 1.15, 1.5 }                              -- 소: 대장일 때 체력, 부하일 때 보태는 체력
 R.SPLASH, R.SPLASH_N = { .9, .4 }, 2                 -- 용: 한 상대 .9배 + 둘레 둘까지 .4배
 R.VENOM_TICK = .5                                    -- 주작 불 깃털: .5초마다 남은 불의 1/3
--- 호랑이·토끼·뱀·말의 특징과 스킬 수치는 style.lua
+-- 호랑이·토끼·뱀·말·원숭이·개·돼지의 특징과 스킬 수치는 style.lua
 R.PUSH, R.PUSH_TO, R.PUSH_EVERY, R.DAZE, R.DAZE_REST = 45, 180, 4, .7, 2.5   -- 양: 4번째마다 (적어도 PUSH, 나에게서 PUSH_TO px까지) 밀고 잠깐 멈추게(우두머리·신수·상자는 안 밀림), 다시 밀릴 때까지
-R.SURE, R.SURE_EVERY = .92, 4                        -- 원숭이: 4번째마다 꼭 치명타
 R.PECK = 3                                           -- 닭: 한 번에 세 번
-R.DOG = { 1.2, 1.1 }                                 -- 개: 대장일 때 부하 공격, 부하일 때 자기 공격
-R.PIG = { .006, .0015 }                              -- 돼지: 한 대마다 최대 체력의 이만큼 회복
 -- 원거리 대장을 쫓는 걸음 = 180 + 고리 × 3. 길 밖 보통 걸음(R.WALK 230)보다 조금 느려 쏘면서 벌리기 어렵고, 길 위(276)·빠른 신발이면 쉽다(2027-01-01 내 걸음을 낮추며 같은 비율로: 전 215)
 -- 쏜 뒤 R.FAR_CALM초 동안 길 밖에서는 부스터(+40%)가 안 붙는다
 R.FAR_CHASE, R.FAR_CALM = 180, 2
@@ -1006,12 +1004,13 @@ local function strike(g, e, mult, element, palAtk, sure)      -- sure: 꼭 치�
   local rel = e.town and 0 or R.relation(element, e.element)
   local damage = (palAtk or g.stats.atk * R.skyRate(g, g.animal)) * mult * g.stats.element[element + 1] * (e.town and 1 or R.elementRate(element, e.element)) *   -- 배꽃 마을 상대는 상극 없음(2026-12-30 사용자 결정)
      (crit and g.stats.critDamage or 1) * ((e.kind == "elite" or e.kind == "boss") and g.stats.bossDamage or 1)
+  if palAtk and e.wet then damage = damage * e.wetBy end        -- 돼지가 적신 상대
   e.hp, e.angry = e.hp - damage, 4
   emit(g, "hit", e.x, e.y - e.size * .8, damage, crit, e)
   local ev = g.events[#g.events]
   ev.rel, ev.small = rel, palAtk ~= nil              -- 숫자 색 = 강약, 숫자 크기 = 대장·부하
   if e.wound then Style.struck(g, e) end
-  if e.hp <= 0 then e.venom, e.venomT, e.wound = nil, nil, nil; eat(g, e) end
+  if e.hp <= 0 then e.venom, e.venomT, e.wound, e.wet, e.root = nil, nil, nil, nil, nil; eat(g, e) end
   return damage, rel
 end
 Style = require("src.game.style")(R, strike, emit)
@@ -1021,6 +1020,8 @@ local function hurt(g, damage)
   if g.down > 0 or g.dun and g.dun.over then return end
   if g.stats.evade > 0 and g.draw(1000) < g.stats.evade * 1000 then emit(g, "dodge", g.x, g.y); return end   -- 장신구 망토
   damage = R.armor(damage, g.stats.def) * g.stats.guard            -- 금 방어, 그다음 장신구 옥패(비율)
+  damage = Style.guard(g, damage)                                   -- 개의 흙벽·돌문, 원숭이의 금 갑옷
+  if damage <= 0 then g.calm = 0; return end
   g.hp, g.calm = g.hp - damage, 0
   emit(g, "hurt", g.x, g.y, damage)
   if g.hp <= 0 and g.dun then g.hp, g.dun.over = 1, true; return end   -- 던전에서는 쓰러져도 호리병이 깨지지 않고 나오기만 한다
@@ -1139,15 +1140,7 @@ local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 
     if k and palAtk then power = power * g.stats.palSkill end
     sk = k and R.holyOf(animal) and R.HOLY[R.holyOf(animal)].skills[k]
   end
-  local n = palAtk and 2 or 1                       -- 특징 표의 자리: 대장, 부하
-  if animal == 11 then
-    local heal = min(g.stats.hp * R.PIG[n], g.stats.hp - g.hp)
-    if heal > 0 then g.hp = g.hp + heal; if not palAtk then emit(g, "heal", g.x, g.y, heal) end end
-  end
   u.count = (u.count or 0) + 1
-  local sure = animal == 8 and u.count % R.SURE_EVERY == 0
-  if animal == 8 then rate = rate * R.SURE
-  end
   emit(g, palAtk and "palCast" or "bite", e.x, e.y, u, k or 0, e)
   if animal == 7 and u.count % R.PUSH_EVERY == 0 and (e.dazeCd or 0) <= 0 and (e.kind == "wild" or e.kind == "lone") then
     local dx, dy = e.x - g.x, e.y - g.y
@@ -1155,7 +1148,7 @@ local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 
     e.pushX, e.pushY, e.daze, e.dazeCd, e.pushBy = dx / d, dy / d, R.DAZE, R.DAZE_REST, max(R.PUSH, R.PUSH_TO - d)
     emit(g, "push", e.x, e.y, e)
   end
-  if R.MOVES[animal] then Style[animal](g, u, e, k, power, rate, el, palAtk)      -- 호랑이·토끼·뱀·말(style.lua)
+  if R.MOVES[animal] then Style[animal](g, u, e, k, power, rate, el, palAtk)      -- 특징을 가진 동물(style.lua)
   elseif not k and animal == 9 or palAtk and not k and animal == 0 then      -- 닭 세 번 · 부하 쥐 두 번: 첫 대는 지금, 나머지는 잠깐 뒤
     local many = animal == 9 and R.PECK or 2
     strike(g, e, rate / many, el, palAtk)
@@ -1167,7 +1160,7 @@ local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 
       local o = g.near[i]
       if left > 0 and o ~= e and o.dead <= 0 and o.kind ~= "box" and (o.x - x) ^ 2 + (o.y - y) ^ 2 < R.SKILL_WIDE ^ 2 then left = left - 1; strike(g, o, rate * R.SPLASH[2], el, palAtk) end
     end
-  elseif not k then strike(g, e, rate, el, palAtk, sure)
+  elseif not k then strike(g, e, rate, el, palAtk)
   elseif sk then                                    -- 신수의 센 스킬: 둘레까지(wide) · 꼭 치명타(sure) · 불이 남음(burn) · 내 체력 회복(heal) · 느려짐(slow)
     local x, y, dealt, rel = e.x, e.y, nil, nil
     if sk.slow then e.slow = max(e.slow or 0, sk.slow) end
@@ -1191,7 +1184,7 @@ local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 
       local o = g.near[i]
       if o ~= e and o.dead <= 0 and (o.x - x) ^ 2 + (o.y - y) ^ 2 < R.SKILL_WIDE ^ 2 then strike(g, o, power * .5, el, palAtk) end
     end
-  else strike(g, e, power * 1.2 * rate, el, palAtk, sure) end
+  else strike(g, e, power * 1.2 * rate, el, palAtk) end
 end
 local function pecks(g, dt)
   for i = #g.pecks, 1, -1 do
@@ -1442,11 +1435,12 @@ local function enemies(g, dt, home)
         local go = min(dt, max(0, e.daze - (R.DAZE - .15))) / .15 * (e.pushBy or R.PUSH)
         if go > 0 then e.x, e.y = R.move(e.dir, e.x, e.y, e.pushX * go, e.pushY * go) end
         e.daze, e.moved = e.daze - dt, true
+      elseif e.root and not (chase and d < reach) then e.moved = true      -- 개가 파묻은 상대: 제자리에서만 때린다
       elseif chase then
         e.moved = true
         e.stroll = false
         if d > reach - 8 then tx, ty = dx / d, dy / d         -- 사거리 안쪽까지 다가온다
-        elseif R.bodyGap(g, e) > 4 then                       -- 그다음은 몸이 닿을 때까지 슬금슬금
+        elseif not e.root and R.bodyGap(g, e) > 4 then                       -- 그다음은 몸이 닿을 때까지 슬금슬금
           local v = R.CREEP * (e.slow > 0 and .5 or 1) * dt
           e.x, e.y = R.move(e.dir, e.x, e.y, dx / d * v, dy / d * v)
         end
@@ -1469,7 +1463,7 @@ local function enemies(g, dt, home)
         if far > 100 and (e.moved or far > (R.ROAM + 8) ^ 2) then e.moved = true; local b = sqrt(far); tx, ty = (e.hx - e.x) / b, (e.hy - e.y) / b else e.moved = false; if e.kind ~= "box" then roam(e, dt) end end
         if e.kind ~= "box" then e.hp = min(e.maxHp, e.hp + e.maxHp * (e.back and R.BACK_HEAL or .15) * dt) end   -- 상자는 저절로 안 낫는다
       end
-      if tx ~= 0 or ty ~= 0 then
+      if (tx ~= 0 or ty ~= 0) and not e.root then
         local v = (chase and shooter and R.FAR_CHASE + e.ring * 3 + (e.rage or 0) or 125 + e.ring * 9) * (e.slow > 0 and .5 or 1) * dt
         e.x, e.y = R.move(e.dir, e.x, e.y, tx * v, ty * v)
         if math.abs(tx) > .1 then e.face = tx > 0 and 1 or -1 end

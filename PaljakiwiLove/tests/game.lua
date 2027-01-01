@@ -1037,7 +1037,15 @@ return function(check)
         b, o = duel(7, "lone"); b.x = o.x + 100; b.tgrade[1] = 1; local far = 0
         local n = mark(b, "push", 6, function() b.hp = b.stats.hp; far = math.max(far, b.x - o.x) end); check("양은 밀어낸다", n >= 1 and far > 130, true)
         b, o = duel(7, "elite"); b.x = o.x + 100; b.tgrade[1] = 1; check("우두머리는 안 밀림", mark(b, "push", 6, function() b.hp = b.stats.hp end), 0)
-        b, o = duel(11, "lone"); b.x = o.x + 100; b.hp = b.stats.hp * .5; check("돼지는 때리면 회복", mark(b, "heal", 3) >= 4, true)
+        -- 개: 5초마다 흙벽이 서서 한 대를 막는다. 돌문은 대신 맞다가 터진다 · 원숭이: 꼭 치명타마다 단단 · 돼지: 젖은 상대는 부하에게 더 아프다
+        b, o = duel(10, "lone"); b.x = o.x + 60; o.atk, o.angry = 1, 9; local blocks = mark(b, "block", 21, function() b.hp, o.angry = b.stats.hp, 9 end); check("개의 흙벽은 5초마다 한 대", blocks >= 3 and blocks <= 4, true)
+        b, o = duel(10, "lone"); b.x = o.x + 60; b.wall = 2; o.atk, o.angry = 1, 9; local hp0 = b.hp; local hurts = mark(b, "hurt", .45); check("흙벽이 있으면 안 아픔", hurts == 0 and b.wall, 1)
+        b, o = duel(10, "lone"); b.x = o.x + 60; b.alv4[11], b.tgrade[1] = 30, 4; b.level = 30; R.refresh(b); b.stats.crit = 0; b.hits, b.turn, b.bite, b.scan = 4, 2, 0, 0; go(b, .2)
+        check("돌문이 섬", (b.door or 0) > b.stats.hp * .1, true); o.atk = b.stats.hp; o.angry = 9; hp0 = b.hp; check("돌문은 대신 맞고 깨지며 터짐", mark(b, "doorBurst", .7) == 1 and b.hp >= hp0 * .99, true)
+        b, o = duel(10, "wild"); b.x = o.x + 60; o.root, o.angry = 2, 9; b.x = o.x + 300; local ox = o.x; b.scan, b.bite = 0, 9; go(b, 1.5, 0, function() o.angry = 9 end); check("파묻힌 상대는 못 쫓아옴", math.abs(o.x - ox) < 1, true); go(b, 1, 0, function() o.angry = 9 end); check("2초 뒤 풀림", math.abs(o.x - ox) > 20, true)
+        b, o = duel(8, "lone"); b.x = o.x + 60; go(b, 8, 0, function() b.hp = b.stats.hp end); check("원숭이는 치명타마다 단단", (b.iron or 0) >= .08, true); go(b, 12, 0, function() b.hp = b.stats.hp; o.dead = 1e9 end); check("싸움이 끝나면 풀림", b.iron, nil)
+        b, o = duel(11, "lone"); b.x = o.x + 60; local _, _, dry = go(b, .1); go(b, 2); check("돼지는 젖게 함", o.wet and o.wetBy, R.WET[1])
+        check("젖은 상대는 대장에게는 그대로", dry > 0, true)
         -- 호랑이·토끼·뱀·말(style.lua)
         b, o = duel(2, "lone"); b.x = o.x + 100; b.stats.regen, b.stats.regenFlat, b.hp = 0, 0, b.stats.hp * .5; local hp = b.hp; go(b, 6)
         check("호랑이는 때리면 회복(6초에 3~6%)", b.hp - hp > b.stats.hp * .03 and b.hp - hp < b.stats.hp * .06, true)
@@ -1051,7 +1059,7 @@ return function(check)
         go(b, 1.5, 1); R.move = mv; local n1 = #b.fields; check("말이 지나온 자리에 불길", n1 >= 4 and b.fields[1].kind, "fire")
         o.x, o.y, o.angry, b.bite = b.fields[n1].x, b.fields[n1].y, 4, 9; b.hp = b.stats.hp; local h0 = o.hp; go(b, .3); check("불길은 싸우는 몬스터만 아프게", o.hp < h0, true); go(b, 3); check("불길은 3초 뒤 꺼짐", #b.fields, 0)
         -- 스킬 셋이 차례로 나가고(대장·부하) 오류가 없다
-        for _, a in ipairs({ 2, 3, 5, 6 }) do for _, lead in ipairs({ true, false }) do
+        for _, a in ipairs({ 2, 3, 5, 6, 8, 10, 11 }) do for _, lead in ipairs({ true, false }) do
           b = duel(lead and a or 1, "lone"); b.alv4[a + 1] = 30; b.level = 30
           R.place(b, lead and 1 or 2, a, 4); b.stats.crit = 0; R.pals(b)
           local live = 0; for _, q in ipairs(b.enemies) do if q.kind == "wild" and q.dir == 1 and live < 3 then live = live + 1; q.dead, q.hp, q.maxHp, q.atk, q.evade = 0, 1e12, 1e12, 0, 0; q.hx, q.hy, q.x, q.y = b.x - 70 - live * 18, b.y - 30 + live * 22, b.x - 70 - live * 18, b.y - 30 + live * 22; q.pack = nil end end
