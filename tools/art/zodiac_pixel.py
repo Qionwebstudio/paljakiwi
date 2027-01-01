@@ -5,6 +5,9 @@ import os, sys
 import numpy as np, cv2
 from PIL import Image
 NAMES = dict(쥐="rat", 소="ox", 호랑이="tiger", 토끼="rabbit", 용="dragon", 뱀="snake", 말="horse", 양="goat", 원숭이="monkey", 닭="rooster", 개="dog", 돼지="pig")
+# 줄이면서 뭉개진 눈을 칸으로 다시 찍는다: 그림 → (왼쪽 위 칸, 줄마다 색 글자). 그 그림을 새로 그리면 자리를 다시 잡는다
+INKS = dict(A=(14, 5, 0), W=(253, 253, 252), G=(100, 160, 28), I=(96, 152, 29), C=(253, 241, 205))
+TOUCH = {"토끼3": ((31, 35), ("IAWAWWI", "IAAAWWA", "CAGGWWA", "CCAA..."))}
 DIRS, AREA, COLORS = ("cubs", "adults", "kings", "spirits"), (748, 1685, 3094, 3274), (20, 24, 28, 28)
 
 def palette(a, k):
@@ -32,6 +35,9 @@ def convert(path, tier):
         cover = cv2.resize(solid, (w, h), interpolation=cv2.INTER_AREA); m = cover > .5; got = int(m.sum())
         if abs(got - AREA[tier]) <= AREA[tier] * .008: break
         size *= (AREA[tier] / got) ** .5
+    cut = .5
+    if abs(got - AREA[tier]) > AREA[tier] * .01:       # 크기 한 칸 차이로도 면적이 안 맞으면 가장자리 기준을 조금 옮긴다
+        cut = min(np.arange(.4, .601, .005), key=lambda t: abs(int((cover > t).sum()) - AREA[tier])); m = cover > cut; got = int(m.sum())
     vote = np.stack([cv2.resize((idx == i) * solid, (w, h), interpolation=cv2.INTER_AREA) for i in range(len(col))])
     ink = vote[dark].sum(0) / np.maximum(cover, 1e-6)
     pad = np.pad(m, 1); rim = m & ~(pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:])
@@ -52,5 +58,10 @@ def main(src, dst, *only):
             n = f"{ko}{t + 1}"
             if only and n not in only: continue
             im, got = convert(os.path.join(src, n + ".png"), t); os.makedirs(os.path.join(dst, DIRS[t]), exist_ok=True)
+            if n in TOUCH:
+                (x0, y0), rows = TOUCH[n]
+                for y, r in enumerate(rows):
+                    for x, c in enumerate(r):
+                        if c != ".": im.putpixel((x0 + x, y0 + y), (*INKS[c], 255))
             im.save(os.path.join(dst, DIRS[t], en + ".png")); print(n, im.size, got, "칸")
 if __name__ == "__main__": main(*sys.argv[1:])
