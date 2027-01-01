@@ -1,7 +1,7 @@
 -- 소환 동물(부하) 그리기: 대장을 따라다니는 요정(2027-01-01 사용자 결정).
 --   · 작게: 그림 한 칸 = 화면 1px, 같은 등급 대장의 딱 절반(줄여 그리면 얼굴이 뭉개져서 배율만 반으로).
 --   · 제자리에 가만히 떠 있다가 대장이 움직이면 한 박자 늦게 따라붙는다(자리·따라가기는 rules.lua R.palSpot·pals).
---   · 싸울 때: 근거리 부하는 몬스터 앞으로 나서서, 대장이 때리는 순간에 맞춰 다 같이 달려들어 부딪치고 살짝 물러났다가 또 달려든다.
+--   · 싸울 때: 근거리 부하는 몬스터 앞으로 나서서, 저마다 자기 공격속도(R.PAL_COOL)에 맞춰 달려들어 부딪치고 살짝 물러났다가 또 달려든다.
 --     싸움이 끝나면 제자리로 돌아온다. 때리는 순간과 피해는 규칙(palCast)이 정하고 여기서는 그때에 맞춰 보이기만 한다(R.palNext).
 local R = require("src.game.rules")
 local Art = require("src.view.art")
@@ -38,7 +38,7 @@ function P.update(g, dt)
     local p = g.pals[i]
     if p.recoil then p.recoil = p.recoil - dt / P.KICK; if p.recoil <= 0 then p.recoil = nil end end
     local ox, oy = p.ox or 0, p.oy or 0
-    local e = p.wait and g.target and g.target.dead <= 0 and g.target or foe
+    local e = foe
     local t = e and not R.slotFar(g, p.slot) and R.palNext(g, p, e) or nil
     if p.back then p.back = p.back > dt and p.back - dt or nil end
     p.look = nil

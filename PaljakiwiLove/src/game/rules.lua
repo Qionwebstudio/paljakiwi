@@ -113,8 +113,10 @@ function R.gradeMult(t, lv) return R.GRADE_BASE[t] * (1 + R.GRADE_GROW[t] * (max
 -- 대장(1번째 칸)·부하(2~6번째 칸) (2026-12-31 사용자 결정): 동물의 공격력·체력·스킬은 어디에 놓아도 같고, 자리가 쓰는 비율을 정한다.
 -- 대장 100%, 부하 20%(공격은 대장이 때릴 때마다 함께, 체력은 내 체력에 보탠다). 부하 다섯 = 대장 하나라 피해가 반반
 R.PAL_SHARE = .2
--- 부하는 대장이 때릴 때마다 함께 때린다(2027-01-01 사용자 결정: 거의 같이, 그러나 똑같지는 않게). 동물마다 이만큼(초)만 늦다: 날쌘 동물이 먼저.
--- 때리는 횟수·피해는 그대로다. 호랑이만 두 번에 한 번 2배로(특징)
+-- 부하의 공격 간격(초, 2027-01-01 사용자 결정): 부하마다 자기 공격속도와 쿨타임이 있다. 대장이 느리든 빠르든 그대로이고, 기본 간격(R.BITE_COOL .55)과 크게 다르지 않다.
+-- 날쌘 동물이 조금 빠르고, 호랑이(느리고 세게)가 가장 느리다. 느린 만큼 한 대가 세서 초당 피해는 모두 같다
+R.PAL_COOL = { [0] = .5, .6, .66, .51, .57, .56, .52, .58, .54, .55, .53, .59 }
+-- 쉬다가 싸움을 시작할 때(쿨타임이 모두 끝나 있을 때)는 대장과 거의 같이 때린다. 동물마다 이만큼(초)만 늦다: 날쌘 동물이 먼저
 R.PAL_LAG = { [0] = 0, .11, .07, .01, .08, .06, .02, .09, .04, .05, .03, .1 }
 -- 레벨 보너스(2026-12-30 사용자 결정): 5 체력 · 15 공격 · 25 회복 · 35 보스·대인 · 45 주문력, 50레벨마다 되풀이(55 체력, 65 공격 …)
 -- 한 번에 +5%, 그 동물 오행의 모든 동물에게. 같은 동물의 다른 등급 보너스는 따로 쌓인다
@@ -567,7 +569,7 @@ R.FIRST_GAP = .08
 R.BITE_COOL, R.FOE_FASTER = .55, .92
 -- 쫓아오기 시작하는 거리: 2026-12-30 사용자 요청으로 전(신수 420 · 110 + 고리×25)의 3/4, 다만 사거리보다는 조금 멀게
 function R.sight(e) return max(R.reach(e) + 15, (e.kind == "boss" and 420 or 110 + e.ring * 25) * .75) end   -- 가까운 고리일수록 순하다
--- ── 근거리·원거리(2026-12-31 사용자 결정) ── 대장의 거리로 싸운다. 부하는 대장이 때릴 때만 함께 때리므로 사거리도 대장을 따른다.
+-- ── 근거리·원거리(2026-12-31 사용자 결정) ── 대장의 거리로 싸운다. 부하는 자기 공격속도로 때리지만 사거리와 멈춰 겨누기는 대장을 따른다.
 -- 원거리 대장: 멈춰서 R.FAR_STOP초를 겨눠야 쏜다. 쏘는 사이에 걸어서 거리를 벌릴 수 있지만(카이팅), 길 밖 보통 걸음으로는 따라잡힌다
 -- → 길 위(×1.5)·꽃신·축지부로 이동속도를 올릴 까닭이 된다. 느리게 쏘는 만큼 한 발이 세고, 안전한 값으로 10% 약하다(대장일 때만)
 -- 새끼는 모두 근거리. 진화하면서 원거리가 되고, 다시 근거리로 돌아오기도 한다(2026-12-31 사용자 결정). 새끼·성체·왕·영수 차례, 1 = 원거리
@@ -1022,7 +1024,7 @@ local function charms(g, dt)
 end
 
 -- ── 소환 동물: 2~6번째 칸. 내 머리 둘레에 떠서 따라다니는 요정(2027-01-01 사용자 결정) ──
--- 2026-12-31 사용자 결정: 부하도 평타를 친다. 대장이 때릴 때마다 0.05초 간격으로 같은 상대를 함께 때리고, 5대마다 고유 스킬이 나간다
+-- 부하도 평타를 친다(2026-12-31). 대장과 같은 상대를 자기 공격속도(R.PAL_COOL)로 때리고, 5대마다 고유 스킬이 나간다
 -- 칸에 넣은 동물로 소환 목록을 다시 만든다. 같은 칸의 같은 동물은 자리를 이어 받는다
 function R.pals(g)
   local old, list = g.pals or {}, {}
@@ -1031,7 +1033,7 @@ function R.pals(g)
     if a and a >= 0 then
       local p
       for i = 1, #old do if old[i].slot == k and old[i].animal == a then p = old[i] end end
-      p = p or { pal = true, slot = k, animal = a, x = g.x, y = g.y, face = 1, lift = 0, hits = 0, turn = 0 }
+      p = p or { pal = true, slot = k, animal = a, x = g.x, y = g.y, face = 1, lift = 0, hits = 0, turn = 0, cool = R.PAL_COOL[a] }
       p.element = G.branchElement(a)
       list[#list + 1] = p
     end
@@ -1067,7 +1069,7 @@ local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 
   u.count = (u.count or 0) + 1
   local sure = animal == 8 and u.count % R.SURE_EVERY == 0
   if animal == 8 then rate = rate * R.SURE
-  elseif animal == 6 and g.charge then rate = rate * R.CHARGE end
+  elseif animal == 6 and g.charge and (not palAtk or u.charged ~= g.charged) then u.charged = g.charged; rate = rate * R.CHARGE end      -- 부하 말도 달려온 뒤 한 번만
   emit(g, palAtk and "palCast" or "bite", e.x, e.y, u, k or 0, e)
   if animal == 7 and u.count % R.PUSH_EVERY == 0 and (e.dazeCd or 0) <= 0 and (e.kind == "wild" or e.kind == "lone") then
     local dx, dy = e.x - g.x, e.y - g.y
@@ -1125,9 +1127,9 @@ local function venom(g, e, dt)
   ev.rel, ev.small = e.venomRel or 0, true
   if e.hp <= 0 then e.venom, e.venomT = nil, nil; eat(g, e) end
 end
--- 부하 한 대. 대장이 느리면 그만큼 세게 친다(초당 피해는 어느 대장이든 같다). 호랑이는 두 번에 한 번, 2배로
+-- 부하 한 대. 자기 간격이 긴 만큼 세게 친다(초당 피해는 어느 부하든 같다)
 local function palHit(g, p, e)
-  local rate = R.leadCool(g) / R.BITE_COOL * (p.animal == 2 and 2 or 1)
+  local rate = R.PAL_COOL[p.animal] / R.BITE_COOL
   attack(g, p, p.slot, p.animal, e, g.stats.palHits, g.stats.palAtk[p.slot] * R.skyRate(g, p.animal), rate)
 end
 -- 날아가는 것(원거리 대장·부하): 상대를 따라가 닿으면 때린다
@@ -1151,20 +1153,29 @@ local function arrows(g, dt, shelter)
     else a.x, a.y, a.vx = a.x + dx / d * go, a.y + dy / d * go, dx end
   end
 end
+-- 부하가 때릴 상대: 대장이 때리던 상대가 사거리 안에 살아 있으면 그 상대, 아니면 가장 가까운 상대
+local function palTarget(g, range)
+  local e = g.target
+  if e and e.dead <= 0 and e.dir == g.island and (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 < range * range then return e end
+  return nearest(g, range)
+end
+-- 대장과 같은 조건: 원거리 대장은 멈춰 겨눠야 하고, 근거리는 상대가 먼저 친 뒤에 문다. 돌려주는 값 = 때려도 될 때까지 남은 시간(초), 0이면 지금
+local function palGate(g, e)
+  if R.leadFar(g) then return max(0, R.FAR_STOP - (g.aim or 0)) end
+  return e.kind ~= "box" and max(0, R.FIRST_GAP - (e.rangeT or 0)) or 0
+end
 -- 보이기용: 부하가 노려볼 상대(대장 사거리보다 조금 넓게)와, 부하 p가 다음에 때리기까지 남은 시간(초). 싸우는 중이 아니면 nil
-function R.palFoe(g) return not g.sheltered and g.down <= 0 and nearest(g, R.leadReach(g) + 50) or nil end
+function R.palFoe(g) return not g.sheltered and g.down <= 0 and palTarget(g, R.leadReach(g) + 50) or nil end
 function R.palNext(g, p, e)
-  if p.wait and not (p.animal == 2 and p.rest) then return p.wait end
-  local far = R.leadFar(g)
-  if far and g.moving then return nil end                            -- 원거리 대장은 걷는 동안 쏘지 않는다
-  local t = max(0, g.bite / g.stats.haste)
-  if far then t = max(t, R.FAR_STOP - (g.aim or 0)) elseif e.kind ~= "box" then t = max(t, R.FIRST_GAP - (e.rangeT or 0)) end
+  if R.leadFar(g) and g.moving then return nil end                   -- 원거리 대장은 걷는 동안 쏘지 않는다
+  local t, gate = max(0, p.cool / g.stats.haste), palGate(g, e)
+  if gate > 0 then t = max(t, gate + R.PAL_LAG[p.animal]) end
   if (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 >= R.leadReach(g) ^ 2 then t = max(t, .5) end      -- 아직 안 닿는다: 앞에 나서서 기다린다
-  if p.animal == 2 and p.rest then t = t + R.leadCool(g) end         -- 호랑이는 이번 한 대를 쉰다
-  return t + R.PAL_LAG[p.animal]
+  return t
 end
 local function pals(g, dt, home)
-  local s = g.stats
+  local reach, e = R.leadReach(g), nil
+  if not home and g.down <= 0 then e = palTarget(g, reach) end
   for k = 1, #g.pals do
     local p = g.pals[k]
     local tx, ty, lift = R.palSpot(g, p.slot)
@@ -1183,16 +1194,13 @@ local function pals(g, dt, home)
       end
     end
     p.face = far > 36 and math.abs(dx) > 4 and (dx > 0 and 1 or -1) or g.face      -- 쫓아갈 때는 가는 쪽, 서 있으면 나와 같은 쪽을 본다
-    if p.wait then                                   -- 대장을 따라 때릴 차례
-      p.wait = p.wait - dt
-      if home or g.down > 0 then p.wait = nil
-      elseif p.wait <= 0 then
-        p.wait = nil
-        local e = g.target
-        if not e or e.dead > 0 then e = nearest(g, R.leadReach(g)) end      -- 앞에서 쓰러뜨렸으면 다음 상대
-        if p.animal == 2 then p.rest = not p.rest; if not p.rest then e = nil end end
-        if e then if R.slotFar(g, p.slot) then fire(g, p, p.slot, p.animal, e, p.x, p.y - p.lift - 14) else palHit(g, p, e) end end
-      end
+    -- 자기 쿨타임대로 때린다. 못 때리는 동안에도 쿨타임은 돌아서, 물러났다가 다시 싸우면 다 같이 때린다
+    if e and e.dead > 0 then e = palTarget(g, reach) end             -- 앞에서 쓰러뜨렸으면 다음 상대
+    p.cool = p.cool - dt * g.stats.haste
+    if not e or palGate(g, e) > 0 then p.cool = max(p.cool, R.PAL_LAG[p.animal])
+    elseif p.cool <= 0 then
+      p.cool = p.cool + R.PAL_COOL[p.animal]                         -- 지나친 만큼 빼서 간격이 프레임에 밀리지 않는다
+      if R.slotFar(g, p.slot) then fire(g, p, p.slot, p.animal, e, p.x, p.y - p.lift - 14) else palHit(g, p, e) end
     end
   end
 end
@@ -1456,7 +1464,7 @@ function R.step(g, dt, mx, my)
       g.face = e.x > g.x and 1 or -1
       g.target = e
       g.charge = g.runT >= R.CHARGE_TIME; g.runT = 0
-      for i = 1, #g.pals do g.pals[i].wait = R.PAL_LAG[g.pals[i].animal] end   -- 부하들도 함께 때린다
+      if g.charge then g.charged = (g.charged or 0) + 1 end
       if far then fire(g, g, 1, g.animal, e, g.x, g.y - 40) else attack(g, g, 1, g.animal, e, R.SKILL_HITS, nil, R.leadPower(g)) end
     end
   end

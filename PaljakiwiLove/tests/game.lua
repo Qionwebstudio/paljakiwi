@@ -888,20 +888,41 @@ return function(check)
     u.island, u.x, u.y, u.scan, u.bite = e.dir, e.x - 80, e.y, 0, 0
     clear(u)
     local bites, pals, skill, early, colors = 0, 0, 0, 0, {}
-    local at, late, lags, seen = 0, 0, {}, 0                        -- 함께 때리기: 대장이 때린 뒤 몇 초 만에 때렸나
     for f = 1, 60 * 6 do
       R.step(u, 1 / 60, 0, 0)
       for _, ev in ipairs(u.events) do
-        if ev.kind == "bite" then at = f; bites = bites + 1; if ev.b > 0 then skill = skill + 1; if bites % 5 ~= 0 then early = early + 1 end end
+        if ev.kind == "bite" then bites = bites + 1; if ev.b > 0 then skill = skill + 1; if bites % 5 ~= 0 then early = early + 1 end end
         elseif ev.kind == "palCast" then
-          pals = pals + 1; late = math.max(late, f - at)
-          if not R.slotFar(u, ev.a.slot) and not lags[f - at] then lags[f - at] = true; seen = seen + 1 end
+          pals = pals + 1
         elseif ev.kind == "hit" then colors[(ev.small and "s" or "b") .. ev.rel] = true end
       end
       clear(u)
     end
-    check("대장 한 대에 부하 다섯 대(호랑이는 두 번에 한 번)", bites >= 10 and math.abs(pals - bites * 4.5) <= 6, true)
-    check("부하는 대장과 함께 때림(원거리 화살까지 .3초 안), 동물마다 조금씩 다르게", late <= 18 and seen >= 2, true)
+    local want = 0; for k = 2, 6 do want = want + 6 / R.PAL_COOL[u.team[k]] end
+    check("부하는 저마다 자기 공격속도로 때림", bites >= 10 and math.abs(pals - want) <= 5, true)
+    do local off = 0; for a = 0, 11 do if math.abs(R.PAL_COOL[a] / R.BITE_COOL - 1) > .21 then off = off + 1 end end; check("부하 공격속도는 기본 간격과 비슷(20% 안)", off, 0) end
+    -- 대장이 원거리(.9초)·호랑이(1.1초)·쥐(.28초)여도 서 있는 부하의 간격은 그대로이고, 물러났다가 다시 싸우면 다 같이 때린다
+    for _, lead in ipairs({ { 3, 2 }, { 2, 1 }, { 0, 1 } }) do
+      local w = R.new(lead[1], rng(9)); w.level = 30; for a = 1, 12 do w.alv[a], w.alv2[a] = 10, 1 end; R.refresh(w); w.tgrade[1] = lead[2]
+      for k, a in ipairs({ 1, 6, 8, 10, 11 }) do R.place(w, k + 1, a, 1) end
+      local o; for _, q in ipairs(w.enemies) do if q.kind == "lone" and q.dir == 1 then o = q end end
+      for _, q in ipairs(w.enemies) do if q ~= o then q.dead = 1e9 end end
+      o.hp, o.maxHp, o.atk, o.evade = 1e12, 1e12, 0, 0; w.island, w.x, w.y, w.scan = 1, o.x - 80, o.y, 0; clear(w)
+      local first, last, n, lead1 = {}, {}, {}, nil
+      local function go(f0, f1, away) for f = f0, f1 do
+        o.x, o.y = w.x + (away and 900 or 100), w.y; w.scan = 0; R.step(w, 1 / 60, 0, 0)
+        for _, ev in ipairs(w.events) do
+          if ev.kind == "bite" then lead1 = lead1 or f
+          elseif ev.kind == "palCast" then local a = ev.a.animal; first[a] = first[a] or f; last[a], n[a] = f, (n[a] or 0) + 1 end
+        end
+        clear(w) end end
+      go(1, 1200)
+      local off = 0; for _, a in ipairs({ 1, 6, 8, 10, 11 }) do if math.abs((last[a] - first[a]) / 60 / (n[a] - 1) - R.PAL_COOL[a]) > .002 then off = off + 1 end end
+      check("서서 싸울 때 부하 간격 = 자기 공격속도, 대장 " .. lead[1], off, 0)
+      go(1201, 1320, true); first, lead1 = {}, nil; go(1321, 1400)
+      local lo, hi = 1e9, 0; for _, a in ipairs({ 1, 6, 8, 10, 11 }) do lo, hi = math.min(lo, first[a]), math.max(hi, first[a]) end
+      check("쉬었다 싸우면 부하가 다 같이 때림(.12초 안), 대장 " .. lead[1], hi - lo <= 7, true)
+    end
     do local lag, same = {}, 0; for a = 0, 11 do local v = R.PAL_LAG[a]; if lag[v] or v > .12 then same = same + 1 end; lag[v] = true end; check("부하 열둘의 때리는 때: 모두 .12초 안, 서로 다름", same, 0) end
     check("스킬은 꼭 5대마다", skill == math.floor(bites / 5) and early == 0, true)
     check("숫자 크기·강약 표시(돼지 수 → 관련 없음, 원숭이·닭 없음)", colors.b0 and colors.s0 and true, true)
