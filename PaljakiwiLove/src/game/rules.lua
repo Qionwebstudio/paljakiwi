@@ -1221,6 +1221,40 @@ function R.palNext(g, p, e)
   if (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 >= R.palReach(g, p.slot) ^ 2 then t = max(t, .5) end      -- 아직 안 닿는다: 앞에 나서서 기다린다
   return t
 end
+-- 원거리 부하가 쏘는 자리(2027-01-01 사용자 결정): 싸움이 붙으면 다 함께 몬스터 가까이로 나가, 대장 쪽에서 부채꼴로 벌려 선다.
+-- 몬스터 몸 밖 R.FAR_GAP만큼 떨어지고, 대장에게서는 R.FAR_LEASH를 넘지 않는다. 때릴 수 있는지는 여전히 대장 자리에서 잰 거리로 정한다(R.palReach)
+R.FAR_GAP, R.FAR_LEASH = 105, 190
+local FAN = { [2] = -32, [3] = 32, [4] = -64, [5] = 64, [6] = 95 }
+local spotX, spotY = {}, {}
+local function farSpot(g, slot, e)
+  local bx, by = g.x - e.x, (g.y - e.y) / .6
+  local a = math.atan2(by, bx) + FAN[slot] * min(1, 165 / max(1, sqrt(bx * bx + by * by))) * math.pi / 180      -- 대장이 멀수록 좁게 벌려 곁을 지킨다
+  local far = e.size * .5 + R.FAR_GAP
+  local x, y = e.x + math.cos(a) * far, e.y - e.size * .35 + 14 + math.sin(a) * far * .6
+  local dx, dy = x - g.x, y - (g.y - 30)
+  local d = sqrt(dx * dx + dy * dy)
+  if d > R.FAR_LEASH then x, y = g.x + dx / d * R.FAR_LEASH, g.y - 30 + dy / d * R.FAR_LEASH end
+  if y < g.y - 50 and y > g.y - 190 and math.abs(x - g.x) < 96 then     -- 대장 체력 막대에 가리지 않게 옆으로(몬스터가 옆에 있으면 반대쪽, 위아래에 있으면 가까운 쪽)
+    local side = math.abs(bx) > 60 and bx or x - g.x
+    x = g.x + (side < 0 and -96 or 96)
+  end
+  return x, y
+end
+function R.palFarSpot(g, slot, e)                     -- 떠 있는 발끝 자리. 앞 칸과 겹치면 바깥으로 비켜 선다
+  for k = 2, slot do
+    local x, y = farSpot(g, k, e)
+    local out = x < g.x and -1 or 1
+    for _ = 1, 3 do
+      local free = true
+      for j = 2, k - 1 do
+        if math.abs(x - spotX[j]) < 34 and math.abs(y - spotY[j]) < 30 then x, free = spotX[j] + out * 36, false end
+      end
+      if free then break end
+    end
+    spotX[k], spotY[k] = x, y
+  end
+  return spotX[slot], spotY[slot]
+end
 local function pals(g, dt, home)
   if home or g.down > 0 then g.target = nil end
   forget(g)
@@ -1258,7 +1292,10 @@ local function pals(g, dt, home)
     if not e or palGate(g, p.slot) > 0 then p.cool = max(p.cool, R.PAL_LAG[p.animal])
     elseif p.cool <= 0 then
       p.cool = p.cool + R.PAL_COOL[p.animal]                         -- 지나친 만큼 빼서 간격이 프레임에 밀리지 않는다
-      if R.slotFar(g, p.slot) then fire(g, p, p.slot, p.animal, e, p.x, p.y - p.lift - 14) else palHit(g, p, e) end
+      if R.slotFar(g, p.slot) then
+        local x, y = R.palFarSpot(g, p.slot, e)
+        fire(g, p, p.slot, p.animal, e, x + (e.x > x and 14 or -14), y - 14)
+      else palHit(g, p, e) end
     end
   end
 end

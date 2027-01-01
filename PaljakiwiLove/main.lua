@@ -332,6 +332,18 @@ local function shots()
       V.noticeTime, V.flash = 0, 0; shoot("far" .. n)
     end
     foe.kind, foe.rage = "lone", 0
+    for n = 1, 6 do                                           -- 원거리 부하 넷 + 근거리 하나: 다가가기·기운 모으기·쏘기(대장은 1~3 근거리, 4~6 원거리)
+      if n % 3 == 1 then
+        local all = n == 1 and { { 10, 1 }, { 0, 2 }, { 3, 2 }, { 4, 3 }, { 7, 2 }, { 2, 1 } } or { { 3, 2 }, { 0, 2 }, { 5, 3 }, { 4, 3 }, { 7, 2 }, { 8, 3 } }
+        for k = 1, 6 do local a, l = all[k][1], all[k][2]; game[R.LV[l]][a + 1] = math.max(1, game[R.LV[l]][a + 1]); game.team[k], game.tgrade[k] = a, l end
+        game.animal = game.team[1]; R.pals(game); R.refresh(game); game.arrows = {}
+        game.x, game.y = foe.x + (n == 1 and -100 or 150), foe.y + (n == 1 and 6 or 150); game.hits = 0
+        for _ = 1, 400 do run(1 / 60); foe.x, foe.y = game.x + (n == 1 and 100 or -150), game.y - (n == 1 and 6 or 150); if game.hits > 0 then break end end
+      end
+      for _ = 1, 200 do run(1 / 60); local p = game.pals[1]
+        if n % 3 == 1 or n % 3 == 2 and (p.wind or 0) > .8 or n % 3 == 0 and (p.recoil or 0) > .5 then break end end
+      V.noticeTime, V.flash = 0, 0; shoot("volley" .. n)
+    end
     do                                                        -- 날아가는 것 여섯 가지를 한 장에
       for page = 1, 2 do
       local all = page == 1 and { { 3, 2 }, { 0, 2 }, { 4, 3 }, { 5, 3 }, { 7, 2 }, { 8, 3 } } or { { 3, 2 }, { 9, 4 }, { 11, 4 }, { 5, 3 }, { 7, 2 }, { 8, 3 } }

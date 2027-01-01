@@ -1130,6 +1130,24 @@ return function(check)
       check("부하 사거리는 대장 자리에서 잰다(근거리 " .. near .. "·원거리 " .. far .. ")", bad, 0)
       u.x, u.y, u.bite, u.scan, u.target = e.hx - 80, e.hy, 0, 0, nil
     end
+    do                                                -- 원거리 부하가 쏘는 자리: 대장 곁(최대 R.FAR_LEASH, 체력 막대를 비키면 조금 더), 몬스터 몸 밖, 서로 겹치지 않게
+      local foe, wide, inside, close = {}, 0, 0, 0
+      for _, size in ipairs({ 60, 100, 150 }) do for _, far in ipairs({ 90, 140, 245 }) do
+        for deg = 0, 359, 3 do
+          local a = deg * math.pi / 180
+          foe.x, foe.y, foe.size = u.x + math.cos(a) * far, u.y + math.sin(a) * far, size
+          local at = {}
+          for k = 2, 6 do
+            local x, y = R.palFarSpot(u, k, foe)
+            at[k] = { x, y }
+            if ((x - u.x) ^ 2 + (y - u.y + 30) ^ 2) ^ .5 > R.FAR_LEASH + 75 then wide = wide + 1 end
+            if math.abs(x - foe.x) < size * .3 and y > foe.y - size * .6 and y < foe.y then inside = inside + 1 end
+            for j = 2, k - 1 do if math.abs(at[j][1] - x) < 20 and math.abs(at[j][2] - y) < 16 then close = close + 1 end end
+          end
+        end
+      end end
+      check("원거리 부하 자리: 대장 곁", wide, 0); check("원거리 부하 자리: 몬스터 몸 밖", inside, 0); check("원거리 부하 자리: 안 겹침", close, 0)
+    end
     do                                                -- 원거리 부하는 대장이 가만히 서 있어야 쏜다(대장이 근거리여도)
       local shot, hit, far = 0, 0, nil
       u.alv2[4] = 1; R.place(u, 2, 3, 2); R.pals(u)   -- 토끼 성체 = 원거리

@@ -1,34 +1,46 @@
-# 1px 그림(배꽃 마을·땅·바위)을 한 칸 = 화면 2px 픽셀 그림으로 줄인다(2027-01-01 사용자 결정: 4px과 1px의 중간).
-# 2×2칸 평균(알파 곱) → 살짝 또렷하게 → 색 수 줄이기(점묘 없음) → 알파는 있음/없음 둘로. 원본은 ArtConcepts/2027-01-01_중간픽셀/원본-1px.
+# 1px 그림(배꽃 마을·땅·바위)을 굵은 픽셀 그림으로 줄인다(2027-01-01 사용자 결정: 2px은 티가 안 난다 → 땅 한 칸 4px, 건물·나무·바위 3px).
+# 잔결 지우기 → 색 수 줄이기(점묘 없음) → n×n칸에서 가장 많은 색(짙은 선은 더 쳐 준다) → 실루엣에 짙은 외곽선. 원본은 ArtConcepts/2027-01-01_중간픽셀/원본-1px.
 # 쓰는 법: python tools/art/mid_pixel.py   (저장소 루트에서)
 import glob, os
 import numpy as np
 from PIL import Image, ImageFilter
 SRC, OUT = "ArtConcepts/2027-01-01_중간픽셀/원본-1px/", "PaljakiwiLove/assets/art/"
-COLORS = {"town": 40, "rocks": 32, "ground": 20}
-def half(im, tile):
+KIND = {"town": (3, 20), "rocks": (3, 14), "ground": (4, 9)}      # 한 칸(px) · 색 수
+def shrink(f, n, colors, tile):
+    im = Image.open(f).convert("RGBA")
     w, h = im.size
-    if not tile:                                     # 홀수 크기: 가로 가운데·발끝 아래를 지키며 짝수로
-        W, H = w + w % 2, h + h % 2
-        c = Image.new("RGBA", (W, H)); c.paste(im, (0, H - h)); im, w, h = c, W, H
-    a = np.asarray(im).astype(float)
-    al = a[..., 3:] / 255
-    def box(v): return v.reshape(h // 2, 2, w // 2, 2, -1).mean((1, 3))
-    m = box(al)
-    rgb = box(a[..., :3] * al) / np.maximum(m, 1e-6)
-    return rgb, m[..., 0]
-for kind, n in COLORS.items():
-    for f in sorted(glob.glob(SRC + kind + "/*.png")):
-        name = os.path.basename(f)
-        tile = kind == "ground"
-        rgb, m = half(Image.open(f).convert("RGBA"), tile)
-        solid = m >= .5
-        im = Image.fromarray(np.clip(rgb, 0, 255).astype("uint8"), "RGB")
-        if not tile: im = im.filter(ImageFilter.UnsharpMask(1, 70, 2))
-        px = np.asarray(im)
-        flat = Image.fromarray(px[solid].reshape(1, -1, 3), "RGB")           # 보이는 칸만으로 색표를 만든다
-        pal = flat.quantize(n, Image.Quantize.MEDIANCUT, kmeans=3, dither=Image.Dither.NONE)
-        q = np.asarray(im.quantize(palette=pal, dither=Image.Dither.NONE).convert("RGB"))
-        out = np.dstack([q, np.where(solid, 255, 0).astype("uint8")]); out[~solid] = 0
-        Image.fromarray(out, "RGBA").save(OUT + kind + "/" + name, optimize=True)
-        print(kind, name, out.shape[1], out.shape[0])
+    if not tile:                                     # 가로 가운데·발끝 아래를 지키며 n의 배수로(바깥 선이 들어갈 한 칸 여백)
+        W, H = -(-w // n) * n + 2 * n, -(-h // n) * n + 2 * n
+        c = Image.new("RGBA", (W, H)); c.paste(im, ((W - w) // 2, H - n - h)); im, w, h = c, W, H
+    a = np.asarray(im)
+    solid = a[..., 3] >= 128
+    rgb = Image.fromarray(a[..., :3], "RGB")
+    if tile:                                         # 이어 붙는 땅: 가장자리를 돌려 이어 붙여 걸러야 이음매가 안 생긴다
+        big = np.pad(a[..., :3], ((8, 8), (8, 8), (0, 0)), mode="wrap")
+        rgb = Image.fromarray(np.asarray(Image.fromarray(big, "RGB").filter(ImageFilter.GaussianBlur(1.6)))[8:-8, 8:-8], "RGB")
+    else: rgb = rgb.filter(ImageFilter.MedianFilter(3))
+    px = np.asarray(rgb)
+    pal = Image.fromarray(px[solid].reshape(1, -1, 3), "RGB").quantize(colors, Image.Quantize.MEDIANCUT, kmeans=3, dither=Image.Dither.NONE)
+    idx = np.asarray(rgb.quantize(palette=pal, dither=Image.Dither.NONE)).astype(int)
+    table = np.array(pal.getpalette()[:colors * 3]).reshape(-1, 3)
+    colors = len(table)
+    lum = table @ np.array([.3, .59, .11])
+    weight = np.ones(colors) if tile else np.where(lum < 60, 1.35, 1)
+    votes = np.zeros((h // n, w // n, colors))
+    for k in range(colors):
+        votes[..., k] = ((idx == k) & solid).reshape(h // n, n, w // n, n).sum((1, 3)) * weight[k]
+    mask = solid.reshape(h // n, n, w // n, n).mean((1, 3)) >= .5
+    out = np.zeros((h // n, w // n, 4), "uint8")
+    out[..., :3] = table[votes.argmax(-1)]; out[..., 3] = np.where(mask, 255, 0)
+    if not tile:                                     # 외곽선: 바깥 한 칸을 짙은 색으로
+        m = np.pad(mask, 1)
+        near = (m[:-2, 1:-1] | m[2:, 1:-1] | m[1:-1, :-2] | m[1:-1, 2:]) & ~mask
+        out[near] = (38, 26, 30, 255)
+    out[out[..., 3] == 0] = 0
+    return out
+if __name__ == "__main__":
+    for kind, (n, colors) in KIND.items():
+        for f in sorted(glob.glob(SRC + kind + "/*.png")):
+            out = shrink(f, n, colors, kind == "ground")
+            Image.fromarray(out, "RGBA").save(OUT + kind + "/" + os.path.basename(f), optimize=True)
+            print(kind, os.path.basename(f), out.shape[1], out.shape[0])

@@ -776,7 +776,7 @@ local function yard(g)
 end
 local function pillar(g, i)
   local x, c = (i - 2.5) * 92, g.hand[i]
-  lg.setColor(0, 0, 0, .25); lg.ellipse("fill", x, -92, 38, 12)
+  lg.setColor(0, 0, 0, .25); Art.oval(x, -92, 38, 12)
   lg.setColor(.45, .4, .4); lg.rectangle("fill", x - 32, -112, 64, 20, 4)
   if c < 0 then lg.setColor(.35, .31, .33); lg.polygon("fill", x - 20, -112, x - 16, -138, x - 2, -128, x + 10, -146, x + 20, -112); return end
   local h = 120
@@ -798,9 +798,9 @@ for k = 1, #HOUSES do HOUSES[k].y = HOUSES[k][2] end
 local function drawEnemy(g, e)
   if e.rock then return V.wv.drawRock(g, e, V.dt or 0) end
   local s = e.born * (2 - e.born)
-  lg.setColor(0, 0, 0, .25); lg.ellipse("fill", e.x, e.y, e.size * .38 * s, e.size * .11 * s)
-  if e.kind == "elite" then color(GOLD, .7); lg.setLineWidth(4); lg.ellipse("line", e.x, e.y, e.size * .5, e.size * .17)
-  elseif e.kind == "lone" then color(RED, .75); lg.setLineWidth(4); lg.ellipse("line", e.x, e.y, e.size * .5, e.size * .17) end   -- 센 요괴
+  lg.setColor(0, 0, 0, .25); Art.oval(e.x, e.y, e.size * .38 * s, e.size * .11 * s)
+  if e.kind == "elite" then color(GOLD, .7); Art.oval(e.x, e.y, e.size * .5, e.size * .17, 1)
+  elseif e.kind == "lone" then color(RED, .75); Art.oval(e.x, e.y, e.size * .5, e.size * .17, 1) end   -- 센 요괴
   local l = e.lunge and max(0, e.lunge) or 0
   local art, turned = enemyArt(e), false
   if e.kind ~= "boss" and e.kind ~= "box" and not e.monster then art, turned = lookArt(e.tier, e.animal + 1, lookOf(e, e.x, e.y)) end
@@ -915,8 +915,8 @@ local function drawHero(g)
   if g.down > 0 then tilt = -g.face * min(1, (1.6 - g.down) * 4) * 1.4 end
   local l = V.lunge or 0
   if l > 0 then x, y = x + V.lungeX * l * .3, y + V.lungeY * l * .3 end
-  lg.setColor(0, 0, 0, .3); lg.ellipse("fill", g.x, g.y, size * .4, size * .12)
-  color(CREAM, .85); lg.setLineWidth(4); lg.ellipse("line", g.x, g.y, size * .5, size * .17)   -- 내 동물 표시
+  lg.setColor(0, 0, 0, .3); Art.oval(g.x, g.y, size * .4, size * .12)
+  color(CREAM, .85); Art.oval(g.x, g.y, size * .5, size * .17, 1)   -- 내 동물 표시
   local puff = 1 + .16 * (V.gulp or 0)
   local red = (V.heroFlash or 0) * .6
   lg.setColor(1, 1 - red, 1 - red)
@@ -1095,8 +1095,8 @@ local function world(g)
   heroZ = rise(V.heroLook, g.island, g.x, g.y)
   V.sky.cave = M.dens[g.island] ~= nil             -- 굴 안은 낮밤에 물들지 않는다
   -- 땅·길·언덕·못·장식 그림자는 4분의 1 캔버스(한 칸 = 화면 4px)에 그려 2배로 얹는다(2026-12-30: 픽셀을 굵게)
-  local fine = V.fine.has(g.island)               -- 배꽃 마을·수 섬은 한 칸 2px 그림 그대로
-  local Q, sheet = fine and P or P * 2, fine and V.ground2 or V.ground4
+  local fine = V.fine.has(g.island)               -- 배꽃 마을·수 섬은 그림으로 만든 땅
+  local Q, sheet = P * 2, V.ground4
   V.inTown = g.island == M.TOWN
   local gx, gy = floor(camX / Q) * Q, floor(camY / Q) * Q
   local c1 = V.tiles.base[g.island]
@@ -1110,13 +1110,9 @@ local function world(g)
   lg.push(); lg.origin(); lg.scale(1 / Q); lg.setLineStyle("rough"); lg.translate(gx, gy)
   if M.dens[g.island] then propCount = 0; V.dv.ground(g) else ground(g); yard(g) end
   lg.pop()
-  if not fine then                                -- 한 칸 4px 땅을 2px로 키우며 모서리를 깎는다(2027-01-01 사용자 결정: 픽셀풍은 4px과 1px의 중간)
-    V.texel = V.texel or {}; V.texel[1], V.texel[2] = sheet:getDimensions()
-    lg.setCanvas(V.ground2); lg.push(); lg.origin(); lg.setColor(1, 1, 1); lg.setShader(V.smoothen); V.smoothen:send("size", V.texel); lg.setBlendMode("replace", "premultiplied")
-    lg.draw(sheet, 0, 0, 0, 2, 2); lg.setBlendMode("alpha"); lg.setShader(); lg.pop()
-  end
   lg.setCanvas(canvas); lg.clear(0, 0, 0, 1)
-  lg.push(); lg.origin(); lg.setColor(1, 1, 1); V.sky.shade(true); lg.draw(V.ground2, camX - gx, camY - gy, 0, P, P); V.sky.shade(false); V.nightShade(true)
+  lg.push(); lg.origin(); lg.setColor(1, 1, 1); V.sky.shade(true); lg.draw(sheet, camX - gx, camY - gy, 0, Q, Q)      -- 땅 한 칸 4px(2027-01-01 사용자 결정 "좀 더 픽셀풍으로")
+ ; V.sky.shade(false); V.nightShade(true)
   lg.translate(camX, camY)
   for i = 1, #g.near do
     local e = g.near[i]
@@ -2108,15 +2104,6 @@ function V.load()
   V.fine = require("src.view.fineland"); V.fine.load()
   canvas = lg.newCanvas(W, H); canvas:setFilter("linear", "linear")                -- 들판(2027-01-01: 화면과 같은 크기로. 도형·글자 가장자리가 부드럽다)
   V.mapCanvas = lg.newCanvas(W / Art.PIXEL, H / Art.PIXEL); V.mapCanvas:setFilter("nearest", "nearest")      -- 지도는 한 칸 2px 그대로
-  V.ground2 = lg.newCanvas(W / Art.PIXEL + 4, H / Art.PIXEL + 4); V.ground2:setFilter("nearest", "nearest")
-  -- 땅을 두 배로 키우며 계단 모서리를 깎는 셰이더(Scale2x 규칙: 위·왼쪽 색이 같으면 그 모서리 칸을 그 색으로)
-  V.smoothen = lg.newShader([[extern vec2 size;
-    bool same(vec4 a, vec4 b) { vec3 d = abs(a.rgb - b.rgb); return d.r + d.g + d.b < .03; }
-    vec4 effect(vec4 c, Image t, vec2 uv, vec2 s) {
-      vec2 p = uv * size; vec2 f = fract(p); vec2 o = 1. / size; vec2 m = (floor(p) + .5) * o;
-      vec4 e = Texel(t, m), u = Texel(t, m - vec2(0., o.y)), d = Texel(t, m + vec2(0., o.y)), l = Texel(t, m - vec2(o.x, 0.)), r = Texel(t, m + vec2(o.x, 0.));
-      vec4 h = f.x < .5 ? l : r, q = f.x < .5 ? r : l, v = f.y < .5 ? u : d, w = f.y < .5 ? d : u;
-      return same(h, v) && !same(h, w) && !same(v, q) ? h : e; }]])
   V.ground4 = lg.newCanvas(W / Art.PIXEL / 2 + 2, H / Art.PIXEL / 2 + 2); V.ground4:setFilter("nearest", "nearest")
   -- 들판·단추 그림은 미리 읽어 걷는 중에 끊기지 않게 한다
   for i = 1, 6 do

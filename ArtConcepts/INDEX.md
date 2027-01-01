@@ -82,3 +82,4 @@
 - `2027-01-01_중간픽셀/` · Claude(`mid_pixel.py`) · 배꽃 마을·땅·바위의 1px 원본과 2px로 줄인 뒤 전장 스크린샷 · 최종본 `PaljakiwiLove/assets/art/town/`·`ground/`·`rocks/`
 - `2027-01-01_두루마리창과사주/` · Claude · 두루마리로 바꾼 창들, 사주 자세히(12동물 원·신살·대운), 첫 화면 남녀 고르기 스크린샷, 전에 쓰던 픽셀 창 조각 · 그림은 `PaljakiwiLove/assets/art/ui/fate/`·`ui/myeongsik/`을 함께 씀
 - `2027-01-01_레벨업이펙트/` · VfxSmith(MIT, 사용자가 받음) + Claude(`level_up.py`) · 레벨 업 이펙트 원본 PNG·JSON, 게임 화면 스크린샷 · 최종본 `PaljakiwiLove/assets/art/fx/level-up.png`
+- `2027-01-01_더픽셀풍과원거리부하/` · Claude(`mid_pixel.py`) · 땅 4px·장식 3px로 굵힌 전장과 원거리 부하가 나가서 쏘는 모습 스크린샷 · 최종본 `PaljakiwiLove/assets/art/town/`·`ground/`·`rocks/`

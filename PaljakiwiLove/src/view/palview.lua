@@ -3,6 +3,7 @@
 --   · 정령처럼(2027-01-01 사용자 요청): 제자리에서 위아래로 둥실거리고, 제 오행 색 빛가루가 뒤를 따라온다(서 있으면 밑으로 흩날린다).
 --   · 제자리에 떠 있다가 대장이 움직이면 한 박자 늦게 따라붙는다(자리·따라가기는 rules.lua R.palSpot·pals).
 --   · 싸울 때: 근거리 부하는 몬스터 앞으로 나서서, 저마다 자기 공격속도(R.PAL_COOL)에 맞춰 달려들어 부딪치고 살짝 물러났다가 또 달려든다.
+--     원거리 부하는 다 함께 몬스터 가까이(R.palFarSpot, 대장 곁을 크게 벗어나지 않는 자리)로 나가, 몸을 뒤로 젖혀 기운을 모았다가 앞으로 내지르며 쏜다.
 --     싸움이 끝나면 제자리로 돌아온다. 때리는 순간과 피해는 규칙(palCast)이 정하고 여기서는 그때에 맞춰 보이기만 한다(R.palNext).
 local R = require("src.game.rules")
 local Art = require("src.view.art")
@@ -11,7 +12,8 @@ local floor, min, max, sin, sqrt, pi = math.floor, math.min, math.max, math.sin,
 local P = {}
 P.LUNGE, P.STEP = .11, .17             -- 달려드는 시간, 부딪친 뒤 물러나는 시간(초)
 P.HOP = 12                             -- 튕겨 오르는 높이
-P.KICK = .16                           -- 원거리 부하: 쏠 때 뒤로 밀렸다 돌아오는 시간
+P.KICK = .2                            -- 원거리 부하: 쏘며 앞으로 내지른 몸이 돌아오는 시간
+P.WIND, P.HOLD = .26, .3                -- 원거리 부하: 쏘기 전 몸을 젖혀 기운을 모으는 시간 · 대장이 잠깐 움직여도 자리를 지키는 시간(초)
 P.AREA = 1120                          -- 몸 넓이(px²). 전에는 새끼 748, 성체 1685, 왕 3094, 영수 3274였다
 P.BOB, P.BOB_SPEED = 7, 3.4             -- 둥실거리는 높이(위아래 px), 빠르기
 P.DUST, P.DUST_STEP, P.DUST_LIFE = 14, .045, .62   -- 빛가루: 한 마리의 알갱이 수, 떨구는 간격, 남는 시간(초)
@@ -79,10 +81,26 @@ function P.update(g, dt)
     if p.recoil then p.recoil = p.recoil - dt / P.KICK; if p.recoil <= 0 then p.recoil = nil end end
     local ox, oy = p.ox or 0, p.oy or 0
     local e = foe
-    local t = e and not R.slotFar(g, p.slot) and R.palNext(g, p, e) or nil
+    local shooter = R.slotFar(g, p.slot)
+    local t = e and R.palNext(g, p, e) or nil
+    local wound = p.wind
+    p.wind, p.shooter = nil, shooter
+    if shooter then
+      if wound and wound > .5 and p.cool > (p.was or p.cool) + .1 then p.recoil = 1 end      -- 방금 쏘았다(뱀의 불길처럼 날아가지 않는 것도)
+      p.was, p.hold = p.cool, t and P.HOLD or max(0, (p.hold or 0) - dt)
+    end
     if p.back then p.back = p.back > dt and p.back - dt or nil end
     p.look = nil
-    if t then
+    if shooter and e and (t or p.hold > 0) then      -- 쏘는 자리로: 쏘는 순간(t = 0)에는 꼭 가 있게
+      local cx, cy = R.palFarSpot(g, p.slot, e)
+      cx, cy = cx - p.x, cy - (p.y - p.lift)
+      ox, oy = ox + (p.hx or p.x) - p.x, oy + (p.hy or p.y - p.lift) - (p.y - p.lift)      -- 대장이 돌아서 제자리가 옮겨 가도 몸은 끌려가지 않는다
+      local f = 1 - min(1, dt * 9)
+      if t and t < P.LUNGE then f = min(f, t / (t + dt)) end
+      ox, oy = cx + (ox - cx) * f, cy + (oy - cy) * f
+      p.look = e.x > p.x + ox and 1 or -1
+      if t and t < P.WIND then p.wind = 1 - t / P.WIND end
+    elseif t and not shooter then
       p.look = e.x > p.x + ox and 1 or -1
       if t <= P.LUNGE then                         -- 때리는 순간에 꼭 닿게
         local cx, cy = around(p, e.x, e.y, e.size, 0)
@@ -99,8 +117,8 @@ function P.update(g, dt)
       if ox * ox + oy * oy < 1 then ox, oy = 0, 0 end
     end
     p.vx, p.vy = (ox - (p.ox or 0)) / dt, (oy - (p.oy or 0)) / dt
-    p.ox, p.oy = ox, oy
-    p.float = (p.float or 1) + ((t and 0 or 1) - (p.float or 1)) * min(1, dt * 7)
+    p.ox, p.oy, p.hx, p.hy = ox, oy, p.x, p.y - p.lift
+    p.float = (p.float or 1) + ((t and not shooter and 0 or p.look and .4 or 1) - (p.float or 1)) * min(1, dt * 7)
     dust(p, dt)
   end
 end
@@ -108,10 +126,19 @@ end
 function P.at(p)
   local x, y = p.x + (p.ox or 0), p.y - p.lift + (p.oy or 0) + bob(p)
   if p.back then y = y - sin(pi * p.back / P.STEP) * P.HOP end
-  if p.recoil then x = x - p.face * 8 * p.recoil end
+  local look = p.look or p.face
+  if p.recoil then x = x + look * 12 * p.recoil                       -- 내지르기
+  elseif p.wind then x, y = x - look * 11 * p.wind, y - 5 * p.wind end   -- 뒤로 젖히기
   return x, y
 end
-function P.shadow(p) local x = P.at(p); lg.setColor(0, 0, 0, .22); lg.ellipse("fill", x, p.y, 12, 4) end
+function P.shadow(p)
+  local x, y = P.at(p), p.y
+  if p.shooter and p.oy then                       -- 쏘러 나간 부하: 그림자도 몸 바로 아래로
+    local k = min(1, (math.abs(p.ox) + math.abs(p.oy)) / 60)
+    y = p.y - p.lift + p.oy + p.lift * (1 - k) + 16 * k
+  end
+  lg.setColor(0, 0, 0, .22); Art.oval(x, y, 12, 4, nil, 2)
+end
 function P.draw(g, p)
   local x, y = P.at(p)
   local vx, vy = p.vx or 0, p.vy or 0
@@ -128,7 +155,20 @@ function P.draw(g, p)
   local path = ART[max(1, R.slotGrade(g, p.slot))][p.animal + 1]
   local a = Art.sized(path, P.AREA)
   lg.setColor(1, 1, 1)
-  lg.draw(a.img, floor(x + .5), floor(y + .5), 0, (p.look or p.face) > 0 and -1 or 1, 1, a.cx, a.foot)
+  local look = p.look or p.face
+  lg.draw(a.img, floor(x + .5), floor(y + .5), 0, look > 0 and -1 or 1, 1, a.cx, a.foot)
+  if p.wind or p.recoil then                       -- 입 앞에 오행 색 기운: 사방에서 모여 커지다가, 쏘는 순간 앞으로 터진다
+    local c, l = ELEMENT[p.element + 1], LIGHT[p.element + 1]
+    local mx, my = x + look * 26, y - 15
+    for k = 0, 4 do
+      local far, s, ang = p.recoil and (1 - p.recoil) * 30 + 6 or (1 - p.wind) * 24, p.recoil and 2 * math.ceil(p.recoil * 3) or 4
+      if p.recoil then ang = (k - 2) * .5 else ang = k * 1.26 + p.wind * 2 end
+      lg.setColor(c[1], c[2], c[3])
+      lg.rectangle("fill", floor((mx + math.cos(ang) * far * look - s / 2) / 2) * 2, floor((my + sin(ang) * far - s / 2) / 2) * 2, s, s)
+    end
+    local s = 2 * math.ceil((p.recoil or p.wind) * 5)
+    Art.oval(mx, my, s + 2, s + 2, nil, 2); lg.setColor(l[1], l[2], l[3]); Art.oval(mx, my, s - 2, s - 2, nil, 2)
+  end
 end
 -- 소환 관계 줄의 끝: 부하는 떠 있는 자리(때리러 날아가도 줄은 그대로), 대장은 가슴
 function P.link(g, slot)

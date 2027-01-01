@@ -65,7 +65,7 @@ Codex 원본(`ArtConcepts/2027-01-01_중세배꽃마을/`·`2027-01-01_수섬연
 - `python tools/art/fine_land.py` (저장소 루트에서)
 
 ## mid_pixel.py (Python, Pillow·numpy)
-배꽃 마을·땅·바위의 1px 그림(`ArtConcepts/2027-01-01_중간픽셀/원본-1px/`)을 한 칸 2px 픽셀 그림으로 줄여 `assets/art/{town,ground,rocks}/`에 둔다. `fine_land.py`·`rocks.py`로 새로 만들었으면 결과를 원본-1px로 옮긴 뒤 돌린다.
+배꽃 마을·땅·바위의 1px 그림(`ArtConcepts/2027-01-01_중간픽셀/원본-1px/`)을 굵은 픽셀 그림(땅 한 칸 4px·색 9, 건물 3px·색 20, 바위 3px·색 14, 짙은 외곽선)으로 줄여 `assets/art/{town,ground,rocks}/`에 둔다. `fine_land.py`·`rocks.py`로 새로 만들었으면 결과를 원본-1px로 옮긴 뒤 돌린다.
 - `python tools/art/mid_pixel.py` (저장소 루트에서)
 
 ## level_up.py (Python, Pillow·numpy)

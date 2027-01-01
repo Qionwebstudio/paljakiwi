@@ -141,15 +141,15 @@ function W.drawRock(g, e, dt)
   if e.hp < W.last then hitT = .14; W.last = e.hp end
   hitT = math.max(0, hitT - dt)
   local x, y = e.x + (hitT > 0 and math.sin(hitT * 90) * 5 or 0), e.y + 24
-  lg.setColor(.1, .12, .08, .35); lg.ellipse("fill", e.x, e.y + 8, a.w, 44)
-  lg.setColor(1, 1, 1); lg.draw(a.img, math.floor(x / 2) * 2, math.floor(y / 2) * 2, 0, 2, hitT > 0 and 1.97 or 2, math.floor(a.w / 2), a.h)
+  lg.setColor(.1, .12, .08, .35); Art.oval(e.x, e.y + 8, a.w * 1.5, 44)
+  lg.setColor(1, 1, 1); lg.draw(a.img, math.floor(x / 3) * 3, math.floor(y / 3) * 3, 0, 3, hitT > 0 and 2.96 or 3, math.floor(a.w / 2), a.h)
   local lost = (1 - e.hp / e.maxHp) * 10
   lg.setLineJoin("bevel")
   for k = 1, 9 do
     local c = CRACKS[k]
     if c and lost > k - .5 then
       for i = #pts, 1, -1 do pts[i] = nil end
-      for i = 1, #c, 2 do pts[i], pts[i + 1] = x + c[i] * a.w * 2, y + c[i + 1] * a.h * 2 end
+      for i = 1, #c, 2 do pts[i], pts[i + 1] = x + c[i] * a.w * 3, y + c[i + 1] * a.h * 3 end
       lg.setColor(1, 1, 1, .35); lg.setLineWidth(9); lg.line(pts); lg.setColor(.12, .08, .08); lg.setLineWidth(5); lg.line(pts)
     end
   end
