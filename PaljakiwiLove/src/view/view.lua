@@ -345,6 +345,8 @@ function V.consume(g, play)
       V.glow[a] = 1
       local over = g.absorb[a] > g.stats.eat.cap            -- 넘쳐서 잠긴 오행: 어느 오행을 먼저 먹을지 알려 준다
       V.gain.push(a, e.a.gain, V.gainIcon[a], over)          -- 캐릭터 왼쪽에 아이콘 + 초록 숫자
+      local w = R.winner(e.a.element) + 1                    -- 속성 공격력: 오행 색 칼
+      V.gain.push(V.POWER_KEY[w], e.a.gain, V.gainIcon[V.POWER_KEY[w]])
       if over and (V.noticeTime or 0) <= 0 then V.say(G.elementHanja[g.stats.eat.low] .. " 먼저 먹기") end
       V.gulp = 1; play("eat")
     elseif k == "vine" then rings[#rings + 1] = { line = true, x = e.x, y = e.y, c = ELEMENT[1], t = 0, life = .25 }
@@ -765,8 +767,9 @@ local function drawEnemy(g, e)
   local l = e.lunge and max(0, e.lunge) or 0
   local art, turned = enemyArt(e), false
   if e.kind ~= "boss" and e.kind ~= "box" and not e.monster then art, turned = lookArt(e.tier, e.animal + 1, lookOf(e, e.x, e.y)) end
-  local bob = e.moved and abs(sin(V.time * 9 + e.hx)) * 7 or 0
-  if e.moved and art.walk then                   -- 다리가 있는 픽셀 동물: 걷기 프레임 + 1칸 들썩임
+  local walks = e.moved or e.stroll
+  local bob = walks and abs(sin(V.time * 9 + e.hx)) * 7 or 0
+  if walks and art.walk then                   -- 다리가 있는 픽셀 동물: 걷기 프레임 + 1칸 들썩임
     local t = V.time * (e.slow > 0 and .5 or 1) + e.hx % 7
     bob = floor(t * 10) % 2 == 1 and Art.PIXEL or 0
     art = Art.step(art, t)
@@ -792,6 +795,7 @@ local function enemyTop(g, e)
   end
 end
 -- 잡으면 얻는 오행 능력치(숫자 + 아이콘 icons/stat-*.png, Codex 2026-12-30). 아이콘 파일이 없으면 오행 한자를 그 색으로 쓴다
+V.POWER_KEY = { "power1", "power2", "power3", "power4", "power5" }
 V.GAIN_ICON = { "icons/stat-wood", "icons/stat-fire", "icons/stat-earth", "icons/stat-metal", "icons/stat-water" }
 function V.gainMark(e, x, y)
   if not e.label then e.label = tostring(e.gain) end
@@ -806,6 +810,8 @@ function V.gainMark(e, x, y)
     local a = Art.get(path)
     local k = V.GAIN_DIGIT / a.h
     lg.setColor(1, 1, 1); lg.draw(a.img, x + w + 4 + floor(a.w * k / 2), y + V.GAIN_TOP, 0, k, k, a.cx, a.cy)
+    local s = V.powerArt[R.winner(e.element) + 1]    -- 잡으면 함께 오르는 속성 공격력(오행 색 칼)
+    lg.draw(s.img, x + w + 8 + floor(a.w * k), y + V.GAIN_TOP - 9, 0, 1.2, 1.2)
   else outlined(G.elementHanja[k], x + w + 4, y - 5, 60, "left", 24, ELEMENT[k]) end
 end
 -- 상극 표시(2026-12-30 사용자 결정): 이 상대를 이기는 오행 공격은 강하고(청록, 피해 ×1.2), 이 상대가 이기는 오행 공격은 약하다(빨강, ×0.8).
@@ -1656,7 +1662,8 @@ local STAT = {                                   -- {그림, 이름, 값, 표기
 for i = 1, #STAT do STAT[i].art = false end
 -- 능력치 판: 공격·체력·회복, 그 아래 목화토금수 흡수량과 올려 주는 능력, 여섯째 칸은 동물 관계 배율
 local RAISE = { "체력", "대장", "회복", "방어", "부하" }   -- 화 = 대장 공격, 수 = 부하 공격
-local PREY = { "土 이김", "金 이김", "水 이김", "木 이김", "火 이김" }      -- 물고 물리는 고리(목 → 토 → 수 → 화 → 금 → 목)
+local POWER_KEYS = { "pw1", "pw2", "pw3", "pw4", "pw5" }
+local function powerText(n) local v = floor((R.powerMult(n) - 1) * 1000 + .5) / 10; return "+" .. (v >= 10 and floor(v) or v) .. "%" end
 local LOCK = { ".kkkk.", "kw..wk", "kw..wk", "kkkkkk", "kyyyyk", "kykkyk", "kyyyyk", "kkkkkk" }
 local function harmony(v) return "조화 " .. V.number(floor(v / 8)) .. " · " .. G.elementHanja[v % 8] .. " 먼저" end
 local function stats(g, x, y, w, h)
@@ -1679,7 +1686,8 @@ local function stats(g, x, y, w, h)
       box(cx + 8, cy + 9, 48, 48, ELEMENT[i], 8); text(G.elementHanja[i], cx + 8, cy + 14, 48, "center", 36, INK)
       text(num("abs" .. i, g.absorb[i]), cx + 62, cy + 1, 90, "left", 36, ELEMENT[i])
       text(RAISE[i], cx + 130, cy + 5, 70, "right", 24, DIM)
-      text(PREY[i], cx + 62, cy + 35, 138, "right", 24, V.STRONG)
+      lg.setColor(1, 1, 1); Art.icon(V.powerArt[i], cx + 104, cy + 48, 30)      -- 속성 공격력(이 오행이 이기는 몬스터를 잡을 때마다)
+      text(memo(POWER_KEYS[i], g.power[i], powerText), cx + 112, cy + 35, 88, "right", 24, V.STRONG)
       if g.absorb[i] > eat.cap then                 -- 넘친 만큼은 잠김
         V.lockImg = V.lockImg or Art.glyph(LOCK, { k = INK, w = { .8, .82, .9 }, y = GOLD })
         lg.setColor(1, 1, 1); Art.icon(V.lockImg, cx + 52, cy + 52, 24)
@@ -2194,6 +2202,13 @@ function V.load()
   V.gain.init({ outlined = outlined, number = V.number, font = font, time = function() return V.time end })
   V.gainIcon = {}                                   -- 1~5 오행 능력치, 이름 = 퀘스트 보상 종류(tasks.lua)
   for e = 1, 5 do V.gainIcon[e] = function(x, y, size, a) Art.icon(Art.get(V.GAIN_ICON[e]), x, y, size, a) end; Art.get(V.GAIN_ICON[e]) end
+  V.powerArt = {}                                   -- 속성 공격력 아이콘: 날이 그 오행 색인 칼(코드 그림)
+  for e = 1, 5 do
+    local c = ELEMENT[e]
+    V.powerArt[e] = Art.glyph({ "...........kkkk", "..........kwwck", ".........kwwcck", "........kwwcck.", ".......kwwcck..", "......kwwcck...", ".kk..kwwcck....", ".kykkwccck.....", ".kyykwcck......", "..kyyyck.......", "...kyyyk.......", "..kbkkyyk......", ".kbk..kkk......", "kbk............", "kk............." },
+      { k = INK, w = { .5 + c[1] * .5, .5 + c[2] * .5, .5 + c[3] * .5 }, c = c, y = GOLD, b = { .6, .38, .22 } })
+    V.gainIcon[V.POWER_KEY[e]] = function(x, y, size, a) Art.icon(V.powerArt[e], x, y, size, a) end
+  end
   for _, kind in ipairs({ "gold", "luck", "stones", "scrolls", "incense", "swift" }) do V.gainIcon[kind] = function(x, y, size, a) V.tv.gift(kind, x, y, size, a) end end
   V.tv.init({ close = close, time = function() return V.time end, diamond = diamond, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
     EDGE = EDGE, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED, GREEN = ELEMENT[1] })

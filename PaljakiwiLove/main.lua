@@ -137,7 +137,7 @@ local function shots()
     end
     run(.05); V.noticeTime = 0; shoot("bar-" .. kind)
   end
-  game.absorb = { 84, 132, 61, 45, 97 }; game.charms = { 3, 1, 1, 9, 1 }; game.equip = { 1, 1, 0, 1, 1 }; game.hand = { 48, 12, 26, 9 }; game.luck = 4
+  game.absorb = { 84, 132, 61, 45, 97 }; game.power = { 61, 45, 97, 840, 132 }; game.charms = { 3, 1, 1, 9, 1 }; game.equip = { 1, 1, 0, 1, 1 }; game.hand = { 48, 12, 26, 9 }; game.luck = 4
   game.gold, game.pouch = 5000, 20; R.refresh(game)
   visit("fire", 16, 2, .4, 300, .6)
   visit("earth", 20, 3, .27, 0, .8)
@@ -363,8 +363,8 @@ local function shots()
   do                                                          -- 얻은 능력치: 나타남 · 머묾(둘이 쌓임, 숫자 더하기) · 사라짐, 창이 열려 있으면 기다림
     local P = V.gain
     P.clear(); V.noticeTime, V.flash = 0, 0
-    P.push(1, 3, V.gainIcon[1]); V.update(game, .01); V.update(game, .06); shoot("gain1")
-    for _ = 1, 20 do V.update(game, .02) end; P.push(2, 12, V.gainIcon[2]); P.push(1, 3, V.gainIcon[1]); for _ = 1, 15 do V.update(game, .02) end; shoot("gain2")
+    P.push(1, 3, V.gainIcon[1]); P.push("power4", 3, V.gainIcon.power4); V.update(game, .01); V.update(game, .06); shoot("gain1")
+    for _ = 1, 20 do V.update(game, .02) end; P.push(2, 12, V.gainIcon[2]); P.push("power5", 12, V.gainIcon.power5); P.push(1, 3, V.gainIcon[1]); for _ = 1, 15 do V.update(game, .02) end; shoot("gain2")
     for _ = 1, 40 do V.update(game, .02) end; shoot("gain3")
     for _ = 1, 60 do V.update(game, .02) end
     V.tasks = true; P.push("luck", 2, V.gainIcon.luck); P.push("stones", 3, V.gainIcon.stones); for _ = 1, 60 do V.update(game, .02) end

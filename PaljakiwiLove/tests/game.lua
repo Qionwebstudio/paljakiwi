@@ -546,6 +546,14 @@ return function(check)
   for _ = 1, 120 do R.step(g, 1 / 60, 0, 0); if g.gold > 0 then break end end
   check("가득 차면 담김", g.gold >= g.stats.pouch, true)
   check("먹은 만큼 흡수", g.absorb[e.element + 1] >= e.gain, true)
+  check("이기는 오행의 속성 공격력도 같은 만큼", g.power[R.winner(e.element) + 1], g.absorb[e.element + 1])
+  do
+    local wins = {}; for k = 0, 4 do wins[k + 1] = R.winner(k); if not R.beats(R.winner(k), k) then wins[k + 1] = "틀림" end end
+    check("이기는 오행: 목←금 화←수 토←목 금←화 수←토", table.concat(wins, ","), "3,4,0,1,2")
+    local u = R.new(0, rng(3)); local before = u.stats.element[5]; u.power[5] = 500; R.refresh(u); check("속성 공격력 50마다 +1%", math.floor((u.stats.element[5] / before - 1) * 1000 + .5), 100)
+    local b = R.start(Save.decode(Save.encode(u, 1)), rng(3)); check("속성 공격력 저장", b.power[5], 500)
+    u.absorb[2], u.power[5] = 700, 0; b = R.start(Save.decode(Save.encode(u, 1)), rng(3)); check("옛 저장: 먹은 화만큼 수 공격력", b.power[5] .. "/" .. b.power[2], "700/0")
+  end
   check("돈으로 올리는 기둥 없음", R.raise, nil); check("복 부족", R.reroll(g, 1), false)
   check("스킬 수 = 단계(새끼 1)", R.slots(g), 1)
   g.alv3[g.animal + 1] = 1; R.place(g, 1, g.animal, 3); check("왕은 스킬 셋", R.slots(g), 3)
@@ -1056,6 +1064,22 @@ return function(check)
           check("스킬 셋 " .. G.animalNames[a + 1] .. (lead and " 대장" or " 부하"), tostring(seen[1]) .. tostring(seen[2]) .. tostring(seen[3]) .. (a == 3 and tostring(bloom) or ""), a == 3 and "truetruetruetrue" or "truetruetrue")
         end end
         local ox, pig = R.new(1, rng(4)), R.new(11, rng(4)); check("소는 가장 튼튼", ox.stats.hp > pig.stats.hp * 1.1, true)
+      end
+      -- 몬스터: 제자리 서성임, 몸으로 밀기, 나도 살짝 밀림(2027-01-01)
+      do
+        local free = R.move; R.move = function(_, x, y, dx, dy) return x + dx, y + dy end
+        b, o = duel(1, "wild"); b.x = o.hx + 320; local most, went, stops, was = 0, 0, 0, false
+        for _ = 1, 60 * 20 do
+          b.scan = 0; local x, y = o.x, o.y; R.step(b, 1 / 60, 0, 0); clear(b); b.hp = b.stats.hp
+          local v = math.abs(o.x - x) + math.abs(o.y - y) > .05; if v then went = went + 1 elseif was then stops = stops + 1 end; was = v
+          most = math.max(most, ((o.x - o.hx) ^ 2 + (o.y - o.hy) ^ 2) ^ .5)
+        end
+        check("서성임: 아주 작은 반경 안에서", most > 8 and most <= R.ROAM + 1, true)
+        check("1~2초 걷고 멈추기를 되풀이", stops >= 4 and stops <= 10 and went > 60 * 5 and went < 60 * 14, true)
+        b, o = duel(1, "wild"); b.x, b.y = o.hx + 75, o.hy; b.scan = 0; local x0 = o.x; go(b, .4, -1); check("몸으로 밀면 뒤로 밀림", x0 - o.x > 30 and R.bodyGap(b, o) > -12, true)
+        b, o = duel(1, "boss"); if o then b.x, b.y = o.hx + 110, o.hy; b.stats.speed = 230; b.scan = 0; x0 = o.x; local bx = b.x; go(b, .4, -1, function() o.cast, o.wait = 0, 9 end); check("신수는 거의 안 밀리고 내가 막힘", x0 - o.x < 15 and bx - b.x < 70, true) end
+        b, o = duel(1, "wild"); b.x, b.y = o.hx + 120, o.hy; b.scan = 0; o.atk = 0; go(b, 2); local near = R.bodyGap(b, o); x0 = b.x; go(b, 3); check("싸우면 다가와 붙고, 나도 조금 밀림", near < 12 and b.x - x0 > 8 and b.x - x0 < 50, true)
+        R.move = free
       end
       -- 쏜 직후 길을 벗어나면 1초에 걸쳐 천천히 느려진다. 쏘지 않았으면 바로 보통 걸음
       do

@@ -385,6 +385,11 @@ function R.eaten(absorb, out)
   for i = 1, 5 do out[i] = min(absorb[i], out.cap) end
   return out
 end
+-- 속성 공격력(2027-01-01 사용자 요청): 몬스터를 잡으면 오행 능력치와 함께 **그 몬스터를 이기는 오행**의 속성 공격력도 같은 수만큼 오른다.
+-- 화 몬스터는 보통 수 동물로 잡으니 수 공격력이 는다. 1 = 그 속성 피해 +R.POWER_PER(50마다 +1%). 대장·부하·스킬 모두에 곱하고, 잠기는 한도가 없다
+R.POWER_PER = .0002
+function R.winner(e) return (e + 3) % 5 end        -- 오행 e를 이기는 오행(0~4)
+function R.powerMult(n) return 1 + R.POWER_PER * n end
 function R.armor(damage, def) return damage * damage / (damage + def) end
 function R.refresh(g)
   local hb = R.handBonus(g.hand)
@@ -440,7 +445,7 @@ function R.refresh(g)
     if s.yinyang[e] then s.element[e] = s.element[e] * R.YINYANG_POWER end
   end
   s.natal = R.natalCounts(g.natal, s.natal)                     -- 타고난 명식 글자: 그 오행 동물 공격력·주문력 ×1.01씩 곱
-  for e = 1, 5 do s.element[e] = s.element[e] * R.natalMult(s.natal[e]) end
+  for e = 1, 5 do s.element[e] = s.element[e] * R.natalMult(s.natal[e]) * R.powerMult(g.power[e]) end
   s.def = R.METAL_ARMOR * A[4] * (1 + .06 * L[4]) * hl[4]        -- 금: 방어(명식 금 글자·레벨 보너스 넷째도)
   s.bossDamage = 1                                              -- 보스·대인 피해는 장신구(은장도)로만 오른다(2026-12-31 사용자 결정)
   Gear.apply(g, s)                                              -- 장신구: 치명타 확률·치명타 피해(기본 2배에 더함)·회피·명중·방어·보스 피해
@@ -488,7 +493,7 @@ function R.new(start, draw)
     born = start.natal and 1 or 0, natal = start.natal or { -1, -1, -1, -1 }, level = 1, clock = 0, exp = 0, gold = 0, pouch = 0, luck = 0, era = 1, pending = 0,
     x = 0, y = 90, spill = 0, spillX = 0, spillY = 0, restX = 0, restY = 90,
     pillars = { 0, 0, 0, 0 }, hand = { -1, -1, -1, -1 },
-    absorb = { 0, 0, 0, 0, 0 }, charms = { 0, 0, 0, 0, 0 }, equip = { 0, 0, 0, 0, 0 }, beaten = { 0, 0, 0, 0, 0 },
+    absorb = { 0, 0, 0, 0, 0 }, power = { 0, 0, 0, 0, 0 }, charms = { 0, 0, 0, 0, 0 }, equip = { 0, 0, 0, 0, 0 }, beaten = { 0, 0, 0, 0, 0 },
     eaten = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, fortunes = { 0, 0, 0, 0, 0, 0 },
     team = { -1, -1, -1, -1, -1, -1 }, tgrade = { 0, 0, 0, 0, 0, 0 }, spins = 0,
     shards = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, alv = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, gradeV = 1,
@@ -518,6 +523,10 @@ function R.start(g, draw)
     end
   end
   for h = 1, 8 do g.hlv[h] = min(g.hlv[h], R.MAX_ALV) end
+  g.power = g.power or { 0, 0, 0, 0, 0 }
+  if g.power[1] + g.power[2] + g.power[3] + g.power[4] + g.power[5] == 0 then      -- 옛 저장: 지금까지 먹은 만큼 속성 공격력도 채워 준다
+    for e = 0, 4 do g.power[R.winner(e) + 1] = g.absorb[e + 1] end
+  end
   if g.restAt ~= M.TOWN then g.restAt, g.restX, g.restY = M.TOWN, 0, 90 end   -- 옛 저장: 쓰러지면 가운데 마을에서 깬다(섬 쉼터는 없앴다)
   for t = 2, 4 do
     local k, s = R.LV[t], R.SH[t]
@@ -654,7 +663,7 @@ R.OX_HP = { 1.15, 1.5 }                              -- 소: 대장일 때 체�
 R.SPLASH, R.SPLASH_N = { .9, .4 }, 2                 -- 용: 한 상대 .9배 + 둘레 둘까지 .4배
 R.VENOM_TICK = .5                                    -- 주작 불 깃털: .5초마다 남은 불의 1/3
 -- 호랑이·토끼·뱀·말의 특징과 스킬 수치는 style.lua
-R.PUSH, R.PUSH_EVERY, R.DAZE, R.DAZE_REST = 45, 4, .7, 2.5   -- 양: 4번째마다 밀고 잠깐 멈추게(우두머리·신수·상자는 안 밀림), 다시 밀릴 때까지
+R.PUSH, R.PUSH_TO, R.PUSH_EVERY, R.DAZE, R.DAZE_REST = 45, 180, 4, .7, 2.5   -- 양: 4번째마다 (적어도 PUSH, 나에게서 PUSH_TO px까지) 밀고 잠깐 멈추게(우두머리·신수·상자는 안 밀림), 다시 밀릴 때까지
 R.SURE, R.SURE_EVERY = .92, 4                        -- 원숭이: 4번째마다 꼭 치명타
 R.PECK = 3                                           -- 닭: 한 번에 세 번
 R.DOG = { 1.2, 1.1 }                                 -- 개: 대장일 때 부하 공격, 부하일 때 자기 공격
@@ -932,6 +941,8 @@ end
 
 local function eat(g, e)
   local gold = e.gold * g.stats.gold
+  local w = R.winner(e.element) + 1                             -- 속성 공격력: 이 몬스터를 이기는 오행 것이 오른다(화 몬스터 → 수)
+  g.power[w] = g.power[w] + e.gain
   g.pouch = g.pouch + gold
   local a = e.element + 1
   g.absorb[a] = g.absorb[a] + e.gain
@@ -1141,7 +1152,7 @@ local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 
   if animal == 7 and u.count % R.PUSH_EVERY == 0 and (e.dazeCd or 0) <= 0 and (e.kind == "wild" or e.kind == "lone") then
     local dx, dy = e.x - g.x, e.y - g.y
     local d = max(1, sqrt(dx * dx + dy * dy))
-    e.pushX, e.pushY, e.daze, e.dazeCd = dx / d, dy / d, R.DAZE, R.DAZE_REST
+    e.pushX, e.pushY, e.daze, e.dazeCd, e.pushBy = dx / d, dy / d, R.DAZE, R.DAZE_REST, max(R.PUSH, R.PUSH_TO - d)
     emit(g, "push", e.x, e.y, e)
   end
   if R.MOVES[animal] then Style[animal](g, u, e, k, power, rate, el, palAtk)      -- 호랑이·토끼·뱀·말(style.lua)
@@ -1318,6 +1329,85 @@ local function scan(g, dt)
     elseif e.moved or e.hp < e.maxHp then e.x, e.y, e.hp, e.moved, e.angry, e.cast = e.hx, e.hy, e.maxHp, false, 0, 0; e.venom, e.venomT = nil, nil end
   end
 end
+-- 제자리 서성임(2027-01-01 사용자 요청): 1~2초 걷다가 1~2.5초 멈추기를 되풀이. 제자리에서 R.ROAM px 안에서만. 난수는 몬스터마다 따로(게임 난수를 쓰지 않는다)
+R.ROAM = 26
+local function chance(e)
+  e.seed = ((e.seed or floor(math.abs(e.hx * 7 + e.hy * 13)) % 65536 + 1) * 16807) % 2147483647
+  return e.seed / 2147483647
+end
+local function roam(e, dt)
+  e.roamT = (e.roamT or chance(e) * 2.5) - dt
+  if e.roamT <= 0 then
+    e.stroll = not e.stroll
+    if e.stroll then
+      local a, r = chance(e) * 2 * pi, R.ROAM * (.4 + .6 * chance(e))
+      local dx, dy = e.hx + cos(a) * r - e.x, e.hy + sin(a) * r * .6 - e.y
+      e.roamT = 1 + chance(e)
+      e.roamX, e.roamY = dx / e.roamT, dy / e.roamT
+      if math.abs(dx) > 4 then e.face = dx > 0 and 1 or -1 end
+    else e.roamT = 1 + chance(e) * 1.5 end
+  end
+  if e.stroll then e.x, e.y = R.move(e.dir, e.x, e.y, e.roamX * dt, e.roamY * dt) end
+end
+-- 몸끼리 밀기(2027-01-01 사용자 요청): 걸어가 부딪치면 몬스터가 뒤로 밀린다(큰 몬스터는 덜 밀리고 나도 느려진다. 신수는 거의 벽).
+-- 서서 싸우면 몬스터가 슬금슬금 다가와 붙고(R.CREEP), 붙은 채 나를 때릴 때마다 나도 R.SHOVE px쯤 밀린다. 세로는 눌러 본 그림이라 1.4배로 잰다
+R.CREEP, R.SHOVE, R.SHOVE_MAX = 42, 5, 10
+R.WEIGHT = { wild = .92, lone = .75, elite = .45, boss = .1 }   -- 겹친 만큼 가운데 몬스터가 물러나는 몫
+function R.bodyGap(g, e)                          -- 몸이 닿을 때까지 남은 거리(음수 = 겹침)
+  local dx, dy = e.x - g.x, (e.y - g.y) * 1.4
+  return sqrt(dx * dx + dy * dy) - R.heroSize(g) * .2 - e.size * .27
+end
+local function bodies(g, dt, home)
+  if g.down > 0 then g.shoveX, g.shoveY = 0, 0; return end
+  local near = g.near
+  for i = 1, #near do
+    local e = near[i]
+    if e.dead <= 0 and e.kind ~= "box" and not home then
+      local gap = R.bodyGap(g, e)
+      if gap < 0 then
+        local dx, dy = e.x - g.x, e.y - g.y
+        local d = sqrt(dx * dx + dy * dy)
+        if d < 1 then dx, dy, d = g.face, 0, 1 end
+        local push = min(-gap, 420 * dt)
+        local w = g.moving and R.WEIGHT[e.kind] or 1                -- 서 있으면 몬스터만 비켜난다(나는 맞을 때만 밀린다)
+        local x, y = e.x, e.y
+        e.x, e.y = R.move(e.dir, e.x, e.y, dx / d * push * w, dy / d * push * w)
+        e.moved = true
+        if w < 1 and (e.x ~= x or e.y ~= y) then g.x, g.y = R.move(g.island, g.x, g.y, -dx / d * push * (1 - w), -dy / d * push * (1 - w)) end
+      end
+      if e.angry > 0 then                         -- 싸우는 몬스터끼리는 겹쳐 서지 않는다
+        for k = i + 1, #near do
+          local o = near[k]
+          if o.dead <= 0 and o.angry > 0 and o.kind ~= "box" then
+            local dx, dy = o.x - e.x, (o.y - e.y) * 1.4
+            local r, d = (o.size + e.size) * .27, dx * dx + dy * dy
+            if d < r * r then
+              d = sqrt(d)
+              if d < 1 then dx, dy, d = 1, i % 2 == 0 and 1 or -1, 1.5 end
+              local push = min((r - d) / 2, 90 * dt)
+              local we, wo = R.WEIGHT[e.kind], R.WEIGHT[o.kind]
+              e.x, e.y = R.move(e.dir, e.x, e.y, -dx / d * push * we, -dy / d * push * we)
+              o.x, o.y = R.move(o.dir, o.x, o.y, dx / d * push * wo, dy / d * push * wo)
+              e.moved, o.moved = true, true
+            end
+          end
+        end
+      end
+    end
+  end
+  local sx, sy = g.shoveX or 0, g.shoveY or 0                       -- 나를 미는 힘: 짧게 나눠 밀린다
+  if sx ~= 0 or sy ~= 0 then
+    local d = sqrt(sx * sx + sy * sy)
+    if d > R.SHOVE_MAX then sx, sy, d = sx / d * R.SHOVE_MAX, sy / d * R.SHOVE_MAX, R.SHOVE_MAX end
+    local go = min(d, 60 * dt)
+    if home or g.moving then g.shoveX, g.shoveY = 0, 0
+    else
+      g.x, g.y = R.move(g.island, g.x, g.y, sx / d * go, sy / d * go)
+      if g.dun then local A = M.ARENA; g.x, g.y = max(A.x - A.w / 2 + 40, min(A.x + A.w / 2 - 40, g.x)), max(A.y - A.h / 2 + 40, min(A.y + A.h / 2 - 40, g.y)) end
+      g.shoveX, g.shoveY = sx - sx / d * go, sy - sy / d * go
+    end
+  end
+end
 local function enemies(g, dt, home)
   local shooter = R.leadFar(g)
   for i = 1, #g.near do
@@ -1349,25 +1439,34 @@ local function enemies(g, dt, home)
           if (g.x - e.cx) ^ 2 + (g.y - e.cy) ^ 2 < R.CAST_RADIUS ^ 2 then hurt(g, e.atk * 2) end
         end
       elseif (e.daze or 0) > 0 then                       -- 양에게 밀린 동안: 뒤로 미끄러지고 잠깐 멈춘다
-        local go = min(dt, max(0, e.daze - (R.DAZE - .15))) / .15 * R.PUSH
+        local go = min(dt, max(0, e.daze - (R.DAZE - .15))) / .15 * (e.pushBy or R.PUSH)
         if go > 0 then e.x, e.y = R.move(e.dir, e.x, e.y, e.pushX * go, e.pushY * go) end
         e.daze, e.moved = e.daze - dt, true
       elseif chase then
         e.moved = true
-        if d > reach - 8 then tx, ty = dx / d, dy / d end   -- 사거리 안쪽까지 다가온다
+        e.stroll = false
+        if d > reach - 8 then tx, ty = dx / d, dy / d         -- 사거리 안쪽까지 다가온다
+        elseif R.bodyGap(g, e) > 4 then                       -- 그다음은 몸이 닿을 때까지 슬금슬금
+          local v = R.CREEP * (e.slow > 0 and .5 or 1) * dt
+          e.x, e.y = R.move(e.dir, e.x, e.y, dx / d * v, dy / d * v)
+        end
         e.swing = e.swing - dt
         if d < reach and e.swing <= 0 then
           e.swing = R.BITE_COOL / g.stats.haste * R.FOE_FASTER
           emit(g, "swing", e.x, e.y, e)
           e.rage = 0
           hurt(g, e.atk)
+          if not g.moving and R.bodyGap(g, e) < 12 then       -- 붙어서 때리면 나도 살짝 밀린다
+            local k = R.SHOVE * (1.3 - R.WEIGHT[e.kind] * .5)
+            g.shoveX, g.shoveY = (g.shoveX or 0) + dx / d * k, (g.shoveY or 0) + dy / d * k
+          end
         end
         if e.kind == "boss" then
           e.wait = e.wait - dt
           if e.wait <= 0 then e.wait, e.cast, e.cx, e.cy = 3.2, R.CAST_TIME, g.x, g.y end
         end
       else
-        if far > 100 then local b = sqrt(far); tx, ty = (e.hx - e.x) / b, (e.hy - e.y) / b else e.moved = false end
+        if far > 100 and (e.moved or far > (R.ROAM + 8) ^ 2) then e.moved = true; local b = sqrt(far); tx, ty = (e.hx - e.x) / b, (e.hy - e.y) / b else e.moved = false; if e.kind ~= "box" then roam(e, dt) end end
         if e.kind ~= "box" then e.hp = min(e.maxHp, e.hp + e.maxHp * (e.back and R.BACK_HEAL or .15) * dt) end   -- 상자는 저절로 안 낫는다
       end
       if tx ~= 0 or ty ~= 0 then
@@ -1560,6 +1659,7 @@ function R.step(g, dt, mx, my)
   Style.step(g, dt)
   if shelter then g.shots = #g.shots > 0 and {} or g.shots else charms(g, dt) end
   enemies(g, dt, shelter)
+  bodies(g, dt, shelter)
 end
 
 -- 축지부(2026-12-31 사용자 요청: 이동속도 올리는 아이템, 수치는 임시): 한 장에 5분 동안 걸음 +40%. 이어 쓰면 시간이 쌓인다(30분까지)
