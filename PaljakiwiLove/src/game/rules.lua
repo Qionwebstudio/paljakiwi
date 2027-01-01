@@ -986,6 +986,7 @@ local function eat(g, e)
     R.gainCharm(g, e.element, 3)
     g.beaten[e.dir] = 1
     emit(g, "boss", g.x, g.y, e.dir)
+    emit(g, "luck", e.x, e.y, 3)
     local n = 0
     for i = 1, 5 do n = n + g.beaten[i] end
     if n == 5 then             -- 다섯 신수를 모두 먹으면 운이 바뀐다: 더 센 들판 + 대운 카드

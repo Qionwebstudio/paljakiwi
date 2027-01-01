@@ -329,9 +329,12 @@ function V.consume(g, play)
     elseif k == "hurt" then V.pushDmg(g, "-" .. V.number(e.a), RED); V.heroFlash = 1; V.shake = max(V.shake, 4)
     elseif k == "miss" then float("빗나감", e.x, e.y, DIM, 36)
     elseif k == "dodge" then float("회피", e.x, e.y - 130, CREAM, 36)
-    elseif k == "gear" then V.say(R.Gear.GRADES[e.b] .. " " .. R.Gear.SLOTS[e.a].name); V.flash = .6; play("evolve")   -- 장신구
-    elseif k == "scroll" then V.say("주문서 +" .. e.a); V.gain.push("scrolls", e.a, V.gainIcon.scrolls); play("level")
-    elseif k == "stone" then V.say("승급석 +" .. e.a); V.gain.push("stones", e.a, V.gainIcon.stones); play("level")
+    elseif k == "gear" then                       -- 떨어지는 아이템(dropview.lua): 솟아올라 땅에 떨어지고 등급 색으로 빛난다. 나에게 닿으면 알림
+      local s, q = R.Gear.SLOTS[e.a].name, e.b
+      V.drop.add(g, e.x, e.y, q, V.dropArt[e.a], R.Gear.GRADES[q] .. " " .. s, function() V.say(R.Gear.GRADES[q] .. " " .. s); V.flash = .6; play("evolve") end)
+    elseif k == "scroll" then local n = e.a; V.drop.add(g, e.x, e.y, 2, V.dropArt.scrolls, "주문서", function() V.gain.push("scrolls", n, V.gainIcon.scrolls); play("level") end)
+    elseif k == "stone" then local n = e.a; V.drop.add(g, e.x, e.y, 3, V.dropArt.stones, "승급석", function() V.gain.push("stones", n, V.gainIcon.stones); play("level") end)
+    elseif k == "luck" then local n = e.a; V.drop.add(g, e.x, e.y, 4, V.dropArt.luck, "다이아", function() V.gain.push("luck", n, V.gainIcon.luck); play("level") end)
     elseif k == "quest" then V.say("의뢰 완료 · 주문서 +" .. e.a); V.gain.push("scrolls", e.a, V.gainIcon.scrolls); play("level")
     elseif k == "gearUp" then V.say(R.Gear.SLOTS[e.a].name .. " +" .. e.b .. " 성공"); play("evolve")
     elseif k == "gearFail" then V.say("강화 실패"); play("down")
@@ -349,6 +352,7 @@ function V.consume(g, play)
       local w = R.winner(e.a.element) + 1                    -- 속성 공격력: 오행 색 칼
       V.gain.push(V.POWER_KEY[w], e.a.gain, V.gainIcon[V.POWER_KEY[w]])
       if over and (V.noticeTime or 0) <= 0 then V.say(G.elementHanja[g.stats.eat.low] .. " 먼저 먹기") end
+      for _ = 1, e.a.kind == "boss" and 7 or e.a.kind == "elite" and 5 or e.a.kind == "lone" and 3 or 1 do V.drop.add(g, e.x, e.y, 1, V.dropArt.gold, nil, nil, true) end      -- 정기(돈)
       V.gulp = 1; play("eat")
     elseif k == "vine" then rings[#rings + 1] = { line = true, x = e.x, y = e.y, c = ELEMENT[1], t = 0, life = .25 }
     elseif k == "quake" then ring(e.x, e.y, e.a, ELEMENT[3])
@@ -380,7 +384,7 @@ local TIMERS = { "lunge", "heroFlash", "gulp", "gourd" }
 function V.update(g, dt)
   V.time, V.dt = V.time + dt, dt
   if g then Board.update(g, dt, V.panel); V.sky.update(g, dt) end
-  fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt); V.dmgUpdate(dt); V.fx.update(dt); V.sx.update(g, dt)
+  fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt); V.dmgUpdate(dt); V.fx.update(dt); V.sx.update(g, dt); V.drop.update(g, dt)
   V.shake = max(0, V.shake - 30 * dt)
   V.noticeTime = max(0, V.noticeTime - dt)
   for i = 1, #TIMERS do local k = TIMERS[i]; V[k] = max(0, (V[k] or 0) - 6 * dt) end
@@ -1122,16 +1126,18 @@ local function world(g)
     local s, t = M.gates[g.island][k], crossings[k]
     if abs(s.x - g.x) < 520 and abs(s.y - g.y) < 1000 then t.x, t.y, t.to = s.x, s.y - 10, s.to; order[#order + 1] = t end
   end
+  V.drop.stands(g, order)
   V.dv.stands(g, order)                            -- 열두 동물 굴의 입구와 표지판
   table.sort(order, byFoot)
   V.sx.ground(g, heroZ)                            -- 말의 불길·토끼의 꽃밭
   for i = 1, #order do
     local o = order[i]
-    local thing = not (o == g or o.pal or o.kind)       -- 장식·집·포탈은 밤 색, 동물은 밝게
+    local thing = not (o == g or o.pal or o.kind or o.drop)       -- 장식·집·포탈은 밤 색, 동물은 밝게
     if thing ~= V.shading then V.nightShade(not thing); V.sky.shade(thing) end
     V.shading = thing
-    lg.push(); lg.translate(0, -((o == g or o.pal) and heroZ or o.prop and o.z or o.kind and rise(o, g.island, o.x, o.y) or 0))
+    lg.push(); lg.translate(0, -((o == g or o.pal) and heroZ or o.drop and heroZ or o.prop and o.z or o.kind and rise(o, g.island, o.x, o.y) or 0))
     if o == g then drawHero(g) elseif o == pillarSpot then for k = 1, 4 do pillar(g, k) end
+    elseif o.drop then V.drop.draw(o)
     elseif o.stand then if o.stand == "cave" then V.dv.draw(o) else V.dv.drawSign(o) end
     elseif o.prop then drawProp(g, o) elseif o.gate then portal(o.x, o.y, o.to)
     elseif o.totem then totem(o.x, o.y, o.flip) elseif o[1] then house(o[1], o[2], g.island, o[4]) else drawEnemy(g, o) end
@@ -1203,7 +1209,7 @@ local function world(g)
   end
   V.drawStacks(g)
   V.gain.draw(g.x - floor(V.heroSize(g) * .42) - 6, g.y - heroZ - 34)
-  V.dv.labels(g)
+  V.dv.labels(g); V.drop.labels(g, heroZ)
   for k = 1, #M.gates[g.island] do                -- 건너가기 포탈 아래에 가는 섬 이름
     local s = M.gates[g.island][k]
     if abs(s.x - g.x) < 520 and abs(s.y - g.y) < 1000 then outlined(M.REGIONS[s.to].name, s.x - 150, s.y + 18, 300, "center", 36, ELEMENT[s.to]) end
@@ -2222,6 +2228,11 @@ function V.load()
     V.gainIcon[V.POWER_KEY[e]] = function(x, y, size, a) Art.icon(V.powerArt[e], x, y, size, a) end
   end
   for _, kind in ipairs({ "gold", "luck", "stones", "scrolls", "incense", "swift" }) do V.gainIcon[kind] = function(x, y, size, a) V.tv.gift(kind, x, y, size, a) end end
+  V.drop = require("src.view.dropview")            -- 떨어지는 아이템과 등급 빛
+  V.drop.init({ outlined = outlined, time = function() return V.time end, land = function() V.gain.ring() end })
+  V.dropArt = { gold = function(x, y) coin(x, y, 9) end }
+  V.dropArt.scrolls, V.dropArt.stones = V.drop.icon("items/scroll"), V.drop.icon("items/stone"); V.dropArt.luck = function(x, y) diamond(x, y) end
+  for k = 1, R.Gear.N do V.dropArt[k] = V.drop.icon("items/" .. V.gv.ITEMS[k]) end
   V.tv.init({ close = close, time = function() return V.time end, diamond = diamond, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
     EDGE = EDGE, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED, GREEN = ELEMENT[1] })
   V.gv.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, coin = coin, number = V.number, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED, GREEN = ELEMENT[1] })

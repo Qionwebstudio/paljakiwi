@@ -8,7 +8,7 @@
 local floor, min, max = math.floor, math.min, math.max
 local Gear = {}
 
--- 칸: 이름(전통 장신구), 능력치 키, 기본 값(하품 +0), 한계
+-- 칸: 이름(전통 장신구), 능력치 키, 기본 값(일반 +0), 한계
 Gear.SLOTS = {
   { name = "가락지", stat = "crit",     base = .02,  cap = .85 },   -- 치명타 확률(기본 15%에 더함)
   { name = "노리개", stat = "critDmg",  base = .10,  cap = 4 },     -- 치명타 피해(기본 2배에 더함)
@@ -19,13 +19,13 @@ Gear.SLOTS = {
   { name = "망토",   stat = "evade",    base = .015, cap = .6 },    -- 회피율: 받는 공격을 피한다(2026-12-31 사용자 결정, 꽃신에서 옮김)
 }
 Gear.N = #Gear.SLOTS
-Gear.GRADES = { "하품", "중품", "상품", "진품", "신품" }
+Gear.GRADES = { "일반", "레어", "매직", "에픽", "유니크" }
 Gear.GRADE_MULT = { 1, 1.6, 2.5, 4, 6 }
 Gear.FAIL_MAX = { 3, 4, 5, 6, 8 }      -- 등급별 실패 한도
 Gear.MAX_LV = 10
 Gear.LV_STEP = .12                      -- 강화 한 단계마다 기본 값의 12%씩 더
 
--- 떨어질 확률(한 마리 잡을 때)과 등급 확률(1000분율, 하품부터)
+-- 떨어질 확률(한 마리 잡을 때)과 등급 확률(1000분율, 일반부터)
 Gear.DROP = { elite = .005, boss = .03 }
 Gear.GRADE_ODDS = { elite = { 700, 230, 60, 9, 1 }, boss = { 450, 330, 160, 50, 10 } }
 Gear.SCROLL_DROP = { elite = .04, boss = .25 }   -- 주문서 떨어질 확률

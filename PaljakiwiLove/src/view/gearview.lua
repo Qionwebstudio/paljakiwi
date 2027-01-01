@@ -10,11 +10,12 @@ local GV = {}
 local K                                          -- view.lua가 넘겨준 그리기 도구·색
 local ITEMS = { "ring", "norigae", "shoes", "binyeo", "okpae", "dagger", "cloak" }   -- assets/art/items, Gear.SLOTS 순서
 local STAT = { "치명", "치명 피해", "이동속도", "명중", "방어", "보스 피해", "회피" }
-local GRADE_COLOR = { { .82, .8, .76 }, { .48, .82, .46 }, { .42, .66, 1 }, { .76, .52, .96 }, { .97, .77, .34 } }   -- 하품~신품
+local GRADE_COLOR = { { 1, 1, 1 }, { .36, .9, .4 }, { .32, .62, 1 }, { .76, .42, 1 }, { 1, .58, .16 } }   -- 일반 하양 · 레어 초록 · 매직 파랑 · 에픽 보라 · 유니크 주황(2027-01-01 사용자 결정, dropview.lua와 같게)
 local GOODS = { { "incense", "행운 향", "다음 강화 +10%" }, { "swift", "축지부", "5분 동안 걸음 +40%" } }   -- 금화로 사는 낱개: 이름은 g의 칸과 같다
 local art = {}
 local W = 720
 
+GV.ITEMS = ITEMS
 function GV.init(kit)
   K = kit
   for i = 1, #ITEMS do art[i] = Art.get("items/" .. ITEMS[i]) end

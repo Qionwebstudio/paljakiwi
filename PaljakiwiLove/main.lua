@@ -392,6 +392,19 @@ local function shots()
       end
     end
   end
+  do                                                          -- 떨어지는 아이템: 솟는 중 · 다섯 등급의 빛 · 나에게 날아옴
+    local keep = { game.x, game.y, game.island }
+    for _, i in ipairs({ 1, 4 }) do
+      game.island = i; game.x, game.y = M.along(i, .3); game.scan, game.hp = 0, game.stats.hp; run(.05)
+      for _, e in ipairs(game.enemies) do if e.dir == i then e.dead = 1e9 end end
+      run(.3); V.drop.clear(); V.flash, V.noticeTime = 0, 0
+      for q = 1, 5 do V.consume({ events = { { kind = "gear", x = game.x - 200 + (q - 1) * 90, y = game.y + 130 + q % 2 * 130, a = ({ 1, 2, 6, 5, 7 })[q], b = q } }, island = i, x = game.x, y = game.y }, quiet) end
+      V.consume({ events = { { kind = "scroll", x = game.x - 130, y = game.y - 130, a = 1 }, { kind = "stone", x = game.x, y = game.y - 150, a = 1 }, { kind = "luck", x = game.x + 130, y = game.y - 130, a = 3 } }, island = i, x = game.x, y = game.y }, quiet)
+      for _ = 1, 15 do V.update(game, STEP) end; shoot("drop" .. i .. "a"); for _ = 1, 50 do V.update(game, STEP) end; shoot("drop" .. i .. "b")
+      for _ = 1, 260 do V.update(game, STEP) end; print(#V.drop.list == 0 and "떨어진 아이템 확인 통과" or "떨어진 아이템 확인 실패 " .. #V.drop.list)
+    end
+    R.populate(game); game.x, game.y, game.island = keep[1], keep[2], keep[3]; game.hp, game.scan = game.stats.hp, 0; V.flash, V.noticeTime = 0, 0
+  end
   do                                                          -- 열두 동물 굴: 입구 열둘, 굴 안 세 층, 왕, 지도
     local keep = { game.x, game.y, game.island }; R.populate(game)
     for i = 1, 5 do for _, o in ipairs(M.doors[i]) do
