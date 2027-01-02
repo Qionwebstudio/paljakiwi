@@ -1694,77 +1694,27 @@ local function teamBar(g, picked)       -- picked: 십이지 창에서 고른 �
     end
   end
 end
--- ── 십이지 창: 위 능력치(오행) · 가운데 동물 12칸 · 명식판 돌리기 · 아래는 들판과 같은 자리의 동물 칸 ──
+-- ── 십이지 창: 위 능력치 다섯(statview.lua) · 가운데 동물 12칸 · 명식판 돌리기 · 아래는 들판과 같은 자리의 동물 칸 ──
 local teamPanel                                    -- 파일 하나의 지역 변수는 200개까지라 묶어 둔다
 do
-local EDGES = { k = INK, w = { .95, .96, 1 }, s = { .68, .72, .82 }, b = { .6, .38, .22 }, y = GOLD, r = RED, p = { 1, .68, .62 }, g = ELEMENT[1], h = { .72, .93, .72 } }
-local STAT = {                                   -- {그림, 이름, 값, 표기}
-  { { "..........kkk", ".........kwwk", "........kwwsk", ".......kwwsk.", "......kwwsk..", ".....kwwsk...", ".kk.kwwsk....", ".kykwwsk.....", "..kyysk......", "..kyyk.......", ".kbkkyk......", "kbk..kk......", "kk..........." }, "대장 공격", ABILITY[2] },
-  { { ".kkk...kkk.", "krrrk.krrrk", "krpprkrrrrk", "krprrrrrrrk", "krrrrrrrrrk", ".krrrrrrrk.", "..krrrrrk..", "...krrrk...", "....krk....", ".....k....." }, "최대 체력", ABILITY[1] },
-  { { ".kkk...kkk.", "kgggk.kgggk", "kghggkggggk", "kgggwwwgggk", "kgggwwwgggk", ".kwwwwwwwk.", "..kgwwwgk..", "...kwwwk...", "....kgk....", ".....k....." }, "회복", ABILITY[3] },
-}
-for i = 1, #STAT do STAT[i].art = false end
--- 능력치 판: 공격·체력·회복, 그 아래 목화토금수 흡수량과 올려 주는 능력, 여섯째 칸은 동물 관계 배율
-local RAISE = { "체력", "대장", "회복", "방어", "부하" }   -- 화 = 대장 공격, 수 = 부하 공격
-local POWER_KEYS = { "pw1", "pw2", "pw3", "pw4", "pw5" }
-local function powerText(n) local v = floor((R.powerMult(n) - 1) * 1000 + .5) / 10; return "+" .. (v >= 10 and floor(v) or v) .. "%" end
-local LOCK = { ".kkkk.", "kw..wk", "kw..wk", "kkkkkk", "kyyyyk", "kykkyk", "kyyyyk", "kkkkkk" }
-local function harmony(v) return "조화 " .. V.number(floor(v / 8)) .. " · " .. G.elementHanja[v % 8] .. " 먼저" end
-local function stats(g, x, y, w, h)
-  color(INK); prect(x, y, w, h, 10)
-  -- 조화 = 가장 낮은 오행(2026-12-31 사용자 결정: 골고루 올려야 강해진다). 그 오행을 먹으라고 알려 준다
-  local eat = g.stats.eat
-  text(memo("harmony", eat.min * 8 + eat.low, harmony), x, y + 8, w, "center", 24, CREAM)
-  for i = 1, 3 do
-    local s, sx = STAT[i], x + 16 + (i - 1) * 216
-    s.art = s.art or Art.glyph(s[1], EDGES)
-    Art.icon(s.art, sx + 28, y + 78, 44)
-    text(s[2], sx + 64, y + 37, 150, "left", 24, DIM)
-    text(memo("st" .. i, s[3][2](g.stats), s[3][3]), sx + 64, y + 71, 152, "left", 36, CREAM)
-  end
-  for i = 1, 6 do
-    local cx, cy = x + 12 + (i - 1) % 3 * 216, y + 122 + floor((i - 1) / 3) * 74
-    color(CARD); prect(cx, cy, 208, 66, 8)
-    if i <= 5 then
-      if V.glow[i] > 0 then color(ELEMENT[i], .45 * V.glow[i]); prect(cx, cy, 208, 66, 8) end
-      box(cx + 8, cy + 9, 48, 48, ELEMENT[i], 8); text(G.elementHanja[i], cx + 8, cy + 14, 48, "center", 36, INK)
-      text(num("abs" .. i, g.absorb[i]), cx + 62, cy + 1, 90, "left", 36, ELEMENT[i])
-      text(RAISE[i], cx + 130, cy + 5, 70, "right", 24, DIM)
-      lg.setColor(1, 1, 1); Art.icon(V.powerArt[i], cx + 104, cy + 48, 30)      -- 속성 공격력(이 오행이 이기는 몬스터를 잡을 때마다)
-      text(memo(POWER_KEYS[i], g.power[i], powerText), cx + 112, cy + 35, 88, "right", 24, V.STRONG)
-      if g.absorb[i] > eat.cap then                 -- 넘친 만큼은 잠김
-        V.lockImg = V.lockImg or Art.glyph(LOCK, { k = INK, w = { .8, .82, .9 }, y = GOLD })
-        lg.setColor(1, 1, 1); Art.icon(V.lockImg, cx + 52, cy + 52, 24)
-      end
-      if i == eat.low then color(GOLD); pframe(cx, cy, 208, 66, 8, 4) end
-    else
-      local best = 1                              -- 소환 동물로 가장 크게 오른 오행 속성 공격력
-      for e = 2, 5 do if g.stats.element[e] > g.stats.element[best] then best = e end end
-      local v = g.stats.element[best]
-      box(cx + 8, cy + 9, 48, 48, v > 1 and ELEMENT[best] or LINE, 8); text(G.elementHanja[best], cx + 8, cy + 14, 48, "center", 36, INK)
-      text("속성", cx + 130, cy + 8, 70, "right", 24, DIM)
-      text(memo("elemBest", floor(v * 100 + .5), function(x) return "+" .. (x - 100) .. "%" end), cx + 64, cy + 30, 136, "right", 36, v > 1 and GOLD or DIM)
-    end
-  end
-end
 V.TEAM_UP = -92                                   -- 창 안의 동물 칸은 들판보다 이만큼 위에(2027-01-01 사용자 요청: 창을 조금 작게, 단추를 위로)
 function teamPanel(g)
   veil()
   V.sheet("십이지", 10, 58, 700, 1140)
-  stats(g, 28, 100, 664, 276)
+  V.stat.top(g, 20, 102)                          -- 맨 위: 목화토금수 능력치 다섯 + 자세히 보기(느낌표)
   -- 오행 갈래: 전체 · 목화토금수. 어느 갈래든 센 동물부터 나온다
-  color(INK); prect(18, 384, 500, 56, 10)
+  color(INK); prect(18, 236, 500, 56, 10)
   for e = 0, 5 do
     local tx, on = 22 + e * 82, (V.filter or 0) == e
-    button("filter", e, tx, 374, 82, 72)
-    if on then box(tx, 388, 78, 44, GOLD, 8) end
-    if e == 0 then text("전체", tx, 398, 78, "center", 24, on and INK or CREAM)
-    else text(G.elementHanja[e], tx, 390, 78, "center", 36, on and INK or ELEMENT[e]) end
+    button("filter", e, tx, 228, 82, 70)
+    if on then box(tx, 240, 78, 44, GOLD, 8) end
+    if e == 0 then text("전체", tx, 250, 78, "center", 24, on and INK or CREAM)
+    else text(G.elementHanja[e], tx, 242, 78, "center", 36, on and INK or ELEMENT[e]) end
   end
-  local dy = button("swapMode", nil, 560, 376, 140, 68) and 4 or 0
-  box(570, 392 + dy, 122, 36, V.swap and GOLD or LINE, 8)
-  do local c = Skin.pen(INK); Skin.setFont(V.tagFont); lg.setColor(c[1], c[2], c[3]); Skin.printf("조각 교환", 570, 398 + dy, 122, "center") end
-  V.list.draw(g, V.filter, 452, 418, V.swap)
+  local dy = button("swapMode", nil, 560, 228, 140, 68) and 4 or 0
+  box(570, 244 + dy, 122, 36, V.swap and GOLD or LINE, 8)
+  do local c = Skin.pen(INK); Skin.setFont(V.tagFont); lg.setColor(c[1], c[2], c[3]); Skin.printf("조각 교환", 570, 250 + dy, 122, "center") end
+  V.list.draw(g, V.filter, 304, 566, V.swap)
   -- 동물 칸. 칸을 고르고 위에서 동물을 누르면 들어간다
   local c = Skin.pen(GOLD)
   Skin.setFont(font[24]); lg.setColor(c[1], c[2], c[3])
@@ -2110,7 +2060,7 @@ function V.draw(g)
   elseif V.portal then portalMenu(g) elseif V.map then (V.world and worldMap or bigMap)(g)
   elseif V.panel then veil(); Board.draw(g)
   elseif V.pick then veil(); Board.drawPick(g)
-  elseif V.team then teamPanel(g); if V.animal then V.av.draw(g, V.animal); if V.place then V.av.drawPlace(g, V.animal) end end end
+  elseif V.team then teamPanel(g); if V.stat.open and not V.animal then V.stat.draw(g) end; if V.animal then V.av.draw(g, V.animal); if V.place then V.av.drawPlace(g, V.animal) end end end
   Skin.finish()
   if not V.animal and (V.team or not V.blocked(g)) then V.strip.drawDrag(g) end
   if V.noticeTime > 0 then outlined(V.notice, 0, 300, W, "center", 48, GOLD, min(1, V.noticeTime * 2)) end
@@ -2216,6 +2166,8 @@ function V.load()
     V.dropArt["soul" .. e] = function(x, y) lg.setColor(1, 1, 1); lg.draw(gem.img, x, y, 0, 3, 3, gem.w / 2, gem.h / 2) end
   end
   for k = 1, R.Gear.N do V.dropArt[k] = V.drop.icon("items/" .. V.gv.ITEMS[k]) end
+  V.stat = require("src.view.statview")            -- 십이지 창 맨 위 능력치 다섯·자세히
+  V.stat.init({ button = button, memo = memo, number = V.number, sheet = V.sheet, ability = ABILITY, icon = V.popIcon, knife = V.powerArt, glow = V.glow, ELEMENT = ELEMENT, INK = INK, GOLD = GOLD })
   V.ROCK_BITS = { { .58, .42, .28 }, { .5, .56, .42 }, { .66, .62, .6 }, { .2, .2, .25 }, { .82, .5, .3 }, { .45, .5, .58 }, { .82, .85, .9 }, { .98, .78, .25 }, { .66, .4, .88 }, { .25, .78, .48 }, { .9, .22, .3 }, { .72, .93, 1 } }
   V.shardKey = {}
   for a = 0, 11 do V.shardKey[a + 1] = "shard" .. a; V.gainIcon["shard" .. a] = function(x, y, size, al) lg.setColor(1, 1, 1, al); Art.icon(V.face(a, 1), x, y, size, al) end end

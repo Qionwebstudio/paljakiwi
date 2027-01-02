@@ -280,11 +280,12 @@ local function shots()
     touch(360, 1072); want("빈 프리셋은 그대로", R.presetOn(game, 1))
     V.list.reset(); V.team, V.slot = true, 2; touch(560, 980); want("저장 단추", V.strip.saving); touch(228, 980); want("3번에 저장", R.presetOn(game, 3) and not V.strip.saving)
     do                                                      -- 십이지 창 카드를 아래 칸으로 끌어 바꾸기·빈칸에 넣기, 넘기기와 섞이지 않기
-      touch(80, 540, 414, 1060); want("카드를 4번째 칸에", game.team[4] == V.list.at(1).a and game.tgrade[4] == V.list.at(1).t and not V.animal)
-      local was = game.team[5]; R.place(game, 5, -1); touch(213, 540, 510, 1060); want("빈칸에 카드 넣기", game.team[5] == V.list.at(2).a); if was >= 0 then R.place(game, 5, was) end
+      touch(80, 392, 414, 1060); want("카드를 4번째 칸에", game.team[4] == V.list.at(1).a and game.tgrade[4] == V.list.at(1).t and not V.animal)
+      local was = game.team[5]; R.place(game, 5, -1); touch(213, 392, 510, 1060); want("빈칸에 카드 넣기", game.team[5] == V.list.at(2).a); if was >= 0 then R.place(game, 5, was) end
       local t4 = game.team[4]; touch(80, 800, 80, 500); want("위로 끌면 넘기기만", V.list.scroll > 0 and game.team[4] == t4 and not V.animal); V.list.reset()
-      shoot("touch"); local a, b = at(80, 540); love.mousepressed(a, b, 1); love.mousemoved(at(300, 760)); love.mousemoved(at(414, 1050)); shoot("team-drag"); V.strip.cancel(); love.mousereleased(a, b, 1)
-      touch(80, 540); want("그냥 누르면 동물 창", V.animal ~= nil); V.animal = nil
+      shoot("touch"); local a, b = at(80, 392); love.mousepressed(a, b, 1); love.mousemoved(at(300, 760)); love.mousemoved(at(414, 1050)); shoot("team-drag"); V.strip.cancel(); love.mousereleased(a, b, 1)
+      touch(80, 392); want("그냥 누르면 동물 창", V.animal ~= nil); V.animal = nil
+      touch(665, 143); want("느낌표 → 능력치 자세히", V.stat.open); shoot("stat-help"); touch(360, 600); want("누르면 닫힘", not V.stat.open and V.team and not V.animal)
     end
     touch(700 - 372, 1068); want("창에서는 칸 고르기", V.slot == 3 and not V.strip.slot); V.team = false
     print(bad == 0 and "손짓 확인 통과" or "손짓 확인 실패 " .. bad)
@@ -357,7 +358,7 @@ local function shots()
     for k = 1, 6 do game.team[k], game.tgrade[k] = t[k], gr[k] end; game.animal = t[1]; R.pals(game); R.refresh(game)
     game.x, game.y, game.island, game.hp, game.scan = keep[1], keep[2], keep[3], keep[4], 0
   end
-  V.team, V.slot = true, 5; shoot("team"); V.strip.saving = true; shoot("team-preset"); V.strip.saving = false; V.filter = 3; shoot("team-filter")
+  V.team, V.slot = true, 5; shoot("team"); V.stat.open = true; shoot("stat-more"); V.stat.open = false; V.strip.saving = true; shoot("team-preset"); V.strip.saving = false; V.filter = 3; shoot("team-filter")
   V.filter = nil; game.shards3[game.animal + 1] = 40; game.alv3[game.animal + 1] = 42; R.refresh(game)
   V.animal, V.grade, V.place = 9, 1, true; V.av.resetPlace(); shoot("place"); V.animal, V.grade = game.animal, 3; V.av.resetPlace(); shoot("place-king"); V.place = false; shoot("team-animal"); V.grade = 1; V.animal = 8; shoot("team-animal-metal"); V.animal, V.grade = 3, 2; shoot("team-animal-far"); V.animal = 8; shoot("team-animal-far-metal"); V.grade = 4; shoot("team-animal-back"); V.grade = 1; V.animal = 2; shoot("team-animal-heavy"); V.animal = 0; shoot("team-animal-trait0"); V.animal = 9; shoot("team-animal-trait9"); V.animal = game.animal; shoot("team-animal-cub")
   V.animal, V.grade, V.av.tipFor = 3, 2, 3; V.av.touchTip(1); shoot("animal-tip1"); V.av.touchTip(2); shoot("animal-tip2"); V.animal = 0; V.mx, V.my = 370, 550; shoot("animal-tip3"); V.mx, V.my = nil, nil; V.animal = game.animal
@@ -790,7 +791,9 @@ local function act(id, arg)
   elseif id == "tradeAll" then ok = R.trade(game, arg, 1e9); if not ok then V.say("왕 조각 부족") end; save()
   elseif id == "holyUp" then ok = R.holyUp(game, arg); save()
   elseif id == "many" then R.setMany(game, arg == 10)
-  elseif id == "team" then V.swap = false; V.team, V.filter, V.animal, V.place = false, nil, nil, false
+  elseif id == "statHelp" then V.stat.open = true
+  elseif id == "statClose" then V.stat.open = false
+  elseif id == "team" then V.swap, V.stat.open = false, false; V.team, V.filter, V.animal, V.place = false, nil, nil, false
   elseif id == "filter" then V.filter = arg > 0 and arg or nil; V.list.reset()
   elseif id == "restart" then V.restart = true
   elseif id == "restartNo" then V.restart = false
