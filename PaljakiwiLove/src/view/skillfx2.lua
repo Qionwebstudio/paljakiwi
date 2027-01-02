@@ -110,8 +110,8 @@ return function(X, T)
     if k == 4 then local r = add("ring4", .5, g.x, g.y); r.n = 110; local s = add("splash", .26, x, e.y); s.small = true
     elseif k == 5 then for i = 1, lead and 42 or 16 do local a, q = i * 2.4, sqrt(i / 42) * 180; local f = add("rain", .3, e.x + cos(a) * q, e.y + sin(a) * q * .6); f.t, f.n = -(i * 7 % 10) * .045, i end
     else
-      local from = fx + (x < fx and -1 or 1) * 46        -- 물빛 문이 열리고 쥐들이 달려 나온다
-      local door = VF.play("portal", from, g.y + 10, x < fx, lead and 2 or 1); door.life = .62
+      local from = fx + (x < fx and -1 or 1) * 46        -- 물보라가 솟고 쥐들이 달려 나온다(소용돌이 문은 2027-01-02부터 지도 포탈이 쓴다)
+      for i = 0, 2 do local s = add("splash", .34, from + (i - 1) * 22, g.y + 12); s.t, s.small = -i * .08, not lead end
       fx = from
       for i = 1, 2 do local f = add("mouse", .3, fx, g.y); f.to, f.n, f.t = e, i, -(i - 1) * .07 end
       near(g, e, e.x, e.y, 240, 4, function(o) local f = add("mouse", .32, fx, g.y); f.to, f.n = o, 3 end)

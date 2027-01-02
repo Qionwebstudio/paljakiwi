@@ -53,7 +53,7 @@ GPT 픽셀아트 그림에서 실제 픽셀 간격(색이 바뀌는 자리의 �
 - `python -I tools/art/icon_sheet.py 합본.png 저장폴더 이름1,이름2,... --xs 0,322,... --ys 0,320,... [--size 30] [--colors 24]`
 
 ## wall_dirs.py (Python, Pillow만)
-가로 돌담 `field/town-wall.png`과 Codex 세로 벽 원본으로 대각선·세로 조각(d1·d2·d3·v)을 만든다. 출력하는 "위로 n칸"을 `view.lua` `PROPS.WALL`에 적는다.
+가로 돌담 `field/town-wall.png`과 Codex 세로 벽 원본으로 대각선·세로 조각(d1·d2·d3·v)을 만든다. 2027-01-02에 나무 울타리로 바뀌어 지금 게임에서는 쓰지 않는다.
 - `python -I tools/art/wall_dirs.py [확인용.png]` (저장소 루트에서)
 
 ## road_step.py (Python, Pillow·numpy)
@@ -133,3 +133,11 @@ Codex가 그린 걷기·공격 동작 시트(`ArtConcepts/2027-01-02_걷기공�
 ## town_hanok.py (Python, Pillow·numpy)
 배꽃 마을의 주막·대장간·의뢰소·초가집·우물(`assets/art/town/`)과 흙(`ground/dirt.png`)을 전에 받은 Codex 원본에서 만든다. 큰 집 둘레의 풀은 게임 풀밭 색으로 물들인다. `mid_pixel.py`는 이제 게임에 남아 있는 그림만 다시 만든다.
 - `python tools/art/town_hanok.py` (저장소 루트에서)
+
+## town_life.py (Python, Pillow·numpy·opencv)
+배꽃 마을의 새 건물 여섯·살림살이 여덟을 Codex 합본 둘(`ArtConcepts/2027-01-02_배꽃마을울타리와포탈/원본/`)에서 잘라 한 칸 2px로 만들고, 나무 울타리의 말뚝·가로대(`town/post.png`·`rail.png`)를 그린다.
+- `python tools/art/town_life.py` (저장소 루트에서)
+
+## gate_sheet.py (Python, Pillow·numpy·opencv)
+걸어서 건너가는 포탈: VfxSmith `portal`(MIT)의 열두 장면을 1.4배 칸으로 키워 `assets/art/fx/gate.png`로 모으고, 마지막 칸에 꺼진 모습(회색 + 쇠사슬 + 자물쇠)을 그린다.
+- `python tools/art/gate_sheet.py` (저장소 루트에서)

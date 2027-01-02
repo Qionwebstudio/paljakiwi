@@ -390,6 +390,8 @@ function V.consume(g, play)
     elseif k == "evolve" then V.flash = 1; V.shake = 12; V.say(R.TIER_NAMES[R.heroTier(g)] .. " 진화"); play("evolve")
     elseif k == "boss" then V.say(M.REGIONS[e.a].name .. " 신수 포식"); V.shake = 14; play("evolve")
     elseif k == "portal" then V.portal, V.stick = true, nil; play("tap")
+    elseif k == "gateOpen" then V.say(M.REGIONS[e.a].name .. " 포탈이 켜졌어요!"); V.flash = .7; V.shake = 12; play("evolve")
+    elseif k == "gateShut" then V.say(V.vil.KEEPER[e.a] .. "를 먼저 잡아요"); play("tap")
     elseif k == "arrive" then V.say(M.REGIONS[e.a].name); V.flash = .7; play("level")
     elseif k == "rest" then V.say(M.REGIONS[g.island].name); play("tap")
     elseif k == "sky" then V.say(R.isDay(g) and "낮! 양 동물 공격 +10%" or "밤! 음 동물 공격 +10%")
@@ -643,7 +645,7 @@ local function ground(g)
     end
   end
   -- 바다 건너 이웃 섬과 그 사이 징검돌
-  for n = 1, #M.gates[i] do
+  for n = 1, i == M.TOWN and 0 or 2 do
     local s = M.gates[i][n]
     if abs(s.x - g.x) < 2600 and abs(s.y - g.y) < 2600 then
       local ox, oy = M.offset(i, s.to)
@@ -671,11 +673,12 @@ local function ground(g)
     if abs(s.x - g.x) < 1500 and abs(s.y - g.y) < 1800 then
       if V.fine.has(i) and i ~= M.TOWN then V.fine.disc("deck", s.x, s.y, .66)
       else color(LANDS[i][5]); lg.ellipse("fill", s.x, s.y, 150, 118); color(LANDS[i][6]); lg.ellipse("fill", s.x, s.y, 134, 104) end
-      for k = 1, 11 do
+      local on = R.gateOpen(g, i, s)
+      for k = 1, floor((s.far - 320) / 88) do
         local d = 130 + k * 88
         local x, y = s.x + s.dx * d + sin(k * 2.3) * 12, s.y + s.dy * d + cos(k * 1.7) * 8
         lg.setColor(V.seaShade); lg.ellipse("fill", x, y + 10, 36, 22); lg.setColor(.42, .44, .5); lg.ellipse("fill", x, y + 6, 34, 20)
-        lg.setColor(.66, .68, .72); lg.ellipse("fill", x, y, 34, 20); color(ELEMENT[s.to], .35 + .3 * sin(V.time * 3 - k * .7)); lg.ellipse("fill", x, y, 20, 11)
+        lg.setColor(.66, .68, .72); lg.ellipse("fill", x, y, 34, 20); if on then lg.setColor(.3, .66, 1, .45 + .35 * sin(V.time * 3 - k * .7)); lg.ellipse("fill", x, y, 20, 11) end      -- 켜진 포탈의 징검돌은 푸른 빛이 건너간다
       end
     end
   end
@@ -689,7 +692,7 @@ local function ground(g)
       if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) and not nearGate(i, x, y) and not (i == M.TOWN and PROPS.nearHouse(x, y)) and not PROPS.nearMark(i, x, y) and not M.nearCave(i, x, y) then
         local up, flip = M.tier(i, x, y), hash(cx, cy, 23) < .5
         local flat = up == M.tier(i, x - 50, y) and up == M.tier(i, x + 50, y) and up == M.tier(i, x, y + 24) and up == M.tier(i, x, y - 24)
-        local wood = i == M.TOWN and (M.townDeep(x, y) and 1 or 0) or M.WOODED[i] and M.forest(i, x, y) or 0   -- 마을: 돌담 바깥 먼 곳은 배나무 숲
+        local wood = i == M.TOWN and (M.townDeep(x, y) and 1 or 0) or M.WOODED[i] and M.forest(i, x, y) or 0   -- 마을: 울타리 바깥 먼 곳은 배나무 숲
         if flat and wood > M.FOREST and clear(i, x, y, 90) then          -- 숲: 짙은 덤불 바닥 + 큰 나무 둘
           color(LANDS[i][3]); lg.ellipse("fill", x, y - up * M.LIFT, 120, 70)
           local n = #trees
@@ -709,26 +712,9 @@ local function ground(g)
     end
   end
   PROPS.marksIn(g)                                 -- 큰 지형물 둘(섬마다 하나씩, 그림자는 땅에)
-  if i == M.TOWN then PROPS.wallsIn(g) end         -- 마을 돌담
+  if i == M.TOWN then V.vil.shade(g, V.shadeColor or INK) end         -- 울타리·집 그림자
 end
 
--- 마을 돌담(2026-12-30): 걸을 수 있는 곳 가장자리에 돌담 조각. 자리마다 뻗은 방향에 맞는 그림(M.townWallDir)
--- { 그림, 벽 가운데 땅 자리에서 그림 맨 아래까지(4 단위) }: 비스듬하거나 세로인 벽은 그림 아래 끝이 벽 가운데보다 남쪽이다
-PROPS.WALL = { [0] = { "town/wall", 0 }, { "town/wall-d1", 7 }, { "town/wall-d2", 14 }, { "town/wall-d3", 15 }, { "town/wall-v", 15 } }
-function PROPS.wallsIn(g)
-  if not M.townWall then M.buildWalls() end
-  local w = M.townWall
-  for k = 1, #w, 2 do
-    local x, y = w[k], w[k + 1]
-    if abs(x - g.x) < 560 and y - g.y > -760 and y - g.y < 1140 then
-      local d = M.townWallDir[(k + 1) / 2]
-      local p = PROPS.WALL[abs(d)]
-      local flip = d < 0
-      if d == 0 or d == 4 then flip = k % 4 == 1 end
-      PROPS.add(Art.field(p[1]), x, y + p[2] * 4, flip, 0)
-    end
-  end
-end
 -- 큰 지형물 둘을 이번 화면 목록에 넣는다(화면 근처일 때만)
 function PROPS.marksIn(g)
   local i = g.island
@@ -743,47 +729,21 @@ function PROPS.marksIn(g)
 end
 function V.markSpot(i, n) if not PROPS.spots[i] then PROPS.findSpots(i, nearGate) end; return PROPS.spots[i][n] end   -- 스크린샷·시험용
 -- 포탈: 돌문 그림 앞에 다섯 기운이 피어오른다
-local function portal(x, y, to)                  -- to: 건너가기 포탈이면 가는 섬(그 오행 빛깔)
-  local a = Art.field(V.inTown and not to and "town/portal" or "field/portal")
-  if to then
-    for k = 1, 3 do color(ELEMENT[to], .16); lg.ellipse("fill", x, y - 70, 60 + k * 14 + sin(V.time * 3) * 4, 74 + k * 14) end
-  end
+local function portal(x, y)
+  local a = Art.field(V.inTown and "town/portal" or "field/portal")
   shadow(a, x, y); lg.setColor(1, 1, 1); still(a, x, y)
-  if to then color(ELEMENT[to], .6 + .15 * sin(V.time * 4)); lg.circle("fill", x + 2, y - 70, 36); color(CREAM, .5); lg.setLineWidth(4); for k = 0, 2 do local t = V.time * 2 + k * 2.1; lg.arc("line", "open", x + 2, y - 70, 12 + k * 9, t, t + 2) end end
   for k = 1, 5 do
     local t = V.time * 1.3 + k * pi * .4
     local up = (V.time * .6 + k * .2) % 1
-    color(ELEMENT[to or k], 1 - up); lg.circle("fill", x + cos(t) * 44, y - 6 + sin(t) * 10 - up * 110, 7 * (1 - up * .6))
+    color(ELEMENT[k], 1 - up); lg.circle("fill", x + cos(t) * 44, y - 6 + sin(t) * 10 - up * 110, 7 * (1 - up * .6))
   end
-end
-local function house(x, y, i, art, flip)
-  local a = Art.field(art or HOUSE_ART[i])
-  if art ~= "town/inn" and art ~= "town/forge" then shadow(a, x, y) end      -- 앞뜰째 그린 큰 집(주막·대장간)은 그림자를 깔지 않는다
-  lg.setColor(1, 1, 1); still(a, x, y, flip)
 end
 -- 장승 한 쌍: 쉼터 표시(하나는 뒤집어 마주 보게)
 local function totem(x, y, flip)
   local a = Art.field("field/jangseung")
   shadow(a, x, y); lg.setColor(1, 1, 1); still(a, x, y, flip)
 end
--- 배꽃 마을 집(2027-01-02 사용자 결정: 중세풍 대신 이전 초가집 느낌). 줄 맞추지 않고 사람이 터를 잡은 듯 조금씩 어긋나게 둔다.
--- { x, y, 좌우 뒤집기, 그림, wide·tall = 둘레에서 나무·바위를 치우는 반너비·높이 }
-local HOUSES = {
-  { M.SMITH.x - 20, M.SMITH.y - 40, false, "town/forge", wide = 250, tall = 320 }, { M.NPC.x + 20, M.NPC.y - 40, false, "town/board", wide = 220, tall = 280 },
-  { M.INN.x, M.INN.y, false, "town/inn", wide = 320, tall = 420 },
-  { -560, 255, false, "town/choga" }, { 452, 338, true, "town/choga" }, { -235, 560, true, "town/choga" },
-  { 262, 520, false, "town/umul", wide = 140, tall = 220 }, { 118, 640, false, "town/pear", wide = 130, tall = 240 },
-  { 640, -52, false, "field/jangseung", wide = 90, tall = 190 }, { 668, 236, true, "field/jangseung", wide = 90, tall = 190 } }
--- 마을 집 둘레에는 나무·바위 같은 장식을 두지 않는다(집이 가려지거나 붙어 보이지 않게)
-function PROPS.nearHouse(x, y)
-  if not M.inRoom(x, y) then return false end
-  for k = 1, #HOUSES do
-    local h = HOUSES[k]
-    local dy = y - h[2]
-    if abs(x - h[1]) < (h.wide or 210) and dy > -(h.tall or 260) and dy < 130 then return true end
-  end
-  return false
-end
+function PROPS.nearHouse(x, y) return V.vil.nearHouse(x, y) end      -- 집 자리는 townview.lua
 local function yard(g)
   local i = g.island
   for k = 1, #M.safe[i] do
@@ -801,9 +761,9 @@ end
 local order = {}
 local function byFoot(a, b) return (a.sortY or a.y) < (b.sortY or b.y) end   -- sortY: 소환 동물은 내 동물보다 먼저(밑에) 그린다
 local gates = { { gate = true }, { gate = true }, { gate = true } }
-local crossings = { { gate = true }, { gate = true } }
+local crossings = {}
+for k = 1, 5 do crossings[k] = { cross = true } end
 local totems = { { totem = true }, { totem = true }, { totem = true }, { totem = true } }
-for k = 1, #HOUSES do HOUSES[k].y = HOUSES[k][2] end
 local function drawEnemy(g, e)
   if e.rock then return V.wv.drawRock(g, e, V.dt or 0) end
   local s = e.born * (2 - e.born)
@@ -823,7 +783,7 @@ local function drawEnemy(g, e)
     art = Art.step(art, t)
   end
   if e.slow > 0 then lg.setColor(.6, .8, 1) else lg.setColor(1, 1, 1) end
-  Art.stand(art, e.x + l * e.face * 24, e.y - bob, Art.fixed(art, e.size) * s * (e.king and 2 or 1), e.face > 0 and not turned, 1, 1 + .02 * sin(V.time * 4 + e.hx))
+  Art.stand(art, e.x + l * e.face * 24, e.y - bob, Art.fixed(art, e.size) * s * ((e.king or e.gate) and 2 or 1), e.face > 0 and not turned, 1, 1 + .02 * sin(V.time * 4 + e.hx))
 end
 -- 어그로 게이지(2027-01-02 사용자 결정): 체력 막대 바로 아래 가는 막대. 나에게 맞서는 동안 주황(범위 밖이면 닳으며 깜빡), 포기하고 집으로 가는 동안 회색으로 다시 찬다. 평소에는 안 보인다
 function V.aggroBar(e, x, y, w)
@@ -1171,9 +1131,7 @@ local function world(g)
     for i = 1, #g.pals do V.pv.shadow(g.pals[i]) end
     lg.pop()
   end
-  if g.island == M.TOWN and g.x * g.x + g.y * g.y < 2.2e6 then   -- 집은 가운데 마을에만(섬 마을은 포탈 자리만). 가운데 명식 기둥은 2027-01-02 사용자 결정으로 치움
-    for k = 1, #HOUSES do order[#order + 1] = HOUSES[k] end
-  end
+  if g.island == M.TOWN then V.vil.stands(g, order) end      -- 집과 울타리는 가운데 마을에만(섬 마을은 포탈 자리만)
   for k = 1, propCount do order[#order + 1] = props[k] end
   for k = 1, #M.safe[g.island] do
     local s, t = M.safe[g.island][k], gates[k]
@@ -1181,7 +1139,7 @@ local function world(g)
   end
   for k = 1, #M.gates[g.island] do
     local s, t = M.gates[g.island][k], crossings[k]
-    if abs(s.x - g.x) < 520 and abs(s.y - g.y) < 1000 then t.x, t.y, t.to = s.x, s.y - 10, s.to; order[#order + 1] = t end
+    if abs(s.x - g.x) < 520 and abs(s.y - g.y) < 1000 then t.x, t.y, t.on = s.x, s.y - 10, R.gateOpen(g, g.island, s); order[#order + 1] = t end
   end
   V.drop.stands(g, order)
   V.dv.stands(g, order)                            -- 열두 동물 굴의 입구와 표지판
@@ -1198,8 +1156,8 @@ local function world(g)
       drawHero(g)
     elseif o.drop then V.drop.draw(o)
     elseif o.stand then if o.stand == "cave" then V.dv.draw(o, g) else V.dv.drawSign(o) end
-    elseif o.prop then drawProp(g, o) elseif o.gate then portal(o.x, o.y, o.to)
-    elseif o.totem then totem(o.x, o.y, o.flip) elseif o[1] then house(o[1], o[2], g.island, o[4], o[3]) else drawEnemy(g, o) end
+    elseif o.prop then drawProp(g, o) elseif o.fence or o.home then V.vil.draw(o) elseif o.cross then V.vil.gate(o.x, o.y, o.on) elseif o.gate and not o.kind then portal(o.x, o.y)
+    elseif o.totem then totem(o.x, o.y, o.flip) else drawEnemy(g, o) end
     lg.pop()
   end
   V.sky.shade(false); V.shading = nil; V.nightShade(true)
@@ -1254,10 +1212,7 @@ local function world(g)
   V.drawStacks(g)
   V.gain.draw(g.x - floor(V.heroSize(g) * .42) - 6, g.y - heroZ - 34)
   V.dv.labels(g); V.drop.labels(g, heroZ)
-  for k = 1, #M.gates[g.island] do                -- 건너가기 포탈 아래에 가는 섬 이름
-    local s = M.gates[g.island][k]
-    if abs(s.x - g.x) < 520 and abs(s.y - g.y) < 1000 then outlined(M.REGIONS[s.to].name, s.x - 150, s.y + 18, 300, "center", 36, ELEMENT[s.to]) end
-  end
+  V.vil.labels(g)                                   -- 건너가기 포탈 이름과 켜는 법, 문지기 이름, 주막
   if g.island == M.TOWN then outlined("대장간", M.SMITH.x - 150, M.SMITH.y + 10, 300, "center", 36, GOLD); outlined(R.Gear.questDone(g) and "의뢰 완료" or "의뢰", M.NPC.x - 150, M.NPC.y + 10, 300, "center", 36, GOLD); outlined(V.questLabel(g), M.NPC.x - 220, M.NPC.y + 52, 440, "center", 24, CREAM)   -- 가운데 마을 대장간·의뢰 NPC
     button("smith", nil, M.SMITH.x + camX - 160, M.SMITH.y + camY - 290, 320, 350)       -- 건물을 누르면 창이 열린다(2026-12-30 사용자 요청). 가까이 가기만 해서는 안 열린다
     button("townQuest", nil, M.NPC.x + camX - 130, M.NPC.y + camY - 270, 260, 330)
@@ -1304,9 +1259,9 @@ local function nearestSafe(g)
 end
 
 -- ── 지도 ──
--- 배꽃 마을에서 못 가는 곳(2027-01-01 사용자 요청): 막힌 배나무 숲은 짙은 초록으로 덮고, 걸을 수 있는 땅만 밝게, 그 가장자리는 돌담 회색 띠로.
+-- 배꽃 마을에서 못 가는 곳(2027-01-01 사용자 요청): 막힌 배나무 숲은 짙은 초록으로 덮고, 걸을 수 있는 땅만 밝게, 그 가장자리는 나무 울타리 갈색 띠로.
 -- 모양은 규칙(M.walk)과 같다: 길 둘레 M.TOWN_WALK · 마을 터 M.TOWN_ROOM · 결투장 둘레 120
-V.BLOCKED, V.STONE = { .2, .34, .2 }, { .74, .74, .7 }
+V.BLOCKED, V.FENCE = { .2, .34, .2 }, { .74, .53, .32 }
 function V.townWalk(e)                             -- e: 바깥으로 더 넓히기
   local A, r, list = M.ARENA, M.TOWN_WALK + e, M.townLines
   lg.setLineWidth(r * 2)
@@ -1336,7 +1291,7 @@ local function mapLand(i, k, detail)
   if i == M.TOWN then
     strip(i, 0, V.BLOCKED)
     local wall = max(50, (detail and 4 or 2) / k)
-    color(INK); V.townWalk(wall + 2 / k); color(V.STONE); V.townWalk(wall); color(LANDS[i][1]); V.townWalk(0)
+    color(INK); V.townWalk(wall + 2 / k); color(V.FENCE); V.townWalk(wall); color(LANDS[i][1]); V.townWalk(0)
   end
   lg.setColor(1, 1, 1); lg.draw(shades[i], cx, cy)
   for n = 1, #M.lakes[i] do
@@ -1458,7 +1413,7 @@ local function islandMap(g, i, fx, fy, cx, cy, k, bx, by, bw, bh, near)
     end
   end
   lg.push(); lg.translate(cx, cy); lg.scale(k); lg.translate(-fx, -fy)
-  for n = 1, #M.gates[i] do                       -- 이웃 섬
+  for n = 1, i == M.TOWN and 0 or min(2, #M.gates[i]) do                       -- 이웃 섬
     local j = M.gates[i][n].to
     local ox, oy = M.offset(i, j)
     lg.push(); lg.translate(ox, oy); mapLand(j, k, false); lg.pop()
@@ -1471,9 +1426,10 @@ local function islandMap(g, i, fx, fy, cx, cy, k, bx, by, bw, bh, near)
   for n = 1, #M.gates[i] do                       -- 건너가기 포탈: 바닷길 점선과 가는 섬 빛깔
     local s = M.gates[i][n]
     local x, y = at(s.x, s.y)
-    for d = 1, 7 do lg.setColor(1, 1, 1, .8); lg.circle("fill", x + s.dx * d * 162 * k, y + s.dy * d * 162 * k, 2) end
-    spot(x + s.dx * 1300 * k, y + s.dy * 1300 * k, 5, ELEMENT[i]); spot(x, y, 7, ELEMENT[s.to])
+    for d = 1, floor(s.far / 162) - 1 do lg.setColor(1, 1, 1, .8); lg.circle("fill", x + s.dx * d * 162 * k, y + s.dy * d * 162 * k, 2) end
+    V.vil.mark(x, y, 7, R.gateOpen(g, i, s))
   end
+  if i == M.TOWN then for n = 1, #g.enemies do local e = g.enemies[n]; if e.gate and e.dead <= 0 then local x, y = at(e.hx, e.hy); spot(x, y, 6, GOLD) end end end      -- 문지기
   for n = 1, #M.safe[i] do
     local s = M.safe[i][n]
     local x, y = at(s.x, s.y)
@@ -1872,8 +1828,10 @@ local function worldMap(g)
     local s = M.gates[i][1]                        -- 다음 섬으로 가는 포탈 한 쌍
     local ox, oy = x - M.center[i].x * k, y - M.center[i].y * k
     local gx, gy = ox + s.x * k, oy + s.y * k
-    for d = 0, 8 do lg.setColor(1, 1, 1, .5 + .5 * sin(V.time * 4 - d)); lg.circle("fill", gx + s.dx * 1300 * k * d / 8, gy + s.dy * 1300 * k * d / 8, 2) end
-    spot(gx, gy, 5, ELEMENT[s.to]); spot(gx + s.dx * 1300 * k, gy + s.dy * 1300 * k, 5, ELEMENT[i])
+    for d = 0, 8 do lg.setColor(1, 1, 1, .5 + .5 * sin(V.time * 4 - d)); lg.circle("fill", gx + s.dx * s.far * k * d / 8, gy + s.dy * s.far * k * d / 8, 2) end
+    V.vil.mark(gx, gy, 5, g.opened[s.to] == 1); V.vil.mark(gx + s.dx * s.far * k, gy + s.dy * s.far * k, 5, g.opened[i] == 1)
+    local b = M.gates[M.TOWN][i]                   -- 배꽃 마을에서 걸어가는 포탈
+    V.vil.mark(cx + (b.x - M.center[M.TOWN].x) * k, cy + (b.y - M.center[M.TOWN].y) * k, 5, g.opened[i] == 1)
   end
   V.pixelEnd()
   local sx, sy, sw, sh = lg.getScissor()            -- 섬 이름표도 틀 안에서만
@@ -2123,6 +2081,7 @@ function V.load()
   buildIslands(); buildRelief()
   V.tiles = require("src.view.tiles"); V.tiles.load()
   V.fine = require("src.view.fineland"); V.fine.load()
+  V.vil = require("src.view.townview"); V.vil.init({ outlined = outlined, time = function() return V.time end, ELEMENT = ELEMENT, CREAM = CREAM, GOLD = GOLD }); V.vil.load()
   canvas = lg.newCanvas(W, H); canvas:setFilter("linear", "linear")                -- 들판(2027-01-01: 화면과 같은 크기로. 도형·글자 가장자리가 부드럽다)
   V.mapCanvas = lg.newCanvas(W / Art.PIXEL, H / Art.PIXEL); V.mapCanvas:setFilter("nearest", "nearest")      -- 지도는 한 칸 2px 그대로
   V.landSheet = lg.newCanvas(W / Art.PIXEL + 2, H / Art.PIXEL + 2); V.landSheet:setFilter("nearest", "nearest")
@@ -2135,7 +2094,6 @@ function V.load()
     Art.get(PROPS[i].marks[1]); Art.get(PROPS[i].marks[2]); Art.get(DETAILS[i].flat)
   end
   for k = 1, #MENU do if MENU[k][2] then Art.get(MENU[k][2]) end end
-  for k = 1, #HOUSES do Art.field(HOUSES[k][4]) end
   Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
   require("src.view.season").load(Art)              -- 계절 신수 임시 그림
   V.levelFx = require("src.view.levelfx"); V.levelFx.load()      -- 레벨 업 이펙트

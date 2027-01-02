@@ -298,7 +298,7 @@ return function(check)
         local x, y, lift = R.palSpot(s, 4); if math.abs(x - s.palX) - R.PAL_HALF < R.HURT_HALF then hid = hid + 1 end
       end
       local busy = s.aside
-      s.x, s.y, s.scan = 0, 90, 0; for _, e in ipairs(s.enemies) do if e.town then e.dead = 999 end end; run(4)
+      s.x, s.y = M.homeAt(M.TOWN); s.scan = 0; for _, e in ipairs(s.enemies) do if e.town then e.dead = 999 end end; run(4)
       return hid .. "/" .. busy .. "/" .. s.aside .. "/" .. tostring(regular())
     end)(), "0/1/0/true")
   end
@@ -482,10 +482,20 @@ return function(check)
       if not M.inside(i, s.x, s.y, 200) or not M.onRoad(i, s.x, s.y) or M.lakeAt(i, s.inX, s.inY, 60) or M.gateAt(i, s.inX, s.inY) then gates = false end
       local ox, oy = M.offset(i, s.to)            -- 마주 보는 포탈은 바다 건너 바로 앞
       for n = 1, 2 do local o = M.gates[s.to][n]; if o.to == i then local d = ((o.x + ox - s.x) ^ 2 + (o.y + oy - s.y) ^ 2) ^ .5; if math.abs(d - (M.APART + 2 * math.sin(math.pi / 5) * M.TOWN_PUSH - 2 * M.GATE)) > 1 then gates = false end end end
-      local c = R.new(0, rng(3)); c.island, c.x, c.y, c.pouch = i, s.x, s.y, 5
+      local c = R.new(0, rng(3)); c.opened[s.to] = 1; c.island, c.x, c.y, c.pouch = i, s.x, s.y, 5
       R.step(c, 1 / 60, 0, 0)
       if c.island ~= s.to or not M.inside(c.island, c.x, c.y, 200) then gates = false end
       R.step(c, 1 / 60, 0, 0); if c.island ~= s.to then gates = false end
+    end
+    do                                            -- 배꽃 마을 바깥길 ↔ 섬: 꺼져 있으면 그대로, 켜지면 오간다
+      local a, b = M.gates[M.TOWN][i], M.gates[i][3]
+      local c = R.new(0, rng(3)); c.x, c.y = a.x, a.y
+      R.step(c, 1 / 60, 0, 0); if c.island ~= M.TOWN then gates = false end
+      c.opened[i] = 1; R.step(c, 1 / 60, 0, 0)
+      if c.island ~= i or M.gateAt(i, c.x, c.y) or not M.inside(i, c.x, c.y, 200) then gates = false end
+      c.x, c.y = b.x, b.y; R.step(c, 1 / 60, 0, 0)
+      if c.island ~= M.TOWN or M.gateAt(M.TOWN, c.x, c.y) or not M.walk(M.TOWN, c.x, c.y) then gates = false end
+      if not M.onRoad(M.TOWN, a.x, a.y) or not M.onRoad(i, b.x, b.y) then gates = false end
     end
     for k = 0, 359 do                             -- 이웃 섬과 겹치지 않음
       local a = math.rad(k); local r = M.shore[i][k * 2 + 1]
@@ -807,6 +817,23 @@ return function(check)
   check("다섯 섬에는 회복 자리 없음", heal and #M.safe[2] == 1, true)
   g.island, g.x, g.y, g.hp, g.calm = 2, 0, 0, 1, 0; g.scan = 0; R.step(g, 1, 0, 0)
   check("섬 포탈 자리에서는 빨리 안 낫는다", g.hp < 1 + g.stats.hp * .05, true)
+  check("포탈 문지기: 잡아야 그 섬 포탈만 켜지고 다시 안 나옴·저장", (function()      -- 2027-01-02 사용자 결정
+    local p = R.new(0, rng(5))
+    local foes, last, up = {}, 0, true
+    for _, e in ipairs(p.enemies) do if e.gate then foes[e.gate] = e end end
+    for _, i in ipairs(R.GATE_ORDER) do local e = foes[i]; if not e or e.maxHp <= last or not M.walk(M.TOWN, e.hx, e.hy) then up = false else last = e.maxHp end end
+    local s = M.gates[M.TOWN][3]
+    p.x, p.y, p.events = s.x, s.y, {}
+    R.step(p, 1 / 60, 0, 0); R.step(p, 1 / 60, 0, 0)
+    local shut = 0; for _, e in ipairs(p.events) do if e.kind == "gateShut" and e.a == 3 then shut = shut + 1 end end
+    R.eat(p, foes[3])
+    local said = false; for _, e in ipairs(p.events) do if e.kind == "gateOpen" and e.a == 3 then said = true end end
+    local list = table.concat(p.opened)
+    p = R.start(Save.decode(Save.encode(p, 1)), rng(5))
+    local left = 0; for _, e in ipairs(p.enemies) do if e.gate then left = left + 1; if e.gate == 3 then left = 99 end end end
+    local old = Save.decode((Save.encode(p, 1):gsub("opened=[^\n]*\n", "")))      -- 옛 저장에는 이 줄이 없다: 모두 꺼진 채로 시작
+    return tostring(up) .. "/" .. shut .. "/" .. tostring(said) .. "/" .. list .. "/" .. table.concat(p.opened) .. "/" .. left .. "/" .. table.concat(old.opened)
+  end)(), "true/1/true/00100/00100/4/00000")
   local b = g.bosses[2]
   g.x, g.y, g.pouch, g.hp, g.scan, g.level = b.x, b.y, 3, .1, 0, 1
   for _ = 1, 600 do R.step(g, 1 / 60, 0, 0); if g.down > 0 then break end end
@@ -820,9 +847,9 @@ return function(check)
   check("되찾음", g.gold - gold, 3)
   -- 가운데 마을: 오행 다섯 몬스터가 하나씩, 아주 약하다. 상점·NPC는 곁에서만
   local town, els = 0, {}
-  for _, e in ipairs(g.enemies) do if e.town and e.kind ~= "box" then town = town + 1; els[e.element + 1] = true end end
+  for _, e in ipairs(g.enemies) do if e.town and e.kind ~= "box" and not e.gate then town = town + 1; els[e.element + 1] = true end end
   local want = 0; for _, b in ipairs(R.TOWN_BANDS) do want = want + b[2] end
-  for _, e in ipairs(g.enemies) do if e.town and e.kind == "wild" and (e.hx * e.hx + e.hy * e.hy) ^ .5 < 1300 and e.maxHp > R.enemyStats(1, "wild", 1) * .5 then town = -99 end end
+  for _, e in ipairs(g.enemies) do if e.town and e.kind == "wild" and ((e.hx - M.HX) ^ 2 + e.hy * e.hy) ^ .5 < 1100 and e.maxHp > R.enemyStats(1, "wild", 1) * .5 then town = -99 end end
   check("가운데 마을 몬스터 수·오행 골고루·광장 가까이는 약함", town == want and els[1] and els[2] and els[3] and els[4] and els[5], true)
   -- 2027-01-02: 결투장 오른쪽 위 ↔ 동쪽 들머리 샛길, 넓어진 광장
   check("샛길로 들머리 → 결투장까지 걸어감", (function()
@@ -834,8 +861,30 @@ return function(check)
     end
     return math.abs(x - p[#p - 1]) < 20 and math.abs(y - p[#p]) < 20 and M.nearArena(x, y, 0) and M.onRoad(M.TOWN, 800, 1248)
   end)(), true)
-  check("광장 북쪽은 막힘(주막·돌담)", (function() for x = -700, 700, 20 do local open = true; for y = -860, -600, 10 do if not M.walk(M.TOWN, x, y) then open = false end end; if open then return x end end return "막힘" end)(), "막힘")
-  check("마을 터 한가운데에는 돌담 조각이 없음", (function()      -- 2027-01-02: 주막 앞마당에 담이 하나 끼어든 적이 있다
+  check("광장 북쪽은 위로 난 길 하나만 트임", (function()      -- 2027-01-02: 주막 오른쪽으로 올라가는 길을 텄다. 주막 뒤·왼쪽은 그대로 막혀 있다
+    local a, b
+    for x = M.HX - 700, M.HX + 1000, 20 do
+      local open = true
+      for y = -860, -640, 10 do if not M.walk(M.TOWN, x, y) then open = false end end
+      if open then if b and x - b > 20 then return "둘로 갈라짐" end; a, b = a or x, x end
+    end
+    return tostring(a and a > M.INN.x + M.INN.w - 30 and b < M.HX + 900) .. "/" .. tostring(M.onRoad(M.TOWN, -96, -736))
+  end)(), "true/true")
+  check("마을에서 바깥길로 걸어 나감(왼쪽·위)", (function()
+    local out = ""
+    for _, n in ipairs({ 3, 4 }) do
+      local p = M.paths[M.TOWN][n + 1]
+      local x, y = M.homeAt(M.TOWN)
+      for k = 1, #p - 1, 2 do
+        for _ = 1, 200 do local dx, dy = p[k] - x, p[k + 1] - y; local d = (dx * dx + dy * dy) ^ .5; if d < 12 then break end; x, y = R.move(M.TOWN, x, y, dx / d * 10, dy / d * 10) end
+      end
+      local near = 1e9
+      for t = 0, 1, .002 do local rx, ry = M.routeAt(t); near = math.min(near, ((rx - x) ^ 2 + (ry - y) ^ 2) ^ .5) end
+      out = out .. (near < 110 and "도착" or "막힘" .. math.floor(near)) .. " "
+    end
+    return out
+  end)(), "도착 도착 ")
+  check("마을 터 한가운데에는 울타리 조각이 없음", (function()      -- 2027-01-02: 주막 앞마당에 담이 하나 끼어든 적이 있다
     if not M.townWall then M.buildWalls() end
     for k = 1, #M.townWall, 2 do if M.inRoom(M.townWall[k], M.townWall[k + 1], -10) then return M.townWall[k] .. "," .. M.townWall[k + 1] end end
     return "없음"
@@ -860,7 +909,7 @@ return function(check)
     end
     return bad .. (steps > 100 and "계단" or "평평 " .. steps)
   end)(), "계단")
-  check("막힌 자리에 선 옛 저장은 광장으로", (function() local o = R.new(0, rng(3)); o.island, o.x, o.y = M.TOWN, 0, -500; o = R.start(Save.decode(Save.encode(o, 1)), rng(3)); return o.x .. "/" .. o.y end)(), "0/90")
+  check("막힌 자리에 선 옛 저장은 광장으로", (function() local o = R.new(0, rng(3)); o.island, o.x, o.y = M.TOWN, M.INN.x, -500; o = R.start(Save.decode(Save.encode(o, 1)), rng(3)); return o.x .. "/" .. o.y end)(), M.HX .. "/90")
   local tg = R.new(0, rng(8)); tg.gold = 1e12; R.refresh(tg)
   check("새 게임은 가운데 마을 광장에서", tg.island == M.TOWN and M.safeAt(M.TOWN, tg.x, tg.y).heal, true)
   tg.island = 1; check("마을 밖에선 못 삼", R.buy(tg, "incense"), false); tg.island = M.TOWN
@@ -906,7 +955,7 @@ return function(check)
   end
   check("다음 운", n.era, 2); check("대운 카드", #n.choices, 3)
   R.chooseFortune(n, 1); R.step(n, 1 / 60, 0, 0)
-  check("새 들판에서 이어짐(가운데 마을)", n.pending == 0 and n.island == M.TOWN and math.abs(n.x) < 5 and n.bosses[1].dead == 0, true)
+  check("새 들판에서 이어짐(가운데 마을)", n.pending == 0 and n.island == M.TOWN and math.abs(n.x - M.HX) < 5 and n.bosses[1].dead == 0, true)
 
   -- 장신구·주문서 강화·의뢰(2026-12-30)
   local Gear = R.Gear

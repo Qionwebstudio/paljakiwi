@@ -484,7 +484,7 @@ function R.new(start, draw)
   local g = {
     animal = start.animal, home = home, island = M.TOWN, restAt = M.TOWN, spillAt = home,   -- 가운데 마을에서 시작(2026-12-30)
     born = start.natal and 1 or 0, natal = start.natal or { -1, -1, -1, -1 }, level = 1, clock = 0, exp = 0, gold = 0, pouch = 0, luck = 0, era = 1, pending = 0,
-    x = 0, y = 90, spill = 0, spillX = 0, spillY = 0, restX = 0, restY = 90,
+    x = M.HX, y = M.HY + 90, spill = 0, spillX = 0, spillY = 0, restX = M.HX, restY = M.HY + 90, opened = { 0, 0, 0, 0, 0 },
     pillars = { 0, 0, 0, 0 }, hand = { -1, -1, -1, -1 },
     absorb = { 0, 0, 0, 0, 0 }, power = { 0, 0, 0, 0, 0 }, beaten = { 0, 0, 0, 0, 0 },
     eaten = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, fortunes = { 0, 0, 0, 0, 0, 0 },
@@ -521,8 +521,10 @@ function R.start(g, draw)
   end
   g.powerV = 1
   g.x, g.y = M.fixDen(g.island, g.x, g.y)
-  if g.island == M.TOWN and not M.walk(M.TOWN, g.x, g.y) then g.x, g.y = 0, 90 end   -- 마을이 바뀌어 막힌 자리에 선 저장: 광장으로
-  if g.restAt ~= M.TOWN then g.restAt, g.restX, g.restY = M.TOWN, 0, 90 end   -- 옛 저장: 쓰러지면 가운데 마을에서 깬다(섬 쉼터는 없앴다)
+  if g.island == M.TOWN and not M.walk(M.TOWN, g.x, g.y) then g.x, g.y = M.homeAt(M.TOWN) end   -- 마을이 바뀌어 막힌 자리에 선 저장: 광장으로
+  g.restAt = M.TOWN                                 -- 쓰러지면 언제나 가운데 마을에서 깬다(옛 저장의 섬 쉼터·옮기기 전 마을 자리도 여기서 고친다)
+  g.restX, g.restY = M.homeAt(M.TOWN)
+  g.opened = g.opened or { 0, 0, 0, 0, 0 }          -- 문지기를 잡아 켠 포탈(섬 1~5)
   for t = 2, 4 do
     local k, s = R.LV[t], R.SH[t]
     g[k], g[s] = g[k] or {}, g[s] or {}
@@ -718,6 +720,27 @@ local function harden(g)
     b.hp = b.maxHp
   end
 end
+-- ── 포탈 문지기(2027-01-02 사용자 결정 "배꽃 마을에서 특정 보스를 잡아야만 그 포탈들이 하나씩 열리도록") ──
+-- 배꽃 마을 바깥길에서 다섯 섬으로 가는 길마다 문지기가 포탈 앞을 지킨다. 잡으면 그 섬으로 가는 포탈이 켜진 채로 남고, 문지기는 다시 나오지 않는다.
+-- 1고리 우두머리의 몇 배인가: 섬 번호 차례로 { 동물, 체력, 공격, 보상 }. 순례길 차례로 세진다(동쪽 잿빛 언덕 → 북쪽 불타는 들 → 서쪽 푸른 숲 → 남서쪽 깊은 못 → 남동쪽 금빛 벌).
+-- 모의 사냥으로 재어 대략 3분·8분·15분·30분·50분쯤 잡히게 한 임시값
+R.GATE_BOSS = { { 2, 16, 1, 1.7 }, { 6, 9, .7, 1 }, { 10, 4, .5, .5 }, { 8, 60, 2.5, 4 }, { 11, 32, 1.6, 2.6 } }
+R.GATE_ORDER = { 3, 2, 1, 5, 4 }
+R.GATE_SIZE = 190
+-- 이 포탈이 켜져 있나. from = 포탈이 있는 섬. 섬으로 가는 포탈은 그 섬의 문지기를, 배꽃 마을로 돌아가는 포탈은 지금 섬의 문지기를 잡아야 켜진다
+function R.gateFoe(from, gate) return gate.to == M.TOWN and from or gate.to end
+function R.gateOpen(g, from, gate) return g.opened[R.gateFoe(from, gate)] == 1 end
+local function gatekeepers(g)
+  for _, i in ipairs(R.GATE_ORDER) do
+    if g.opened[i] ~= 1 then
+      local s, b = M.gates[M.TOWN][i], R.GATE_BOSS[i]
+      local e = place(g, "elite", 1, M.TOWN, s.bossX, s.bossY, b[1])
+      e.gate, e.town, e.element, e.tier, e.size, e.gift = i, true, i - 1, 3, R.GATE_SIZE, "stat"
+      e.maxHp, e.atk, e.gold, e.exp, e.gain = e.maxHp * b[2], e.atk * b[3], e.gold * b[4], e.exp * b[4], max(1, floor(e.gain * b[4] + .5))
+      e.hp = e.maxHp
+    end
+  end
+end
 R.GATE_CLEAR = 600                     -- 건너가기 포탈 둘레 이만큼은 몬스터가 나오지 않는다(2027-01-01 사용자 요청. 화면 반 너비 360보다 넓게)
 -- 큰길을 여섯 토막으로 나눈 자리 7개. 고르게 나눈 것과 마을에서 먼 정도(M.ring)로 나눈 것의 가운데
 -- 포탈 둘레를 지나는 부분은 빼고 센다(몬스터를 못 세우는 길이 토막 하나를 다 차지하지 않게). free[칸] = 그 칸의 실제 길 거리, 한 칸 20
@@ -860,6 +883,7 @@ function R.populate(g)
   end
   -- 가운데 마을: 순례길 구간마다 약한 몬스터부터 차례로(2026-12-30 사용자 결정), 길 양옆에 번갈아 선다. 목화토금수 골고루
   local spots, k = { M.SMITH.x, M.SMITH.y, M.NPC.x, M.NPC.y }, 0
+  for i = 1, 5 do local s = M.gates[M.TOWN][i]; for _, v in ipairs({ s.bossX, s.bossY, s.x, s.y }) do spots[#spots + 1] = v end end      -- 문지기와 포탈 자리는 비운다
   for _, band in ipairs(R.TOWN_BANDS) do
     local kind, n, mult, t0, t1 = band[1], band[2], band[3], band[4], band[5]
     for q = 1, n do
@@ -928,6 +952,7 @@ function R.populate(g)
   end
   harden(g)
   R.fillDens(g)
+  gatekeepers(g)
   -- 저장해 둔 우두머리·신수 다시 나오기까지 남은 시간(우두머리 15 + 신수 5 + 굴의 왕 12)
   if g.wait then
     for i = 1, #g.timed do if (g.wait[i] or 0) > 0 then g.timed[i].dead = g.wait[i] end end
@@ -1019,6 +1044,10 @@ local function eat(g, e)
       for k = 1, #p.members do if p.members[k].dead <= 0 then left = true end end
       if not left then p.dead = R.respawn(p) end
     else e.dead = R.respawn(e) end
+    if e.gate then                                            -- 문지기: 그 섬으로 가는 포탈이 켜지고 다시 나오지 않는다
+      e.dead, g.opened[e.gate] = R.HOLD, 1
+      emit(g, "gateOpen", e.x, e.y, e.gate)
+    end
     if e.king then                                            -- 굴의 왕: 그 동물의 영수 조각
       local n = R.DEN_KING.shards
       g.shards4[e.animal + 1] = g.shards4[e.animal + 1] + n
@@ -1348,7 +1377,7 @@ local function scan(g, dt)
   end
   for i = 1, #g.enemies do
     local e = g.enemies[i]
-    if (e.pack or e.dun) and e.dead > 0 then              -- 무리 시계를 따른다 · 던전 괴물은 다시 나오지 않는다
+    if (e.pack or e.dun or e.gate) and e.dead > 0 then    -- 무리 시계를 따른다 · 던전 괴물과 포탈 문지기는 다시 나오지 않는다
     elseif e.dead > 0 then
       e.dead = e.dead - .25
       if e.dead <= 0 then e.dead, e.hp, e.x, e.y, e.born, e.moved = 0, e.maxHp, e.hx, e.hy, 0, false; R.calm(e)
@@ -1513,7 +1542,7 @@ local function enemies(g, dt, home)
             g.shoveX, g.shoveY = (g.shoveX or 0) + dx / d * k, (g.shoveY or 0) + dy / d * k
           end
         end
-        if e.kind == "boss" or e.king then
+        if e.kind == "boss" or e.king or e.gate then
           e.wait = e.wait - dt
           if e.wait <= 0 then e.wait, e.cast, e.cx, e.cy = 3.2, R.CAST_TIME, g.x, g.y end
         end
@@ -1548,14 +1577,15 @@ end
 function R.travel(g, island)
   if g.down > 0 or not M.REGIONS[island] or island > M.TOWN or not M.onPad(g.island, g.x, g.y) then return false end
   R.bank(g)
-  g.island, g.x, g.y, g.scan, g.pad = island, 0, 90, 0, false
+  local x, y = M.homeAt(island)
+  g.island, g.x, g.y, g.scan, g.pad = island, x, y, 0, false
   for i = #g.near, 1, -1 do g.near[i] = nil end
   for i = #g.waiting, 1, -1 do g.waiting[i] = nil end
-  emit(g, "arrive", 0, 90, island)
+  emit(g, "arrive", x, y, island)
   return true
 end
 
--- 건너가기 포탈: 들어서기만 하면 마주 보는 이웃 섬 물가로 바로 건너간다. 들고 있는 정기는 그대로다
+-- 건너가기 포탈: 켜진 포탈에 들어서기만 하면 마주 보는 섬의 포탈 앞으로 바로 건너간다. 들고 있는 정기는 그대로다
 function R.cross(g, to)
   local x, y = M.landing(g.island, to)
   if not x then return false end
@@ -1668,8 +1698,9 @@ function R.step(g, dt, mx, my)
   if g.pending > 0 then return end
   if g.reset then
     g.reset = nil
-    g.island, g.restAt = M.TOWN, M.TOWN                -- 새 운은 가운데 마을에서
-    g.x, g.y, g.restX, g.restY, g.spill = 0, 90, 0, 90, 0
+    g.island, g.restAt, g.spill = M.TOWN, M.TOWN, 0    -- 새 운은 가운데 마을에서
+    g.x, g.y = M.homeAt(M.TOWN)
+    g.restX, g.restY = g.x, g.y
     R.refresh(g); g.hp = g.stats.hp; R.populate(g)
   end
   local day = R.isDay(g)
@@ -1707,7 +1738,10 @@ function R.step(g, dt, mx, my)
     if math.abs(mx) > .1 then g.face = mx > 0 and 1 or -1 end
   end
   local gate = M.gateAt(g.island, g.x, g.y)
-  if gate then R.cross(g, gate.to) end
+  local shut = gate and not R.gateOpen(g, g.island, gate)
+  if shut and not g.shut then emit(g, "gateShut", gate.x, gate.y, R.gateFoe(g.island, gate)) end      -- 꺼진 포탈: 올라설 때 한 번만 알린다
+  g.shut = shut
+  if gate and not shut then R.cross(g, gate.to) end
   local door = not gate and g.down <= 0 and M.doorAt(g.island, g.x, g.y)
   if door then R.enterDoor(g, door) end
   local spot = M.safeAt(g.island, g.x, g.y)
@@ -1794,7 +1828,8 @@ end
 -- 옛 저장에 사주를 붙인다: 자란 것은 그대로 두고 시작 섬과 새길 간지만 정한다
 function R.setBirth(g, start)
   g.home, g.natal, g.born, g.birth, g.sex = start.home, start.natal, 1, start.date or { 0, 0, 0, -1 }, start.sex or 0
-  g.island, g.x, g.y, g.restAt, g.restX, g.restY = M.TOWN, 0, 90, M.TOWN, 0, 90
+  g.island, g.x, g.y = M.TOWN, M.homeAt(M.TOWN)
+  g.restAt, g.restX, g.restY = M.TOWN, g.x, g.y
   g.scan, g.pad = 0, false
   R.carve(g); R.refresh(g)
 end

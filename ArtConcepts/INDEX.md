@@ -100,3 +100,4 @@
 - `2027-01-02_굴바닥과호랑이걷기/` · Codex(gpt-6-sol) → `den_art.py` · 열두 굴의 그림 없는 안쪽 바닥(`원본/바닥1·2.png`), 프롬프트, 확인 스크린샷(굴 바닥·호랑이 새끼 걷기·소환 동물 자리·연습 모드 빠르게) · 최종본 `PaljakiwiLove/assets/art/den/*/floor.png`·`motion/cubs/tiger.png`(`tiger_cub_walk.py`)
 - `2027-01-02_계단길/` · Claude(`road_step.py`) · 여섯 섬의 계단 길: 전의 타일(`전타일/`), 길 모양 앞뒤 지도, 확인 스크린샷 · 최종본 `PaljakiwiLove/assets/art/tiles/`·`ground/road-edge.png`
 - `2027-01-02_소환동물자리와뱀불길/` · Claude · 숫자에 안 가리는 소환 동물 자리, 바짝 붙은 몬스터와 뱀 불길(전·후), 속이 빈 한자 스크린샷 · 게임 그림은 `PaljakiwiLove/assets/art/ui/hanja.png`
+- `2027-01-02_배꽃마을울타리와포탈/` · Codex(gpt-6-sol) → `town_life.py`·`gate_sheet.py` · 새 건물 여섯과 살림살이 여덟 합본(`원본/`), 프롬프트, 치운 돌담 그림(`전돌담/`), 마을·포탈 켜짐 꺼짐·지도 스크린샷(`확인/`) · 최종본 `PaljakiwiLove/assets/art/town/`·`fx/gate.png`

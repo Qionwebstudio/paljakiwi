@@ -32,10 +32,13 @@ M.TOWN, M.TOWN_R = 6, 2600               -- 마을 섬 번호, 반지름. 2026-1
 M.TOWN_PUSH = M.TOWN_R - 850              -- 마을이 커진 만큼 다섯 섬을 바깥으로 민다(섬 안쪽 마을 자리가 바닷길에 잘리지 않게)
 -- 2027-01-02 사용자 결정 "정확한 원은 로봇 같다": 마당과 마을 터는 크기가 다른 둥근 땅 셋을 겹쳐 한쪽이 조금씩 불룩하다. { 가운데 x, y, 반지름 }
 M.PLAZA = 370                            -- 가운데 마당의 대략 크기. 회복·부활·포탈 자리는 M.TOWN_YARD 안. 몬스터도 들어온다
-M.TOWN_YARD = { { -100, -35, 290 }, { 125, 15, 300 }, { -15, 140, 285 } }          -- 흙 마당
-M.TOWN_ROOM = { { -195, 25, 590 }, { 170, -30, 600 }, { 35, 195, 560 } }           -- 마을 터(건물 자리, 걸을 수 있는 곳)
-M.INN = { x = 15, y = -395, w = 185, h = 330 }   -- 주막(2027-01-02, 전에는 중세 성): 밑동 자리와 반너비. 걸어서 지나가지 못한다(뒤로 돌아가 숨지도 못하게 돌담까지 막음)
-M.SMITH, M.NPC = { x = -335, y = -70 }, { x = 365, y = -35 }   -- 대장간·의뢰 NPC 자리(상점 건물은 2027-01-01 사용자 요청으로 없앰: 상점은 오른쪽 위 단추로만)
+-- 2027-01-02 사용자 결정 "마을을 너무 정중앙 말고 좀 더 왼쪽으로": 마을 한가운데를 (M.HX, M.HY)로 옮겼다. 아래 자리는 모두 거기서 잰다
+M.HX, M.HY = -512, 0
+local HX, HY = M.HX, M.HY
+M.TOWN_YARD = { { HX - 100, HY - 35, 290 }, { HX + 125, HY + 15, 300 }, { HX - 15, HY + 140, 285 } }          -- 흙 마당
+M.TOWN_ROOM = { { HX - 195, HY + 25, 590 }, { HX + 170, HY - 30, 600 }, { HX + 35, HY + 195, 560 } }           -- 마을 터(건물 자리, 걸을 수 있는 곳)
+M.INN = { x = HX - 25, y = HY - 395, w = 185, h = 330 }   -- 주막(2027-01-02, 전에는 중세 성): 밑동 자리와 반너비. 걸어서 지나가지 못한다(뒤로 돌아가 숨지도 못하게 울타리까지 막음)
+M.SMITH, M.NPC = { x = HX - 400, y = HY - 70 }, { x = HX + 600, y = HY - 45 }   -- 대장간·의뢰 NPC 자리(상점 건물은 2027-01-01 사용자 요청으로 없앰: 상점은 오른쪽 위 단추로만)
 M.TALK = 110                             -- NPC와 말할 수 있는 거리
 M.PORTAL_SPOT = 220                      -- 섬 마을(포탈 자리) 반지름: 몬스터는 못 들어오지만 회복은 없다
 -- 길 설계도 셋(d, l). main: 큰길(마을 → 신수), rest: 쉼터가 놓일 큰길 점 번호, side: 샛길(앞 셋의 끝은 2·4·6번째 고리 우두머리 터)
@@ -166,6 +169,8 @@ function M.offset(i, j)
   return jx - ix, jy - iy
 end
 function M.neighbors(i) return i % 5 + 1, (i + 3) % 5 + 1 end        -- 다음(상생) 섬, 앞 섬
+-- 마을(섬 i)에서 처음 서는 자리: 시작·깨어남·포탈로 온 곳
+function M.homeAt(i) if i == M.TOWN then return M.HX, M.HY + 90 end return 0, 90 end
 M.gates = {}
 for i = 1, 5 do
   local to, from = M.neighbors(i)
@@ -174,11 +179,11 @@ for i = 1, 5 do
     local x, y = M.world(i, GD, k == 1 and GL or -GL)
     local ix, iy = M.world(i, M.MIDDLE, 0)
     local dx, dy = (ix - x) / M.GATE, (iy - y) / M.GATE            -- 섬 안쪽 방향
-    M.gates[i][k] = { x = x, y = y, to = k == 1 and to or from, inX = x + dx * 190, inY = y + dy * 190, dx = -dx, dy = -dy }
+    M.gates[i][k] = { x = x, y = y, to = k == 1 and to or from, inX = x + dx * 190, inY = y + dy * 190, dx = -dx, dy = -dy, far = 1300 }
   end
 end
 -- 발밑의 건너가기 포탈
-M.gates[M.TOWN] = {}                             -- 가운데 마을에는 건너가기 포탈이 없다(광장 포탈만)
+M.gates[M.TOWN] = {}                             -- 가운데 마을 ↔ 다섯 섬의 걸어가는 포탈은 길을 다 놓은 뒤 아래에서 넣는다(M.TOWN_DOORS)
 function M.gateAt(i, x, y)
   for k = 1, #M.gates[i] do local s = M.gates[i][k]; if (x - s.x) ^ 2 + (y - s.y) ^ 2 < M.GATE_RADIUS ^ 2 then return s end end
 end
@@ -188,7 +193,7 @@ function M.nearGate(i, x, y, d)                   -- 건너가기 포탈에서 d
   return false
 end
 function M.landing(i, to)
-  for k = 1, 2 do local s = M.gates[to][k]; if s.to == i then return s.inX, s.inY end end
+  for k = 1, #M.gates[to] do local s = M.gates[to][k]; if s.to == i then return s.inX, s.inY end end
 end
 M.paths, M.elites, M.bosses = {}, {}, {}
 local CELL = 400
@@ -233,25 +238,36 @@ for i = 1, 5 do
 end
 -- 가운데 마을 길(2026-12-30 사용자 결정: 다섯 갈래 대신 만든 사람이 정한 한 갈래 순례길).
 -- 광장 → 동쪽 들머리(약한 몬스터) → 북쪽 고갯길(중간 몬스터) → 서쪽 골짜기(센 요괴) → 남쪽 결투장. 길 둘레(M.TOWN_WALK)만 걸을 수 있고
--- 그 밖은 배나무·돌담 숲으로 막힌다(M.walk). 샛길 둘에는 상자가 있다(M.TOWN_BOX)
+-- 그 밖은 배나무 숲과 울타리로 막힌다(M.walk). 샛길 둘에는 상자가 있다(M.TOWN_BOX)
 M.ARENA = { x = 0, y = 1450, w = 1000, h = 640 }  -- 결투장 흙 마당(가운데·너비·높이)
 M.TOWN_WALK = 300                                   -- 길 가운데에서 이만큼까지 걸을 수 있다(몬스터는 길 옆에 선다)
 -- 2027-01-02 사용자 결정: 손으로 그린 듯한 구불길 대신, 반듯한 칸으로 계단처럼 오르내리는 길(stairs). 점과 점 사이가 비스듬하면 계단이 된다
 M.TOWN_ROUTE = {                                    -- 순례길 꺾는 점(마당 동쪽 → 결투장 서쪽)
-  256, 64, 832, 64, 1856, -384,                                                              -- 1구간 동쪽 들머리: 오른쪽 위로 오르는 계단
+  -256, 64, 832, 64, 1856, -384,                                                             -- 1구간 동쪽 들머리: 오른쪽 위로 오르는 계단
   1856, -704, 1216, -1280, 1216, -1472, 768, -1600,                                          -- 2구간 북쪽 고갯길
   -192, -1600, -640, -1408, -1152, -1408, -1792, -704,                                       -- 3구간 서쪽 골짜기: 왼쪽 아래로 내려가는 계단
   -1792, 320, -1216, 960, -1216, 1216, -832, 1408, -448, 1408 }                              -- 결투장 앞
 M.TOWN_SIDES = {                                    -- 샛길
   { 1376, -96, 1376, 352, 1632, 736, 1632, 992, 1184, 1248, 416, 1248 },                    -- 동쪽 들머리 → 결투장 오른쪽 위(2027-01-02 사용자 요청)
-  { -32, -1568, -32, -1376, 160, -1120 } }                                                   -- 북쪽 고갯길에서 내려오는 막다른 길
-M.TOWN_BOX = { { 1610, 1230 }, { 160, -1080 } }     -- 샛길 상자 둘: 결투장 가는 샛길의 꺾이는 모퉁이 · 막다른 길 끝
+  { 416, -1568, 416, -1376, 608, -1120 },                                                    -- 북쪽 고갯길에서 내려오는 막다른 길
+  -- 2027-01-02 사용자 결정: 마을에서 바깥길로 바로 나가는 길 둘. 반듯이 꺾지 않고 비스듬히 계단으로
+  { -864, 32, -1824, -352 },                                                                 -- 마을 왼쪽 → 서쪽 골짜기
+  { -224, -96, -96, -736, -416, -1504 } }                                                    -- 마을 위 → 북쪽 고갯길(주막 오른쪽으로 돌아 올라간다)
+-- 바깥길에서 다섯 섬으로 가는 길(2027-01-02 사용자 결정). 길 끝에 그 섬으로 건너가는 포탈이 있고, 그 앞을 문지기가 지킨다(R.GATE_BOSS)
+M.TOWN_DOORS = { { -1824, -480, -2208, -672 }, { 288, -1568, 96, -2272 }, { 1824, -576, 2336, -736 }, { 1184, 1248, 1440, 1888 }, { -1056, 1312, -1376, 1888 } }
+M.TOWN_BOX = { { 1610, 1230 }, { 608, -1080 } }     -- 샛길 상자 둘: 결투장 가는 샛길의 꺾이는 모퉁이 · 막다른 길 끝
 local function polar(a, r) return cos(math.rad(a)) * r, sin(math.rad(a)) * r end
 do
   local paths = { (stairs(M.TOWN_ROUTE, M.ROAD)) }
   M.townRoute = paths[1]                            -- 순례길 점들(앞에서 뒤로): 몬스터 순서·걸을 수 있는 곳에 쓴다
   for k = 1, #M.TOWN_SIDES do paths[#paths + 1] = (stairs(M.TOWN_SIDES[k], M.PATH)) end
-  -- 걸을 수 있는 둘레와 돌담은 계단을 펴서 이은 부드러운 선을 따른다(돌담이 계단마다 들쭉날쭉하지 않게)
+  M.doorPaths = {}
+  for i = 1, 5 do
+    local p = (stairs(M.TOWN_DOORS[i], M.PATH))
+    paths[#paths + 1], M.doorPaths[i] = p, p
+    M.gates[M.TOWN][i] = { x = p[#p - 1], y = p[#p], to = i }
+  end
+  -- 걸을 수 있는 둘레와 울타리는 계단을 펴서 이은 부드러운 선을 따른다(울타리가 계단마다 들쭉날쭉하지 않게)
   M.townLines = {}
   for n, p in ipairs(paths) do
     local line, count, W = {}, #p / 2, 5
@@ -317,26 +333,18 @@ function M.roadNear(x, y, d)
   end
   return false
 end
--- 마을 돌담(2026-12-30 사용자 결정): 걸을 수 있는 곳의 가장자리를 따라 돌담을 쌓아, 막힌 곳을 한눈에 알게 한다(배나무는 지나갈 수 있는 장식).
--- 자리 = 안쪽은 걸을 수 있고 바깥쪽은 막힌 가장자리 점들(간격 M.WALL_STEP). 화면이 그 자리에 돌담 조각을 그린다
--- 방향(M.townWallDir, 2026-12-31 사용자 요청): 0 가로 · ±1 완만한 대각선(약 27도) · ±2 45도 · ±3 가파른 대각선(약 63도) · 4 세로. +는 오른쪽으로 갈수록 내려가는 벽
+-- 마을 울타리(2027-01-02 사용자 결정으로 돌담에서 나무 울타리로): 걸을 수 있는 곳의 가장자리를 따라 둘러, 막힌 곳을 한눈에 알게 한다(배나무는 지나갈 수 있는 장식).
+-- 자리 = 안쪽은 걸을 수 있고 바깥쪽은 막힌 가장자리 점들(간격 M.WALL_STEP). 화면이 그 자리에 말뚝을 박고 가로대로 잇는다(townview.lua)
 M.WALL_STEP = 90
-function M.wallDir(nx, ny)                         -- nx, ny: 벽이 막는 쪽(벽과 직각)
-  local tx, ty = -ny, nx                           -- 벽이 뻗은 쪽
-  if tx < 0 then tx, ty = -tx, -ty end
-  local r = abs(ty) / max(1e-6, tx)
-  local k = r < .25 and 0 or r < .75 and 1 or r < 1.4 and 2 or r < 4 and 3 or 4
-  return k < 4 and ty < 0 and -k or k
-end
 function M.buildWalls()
-  local list, dirs, D = {}, {}, M.WALL_STEP
+  local list, D = {}, M.WALL_STEP
   local I = M.INN
   local function add(x, y, nx, ny)
     if abs(x - I.x) < I.w + 40 and y < I.y + 60 and M.inRoom(x, y, 20) then return end         -- 주막이 막은 자리에는 담을 쌓지 않는다
     if M.walk(M.TOWN, x, y) or not M.walk(M.TOWN, x - nx * 50, y - ny * 50) then return end   -- 가장자리 바로 바깥만
     if not M.inside(M.TOWN, x, y, 30) then return end                                          -- 바다 쪽은 쌓지 않는다
     for k = 1, #list, 2 do if (list[k] - x) ^ 2 + (list[k + 1] - y) ^ 2 < (D * .75) ^ 2 then return end end
-    list[#list + 1] = floor(x); list[#list + 1] = floor(y); dirs[#dirs + 1] = M.wallDir(nx, ny)
+    list[#list + 1] = floor(x); list[#list + 1] = floor(y)
   end
   for n = 1, #M.townLines do                     -- 길 양옆
     local p = M.townLines[n]
@@ -373,9 +381,9 @@ function M.buildWalls()
     local c, s = cos(k * pi / 36), sin(k * pi / 36)
     add(A.x + (c < 0 and -1 or 1) * (hw - r) + c * (r + 25), A.y + (s < 0 and -1 or 1) * (hh - r) + s * (r + 25), c, s)
   end
-  M.townWall, M.townWallDir = list, dirs
+  M.townWall = list
 end
--- 돌담 바깥 먼 곳(배나무 숲 자리): 돌담이 나무에 가리지 않게 가장자리에서 조금 더 떨어진 곳
+-- 울타리 바깥 먼 곳(배나무 숲 자리): 울타리가 나무에 가리지 않게 가장자리에서 조금 더 떨어진 곳
 function M.townDeep(x, y)
   local m = 110
   if M.inRoom(x, y, m) or M.nearArena(x, y, 120 + m) then return false end
@@ -493,7 +501,7 @@ M.safe = {}
 for i = 1, 5 do
   M.safe[i] = { { x = 0, y = 0, r = M.PORTAL_SPOT, padX = 0, padY = -120, village = true } }
 end
-M.safe[M.TOWN] = { { x = 0, y = 0, r = M.PLAZA, padX = 0, padY = 200, village = true, heal = true, open = true, town = true } }
+M.safe[M.TOWN] = { { x = M.HX, y = M.HY, r = M.PLAZA, padX = M.HX, padY = M.HY + 200, village = true, heal = true, open = true, town = true } }
 function M.safeAt(i, x, y, margin)
   if i == M.TOWN then return M.inYard(x, y, margin) and M.safe[i][1] or nil end
   for k = 1, #M.safe[i] do
@@ -633,6 +641,40 @@ function M.forest(i, x, y)
   return v
 end
 require("src.game.den")(M, cells, CELL)              -- 열두 동물 굴: 섬 번호 7~42
+-- 섬에서 배꽃 마을로 걸어 돌아오는 포탈(2027-01-02): 섬 마을(포탈 자리)에서 바다 건너 마을 쪽으로 난 짧은 길 끝. 언덕·굴 자리가 바뀌지 않게 지형을 다 정한 뒤에 놓는다
+M.BACK_GATE = 440
+for i = 1, 5 do
+  local x, y = M.world(i, -M.BACK_GATE, 0)
+  x, y = floor(x / 64) * 64 + 32, floor(y / 64) * 64 + 32
+  local p = (stairs({ 0, 0, x, y }, M.PATH))
+  M.paths[i][#M.paths[i] + 1] = p
+  for k = 1, #p - 3, 2 do
+    local x1, y1, x2, y2, h = p[k], p[k + 1], p[k + 2], p[k + 3], p.half
+    for cx = floor((min(x1, x2) - h) / CELL), floor((max(x1, x2) + h) / CELL) do
+      for cy = floor((min(y1, y2) - h) / CELL), floor((max(y1, y2) + h) / CELL) do
+        local key = cx * 1000 + cy
+        local c = cells[i][key] or {}
+        cells[i][key] = c
+        local n = #c
+        c[n + 1], c[n + 2], c[n + 3], c[n + 4], c[n + 5] = x1, y1, x2, y2, h
+      end
+    end
+  end
+  M.gates[i][3] = { x = x, y = y, to = M.TOWN }
+  local function face(s, ox, oy)                   -- 마주 보는 포탈 쪽(dx, dy)과 그 사이 거리, 내리는 자리(포탈 조금 안쪽)
+    local dx, dy = ox - s.x, oy - s.y
+    s.far = sqrt(dx * dx + dy * dy)
+    s.dx, s.dy = dx / s.far, dy / s.far
+  end
+  local t, ox, oy = M.gates[M.TOWN][i], M.offset(M.TOWN, i)
+  face(t, x + ox, y + oy); face(M.gates[i][3], t.x - ox, t.y - oy)
+  local d = sqrt(x * x + y * y)
+  M.gates[i][3].inX, M.gates[i][3].inY = x - x / d * 150, y - y / d * 150
+  local q = M.doorPaths[i]
+  local qx, qy = M.roadAt(q, M.roadAt(q) - 190)
+  t.inX, t.inY = qx, qy
+  t.bossX, t.bossY = M.roadAt(q, M.roadAt(q) - 330)        -- 문지기가 서는 곳: 포탈로 가는 길 한가운데
+end
 -- 수 섬은 땅 전체가 연못이고 어디든 걸어 다닌다(2027-01-01 사용자 결정): 막는 못이 없다. 길은 통나무다리(빠른 길). 옛 못 자리(M.deep)는 그리지도 막지도 않는다(확인용)
 M.deep, M.lakes[5] = M.lakes[5], {}
 return M
