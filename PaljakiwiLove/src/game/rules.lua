@@ -8,6 +8,7 @@ local Gear = require("src.game.gear")      -- 장신구·주문서 강화·의�
 local Tasks = require("src.game.tasks")    -- 퀘스트: 경험치 던전·일일·주간·업적
 local R = {}
 R.Gear, R.Tasks = Gear, Tasks
+R.Attend = require("src.game.attend")      -- 7일 출석
 
 R.RINGS = M.RINGS           -- 멀수록 센 고리 1..6
 -- 걸음(2027-01-01 사용자 요청 "길 위는 많이, 주변 땅도 낮춰줘"): 땅 280 → 230, 길 위 420 → 276(배수 1.5 → 1.2). 끝까지 밀면 땅 322, 길 386(전 392·588)
@@ -541,7 +542,7 @@ function R.start(g, draw)
     end
     g.gradeV = 1
   end
-  Tasks.init(g)
+  Tasks.init(g); R.Attend.init(g)
   if g.animal > 11 and g.hlv[g.animal - 11] < 1 then                 -- 안 가진 신수가 대장으로 적힌 저장: 가진 십이지로
     g.animal = 0
     for a = 11, 0, -1 do if R.grade(g, a) > 0 then g.animal = a end end
@@ -662,7 +663,11 @@ R.FAR = {
   [16] = { 0, 0, 0, 0, 1 }, [17] = { 0, 0, 0, 0, 1 }, [18] = { 0, 0, 0, 0, 1 }, [19] = { 0, 0, 0, 0, 1 },   -- 계절 동물: 꽃잎·햇살·낙엽·눈송이
 }
 R.FAR_REACH, R.FAR_STOP, R.FAR_COOL, R.FAR_POWER, R.FAR_SPEED = 250, .4, .9, .9, 760
-R.PAL_FAR = 340                                      -- 원거리 소환 동물의 사거리(2027-01-02 사용자 요청 "너무 가까이 가야 때린다": 250에서 늘림). 화면 옆 끝이 360쯤
+-- 원거리 동물마다 다른 사거리(2027-01-02 사용자 결정 "다 똑같게는 하지 말고 평균 250"). 십이지 여섯·공격 신수 둘·계절 넷의 평균이 저마다 250
+R.FAR_OF = { [0] = 250, [3] = 300, [4] = 280, [5] = 200, [8] = 230, [9] = 240,      -- 쥐 물방울 · 토끼 활(가장 멀리) · 용 바위 · 뱀 불(가장 짧게) · 원숭이 종소리 · 닭 표창
+  [12] = 270, [13] = 230, [16] = 240, [17] = 260, [18] = 230, [19] = 270 }            -- 청룡 번개 · 주작 깃털 · 봄 꽃잎 · 여름 햇살 · 가을 낙엽 · 겨울 눈송이
+function R.farReach(a) return R.FAR_OF[a] or R.FAR_REACH end
+R.PAL_MORE, R.PAL_FAR = 90, 360                      -- 소환 동물이면 제 사거리보다 이만큼 멀리(2027-01-02 사용자 요청 "너무 가까이 가야 때린다"), 한도(화면 옆 끝이 360쯤)
 -- ── 동물마다 하나씩 특징(2026-12-31 사용자 결정) ── 새끼부터 영수까지 같다. 부하일 때도 작게 붙는다. 한 대의 세기를 맞춰 초당 피해는 서로 비슷하다
 R.TRAIT = { [0] = "약하지만 빠름", "가장 튼튼", "세게, 체력 흡수", "쏘며 체력 회복", "여럿을 함께", "버틸수록 세짐", "달릴수록 세짐", "밀어내기", "치명타마다 단단", "세 번 연달아", "돌방패로 막아 줌", "젖게 해 부하 강화" }
 R.PACE = { [0] = .5, [2] = 2, [5] = .5 }             -- 쥐·뱀은 2배 빠르게 반만큼, 호랑이는 2배 느리게 2배만큼
@@ -689,7 +694,7 @@ function R.isFar(a, t) return R.FAR[a] ~= nil and R.FAR[a][t] == 1 end      -- �
 function R.slotFar(g, k) return R.isFar(g.team[k], R.slotGrade(g, k)) end
 function R.leadFar(g) return R.isFar(g.animal, R.heroTier(g)) end
 function R.leadCool(g) return (R.leadFar(g) and R.FAR_COOL or R.BITE_COOL) * (R.PACE[g.animal] or 1) end
-function R.leadReach(g) return R.leadFar(g) and R.FAR_REACH or R.REACH end
+function R.leadReach(g) return R.leadFar(g) and R.farReach(g.animal) or R.REACH end
 -- 대장 한 대의 배율: 느린 만큼 세다(초당 피해가 같게). 원거리만 10% 약하다
 function R.leadPower(g) return R.leadCool(g) / R.BITE_COOL * (R.leadFar(g) and R.FAR_POWER or 1) end
 local function place(g, kind, ring, dir, x, y, animal, look)
@@ -1291,7 +1296,7 @@ local function palTarget(g, range, far)
 end
 -- 쓰러졌거나 멀어진 상대는 잊는다: 다시 다가가도 대장이 먼저 때려야 부하가 나선다
 -- 부하의 사거리(2027-01-01 사용자 결정): 부하가 떠 있는 곳이 아니라 대장이 선 자리에서 상대까지를 잰다. 그 거리가 부하 자신의 사거리(근거리·원거리) 안이면 때린다
-function R.palReach(g, slot) return R.slotFar(g, slot) and R.PAL_FAR or R.REACH end
+function R.palReach(g, slot) return R.slotFar(g, slot) and min(R.PAL_FAR, R.farReach(g.team[slot]) + R.PAL_MORE) or R.REACH end
 local function teamReach(g)                       -- 대장과 부하 가운데 가장 먼 사거리
   local r = R.leadReach(g)
   for k = 1, #g.pals do r = max(r, R.palReach(g, g.pals[k].slot)) end
@@ -1300,11 +1305,12 @@ end
 local function forget(g)
   if g.target and not palTarget(g, teamReach(g) + 50) then g.target = nil end
   if g.target or g.sheltered or g.down > 0 or (g.aim or 0) < R.FAR_STOP then g.palMark = nil; return end
-  if g.palMark and palTarget(g, R.PAL_FAR + 50, true) then return end
+  local far = 0                                     -- 원거리 부하 가운데 가장 먼 사거리
+  for k = 1, #g.pals do local s = g.pals[k].slot; if R.slotFar(g, s) then far = max(far, R.palReach(g, s)) end end
+  if g.palMark and palTarget(g, far + 50, true) then return end
   g.palMark = nil
-  local any, best = false, R.PAL_FAR ^ 2
-  for k = 1, #g.pals do any = any or R.slotFar(g, g.pals[k].slot) end
-  if any then
+  local best = far ^ 2
+  if far > 0 then
     for i = 1, #g.near do
       local e = g.near[i]
       local d = (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2
@@ -1691,6 +1697,20 @@ function R.claimTask(g, what, i)
   if not kind then return false end
   emit(g, "task", g.x, g.y, kind, n)
   return true
+end
+
+-- 7일 출석: 밀린 것까지 모두 받는다 → 받은 마지막 날(못 받으면 nil). 일곱째 날 용 영수는 아직 없으면 바로 내 동물이 된다
+function R.claimAttend(g)
+  local A, last = R.Attend, nil
+  while A.can(g) do
+    local day, kind, n = A.claim(g)
+    last = day
+    if kind == "animal" then
+      R.addShards(g, A.ANIMAL, A.TIER, n)
+      if R.levelOf(g, A.ANIMAL, A.TIER) < 1 then R.upgrade(g, A.ANIMAL, A.TIER) end
+    end
+  end
+  return last
 end
 
 -- dt초 진행. mx, my: 끄는 방향(길이 0..1)

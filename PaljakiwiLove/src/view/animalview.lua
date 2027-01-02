@@ -343,7 +343,7 @@ function AV.draw(g, a)
   else tag(308, 532, 104, 40, yang and YANG or YIN, yang and "양 陽" or "음 陰", yang and K.INK or K.CREAM) end
   tag(428, 532, 104, 40, el, K.memo("avel", e, function(v) return G.elementNames[v] .. " " .. G.elementHanja[v] end), K.INK)
   local show = tipOn(1, a, 180, 516, 120, 72) and 1 or tipOn(2, a, 300, 516, 120, 72) and 2
-  if show == 1 then tip(240, far and "사거리 " .. R.FAR_REACH or "사거리 " .. R.REACH)
+  if show == 1 then tip(240, far and "사거리 " .. R.farReach(a) or "사거리 " .. R.REACH)
   elseif show and h then tip(360, R.HOLY[h].season and K.memo("avaura", R.HOLY_AURA, function(v) return "늘 팀 공격 +" .. floor(v * 100 + .5) .. "%" end) or "공격 ×" .. R.HOLY[h].atk)
   elseif show then tip(360, K.memo("avsky", yang and 1 or 0, skyText)) end
   -- 전투력 · 레벨 · 공격 · 체력(다음 레벨에 오를 만큼 초록)

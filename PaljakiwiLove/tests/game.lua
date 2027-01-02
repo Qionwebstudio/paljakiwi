@@ -28,6 +28,47 @@ return function(check)
   -- 상극 피해: 극하는 쪽 +20%, 극당하는 쪽에게 받는 피해 -20%
   check("강한 속성 2배", R.elementRate(0, 2), 2); check("약한 속성 10분의 1", R.elementRate(2, 0), .1); check("관련 없음", R.elementRate(0, 1), 1)
 
+  do                                                -- 원거리 사거리: 동물마다 다르고 평균은 250쯤(2027-01-02 사용자 결정)
+    local sum, n, kinds, seen = 0, 0, 0, {}
+    for _, v in pairs(R.FAR_OF) do sum, n = sum + v, n + 1; if not seen[v] then seen[v], kinds = true, kinds + 1 end end
+    check("원거리 사거리 평균 250 ±5", math.abs(sum / n - 250) <= 5, true); check("원거리 사거리가 여러 가지", kinds >= 7, true)
+  end
+  do                                                -- 7일 출석: 들어온 날만 세고, 쉬어도 이어지고, 일곱째 날 용 영수(2027-01-02)
+    local A, g = R.Attend, R.new(6, rng(3))
+    check("첫날 받을 것 있음", A.roll(g, 100) and A.can(g), true); check("같은 날은 한 번만", A.roll(g, 100), false); check("시계를 뒤로 돌려도 그대로", A.roll(g, 99), false)
+    local luck = g.luck; check("첫날 선물", R.claimAttend(g), 1); check("다이아 3", g.luck - luck, 3); check("두 번은 못 받음", R.claimAttend(g), nil)
+    A.roll(g, 105); check("며칠 쉬어도 이튿날", g.attendN, 2)
+    A.roll(g, 106); check("안 받은 것까지 함께", R.claimAttend(g), 3)
+    local b = Save.decode(Save.encode(g, 0)); check("출석 저장", b.attendDay .. "/" .. b.attendN .. "/" .. b.attendGot, "106/3/3")
+    for d = 107, 110 do A.roll(g, d) end
+    check("용 영수는 아직", R.levelOf(g, 4, 4), 0); check("일곱째 날", R.claimAttend(g), 7); check("용 영수가 내 동물로", R.levelOf(g, 4, 4), 1)
+    check("여덟째 날은 없음", A.roll(g, 111) or A.can(g), false)
+  end
+  do                                                -- 능력치 창의 계산식(statinfo.lua)이 실제 값과 같은가: 아무 상태나 200번
+    local I, pick, worst = require("src.game.statinfo"), rng(77), 0
+    for n = 1, 200 do
+      local g = R.new({ animal = pick(12), home = pick(5) + 1, natal = { pick(60), pick(60), pick(60), pick(60) } }, rng(n))
+      g.level = 1 + pick(60)
+      for e = 1, 5 do g.absorb[e], g.power[e] = pick(4000), pick(3000) end
+      for k = 1, 6 do g.fortunes[k] = pick(3) end
+      for k = 1, 4 do g.hand[k] = pick(61) - 1 end
+      for k = 1, R.Gear.N do g.gearGrade[k], g.gearLv[k] = pick(6), pick(11) end
+      for h = 1, 8 do g.hlv[h] = pick(2) * pick(60) end
+      for t = 1, 4 do for a = 1, 12 do if g[R.LV[t]][a] == 0 then g[R.LV[t]][a] = pick(2) * pick(70) end end end
+      for k = 2, R.TEAM do R.place(g, k, pick(20), 1 + pick(4)) end
+      if pick(2) == 1 then g.swiftT = 60 end
+      R.refresh(g)
+      for k = 1, I.N + 5 do
+        local o, v = I.make(g, k), I.value(g, k)
+        local off = math.abs(o.total - v) / math.max(1, math.abs(v))
+        if off > worst then worst = off; if off > 1e-6 then print("계산식이 다름", I.NAME[k], o.total, v) end end
+      end
+      local base, eat, animal, element, hit = I.damage(g)
+      worst = math.max(worst, math.abs((base + eat) * animal * element - hit) / hit)
+    end
+    check("능력치 계산식 = 실제 값", worst < 1e-6, true); check("쉼표 숫자", I.comma(1234567) .. " " .. I.comma(999), "1,234,567 999")
+  end
+
   -- 동물 칸: 1번째 칸은 시작 동물, 칸은 레벨로 열림, 명식판 돌리기 → 조각 → 강화 → 칸에 넣기
   local t = R.new(6, rng(9))
   check("1번째 칸 = 시작 동물", t.team[1], 6); check("시작 동물 LV1", t.alv[7], 1); check("1레벨 열린 칸", R.teamOpen(t), 1)
@@ -1041,7 +1082,7 @@ return function(check)
       if R.travel(s, at) then tx, ty = s.x, s.y end
     end
     local mx, my = tx - s.x, ty - s.y
-    if mx * mx + my * my < (R.leadFar(s) and not back and s.goal and s.goal.dir == s.island and R.FAR_REACH - 20 or 50) ^ 2 then mx, my = 0, 0 end   -- 원거리는 사거리에서 멈춰 쏜다
+    if mx * mx + my * my < (R.leadFar(s) and not back and s.goal and s.goal.dir == s.island and R.leadReach(s) - 20 or 50) ^ 2 then mx, my = 0, 0 end   -- 원거리는 사거리에서 멈춰 쏜다
     R.step(s, dt, mx, my)
     for _, ev in ipairs(s.events) do
       if ev.kind == "down" then

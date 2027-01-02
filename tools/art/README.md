@@ -81,7 +81,7 @@ Codex 원본(`ArtConcepts/2027-01-01_중세배꽃마을/`·`2027-01-01_수섬연
 - `python tools/art/tile_fine.py` (저장소 루트에서)
 
 ## den_art.py (Python, Pillow·numpy)
-Codex 시트(`ArtConcepts/2027-01-02_동물굴과연못/원본/`)에서 열두 동물 굴의 그림(`assets/art/den/<동물>/`)과 자리표(`src/view/dendata.lua`), 수 섬의 연못 물과 연꽃(`ground/pond.png`의 원본, `field/water-lotus1~5.png`)을 만든다. 안쪽 바닥은 그림 없이 재질만(2027-01-02 사용자 결정, `ArtConcepts/2027-01-02_굴바닥과호랑이걷기/원본/바닥1·2.png`, 표 `FLOOR`).
+Codex 시트(`ArtConcepts/2027-01-02_동물굴과연못/원본/`)에서 열두 동물 굴의 그림(`assets/art/den/<동물>/`)과 자리표(`src/view/dendata.lua`), 수 섬의 연못 물과 연꽃(`ground/pond.png`의 원본, `field/water-lotus1~5.png`)을 만든다. 안쪽 바닥은 코드로 만든 울퉁불퉁한 동굴 바위(벽과 같은 색, 2027-01-02 사용자 결정, `ground`·표 `CAVE`). 바닥만 다시 만들 때는 `python tools/art/den_art.py 바닥`.
 - `python tools/art/den_art.py` (굴) · `python tools/art/den_art.py 연못` 뒤 `mid_pixel.py` (연못)
 
 ## level_up.py (Python, Pillow·numpy)

@@ -2,8 +2,10 @@
 #  · 등급마다 크기가 다르다(SIZE) → 그림만 봐도 새끼 < 성체 < 왕 < 영수
 #  · 아주 살짝만 픽셀풍: 게임 1px 칸의 픽셀 그림과 매끈한 그림을 섞고(MIX), 가장자리만 칸 모양으로 딱 떨어지게
 # 사용: python tools/art/portraits.py   (저장소 루트에서)
+#   뒤에 "출석"을 붙이면 7일 출석 창의 큰 용(ui/attend-dragon.png)만 만든다
 #   → PaljakiwiLove/assets/art/ui/portraits.png, PaljakiwiLove/src/view/portraitdata.lua
 import os
+import sys
 import cv2
 import numpy as np
 from PIL import Image
@@ -33,9 +35,9 @@ def shrink(im, w, h):              # 투명한 곳 색이 번지지 않게 알�
     return b
 
 
-def portrait(im, size):
+def portrait(im, size, box=BOX):
     s = size / (im.width * im.height) ** .5
-    s = min(s, BOX[0] / im.width, BOX[1] / im.height)
+    s = min(s, box[0] / im.width, box[1] / im.height)
     w, h = round(im.width * s), round(im.height * s)
     px, hi = shrink(im, w, h), shrink(im, w * DENSE, h * DENSE)
     rgb = Image.fromarray(px[..., :3].astype(np.uint8)).quantize(COLORS, kmeans=2).convert("RGB")
@@ -56,6 +58,12 @@ def bleed(a):                      # 투명한 칸에 가까운 그림 색을 �
         new = ~on & (n > 0)
         a[new, :3] = (c[new] / n[new][:, None]).astype(np.uint8)
     return a
+
+
+def big():                         # 7일 출석 창의 큰 용 영수(2027-01-02): 초상화와 같은 그림·같은 만듦새로 크게
+    a = portrait(load(f"{ANIMALS}/용4.png"), 212, (1e9, 1e9))
+    Image.fromarray(bleed(np.pad(a, ((PAD, PAD), (PAD, PAD), (0, 0))))).save("PaljakiwiLove/assets/art/ui/attend-dragon.png")
+    print("attend-dragon.png", a.shape[1], a.shape[0])
 
 
 def main():
@@ -87,4 +95,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    big() if "출석" in sys.argv else main()

@@ -21,17 +21,21 @@ local function fit()
   offsetY = math.floor((h - VIEW_H * scale) / 2 + .5)
 end
 
+local function choosing() return not game or game.born == 0 end
 -- 날짜(그 지역 시간): 0시·월요일 0시에 퀘스트를 비우고, 남은 시간을 화면에 넘긴다
 local function clock()
   local t = os.date("*t")
   local day = require("src.saju.saju").daysFromCivil(t.year, t.month, t.day)
   if game then R.Tasks.roll(game, day, math.floor((day + 3) / 7)) end       -- 1970-01-01은 목요일
+  if game and not choosing() and not V.practice and not readOnly then       -- 7일 출석: 처음 들어온 때와 새 날이 된 때, 받을 선물이 있으면 창을 띄운다
+    R.Attend.roll(game, day)
+    if R.Attend.can(game) and V.attendDay ~= day then V.attendDay, V.attendWait = day, true end
+  end
   V.sv.date = { year = t.year, month = t.month, day = t.day, wday = t.wday, num = day }      -- 오늘의 운세가 보는 날짜
   V.tv.dayLeft = 1440 - t.hour * 60 - t.min
   V.tv.weekLeft = V.tv.dayLeft + (6 - (day + 3) % 7) * 1440
 end
 
-local function choosing() return not game or game.born == 0 end
 local function paint() if choosing() then V.drawBirth(game and game.animal) else V.draw(game) end end
 
 local function save()
@@ -139,7 +143,7 @@ local function shots()
   for _, e in ipairs(game.near) do local d = (e.x - game.x) ^ 2 + (e.y - game.y) ^ 2; if e.dead <= 0 and e.kind ~= "box" and (not nd or d < nd) then near, nd = e, d end end
   for _, e in ipairs({ near }) do
     if e then
-      for n = 1, 6 do V.pushDmg(e, V.number(n * 1234), n % 3 == 0 and V.STRONG or n % 3 == 1 and V.WEAK or V.CREAM_DMG, n == 4 or n == 5, n % 2 == 0, (n - 1) % 5 + 1, n % 3 == 0 and V.STRONG or n % 3 == 2 and V.hanja.EMPTY or nil); for _ = 1, 3 do V.dmgUpdate(.04) end end
+      for n = 1, 6 do V.pushDmg(e, V.number(n * 1234), n % 3 == 0 and V.STRONG or n % 3 == 1 and V.WEAK or V.CREAM_DMG, n == 4 or n == 5, n % 2 == 0, (n - 1) % 5 + 1, n % 3 == 0 and V.STRONG or n % 3 == 2 and V.CREAM_DMG or nil); for _ = 1, 3 do V.dmgUpdate(.04) end end
       break
     end
   end
@@ -302,8 +306,9 @@ local function shots()
       local t4 = game.team[4]; touch(80, 800, 80, 500); want("위로 끌면 넘기기만", V.list.scroll > 0 and game.team[4] == t4 and not V.animal); V.list.reset()
       shoot("touch"); local a, b = at(80, 392); love.mousepressed(a, b, 1); love.mousemoved(at(300, 760)); love.mousemoved(at(414, 1050)); shoot("team-drag"); V.strip.cancel(); love.mousereleased(a, b, 1)
       touch(80, 392); want("그냥 누르면 동물 창", V.animal ~= nil); V.animal = nil
-      touch(665, 143); want("느낌표 → 능력치 자세히", V.stat.open); shoot("stat-help"); touch(360, 600); want("누르면 닫힘", not V.stat.open and V.team and not V.animal)
+      touch(594, 64); want("느낌표 → 능력치 창", V.stat.open); shoot("stat-help"); touch(360, 260); want("줄을 누르면 계산식", V.stat.more == 3); shoot("stat-detail"); touch(20, 1250); want("밖을 누르면 계산식만 닫힘", V.stat.open and not V.stat.more); touch(20, 1250); want("밖을 누르면 창이 닫힘", not V.stat.open and V.team and not V.animal)
     end
+    do V.team = false; local n, got = game.attendN, game.attendGot; game.attendN, game.attendGot = 2, 1; V.at.show(); touch(360, 300); want("출석: 누르면 받기", V.attend and game.attendGot == 2); touch(360, 300); want("출석: 다시 누르면 닫힘", not V.attend); game.attendN, game.attendGot = n, got; V.team = true end
     touch(700 - 372, 1068); want("창에서는 칸 고르기", V.slot == 3 and not V.strip.slot); V.team = false
     print(bad == 0 and "손짓 확인 통과" or "손짓 확인 실패 " .. bad)
     for a = 1, 12 do game.alv2[a] = lv[a] end
@@ -393,7 +398,15 @@ local function shots()
     for k = 1, 6 do game.team[k], game.tgrade[k] = t[k], gr[k] end; game.animal = t[1]; R.pals(game); R.refresh(game)
     game.x, game.y, game.island, game.hp, game.scan = keep[1], keep[2], keep[3], keep[4], 0
   end
-  V.team, V.slot = true, 5; shoot("team"); V.stat.open = true; shoot("stat-more"); V.stat.open = false; V.strip.saving = true; shoot("team-preset"); V.strip.saving = false; V.filter = 3; shoot("team-filter")
+  V.team, V.slot = true, 5; shoot("team"); V.stat.show(); shoot("stat-more"); for _, k in ipairs({ 1, 4, 7, 9, 13 }) do V.stat.detail(k); shoot("stat-more" .. k) end; V.stat.open = false; V.strip.saving = true; shoot("team-preset"); V.strip.saving = false; V.filter = 3; shoot("team-filter")
+  V.team = false                                                            -- 7일 출석: 누르면 받고 도장, 다시 누르면 닫힘
+  do
+    local n, got = game.attendN, game.attendGot
+    game.attendN, game.attendGot = 5, 4; V.at.show(); for _ = 1, 40 do V.update(game, STEP) end; shoot("attend")
+    act("attend"); for _ = 1, 30 do V.update(game, STEP) end; shoot("attend-got"); act("attend")
+    game.attendN, game.attendGot = n, got
+  end
+  V.team = true
   V.filter = nil; game.shards3[game.animal + 1] = 40; game.alv3[game.animal + 1] = 42; R.refresh(game)
   V.animal, V.grade, V.place = 9, 1, true; V.av.resetPlace(); shoot("place"); V.animal, V.grade = game.animal, 3; V.av.resetPlace(); shoot("place-king"); V.place = false; shoot("team-animal"); V.grade = 1; V.animal = 8; shoot("team-animal-metal"); V.animal, V.grade = 3, 2; shoot("team-animal-far"); V.animal = 8; shoot("team-animal-far-metal"); V.grade = 4; shoot("team-animal-back"); V.grade = 1; V.animal = 2; shoot("team-animal-heavy"); V.animal = 0; shoot("team-animal-trait0"); V.animal = 9; shoot("team-animal-trait9"); V.animal = game.animal; shoot("team-animal-cub")
   V.animal, V.grade, V.av.tipFor = 3, 2, 3; V.av.touchTip(1); shoot("animal-tip1"); V.av.touchTip(2); shoot("animal-tip2"); V.animal = 0; V.mx, V.my = 370, 550; shoot("animal-tip3"); V.mx, V.my = nil, nil; V.animal = game.animal
@@ -710,7 +723,7 @@ local function shots()
       for f = 1, 300 do
         for k, e in ipairs(ring) do local a, d = k * 2 * math.pi / n + .3, k % 2 == 0 and 105 or 170; e.hx, e.hy = game.x + math.cos(a) * d, game.y + math.sin(a) * d * .8; e.x, e.y = e.hx, e.hy end
         practiceStep(); R.step(game, STEP, 0, 0); game.hp = game.stats.hp
-        if f % 20 == 0 then for k, e in ipairs(ring) do if k > 1 then V.pushDmg(e, V.number(1234 + k * 300), V.CREAM_DMG, k == 3, k % 2 == 0, k % 5 + 1, V.hanja.EMPTY) end end; V.pushDmg(game, "-52", V.RED_DMG) end
+        if f % 20 == 0 then for k, e in ipairs(ring) do if k > 1 then V.pushDmg(e, V.number(1234 + k * 300), V.CREAM_DMG, k == 3, k % 2 == 0, k % 5 + 1, V.CREAM_DMG) end end; V.pushDmg(game, "-52", V.RED_DMG) end
         V.consume(game, quiet); V.update(game, STEP)
         if f == 180 or f == 240 or f == 246 or f == 252 then V.flash, V.noticeTime = 0, 0; shoot("crowd-" .. set .. "-" .. (f == 180 and 1 or (f - 240) / 6 + 2)) end
       end
@@ -800,7 +813,7 @@ function practice()
 end
 local function closeAll()                   -- 열린 창을 모두 닫는다
   V.settings, V.profile, V.fate, V.reading = false, false, false, false
-  V.restart, V.team, V.panel, V.pick, V.map, V.portal, V.shop, V.gear, V.tasks, V.week, V.stick = false, false, false, false, false, false, false, false, false, false, nil
+  V.restart, V.team, V.panel, V.pick, V.map, V.portal, V.shop, V.gear, V.tasks, V.week, V.attend, V.stick = false, false, false, false, false, false, false, false, false, false, false, nil
 end
 -- 게임 안에서 연습 모드로(설정 창 단추, 2027-01-02 사용자 요청): 내 저장을 먼저 쓰고 들어가고, 나올 때 그 저장을 다시 읽는다
 local function practiceOn() save(); closeAll(); practice() end
@@ -973,6 +986,8 @@ function act(id, arg)
     ok = R.enterDungeon(game, arg)
     if ok then V.tasks = false else V.say(game.dun and "던전 안" or game.down > 0 and "쓰러짐" or "오늘 입장 끝") end
     save()
+  elseif id == "attend" then                    -- 7일 출석 창: 어디든 한 번 누르면 받고, 다시 누르면 닫힌다
+    if R.Attend.can(game) then V.at.stamp(R.claimAttend(game)); Sfx.play("evolve"); save() else V.attend = false end
   elseif id == "week" then V.week = not V.week; if V.week then clock() end       -- 요일 던전 창
   elseif id == "dunTab" then V.wv.tab = arg
   elseif id == "rockEnter" then                -- 바위 깨기
@@ -1010,7 +1025,9 @@ function act(id, arg)
   elseif id == "tradeAll" then ok = R.trade(game, arg, 1e9); if not ok then V.say("왕 조각 부족") end; save()
   elseif id == "holyUp" then ok = R.holyUp(game, arg); save()
   elseif id == "many" then R.setMany(game, arg == 10)
-  elseif id == "statHelp" then V.stat.open = true
+  elseif id == "statHelp" then V.stat.show()
+  elseif id == "statMore" then V.stat.detail(arg)            -- 그 능력치가 나온 계산
+  elseif id == "statBack" then V.stat.more = nil
   elseif id == "statClose" then V.stat.open = false
   elseif id == "team" then V.swap, V.stat.open = false, false; V.team, V.filter, V.animal, V.place = false, nil, nil, false
   elseif id == "filter" then V.filter = arg > 0 and arg or nil; V.list.reset()
@@ -1034,6 +1051,7 @@ function act(id, arg)
   if ok then Sfx.play("tap") end
 end
 
+local release
 local function moveInput()
   if V.stick then return V.stick.mx, V.stick.my end
   local k = love.keyboard.isDown
@@ -1046,6 +1064,7 @@ function love.update(dt)
   if not V then return end
   dt = math.min(dt, .1)
   if not choosing() then
+    if V.attendWait and not V.blocked(game) and not game.dun then V.attendWait = false; V.at.show(); release() end      -- 다른 창·던전이 끝난 뒤에 뜬다
     if not V.blocked(game) then
       local mx, my = moveInput()
       carry = carry + dt
@@ -1108,7 +1127,7 @@ function love.mousemoved(x, y, _, _, touch)
   if len > 1 then dx, dy = dx / len, dy / len end
   s.mx, s.my = dx, dy
 end
-local function release() V.held, V.heldArg, V.stick, V.drag = nil, nil, nil, nil; V.strip.cancel(); V.list.cancel(); V.sv.cancel() end
+function release() V.held, V.heldArg, V.stick, V.drag = nil, nil, nil, nil; V.strip.cancel(); V.list.cancel(); V.sv.cancel() end
 function love.mousereleased(_, _, b)
   if b ~= 1 or not V then return end
   local id, arg = V.strip.release()

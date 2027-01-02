@@ -1,4 +1,5 @@
--- 십이지 창의 동물 목록(2027-01-01 사용자 결정): 가진 동물을 등급마다 한 장씩 센 차례로 왼쪽 위부터, 아직 없는 동물은 맨 아래에.
+-- 십이지 창의 동물 목록(2027-01-01 사용자 결정): 가진 동물을 등급마다 한 장씩 센 차례로 왼쪽 위부터, 아직 없는 동물은 그 뒤에.
+-- 카드 바탕은 등급 색을 진하게 칠한다(2027-01-02 사용자 결정). 없는 동물도 따로 나누지 않고 이어서 놓으며, 어둡게 하고 "미보유"만 적는다.
 -- 위아래로 끌거나 마우스 바퀴로 넘긴다. 카드를 누르면 동물 창(pick), 조각 교환 중이면 10 → 1 교환(swapPiece). arg = 등급 × 100 + 동물 번호
 -- 카드를 아래 동물 칸으로 끌면 바로 넣거나 바꾼다(2027-01-01 사용자 요청): 잠깐 누르고 있거나, 옆으로 끌거나, 목록 아래로 나가면 들린다(teamstrip.lua carry).
 -- 차례는 rules.lua(R.roster)가 정하고, 여기는 그리기와 손짓만 한다.
@@ -13,13 +14,49 @@ local X, W = 20, 660                              -- 카드 줄의 왼쪽·너�
 local N, CW, CH, PX, PY = 5, 126, 184, 133, 192   -- 한 줄 다섯 장, 카드 크기, 간격
 local DRAG, HOLD = 14, .2                         -- 이만큼 움직이면 끌기 · 이만큼(초) 가만히 누르면 들기
 local top, high = 0, 0                            -- 보이는 곳(그리는 좌표)
-local list, own, seen, seenAt = {}, 0, nil, -9
-local rows, tall = 0, 0
+local list, seen, seenAt = {}, nil, -9
+local tall = 0
 local T = { on = false }
 local KEY = {}
 for i = 1, 100 do KEY[i] = { "alLv" .. i, "alNm" .. i, "alSh" .. i } end
 
-function L.init(kit) K = kit end
+-- 카드 바탕 그림(처음에 한 번만 만든다): 등급 다섯 × 가짐·없음. 짙은 테두리 · 밝은 안테두리 · 등급 색과 열두 갈래 빛살 · 아래 이름 칸
+local DEEP = { { .86, .66, .36 }, { .42, .76, .16 }, { .13, .46, .98 }, { .60, .22, .94 }, { .05, .70, .70 } }      -- 새끼 모래빛 · 성체 초록 · 왕 파랑 · 영수 보라 · 신수 청록
+local FOOT, DENSE = 110, 2                         -- 이름 칸이 시작하는 높이 · 화면 한 칸에 그림 두 칸
+local face = {}
+local function bake(c, own)
+  local w, h, r = CW, CH - 8, 13
+  local d = love.image.newImageData(w * DENSE, h * DENSE)
+  d:mapPixel(function(px, py)
+    local x, y = (px + .5) / DENSE, (py + .5) / DENSE
+    local qx, qy = max(abs(x - w / 2) - w / 2 + r, 0), max(abs(y - h / 2) - h / 2 + r, 0)
+    local inn = r - math.sqrt(qx * qx + qy * qy)     -- 가장자리에서 안쪽으로 들어온 길이
+    if qx == 0 or qy == 0 then inn = min(w / 2 - abs(x - w / 2), h / 2 - abs(y - h / 2)) end
+    local a = max(0, min(1, inn * DENSE + .5))
+    if a == 0 then return 0, 0, 0, 0 end
+    local lift                                       -- 1이면 등급 색 그대로, 크면 하양 쪽으로, 작으면 어둡게
+    if inn < 2.5 then lift = .26
+    elseif inn < 5 then lift = y > FOOT and 1.1 or 1.5
+    elseif y >= FOOT then lift = y < FOOT + 2 and 1.45 or .5
+    else
+      local dx, dy = x - w / 2, y - 62
+      local far = math.sqrt(dx * dx + dy * dy)
+      local ray = math.atan2(dy, dx) * 12 / math.pi
+      lift = .86 + max(0, 1 - far / 74) * .5 + (floor(ray + .5) % 2 == 0 and .07 or 0)
+    end
+    local m, n, o = c[1], c[2], c[3]
+    if lift > 1 then local k = lift - 1; m, n, o = m + (1 - m) * k, n + (1 - n) * k, o + (1 - o) * k
+    else m, n, o = m * lift, n * lift, o * lift end
+    if not own then local k = .5; m, n, o = (m * .8 + .06) * k + .05, (n * .8 + .06) * k + .04, (o * .8 + .06) * k + .05 end
+    return m, n, o, a
+  end)
+  local im = lg.newImage(d); im:setFilter("linear", "linear")
+  return im
+end
+function L.init(kit)
+  K = kit
+  for t = 1, 5 do face[t] = { [true] = bake(DEEP[t], true), [false] = bake(DEEP[t], false) } end
+end
 local function color(c, a) c = K.skin.fill(c); lg.setColor(c[1], c[2], c[3], a or 1) end
 function L.reset() L.scroll, seen = 0, nil end
 function L.at(i) return list[i] end                -- i번째 카드(확인용)
@@ -29,12 +66,7 @@ local function nameOf(c)
   local h = R.holyOf(c.a)
   return h and R.HOLY[h].name or R.TIER_NAMES[c.t] .. " " .. G.animalNames[c.a + 1]
 end
--- i번째 카드 자리(목록 위에서부터). 없는 동물은 가진 동물 다음 줄부터, 사이에 제목 한 줄
-local function spot(i)
-  if i <= own then return X + (i - 1) % N * PX, floor((i - 1) / N) * PY + 8 end
-  local k = i - own
-  return X + (k - 1) % N * PX, rows * PY + (own > 0 and 46 or 0) + floor((k - 1) / N) * PY + 8
-end
+local function spot(i) return X + (i - 1) % N * PX, floor((i - 1) / N) * PY + 8 end      -- i번째 카드 자리(목록 위에서부터)
 -- 초상화는 그림 칸의 아래 가운데, 레벨은 오른쪽 위에 조금 작게(2027-01-02 사용자 결정). 강화 화살표와 금빛 +는 레벨을 가리지 않게 조각 막대 오른쪽 끝에
 local function card(g, i, c, x, y, swap)
   local h, t, el = R.holyOf(c.a), c.t, K.ELEMENT[R.element(c.a) + 1]
@@ -43,20 +75,22 @@ local function card(g, i, c, x, y, swap)
   -- 누르는 자리는 보이는 만큼만
   local y0, y1 = max(y, top), min(y + CH, top + high)
   if y1 > y0 then K.button(swap and "swapPiece" or "pick", t * 100 + c.a, x, y0, CW, y1 - y0) end
-  K.box(x, y, CW, CH - 8, K.CARD, 10)
-  lg.setColor(el[1], el[2], el[3], c.own and .34 or .14); K.prect(x + 8, y + 8, CW - 16, 98, 6)
-  if c.own then lg.setColor(1, 1, 1) else lg.setColor(.3, .24, .2, .55) end       -- 아직 없는 동물은 그림자
+  lg.setColor(1, 1, 1); lg.draw(face[h and 5 or t][c.own], x, y, 0, 1 / DENSE, 1 / DENSE)
+  if not c.own then lg.setColor(.56, .53, .58) end                                -- 아직 없는 동물은 어둡게
   if not K.portrait.draw(c.a, t, x + CW / 2, y + 103) then Art.center(K.face(c.a, t), x + CW / 2, y + 56, 92) end
-  local pen = K.skin.pen(el)
-  K.skin.setFont(K.small); lg.setColor(pen[1], pen[2], pen[3]); K.skin.print(h and G.elementHanja[R.element(c.a) + 1] or G.branches[c.a + 1], x + 12, y + 10)
+  local pen, dim = K.skin.pen(el), c.own and 1 or .6                              -- 왼쪽 위: 한지 동그라미에 오행 색 글자
+  lg.setColor(.16, .09, .06); lg.circle("fill", x + 21, y + 21, 16, 32); lg.setColor(1 * dim, .96 * dim, .87 * dim); lg.circle("fill", x + 21, y + 21, 13.5, 32)
+  K.skin.setFont(K.small); lg.setColor(pen[1] * dim, pen[2] * dim, pen[3] * dim); K.skin.printf(h and G.elementHanja[R.element(c.a) + 1] or G.branches[c.a + 1], x + 1, y + 9, 40, "center")
   if c.own then K.outlined(K.memo(KEY[i][1], c.lv, K.level), x, y + 11, CW - 13, "right", 22, K.CREAM) end
-  K.skin.setFont(K.small); local p = K.skin.pen(c.own and K.CREAM or K.DIM); lg.setColor(p[1], p[2], p[3])
-  K.skin.printf(K.memo(KEY[i][2], t * 100 + c.a, function() return nameOf(c) end), x - 10, y + 109, CW + 20, "center")
+  K.skin.setFont(K.small); if c.own then lg.setColor(1, .98, .92) else lg.setColor(.72, .69, .72) end
+  K.skin.printf(K.memo(KEY[i][2], t * 100 + c.a, function() return nameOf(c) end), x - 10, y + 115, CW + 20, "center")
   -- 모은 조각
   if swap then
     local can = not h and R.canExchange(g, c.a, t)
     K.bar(x + 8, y + 138, CW - 16, 28, can and 1 or 0, K.GOLD)
     K.outlined(K.memo(KEY[i][3], -n * 10 - t, function() return (h or t > 3) and "-" or n .. "/" .. R.EXCHANGE end), x, y + 140, CW, "center", 22, can and K.CREAM or K.PALE)
+  elseif not c.own then
+    K.outlined("미보유", x, y + 141, CW, "center", 24, K.CREAM)
   else
     K.bar(x + 8, y + 138, CW - 16, 28, n / need, K.GOLD)
     K.outlined(K.memo(KEY[i][3], n * 1000 + need, function() return n .. "/" .. need end), x, y + 140, CW, "center", 22, K.CREAM)
@@ -80,10 +114,8 @@ end
 function L.draw(g, element, y, h, swap)
   top, high = y, h
   if seen ~= (element or 0) or K.time() - seenAt > 1 and not T.on then
-    local _
-    _, own = R.roster(g, element, list)
+    R.roster(g, element, list)
     seen, seenAt = element or 0, K.time()
-    rows = math.ceil(own / N)
     local _, last = spot(#list)
     tall = last + PY
   end
@@ -101,13 +133,6 @@ function L.draw(g, element, y, h, swap)
     local cx, cy = spot(i)
     cy = y + cy - floor(L.scroll / 2 + .5) * 2
     if cy < y + h and cy + CH > y then card(g, i, list[i], cx, cy, swap) end
-  end
-  if own > 0 and own < #list then
-    local ty = y + rows * PY + 10 - floor(L.scroll / 2 + .5) * 2
-    if ty < y + h and ty > y - 40 then
-      color(K.EDGE); K.prect(X + 4, ty + 15, 190, 2, 0); K.prect(X + W - 194, ty + 15, 190, 2, 0)
-      K.text("아직 없는 동물", X, ty, W, "center", 24, K.DIM)
-    end
   end
   lg.setScissor(); if sx then lg.setScissor(sx, sy, sw, sh) end
   if limit() > 0 then                              -- 넘김 막대

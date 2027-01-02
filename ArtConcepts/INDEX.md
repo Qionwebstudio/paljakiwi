@@ -102,3 +102,4 @@
 - `2027-01-02_소환동물자리와뱀불길/` · Claude · 숫자에 안 가리는 소환 동물 자리, 바짝 붙은 몬스터와 뱀 불길(전·후), 속이 빈 한자 스크린샷 · 게임 그림은 `PaljakiwiLove/assets/art/ui/hanja.png`
 - `2027-01-02_배꽃마을울타리와포탈/` · Codex(gpt-6-sol) → `town_life.py`·`gate_sheet.py` · 새 건물 여섯과 살림살이 여덟 합본(`원본/`), 프롬프트, 치운 돌담 그림(`전돌담/`), 마을·포탈 켜짐 꺼짐·지도 스크린샷(`확인/`) · 최종본 `PaljakiwiLove/assets/art/town/`·`fx/gate.png`
 - `2027-01-02_동물창과불칼베기/` · Claude(`vfx_sheet.py`) · 동물 창(걸어 다니는 전장 그림·승급 별·스킬 설명)과 말 왕 불칼 베기 확인 스크린샷 · 최종본 `PaljakiwiLove/assets/art/fx/vfx-1.png`·`vfx-2.png`
+- `2027-01-02_출석과능력치창/` · Claude · 등급 색 카드·미보유, 능력치 창과 계산식, 7일 출석, 사거리 원과 동굴 바닥 확인 스크린샷. 전의 굴 바닥은 `2027-01-02_굴바닥과호랑이걷기/전바닥/` · 최종본 `PaljakiwiLove/assets/art/den/*/floor.png`·`ui/attend-dragon.png`(`portraits.py 출석`)

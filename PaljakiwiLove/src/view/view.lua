@@ -319,7 +319,7 @@ function V.consume(g, play)
       -- 치명타는 색을 바꾸지 않고(전에는 노랑) 느낌표와 큰 글자로만 알린다
       local rel = e.rel or 0
       local strong = rel > 0
-      V.pushDmg(e.c or g, V.number(e.a) .. (e.b and "!" or ""), strong and V.STRONG or rel < 0 and V.WEAK or WHITE, e.b, e.small, e.el, strong and V.STRONG or rel == 0 and V.hanja.EMPTY or nil)
+      V.pushDmg(e.c or g, V.number(e.a) .. (e.b and "!" or ""), strong and V.STRONG or rel < 0 and V.WEAK or WHITE, e.b, e.small, e.el, strong and V.STRONG or rel == 0 and WHITE or nil)
       if not e.small then play("hit") end
     elseif k == "bite" then
       if not R.leadFar(g) or g.animal == 5 then V.motion.struck(g) end      -- 원거리의 bite는 쏜 것이 닿은 때라 몸은 움직이지 않는다
@@ -422,6 +422,7 @@ function V.update(g, dt)
   fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt); V.dmgUpdate(dt); V.fx.update(dt); V.levelFx.update(dt); V.sx.update(g, dt); V.drop.update(g, dt); if g then V.dv.warm(g) end
   if V.sx.jolt then V.shake, V.sx.jolt = max(V.shake, V.sx.jolt), nil end
   V.shake = max(0, V.shake - 30 * dt)
+  if g then V.ringA = (g.moving or g.down > 0) and max(0, (V.ringA or 0) - dt / V.RING_OUT) or min(1, (V.ringA or 0) + dt / V.RING_IN) end      -- 사거리 원: 멈추면 나타나고 걸으면 바로 사라진다
   V.noticeTime = max(0, V.noticeTime - dt)
   for i = 1, #TIMERS do local k = TIMERS[i]; V[k] = max(0, (V[k] or 0) - 6 * dt) end
   V.flash = max(0, (V.flash or 0) - 1.4 * dt)
@@ -861,6 +862,21 @@ function V.questLabel(g)
   end
   return questStr
 end
+-- 사거리 원(2027-01-02 사용자 결정): 멈춰 섰을 때만 보일 듯 말 듯 연하게. 반지름 = 지금 대장의 사거리. 동물과 같은 2px 칸으로 한 번만 만들어 둔다
+V.ringArt, V.RING_ALPHA, V.RING_IN, V.RING_OUT = {}, .28, .35, .12      -- 가장 진할 때, 나타나는·사라지는 데 걸리는 초
+function V.reachRing(g, z)
+  local a = V.ringA or 0
+  if a <= 0 then return end
+  local r = floor(R.leadReach(g) / 2 + .5)
+  local img = V.ringArt[r]
+  if not img then
+    local d = love.image.newImageData(r * 2 + 2, r * 2 + 2)
+    for k = 0, r * 8 do local t = k / (r * 8) * 2 * pi; d:setPixel(floor(r + .5 + cos(t) * r), floor(r + .5 + sin(t) * r), 1, 1, 1, 1) end
+    img = lg.newImage(d); img:setFilter("nearest", "nearest"); V.ringArt[r] = img
+  end
+  color(CREAM, V.RING_ALPHA * a)
+  lg.draw(img, floor(g.x / 2 + .5) * 2 - r * 2, floor((g.y - z) / 2 + .5) * 2 - r * 2, 0, 2, 2)
+end
 local function drawHero(g)
   local size = V.heroSize(g)
   local x, y, tilt = g.x, g.y, 0
@@ -1119,6 +1135,7 @@ local function world(g)
     e.markZ = e.markZ or lift(g.island, e.hx, e.hy)
     lg.push(); lg.translate(0, -e.markZ); waitMark(g, e); lg.pop()
   end
+  V.reachRing(g, heroZ)
   trail(g)
   for i = #order, 1, -1 do order[i] = nil end
   for i = 1, #g.near do
@@ -2005,7 +2022,7 @@ local function practicePanel(g)
   lg.pop()
 end
 
-function V.blocked(g) return V.got ~= nil or V.settings or V.profile or V.fate or V.panel or V.pick or V.team or V.restart or V.portal or V.map or V.shop or V.gear or V.tasks or V.week or g.pending > 0 end
+function V.blocked(g) return V.got ~= nil or V.settings or V.profile or V.fate or V.panel or V.pick or V.team or V.restart or V.portal or V.map or V.shop or V.gear or V.tasks or V.week or V.attend or g.pending > 0 end
 function V.draw(g)
   count = 0
   world(g)
@@ -2047,6 +2064,7 @@ function V.draw(g)
   elseif V.shop then V.gv.shop(g) elseif V.gear then V.gv.gear(g) elseif V.quest then V.gv.quest(g)
   elseif V.tasks then V.tv.draw(g)
   elseif V.week then V.wv.draw(g)
+  elseif V.attend then V.at.draw(g)
   elseif V.portal then portalMenu(g) elseif V.map then (V.world and worldMap or bigMap)(g)
   elseif V.panel then veil(); Board.draw(g)
   elseif V.pick then veil(); Board.drawPick(g)
@@ -2159,8 +2177,10 @@ function V.load()
     V.dropArt["soul" .. e] = function(x, y) lg.setColor(1, 1, 1); lg.draw(gem.img, x, y, 0, 3, 3, gem.w / 2, gem.h / 2) end
   end
   for k = 1, R.Gear.N do V.dropArt[k] = V.drop.icon("items/" .. V.gv.ITEMS[k]) end
+  V.at = require("src.view.attendview")            -- 7일 출석 창
+  V.at.init({ button = button, gift = V.tv.gift, portrait = V.portrait, time = function() return V.time end })
   V.stat = require("src.view.statview")            -- 십이지 창 맨 위 능력치 다섯·자세히
-  V.stat.init({ button = button, memo = memo, number = V.number, sheet = V.sheet, ability = ABILITY, icon = V.popIcon, knife = V.powerArt, glow = V.glow, ELEMENT = ELEMENT, INK = INK, GOLD = GOLD })
+  V.stat.init({ skin = Skin, button = button, memo = memo, number = V.number, sheet = V.sheet, ability = ABILITY, icon = V.popIcon, knife = V.powerArt, glow = V.glow, ELEMENT = ELEMENT, INK = INK, GOLD = GOLD })
   V.ROCK_BITS = { { .58, .42, .28 }, { .5, .56, .42 }, { .66, .62, .6 }, { .2, .2, .25 }, { .82, .5, .3 }, { .45, .5, .58 }, { .82, .85, .9 }, { .98, .78, .25 }, { .66, .4, .88 }, { .25, .78, .48 }, { .9, .22, .3 }, { .72, .93, 1 } }
   V.shardKey = {}
   for a = 0, 11 do V.shardKey[a + 1] = "shard" .. a; V.gainIcon["shard" .. a] = function(x, y, size, al) lg.setColor(1, 1, 1, al); Art.icon(V.face(a, 1), x, y, size, al) end end
