@@ -467,7 +467,7 @@ end
 -- 뱀의 불길: 입에서 상대까지 끊기지 않는 불꽃. 달궈질수록 굵고 많다
 local function stream(g, u)
   local e = u.flameE
-  if not e or (u.flameT or 0) <= .15 or e.dead > 0 or e.dir ~= g.island or u == g and (g.moving or g.down > 0) then return end
+  if not e or (u.flameT or 0) <= .15 or e.dead > 0 or e.dir ~= g.island or g.moving or g.down > 0 then return end      -- 걷기 시작하면 소환 뱀의 불길도 바로 꺼진다
   local lead = u == g
   local x0, y0 = hub(g, u)
   local x1, y1 = body(e)

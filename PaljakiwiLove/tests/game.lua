@@ -1417,6 +1417,24 @@ return function(check)
       check("원거리 부하: 걷는 동안 안 쏨, 서면 쏨", shot .. ":" .. tostring(hit > 0), "0:true")
       u.x, u.y, u.bite, u.scan, u.target = e.hx - 80, e.hy, 0, 0, nil
     end
+    do                                                -- 대장이 원거리: 움직이는 동안 부하 모두 멈추고, 서는 순간 모두 바로 때린다
+      local keepA, keepT = u.team[1], u.tgrade[1]
+      u.alv2[4] = math.max(1, u.alv2[4]); R.place(u, 1, 3, 2); R.pals(u); u.arrows = {}
+      local out = {}
+      for pass = 1, 3 do                              -- 1 서서 싸움 · 2 움직임 · 3 다시 섬
+        local n, by, last, foe = 0, {}, 0, 0
+        for f = 1, pass == 3 and 15 or 90 do
+          u.x, u.y, u.target, u.scan, u.bite, u.hp, e.x, e.y = e.hx - 90, e.hy, e, 0, 99, u.stats.hp, e.hx, e.hy
+          local was = {}; for i, p in ipairs(u.pals) do was[i] = p.cool end
+          R.step(u, 1 / 60, pass == 2 and (f % 2 == 0 and .3 or -.3) or 0, 0); clear(u)
+          for i, p in ipairs(u.pals) do if p.cool > was[i] + .2 then n = n + 1; if not by[i] then by[i] = true; last = f end end; if R.palFoe(u, p.slot) then foe = foe + 1 end end
+        end
+        local all = 0; for _ in pairs(by) do all = all + 1 end
+        out[pass] = pass == 2 and n .. "/" .. foe or all .. (pass == 3 and last <= 9 and "곧" or "")
+      end
+      check("원거리 대장: 움직이면 부하 모두 멈추고, 서면 .15초 안에 모두 때림", table.concat(out, " "), #u.pals .. " 0/0 " .. #u.pals .. "곧")
+      u.arrows = {}; R.place(u, 1, keepA, keepT); R.pals(u); u.x, u.y, u.bite, u.scan, u.target = e.hx - 80, e.hy, 0, 0, nil
+    end
     check("부하는 저마다 자기 공격속도로 때림", bites >= 26 and math.abs(pals - want) <= 8, true)
     do local off = 0; for a = 0, 11 do if math.abs(R.PAL_COOL[a] / R.BITE_COOL - 1) > .21 then off = off + 1 end end; check("부하 공격속도는 기본 간격과 비슷(20% 안)", off, 0) end
     -- 대장이 원거리(.9초)·호랑이(1.1초)·쥐(.28초)여도 서 있는 부하의 간격은 그대로이고, 물러났다가 다시 싸우면 다 같이 때린다

@@ -1312,17 +1312,22 @@ local function forget(g)
   end
 end
 -- 원거리 부하는 대장이 가만히 서서 겨눈 뒤에만 쏜다: 대장이 근거리여도 원거리 대장과 같은 규칙(2027-01-01 사용자 결정).
--- 원거리 대장은 멈춰 겨누는 동안 부하도 기다린다. 근거리 대장은 이미 때린 상대이므로 바로. 돌려주는 값 = 때려도 될 때까지 남은 시간(초), 0이면 지금
-local function palGate(g, slot) return R.slotFar(g, slot) and max(0, R.FAR_STOP - (g.aim or 0)) or 0 end
+-- 대장이 원거리면(2027-01-02 사용자 결정): 대장이 움직이는 순간 근거리·원거리 부하 모두 바로 멈추고 제자리로 돌아오고, 다시 서는 순간 겨누는 시간 없이 바로 때린다(이미 쏜 것은 날아가 맞는다).
+-- 돌려주는 값 = 때려도 될 때까지 남은 시간(초), 0이면 지금
+local function palHalt(g) return g.moving and R.leadFar(g) end
+local function palGate(g, slot)
+  if R.leadFar(g) then return g.moving and 9 or 0 end
+  return R.slotFar(g, slot) and max(0, R.FAR_STOP - (g.aim or 0)) or 0
+end
 -- 보이기용: 부하가 노려볼 상대와, 부하 p가 다음에 때리기까지 남은 시간(초). 싸우는 중이 아니면 nil
 function R.palFoe(g, slot)                          -- slot: 그 칸의 부하가 노리는 상대(안 주면 아무나)
-  if g.sheltered or g.down > 0 then return end
+  if g.sheltered or g.down > 0 or slot and palHalt(g) then return end
   local far = not slot or R.slotFar(g, slot)
   return palTarget(g, slot and R.palReach(g, slot) + (far and R.PAL_LOOK or 0) or teamReach(g) + 50, far)
 end
 function R.palNext(g, p, e)
   local far = R.slotFar(g, p.slot)
-  if g.moving and far then return nil end           -- 원거리는 걷는 동안 쏘지 않는다
+  if g.moving and far or palHalt(g) then return nil end      -- 원거리는 걷는 동안 쏘지 않는다
   local t, gate = max(0, p.cool / (g.stats.haste * g.stats.palHaste * (g.cheer or 1))), palGate(g, p.slot)
   if gate > 0 then t = max(t, gate + R.PAL_LAG[p.animal]) end
   if far and (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 >= R.palReach(g, p.slot) ^ 2 then t = max(t, .5) end      -- 아직 안 닿는다: 앞에 나서서 기다린다
