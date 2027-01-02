@@ -245,7 +245,7 @@ local function shots()
   Board.help = true; shoot("board-help"); Board.help = false
   V.panel = false; V.restart = true; shoot("restart"); V.restart = false
   -- 동물 칸: 동료 셋을 넣고 들판 한 장, 십이지 창 한 장
-  game.gold = 9000
+  game.gold, game.level = 9000, math.max(game.level, R.TEAM_OPEN[R.TEAM])   -- 소환 칸이 모두 열린 레벨
   for a = 1, 12 do game.shards[a] = (a * 7) % 9 end            -- 조각 몇 개씩(십이지 창 사진용)
   game.alv = { 3, 1, 0, 2, 1, 0, 1, 4, 0, 1, 0, 2 }; game.alv3[game.animal + 1] = 1; game.alv2[9], game.shards2[9] = 2, 3   -- 내 동물은 왕, 원숭이는 성체도
   R.place(game, 1, game.animal, 3)                             -- 내 동물 칸은 왕으로

@@ -159,7 +159,7 @@ return function(check)
   t.shards4[1] = 99; check("영수는 더 위가 없음", R.exchange(t, 0, 4), false)
   check("봄 얻기", R.holyUp(t, 5), true); check("봄 LV1", t.hlv[5], 1); check("봄 조각 씀", t.holy[5], 3 - R.shardNeed(0))
   do                                                                  -- 신수를 팀에(2027-01-01 사용자 결정)
-    local u = R.start(Save.decode("version=5\nanimal=11\nlevel=30\ngradeV=1\nalv=3,1,1,1,2,0,0,0,0,0,0,5\nalv4=0,0,9,0,0,0,0,0,0,0,0,0\nteam=11,0,-1,-1,-1,-1\ntgrade=1,1,0,0,0,0\nholy=1,0,0,0,0,0,0,0\nholy3=4,0,0,0,0,0,0,0\nhlv2=7,0,0,0,0,0,0,0\nhlv4=3,0,0,0,2,0,0,0\n"), rng(3))
+    local u = R.start(Save.decode("version=5\nanimal=11\nlevel=45\ngradeV=1\nalv=3,1,1,1,2,0,0,0,0,0,0,5\nalv4=0,0,9,0,0,0,0,0,0,0,0,0\nteam=11,0,-1,-1,-1,-1\ntgrade=1,1,0,0,0,0\nholy=1,0,0,0,0,0,0,0\nholy3=4,0,0,0,0,0,0,0\nhlv2=7,0,0,0,0,0,0,0\nhlv4=3,0,0,0,2,0,0,0\n"), rng(3))
     check("옛 등급별 신수는 한 단계로(조각은 더하고 레벨은 높은 것)", u.holy[1] .. "/" .. u.hlv[1] .. "/" .. u.hlv[5], "5/7/2")
     local again = R.start(Save.decode(Save.encode(u, 1)), rng(3)); check("저장·읽기를 되풀이해도 그대로", again.holy[1] .. "/" .. again.hlv[1], "5/7")
     check("안 가진 신수는 못 넣음", R.place(u, 3, 14), false); check("안 가진 신수는 대장으로도 못 씀", R.place(u, 1, 14), false)
@@ -243,7 +243,7 @@ return function(check)
     end
   end
   do                                                                  -- 소환 동물 = 요정(2027-01-01): 가만히 → 한 박자 늦게 출발 → 빠르게 따라붙기 → 제자리
-    local s = R.start(Save.decode("version=5\nanimal=11\nlevel=30\ngradeV=1\nalv=3,1,1,1,2,0,0,0,0,0,0,5\nteam=11,0,1,2,3,4\ntgrade=1,1,1,1,1,1\n"), rng(3))
+    local s = R.start(Save.decode("version=5\nanimal=11\nlevel=45\ngradeV=1\nalv=3,1,1,1,2,0,0,0,0,0,0,5\nteam=11,0,1,2,3,4\ntgrade=1,1,1,1,1,1\n"), rng(3))
     local function run(t, mx) for _ = 1, t * 60 do R.step(s, 1 / 60, mx or 0, 0); s.events = {} end end
     run(2)
     local x, y, still = {}, {}, true
@@ -264,7 +264,7 @@ return function(check)
   end
   -- 전장 아래 동물 칸(2026-12-31): 끌어서 자리 바꾸기 · 후보 줄 · 프리셋
   do
-    local s = R.start(Save.decode("version=5\nanimal=11\nlevel=30\ngradeV=1\nalv=3,1,0,0,2,0,0,0,0,0,0,5\nalv2=1,0,0,0,0,0,0,0,0,0,0,0\nteam=11,0,1,-1,-1,-1\ntgrade=1,1,1,0,0,0\n"), rng(3))
+    local s = R.start(Save.decode("version=5\nanimal=11\nlevel=45\ngradeV=1\nalv=3,1,0,0,2,0,0,0,0,0,0,5\nalv2=1,0,0,0,0,0,0,0,0,0,0,0\nteam=11,0,1,-1,-1,-1\ntgrade=1,1,1,0,0,0\n"), rng(3))
     local function team() local o = {}; for k = 1, 6 do o[k] = s.team[k] .. ":" .. s.tgrade[k] end return table.concat(o, " ") end
     check("시작 팀", team(), "11:1 0:1 1:1 -1:0 -1:0 -1:0")
     local p2 = s.pals[1]; p2.x = p2.x + 77; local x2 = p2.x
@@ -275,7 +275,7 @@ return function(check)
     check("부하를 빈 칸으로 옮김", R.swapSlots(s, 3, 6) and team(), "11:1 1:1 -1:0 -1:0 -1:0 0:1")
     check("대장은 빈 칸으로 못 감", R.swapSlots(s, 1, 4), false)
     check("빈 칸은 못 끌고, 제자리·칸 밖도 안 됨", R.swapSlots(s, 4, 2) or R.swapSlots(s, 2, 2) or R.swapSlots(s, 2, 7), false)
-    s.level = 10; R.refresh(s); check("닫힌 칸에는 못 놓음", R.swapSlots(s, 2, 5), false); s.level = 30; R.refresh(s)
+    s.level = 10; R.refresh(s); check("닫힌 칸에는 못 놓음", R.swapSlots(s, 2, 5), false); s.level = 45; R.refresh(s)
     local b = R.bench(s)
     local seen, down = {}, true
     for i = 1, #b do seen[i] = b[i].a .. ":" .. b[i].t; if i > 1 and b[i].power > b[i - 1].power then down = false end end
@@ -379,7 +379,7 @@ return function(check)
   -- 소환 동물 관계(관계마다 효과 하나): 子丑 육합 + 子午 충 + 申子辰 삼합(수국)
   check("육합 子丑·寅亥", G.sixPair(0, 1) and G.sixPair(2, 11) and not G.sixPair(0, 0), true); check("형 子卯·寅申", G.punish(0, 3) and G.punish(2, 8) and not G.punish(2, 3), true)
   local syn = R.new(11, rng(1))
-  syn.level, syn.alv = 30, { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }
+  syn.level, syn.alv = 45, { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 }
   R.refresh(syn)
   local hp0, crit0 = syn.stats.hp, syn.stats.crit
   for k, a in ipairs({ 0, 1, 8, 4, 6 }) do R.place(syn, k + 1, a) end
@@ -1085,7 +1085,7 @@ return function(check)
 
   -- 대장·부하(2026-12-31)
   do
-    local u = R.new(0, rng(77)); u.level = 25; u.natal = { -1, -1, -1, -1 }
+    local u = R.new(0, rng(77)); u.level = 45; u.natal = { -1, -1, -1, -1 }
     for a = 1, 12 do u.alv[a] = 10 end
     for i = 1, 4 do u.hand[i] = -1 end
     R.refresh(u); local solo = u.stats.hp
@@ -1168,7 +1168,7 @@ return function(check)
     do local off = 0; for a = 0, 11 do if math.abs(R.PAL_COOL[a] / R.BITE_COOL - 1) > .21 then off = off + 1 end end; check("부하 공격속도는 기본 간격과 비슷(20% 안)", off, 0) end
     -- 대장이 원거리(.9초)·호랑이(1.1초)·쥐(.28초)여도 서 있는 부하의 간격은 그대로이고, 물러났다가 다시 싸우면 다 같이 때린다
     for _, lead in ipairs({ { 3, 2 }, { 2, 1 }, { 0, 1 } }) do
-      local w = R.new(lead[1], rng(9)); w.level = 30; for a = 1, 12 do w.alv[a], w.alv2[a] = 10, 1 end; R.refresh(w); w.tgrade[1] = lead[2]
+      local w = R.new(lead[1], rng(9)); w.level = 45; for a = 1, 12 do w.alv[a], w.alv2[a] = 10, 1 end; R.refresh(w); w.tgrade[1] = lead[2]
       for k, a in ipairs({ 1, 6, 8, 10, 11 }) do R.place(w, k + 1, a, 1) end
       local o; for _, q in ipairs(w.enemies) do if q.kind == "lone" and q.dir == 1 then o = q end end
       for _, q in ipairs(w.enemies) do if q ~= o then q.dead = 1e9 end end
@@ -1248,7 +1248,7 @@ return function(check)
         -- 개: 5초마다 흙벽이 서서 한 대를 막는다. 돌문은 대신 맞다가 터진다 · 원숭이: 꼭 치명타마다 단단 · 돼지: 젖은 상대는 부하에게 더 아프다
         b, o = duel(10, "lone"); b.x = o.x + 60; o.atk, o.angry = 1, 9; local blocks = mark(b, "block", 21, function() b.hp, o.angry = b.stats.hp, 9 end); check("개의 흙벽은 5초마다 한 대", blocks >= 3 and blocks <= 4, true)
         b, o = duel(10, "lone"); b.x = o.x + 60; b.wall = 2; o.atk, o.angry = 1, 9; local hp0 = b.hp; local hurts = mark(b, "hurt", .45); check("흙벽이 있으면 안 아픔", hurts == 0 and b.wall, 1)
-        b, o = duel(10, "lone"); b.x = o.x + 60; b.alv4[11], b.tgrade[1] = 30, 4; b.level = 30; R.refresh(b); b.stats.crit = 0; b.hits, b.turn, b.bite, b.scan = 4, 2, 0, 0; go(b, .2)
+        b, o = duel(10, "lone"); b.x = o.x + 60; b.alv4[11], b.tgrade[1] = 30, 4; b.level = 45; R.refresh(b); b.stats.crit = 0; b.hits, b.turn, b.bite, b.scan = 4, 2, 0, 0; go(b, .2)
         check("돌문이 섬", (b.door or 0) > b.stats.hp * .1, true); o.atk = b.stats.hp; o.angry = 9; hp0 = b.hp; check("돌문은 대신 맞고 깨지며 터짐", mark(b, "doorBurst", .7) == 1 and b.hp >= hp0 * .99, true)
         b, o = duel(10, "wild"); b.x = o.x + 60; o.root, o.angry = 2, 9; b.x = o.x + 300; local ox = o.x; b.scan, b.bite = 0, 9; go(b, 1.5, 0, function() o.angry = 9 end); check("파묻힌 상대는 못 쫓아옴", math.abs(o.x - ox) < 1, true); go(b, 1, 0, function() o.angry = 9 end); check("2초 뒤 풀림", math.abs(o.x - ox) > 20, true)
         b, o = duel(8, "lone"); b.x = o.x + 60; go(b, 8, 0, function() b.hp = b.stats.hp end); check("원숭이는 치명타마다 단단", (b.iron or 0) >= .08, true); go(b, 12, 0, function() b.hp = b.stats.hp; o.dead = 1e9 end); check("싸움이 끝나면 풀림", b.iron, nil)
@@ -1314,7 +1314,7 @@ return function(check)
         -- 등급마다 정해진 스킬이 차례로 나가고(대장·부하) 오류가 없다
         ;(function() local b
         for _, a in ipairs({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 }) do for _, lead in ipairs({ true, false }) do for tier = 2, 4 do
-          b = duel(lead and a or a == 1 and 11 or 1, "lone"); b[R.LV[tier]][a + 1] = 30; b.level = 30
+          b = duel(lead and a or a == 1 and 11 or 1, "lone"); b[R.LV[tier]][a + 1] = 30; b.level = 45
           R.place(b, lead and 1 or 2, a, tier); b.stats.crit = 0; R.pals(b)
           local live = 0; for _, q in ipairs(b.enemies) do if q.kind == "wild" and q.dir == 1 and live < 3 then live = live + 1; q.dead, q.hp, q.maxHp, q.atk, q.evade = 0, 1e12, 1e12, 0, 0; q.hx, q.hy, q.x, q.y = b.x - 70 - live * 18, b.y - 30 + live * 22, b.x - 70 - live * 18, b.y - 30 + live * 22; q.pack = nil end end
           local seen, bloom, other = {}, false, 0; b.scan = 0
@@ -1399,12 +1399,12 @@ return function(check)
     if os.getenv("PALJA_TEAM") then print("팀", table.concat(u.team, ","), p1, R.teamPower(u)) end
     local still = true; for a = 0, 11 do for t = 1, 4 do local d2 = R.previewTeam(u, a, t); for k = 1, 6 do if d2[k] and d2[k] > 1 then still = false end end end end
     local twice = false; for k = 1, 6 do if R.usedAt(u, u.team[k], R.slotGrade(u, k)) ~= k then twice = true end end; check("자동 배치: 같은 등급을 두 번 안 씀", twice, false)
-    local od = R.new(0, rng(5)); od.level, od.alv[1], od.alv2[1], od.alv[3] = 30, 5, 2, 4; od.team, od.tgrade = { 0, 0, 0, 2, 2, -1 }, { 1, 1, 1, 1, 1, 0 }
+    local od = R.new(0, rng(5)); od.level, od.alv[1], od.alv2[1], od.alv[3] = 45, 5, 2, 4; od.team, od.tgrade = { 0, 0, 0, 2, 2, -1 }, { 1, 1, 1, 1, 1, 0 }
     local fixed = R.start(Save.decode(Save.encode(od, 1)), rng(5)); check("겹친 옛 저장: 남는 등급으로 바꾸거나 비움", table.concat(fixed.team, ",") .. " " .. table.concat(fixed.tgrade, ","), "0,0,-1,2,-1,-1 1,2,0,1,0,0")
     check("자동 배치: 약해지지 않고, 셋 모임을 쓰고, 한 칸 바꿔 더 세지지 않음", R.teamPower(u) >= p1 and most >= 3 and still and u.team[1] == u.animal, true)
     check("다시 누르면 그대로", R.autoTeam(u), false)
     u.level = 1; for k = 2, 6 do u.team[k] = -1 end; R.pals(u); R.autoTeam(u); check("닫힌 칸은 비움", u.team[2], -1)
-    local s = R.new(0, rng(1)); s.level = 30; for a = 1, 12 do s.alv[a] = 1 end
+    local s = R.new(0, rng(1)); s.level = 45; for a = 1, 12 do s.alv[a] = 1 end
     for k, a in ipairs({ 2, 3, 4 }) do R.place(s, k + 1, a) end; check("방합은 뺌: 부하 스킬 5대마다", s.stats.palHits, 5)
     s.alv[9] = 1; for k = 2, 6 do R.place(s, k, -1) end; R.place(s, 2, 5); R.place(s, 3, 8); check("뱀·원숭이(육합이자 형)는 효과 없음", (s.synergy.count.punish or 0) + (s.synergy.count.pair or 0), 0)
   end
@@ -1416,14 +1416,14 @@ return function(check)
   check("걸음 ×1.4", math.abs(walk(100) / walk(0) - 1.4) < 1e-6, true)
   local yin = {}; for a = 0, 11 do yin[a + 1] = G.isYang(a) and "양" or "음" end
   check("지지 음양", table.concat(yin), "양음양음양음양음양음양음")
-  local yy = R.new(2, rng(4)); yy.level = 30; yy.alv[3], yy.alv[4], yy.alv[2], yy.alv[5] = 5, 5, 5, 5
+  local yy = R.new(2, rng(4)); yy.level = 45; yy.alv[3], yy.alv[4], yy.alv[2], yy.alv[5] = 5, 5, 5, 5
   local e0 = yy.stats.element[1]; R.place(yy, 2, 3); local e1 = yy.stats.element[1]
   check("음양 짝: 寅卯 → 목 피해 ×1.6", math.floor(e1 / e0 * 100 + .5) .. "", math.floor(R.YINYANG_POWER * (1 + R.elementBonus(1)) * 100 + .5) .. "")
   check("토(丑辰)는 음양 짝 없음", R.yinYangPair({ animal = 1, team = { 1, 4, -1, -1, -1, -1 } }, 3), false)
   if os.getenv("PALJA_BAL") then          -- 오행마다 한 오행만 쓴 팀의 전투력(레벨 30, 동물 모두 30)
     local out = {}
     for e = 0, 4 do
-      local b = R.new(0, rng(3)); b.level = 30
+      local b = R.new(0, rng(3)); b.level = 45
       for i = 1, 5 do b.absorb[i] = 300 end
       local lead
       for a = 0, 11 do if G.branchElement(a) == e then lead = lead or a; for t = 1, 4 do b[R.LV[t]][a + 1] = 30 end else for t = 1, 4 do b[R.LV[t]][a + 1] = 0 end end end
