@@ -5,20 +5,21 @@ H.TINT = { { .42, .92, .46 }, { 1, .5, .3 }, { .8, .8, .84 }, { 1, .82, .3 }, { 
 local lg = love.graphics
 local floor = math.floor
 local sheet
-local quads = {}
+local quads, empty = {}, {}                        -- empty: 속이 빈 글자(색 없이 흰 테만)
 function H.load()
   sheet = lg.newImage("assets/art/ui/hanja.png"); sheet:setFilter("linear", "linear")
-  local y = 0
+  local y, half = 0, H.SIZE[1] + H.SIZE[2] + H.SIZE[3]
   for s = 1, #H.SIZE do
     local c = H.SIZE[s]
-    quads[s] = {}
-    for e = 1, 5 do quads[s][e] = lg.newQuad((e - 1) * c, y, c, c, sheet:getDimensions()) end
+    quads[s], empty[s] = {}, {}
+    for e = 1, 5 do quads[s][e] = lg.newQuad((e - 1) * c, y, c, c, sheet:getDimensions()); empty[s][e] = lg.newQuad((e - 1) * c, half + y, c, c, sheet:getDimensions()) end
     y = y + c
   end
 end
--- e: 오행 1~5, (x, y): 왼쪽 위, c: 색(없으면 그 오행 색)
+-- e: 오행 1~5, (x, y): 왼쪽 위, c: 색(없으면 그 오행 색, H.EMPTY = 색 없이 속이 빈 글자)
+H.EMPTY = { 1, 1, 1 }
 function H.draw(e, size, x, y, c, a)
   c = c or H.TINT[e]
-  lg.setColor(c[1], c[2], c[3], a or 1); lg.draw(sheet, quads[size][e], floor(x + .5), floor(y + .5))
+  lg.setColor(c[1], c[2], c[3], a or 1); lg.draw(sheet, (c == H.EMPTY and empty or quads)[size][e], floor(x + .5), floor(y + .5))
 end
 return H

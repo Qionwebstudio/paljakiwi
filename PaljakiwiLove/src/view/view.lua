@@ -315,13 +315,15 @@ function V.consume(g, play)
     local e = g.events[i]
     local k = e.kind
     if k == "hit" then                            -- 색 = 강약(강함 청록 · 약함 빨강 · 관련 없음 하양), 크기 = 대장 크게·부하 작게, 치명타 한 단계 크게 + "!"
-      -- 2027-01-02 사용자 결정: 강한 속성으로 때리면 숫자와 그 왼쪽 한자가 모두 체력 막대 옆 강한 속성 한자와 같은 색(청록). 치명타는 노란 숫자 + 느낌표(한자는 강약 그대로)
-      local strong = (e.rel or 0) > 0
-      V.pushDmg(e.c or g, V.number(e.a) .. (e.b and "!" or ""), e.b and V.CRIT or strong and V.STRONG or (e.rel or 0) < 0 and V.WEAK or WHITE, e.b, e.small, e.el, strong and V.STRONG or nil)
+      -- 2027-01-02 사용자 결정: 강한 속성으로 때리면 숫자와 그 왼쪽 한자가 모두 체력 막대 옆 강한 속성 한자와 같은 색(청록). 강·약과 관련 없는 속성이면 한자는 색 없이 속이 빈 글자.
+      -- 치명타는 색을 바꾸지 않고(전에는 노랑) 느낌표와 큰 글자로만 알린다
+      local rel = e.rel or 0
+      local strong = rel > 0
+      V.pushDmg(e.c or g, V.number(e.a) .. (e.b and "!" or ""), strong and V.STRONG or rel < 0 and V.WEAK or WHITE, e.b, e.small, e.el, strong and V.STRONG or rel == 0 and V.hanja.EMPTY or nil)
       if not e.small then play("hit") end
     elseif k == "bite" then
       if not R.leadFar(g) or g.animal == 5 then V.motion.struck(g) end      -- 원거리의 bite는 쏜 것이 닿은 때라 몸은 움직이지 않는다
-      if not R.leadFar(g) and g.animal ~= 5 then V.lunge, V.lungeX, V.lungeY = 1, (e.x - g.x) * (g.animal == 6 and g.charge and 2 or 1), (e.y - g.y) * (g.animal == 6 and g.charge and 2 or 1) end      -- 뱀은 서서 뿜고, 달려온 말은 크게 들이받는다
+      if not R.leadFar(g) then V.lunge, V.lungeX, V.lungeY = 1, (e.x - g.x) * (g.animal == 6 and g.charge and 2 or 1), (e.y - g.y) * (g.animal == 6 and g.charge and 2 or 1) end      -- 뱀은 서서 뿜고, 달려온 말은 크게 들이받는다
       if not V.sx.hit(g, g, g.animal, e.c, e.b, R.heroTier(g)) then V.fx.add(g.animal, e.x, e.y - e.c.size * .4, R.heroTier(g), ELEMENT[R.element(g.animal) + 1], e.x < g.x and -1 or 1, e.b > 0, false) end
       if e.b > 0 then V.shake = max(V.shake or 0, 4) end
     elseif k == "shoot" then                      -- 쏠 때: 쏜 동물이 살짝 뒤로 밀린다
@@ -334,7 +336,7 @@ function V.consume(g, play)
     elseif k == "swing" then e.a.lunge = 1; V.motion.struck(e.a)
     elseif k == "palCast" then                    -- 부하 한 대: 근거리 평타는 몸으로 부딪치기만, 원거리와 스킬(b > 0)은 동물마다 다른 공격 모양(스킬은 크게)
       local p, c = e.a, ELEMENT[e.a.element + 1]
-      V.pv.hit(g, p, e.x, e.y, e.c.size, e.b > 0)          -- 근거리 부하: 부딪치고 튕겨 돌아온다
+      V.pv.hit(g, p, e.x, e.y, e.c.size, e.b > 0, e.c)          -- 근거리 부하: 부딪치고 튕겨 돌아온다
       if V.sx.hit(g, p, p.animal, e.c, e.b, R.slotGrade(g, p.slot)) then
       elseif e.b > 0 or R.slotFar(g, p.slot) then V.fx.add(p.animal, e.x + (p.slot - 4) * 12, e.y - e.c.size * .45 + (p.slot % 2) * 16, max(1, R.slotGrade(g, p.slot)), c, p.x > e.x and -1 or 1, e.b > 0, true) end
       if e.b > 0 and R.slotFar(g, p.slot) and not R.MOVES[p.animal] then rings[#rings + 1] = { line = true, fx = p.x, fy = p.y - p.lift - 14, x = e.x, y = e.y, c = c, t = 0, life = .25 } end
@@ -878,7 +880,7 @@ function V.gainMark(e, x, y)
 end
 -- 상극 표시(2026-12-30 사용자 결정): 이 상대를 이기는 오행 공격은 강하고(청록, 피해 ×1.2), 이 상대가 이기는 오행 공격은 약하다(빨강, ×0.8).
 -- 예) 수 몬스터: 토극수라 土 청록, 수극화라 火 빨강. 글씨는 명식판과 같은 붓글씨에 짙은 테두리(hanja.lua, 2027-01-02 사용자 요청)
-V.STRONG, V.WEAK, V.CRIT = { .2, .9, .82 }, { 1, .3, .26 }, { 1, .86, .16 }      -- 강함·약함·치명타
+V.STRONG, V.WEAK = { .2, .9, .82 }, { 1, .3, .26 }      -- 강함·약함
 function V.matchup(e, left, y)
   if not e.strong then
     for a = 0, 4 do

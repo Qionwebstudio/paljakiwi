@@ -447,20 +447,27 @@ local function stream(g, u)
   local lead = u == g
   local x0, y0 = hub(g, u)
   local x1, y1 = body(e)
-  local set = lead and Mo.get(R.heroTier(g), 6)       -- 입을 벌린 장면의 입 자리에서(motion.lua)
-  if set and set.mouthX then x0, y0 = g.x + (g.face > 0 and 1 or -1) * (set.mouthX - 7) * 2, g.y - set.mouthY * 2
-  elseif lead then y0 = g.y - R.heroSize(g) * .62 end     -- 뱀은 머리를 들고 있다: 입 높이에서
-  local dx, dy = x1 - x0, y1 - y0
-  local d = max(1, sqrt(dx * dx + dy * dy))
-  if d > 420 then return end
-  local ux, uy = dx / d, dy / d
-  local near = lead and (set and set.mouthX and 0 or R.heroSize(g) * .32) or 12
-  x0, y0, d = x0 + ux * near, y0 + uy * near * .5, max(20, d - near)
+  local mouth = lead and Mo.MOUTH[R.heroTier(g)]      -- 입을 벌린 장면의 입 자리에서(motion.lua)
+  local way = lead and (g.face > 0 and 1 or -1) or x1 < x0 and -1 or 1
+  if mouth then local m = mouth[Mo.breath()]; x0, y0 = g.x + way * m[1] * 2, g.y - m[2] * 2 else x0 = x0 + way * 12 end
+  local dy, d = y1 - y0, (x1 - x0) * way              -- d: 입에서 앞으로 얼마나 떨어져 있나(음수 = 입보다 안쪽)
+  if d * d + dy * dy > 420 * 420 then return end
+  -- 바짝 붙은 몬스터(2027-01-02 사용자 지적): 입보다 안쪽에 있으면 불길이 제 몸 쪽으로 꺾였다. 불길은 늘 바라보는 쪽 앞으로 나가게 하고(많아야 위아래 60도쯤),
+  -- 빗나가 보이지 않게 몬스터 몸에 불이 붙는다
+  local ahead = max(d, 18 + math.abs(dy) * .55)
+  local burn = ahead - d > 8 or d < 60
+  dy = dy * max(.6, min(1, (d + 100) / 100))          -- 몸 밑으로 들어올수록 고개를 덜 꺾는다
   local heat, sun = u.heat or 0, (u.sun or 0) > 0
+  local long = sqrt(ahead * ahead + dy * dy)
   -- 불줄기 그림 한 장을 상대까지 닿게 늘인다. 등급이 오르고 달궈질수록 굵다. 태양 숨결 동안은 하얗게 달아오른 곧은 불
-  local long = max(lead and 1.2 or .7, min(lead and 2.6 or 2.2, (d + 26) / (sun and 126 or 104)))
   local wide = lead and .9 + R.heroTier(g) * .2 + heat * .5 or .7 + heat * .3
-  lg.setColor(1, 1, 1); VF.loop(sun and "thrower" or "breath", time, x0, y0, atan2(uy, ux), long, ux < 0 and -wide or wide)
+  long = max(burn and (lead and .9 or .6) or lead and 1.2 or .7, min(lead and 2.6 or 2.2, (long + 26) / (sun and 126 or 104)))
+  if burn then wide = wide * .8 end
+  lg.setColor(1, 1, 1); VF.loop(sun and "thrower" or "breath", time, x0, y0, atan2(dy, ahead * way), long, way < 0 and -wide or wide)
+  if burn then
+    local n = e.size > 110 and 5 or 3
+    for i = 1, n do fire(lead and (i % 2 == 0 and 3 or 2) or 1, e.x + (i - (n + 1) / 2) * e.size * .62 / n, e.y - e.size * (i % 2 == 0 and .12 or .02), lead and 2 or 1, i * 1.7, true) end
+  end
 end
 function X.shot(a, g)                               -- 날아가는 새순 화살 · 하늘에서 떨어지는 용의 바위
   local e = a.e

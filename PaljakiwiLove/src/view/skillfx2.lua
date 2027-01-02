@@ -143,7 +143,7 @@ return function(X, T)
     local a = atan2(y - fy, x - fx)
     if k == 4 then VF.play("pillar", e.x, e.y + 8, false, lead and 2 or 1)
     elseif k == 5 then for i = -4, 4 do local f = add("scales", .3, fx, fy); f.a, f.small, f.n = a + i * .24, not lead, i end
-    else VF.play("meteorhit", e.x, e.y + 6, x < fx, lead and 3 or 1); VF.play("firering", e.x, e.y + 6, false, lead and 2 or 1, .05, 1.3, true) end
+    else VF.play("meteorhit", e.x, e.y + 6, x < fx, lead and 2 or 1); VF.play("firering", e.x, e.y + 6, false, lead and 2 or 1, .05, 1.3, true) end
   end
   M[6] = function(g, u, e, k, x, y, fx, fy, lead)
     if k == 4 then local r = add("ring", .36, g.x, g.y); r.n = 170; local b = add("burst", .3, x, e.y); b.n, b.big = 7, true

@@ -139,7 +139,7 @@ local function shots()
   for _, e in ipairs(game.near) do local d = (e.x - game.x) ^ 2 + (e.y - game.y) ^ 2; if e.dead <= 0 and e.kind ~= "box" and (not nd or d < nd) then near, nd = e, d end end
   for _, e in ipairs({ near }) do
     if e then
-      for n = 1, 6 do V.pushDmg(e, V.number(n * 1234), n % 3 == 0 and V.STRONG or n % 3 == 1 and V.WEAK or V.CREAM_DMG, n == 4, n % 2 == 0, (n - 1) % 5 + 1); for _ = 1, 3 do V.dmgUpdate(.04) end end
+      for n = 1, 6 do V.pushDmg(e, V.number(n * 1234), n % 3 == 0 and V.STRONG or n % 3 == 1 and V.WEAK or V.CREAM_DMG, n == 4 or n == 5, n % 2 == 0, (n - 1) % 5 + 1, n % 3 == 0 and V.STRONG or n % 3 == 2 and V.hanja.EMPTY or nil); for _ = 1, 3 do V.dmgUpdate(.04) end end
       break
     end
   end
@@ -646,6 +646,36 @@ local function shots()
       go(.6); for _ = 1, 200 do local t = R.leadNext(game); if t and t < .2 then break end; go(STEP) end
       for n = 1, 5 do V.flash, V.noticeTime = 0, 0; shoot("act-" .. q[1] .. "-" .. n); go(n == 5 and .4 or .09) end
       V.practiceK = nil; go(.35, -1); shoot("act-" .. q[1] .. "-walk"); go(.11, -1); shoot("act-" .. q[1] .. "-walk2")
+    end
+    for t = 1, 4 do                                 -- 뱀: 몬스터가 바짝 붙었을 때(옆·아래·위·대각선)와 멀 때의 불길(2027-01-02 사용자 지적)
+      for n, at in ipairs({ { 52, 6 }, { 8, 52 }, { -8, -48 }, { 42, 44 }, { 190, -20 } }) do
+        practiceSet(5, t); V.practiceK = nil; practiceSkill(0); game.hp = game.stats.hp; game.heat = .8
+        for _ = 1, 75 do
+          local first = true
+          for _, e in ipairs(game.enemies) do if e.dummy then if first then e.hx, e.hy = game.x + at[1], game.y + at[2] else e.hx, e.hy = game.x - 900, game.y end; e.x, e.y, first = e.hx, e.hy, false end end
+          practiceStep(); R.step(game, STEP, 0, 0); game.hp = game.stats.hp; V.consume(game, quiet); V.update(game, STEP)
+        end
+        V.flash, V.noticeTime = 0, 0; shoot("snakenear-" .. t .. "-" .. n)
+      end
+    end
+    for set, q in ipairs({ { { 1, 4 }, { 7, 2 }, { 2, 2 }, { 6, 3 }, { 10, 2 }, { 11, 2 } }, { { 2, 3 }, { 3, 2 }, { 4, 2 }, { 5, 2 }, { 0, 2 }, { 9, 2 } }, { { 3, 3 }, { 2, 2 }, { 3, 2 }, { 1, 2 }, { 4, 3 }, { 7, 3 } } }) do      -- 몬스터 여럿에 둘러싸였을 때 소환 동물이 피해 숫자에 안 가리나(palspot.lua): 근거리 다섯 · 원거리 다섯 · 섞어서
+      practiceSet(q[1][1], q[1][2]); V.practiceK = nil; practiceSkill(0)
+      for k = 2, 6 do R.place(game, k, q[k][1], q[k][2]) end
+      R.pals(game); R.refresh(game)
+      local n, ring = 0, {}
+      for _, e in ipairs(game.enemies) do
+        if e.dir == 1 and e.kind == "wild" and n < 7 then
+          n = n + 1; ring[n] = e; e.dummy, e.dead, e.maxHp, e.hp, e.atk, e.evade = true, 0, 1e9, 1e9, 0, 0
+        end
+      end
+      for f = 1, 300 do
+        for k, e in ipairs(ring) do local a, d = k * 2 * math.pi / n + .3, k % 2 == 0 and 105 or 170; e.hx, e.hy = game.x + math.cos(a) * d, game.y + math.sin(a) * d * .8; e.x, e.y = e.hx, e.hy end
+        practiceStep(); R.step(game, STEP, 0, 0); game.hp = game.stats.hp
+        if f % 20 == 0 then for k, e in ipairs(ring) do if k > 1 then V.pushDmg(e, V.number(1234 + k * 300), V.CREAM_DMG, k == 3, k % 2 == 0, k % 5 + 1, V.hanja.EMPTY) end end; V.pushDmg(game, "-52", V.RED_DMG) end
+        V.consume(game, quiet); V.update(game, STEP)
+        if f == 180 or f == 240 or f == 246 or f == 252 then V.flash, V.noticeTime = 0, 0; shoot("crowd-" .. set .. "-" .. (f == 180 and 1 or (f - 240) / 6 + 2)) end
+      end
+      if set == 3 then print("둘러싸인 싸움 확인 통과") end
     end
     practiceSet(2, 1); game.foe, game.x, game.y = nil, 0, 400                                    -- 호랑이 새끼의 걷기 여덟 장면(tools/art/tiger_cub_walk.py)
     for n = 1, 64 do R.step(game, STEP, -1, 0); game.hp = game.stats.hp; V.consume(game, quiet); V.update(game, STEP); if n % 8 == 0 then V.flash, V.noticeTime = 0, 0; shoot("cubwalk" .. n / 8) end end

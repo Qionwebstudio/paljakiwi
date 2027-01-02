@@ -660,6 +660,7 @@ R.FAR = {
   [16] = { 0, 0, 0, 0, 1 }, [17] = { 0, 0, 0, 0, 1 }, [18] = { 0, 0, 0, 0, 1 }, [19] = { 0, 0, 0, 0, 1 },   -- 계절 동물: 꽃잎·햇살·낙엽·눈송이
 }
 R.FAR_REACH, R.FAR_STOP, R.FAR_COOL, R.FAR_POWER, R.FAR_SPEED = 250, .4, .9, .9, 760
+R.PAL_FAR = 340                                      -- 원거리 소환 동물의 사거리(2027-01-02 사용자 요청 "너무 가까이 가야 때린다": 250에서 늘림). 화면 옆 끝이 360쯤
 -- ── 동물마다 하나씩 특징(2026-12-31 사용자 결정) ── 새끼부터 영수까지 같다. 부하일 때도 작게 붙는다. 한 대의 세기를 맞춰 초당 피해는 서로 비슷하다
 R.TRAIT = { [0] = "약하지만 빠름", "가장 튼튼", "세게, 체력 흡수", "쏘며 체력 회복", "여럿을 함께", "버틸수록 세짐", "달릴수록 세짐", "밀어내기", "치명타마다 단단", "세 번 연달아", "돌방패로 막아 줌", "젖게 해 부하 강화" }
 R.PACE = { [0] = .5, [2] = 2, [5] = .5 }             -- 쥐·뱀은 2배 빠르게 반만큼, 호랑이는 2배 느리게 2배만큼
@@ -1057,6 +1058,7 @@ local function strike(g, e, mult, element, palAtk, sure)      -- sure: 꼭 치�
   if e.hp <= 0 then e.venom, e.venomT, e.wound, e.wet, e.root, e.cage, e.bubble, e.sleep = nil, nil, nil, nil, nil, nil, nil, nil; eat(g, e) end
   return damage, rel
 end
+require("src.game.palspot")(R)
 Style = require("src.game.style")(R, strike, emit)
 R.fireMult = Style.fireMult
 
@@ -1252,14 +1254,15 @@ local function arrows(g, dt, shelter)
   end
 end
 -- 부하가 때릴 상대: 대장이 때린 상대(g.target)만. 대장이 아직 아무도 안 때렸으면 없음 → 부하는 제자리에 가만히(2027-01-01 사용자 결정).
--- 전에는 대장이 지나가기만 해도 가장 가까운 상대에게 나섰다 돌아왔다
-local function palTarget(g, range)
-  local e = g.target
+-- 전에는 대장이 지나가기만 해도 가장 가까운 상대에게 나섰다 돌아왔다.
+-- 원거리 부하만(2027-01-02 사용자 요청): 대장이 멈춰 서 있으면(R.FAR_STOP초) 대장이 아직 안 때렸어도 사거리 안의 가장 가까운 몬스터(g.palMark)를 먼저 쏜다
+local function palTarget(g, range, far)
+  local e = g.target or far and g.palMark
   if e and e.dead <= 0 and e.dir == g.island and (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 < range * range then return e end
 end
 -- 쓰러졌거나 멀어진 상대는 잊는다: 다시 다가가도 대장이 먼저 때려야 부하가 나선다
 -- 부하의 사거리(2027-01-01 사용자 결정): 부하가 떠 있는 곳이 아니라 대장이 선 자리에서 상대까지를 잰다. 그 거리가 부하 자신의 사거리(근거리·원거리) 안이면 때린다
-function R.palReach(g, slot) return R.slotFar(g, slot) and R.FAR_REACH or R.REACH end
+function R.palReach(g, slot) return R.slotFar(g, slot) and R.PAL_FAR or R.REACH end
 local function teamReach(g)                       -- 대장과 부하 가운데 가장 먼 사거리
   local r = R.leadReach(g)
   for k = 1, #g.pals do r = max(r, R.palReach(g, g.pals[k].slot)) end
@@ -1267,6 +1270,18 @@ local function teamReach(g)                       -- 대장과 부하 가운데 
 end
 local function forget(g)
   if g.target and not palTarget(g, teamReach(g) + 50) then g.target = nil end
+  if g.target or g.sheltered or g.down > 0 or (g.aim or 0) < R.FAR_STOP then g.palMark = nil; return end
+  if g.palMark and palTarget(g, R.PAL_FAR + 50, true) then return end
+  g.palMark = nil
+  local any, best = false, R.PAL_FAR ^ 2
+  for k = 1, #g.pals do any = any or R.slotFar(g, g.pals[k].slot) end
+  if any then
+    for i = 1, #g.near do
+      local e = g.near[i]
+      local d = (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2
+      if e.dead <= 0 and e.kind ~= "box" and d < best then g.palMark, best = e, d end
+    end
+  end
 end
 -- 원거리 부하는 대장이 가만히 서서 겨눈 뒤에만 쏜다: 대장이 근거리여도 원거리 대장과 같은 규칙(2027-01-01 사용자 결정).
 -- 원거리 대장은 멈춰 겨누는 동안 부하도 기다린다. 근거리 대장은 이미 때린 상대이므로 바로. 돌려주는 값 = 때려도 될 때까지 남은 시간(초), 0이면 지금
@@ -1274,7 +1289,7 @@ local function palGate(g, slot)
   return (R.leadFar(g) or R.slotFar(g, slot)) and max(0, R.FAR_STOP - (g.aim or 0)) or 0
 end
 -- 보이기용: 부하가 노려볼 상대(대장 사거리보다 조금 넓게)와, 부하 p가 다음에 때리기까지 남은 시간(초). 싸우는 중이 아니면 nil
-function R.palFoe(g) return not g.sheltered and g.down <= 0 and palTarget(g, teamReach(g) + 50) or nil end
+function R.palFoe(g, slot) return not g.sheltered and g.down <= 0 and palTarget(g, teamReach(g) + 50, not slot or R.slotFar(g, slot)) or nil end      -- slot: 그 칸의 부하가 노리는 상대(안 주면 아무나)
 function R.palNext(g, p, e)
   if g.moving and (R.leadFar(g) or R.slotFar(g, p.slot)) then return nil end                   -- 원거리 대장은 걷는 동안 쏘지 않는다
   local t, gate = max(0, p.cool / (g.stats.haste * g.stats.palHaste * (g.cheer or 1))), palGate(g, p.slot)
@@ -1282,63 +1297,10 @@ function R.palNext(g, p, e)
   if (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 >= R.palReach(g, p.slot) ^ 2 then t = max(t, .5) end      -- 아직 안 닿는다: 앞에 나서서 기다린다
   return t
 end
--- 원거리 부하가 쏘는 자리: 싸움이 붙으면 대장 쪽에서 부채꼴로 벌려 서서, 몬스터와 거리를 두고 쏜다(2027-01-02 사용자 결정: 몸 밖 105 → 165px).
--- 대장 몸·체력 막대 앞과 막대 위(받은 피해 숫자가 쌓이는 곳)는 비워 둔다(R.palCovers·palHides): 가리는 자리면 부채꼴을 더 벌려 빈 곳을 찾는다. 대장에게서는 R.FAR_LEASH를 넘지 않는다.
--- 때릴 수 있는지는 여전히 대장 자리에서 잰 거리로 정한다(R.palReach)
-R.FAR_GAP, R.FAR_LEASH = 165, 230
-R.PAL_HALF, R.PAL_TALL, R.BAR_HALF = 22, 44, 68     -- 부하 그림의 반 너비·키, 대장 체력 막대의 반 너비
-R.HURT_HALF, R.HURT_TALL = 44, 120                  -- 내가 받은 피해 숫자가 쌓이는 곳: 막대 위 반 너비·높이(네 줄쯤)
--- 발끝이 (x, y)인 부하가 대장 그림이나 체력 막대를 가리는가. bodyHalf·barDrop은 화면(V.barDrop)이 실제 그림에서 재어 준다
-function R.palCovers(g, x, y, pad, body)              -- body: 대장 그림만 본다(막대는 늘 맨 위에 그려져 가려지지 않는다)
-  local top = R.heroSize(g) - (g.barDrop or 0)
-  local dx, up = math.abs(x - g.x) - R.PAL_HALF - pad, g.y - y            -- up: 대장 발끝보다 얼마나 위인가
-  if up + R.PAL_TALL + pad < 0 or up > top + 37 + pad then return false end      -- 발밑보다 아래, 막대보다 위
-  return dx < (g.bodyHalf or top * .5) and up < top - 20 + pad or not body and dx < R.BAR_HALF and up + R.PAL_TALL + pad > top - 12      -- 머리는 막대보다 20쯤 아래
-end
-function R.palHides(g, x, y)                          -- 막대 위에 쌓이는 내가 받은 피해 숫자를 가리는가
-  local up = g.y - y - (R.heroSize(g) - (g.barDrop or 0))
-  return math.abs(x - g.x) < R.HURT_HALF + R.PAL_HALF and up > 37 - R.PAL_TALL and up < 37 + R.HURT_TALL
-end
-local FAN = { [2] = -32, [3] = 32, [4] = -64, [5] = 64, [6] = 95 }
-local spotX, spotY = {}, {}
-local function farSpot(g, e, a, more)
-  local far = e.size * .5 + R.FAR_GAP + more
-  local x, y = e.x + math.cos(a) * far, e.y - e.size * .35 + 14 + math.sin(a) * far * .6
-  local dx, dy = x - g.x, y - (g.y - 30)
-  local d = sqrt(dx * dx + dy * dy)
-  if d > R.FAR_LEASH then x, y = g.x + dx / d * R.FAR_LEASH, g.y - 30 + dy / d * R.FAR_LEASH end
-  return x, y
-end
-local function farFree(g, e, k, x, y, any)          -- any: 빈 곳이 정말 없으면 피해 숫자 자리까지는 봐준다
-  if R.palCovers(g, x, y, 6) or not any and R.palHides(g, x, y) then return false end
-  local ex, ey = x - e.x, (y - e.y + e.size * .35 - 14) / .6
-  if ex * ex + ey * ey < (e.size * .5 + R.FAR_GAP * .75) ^ 2 then return false end      -- 대장 곁으로 당겨져 몬스터에 너무 붙는 자리도 안 된다
-  for j = 2, k - 1 do if math.abs(x - spotX[j]) < 50 and math.abs(y - spotY[j]) < 40 then return false end end
-  return true
-end
-function R.palFarSpot(g, slot, e)                     -- 떠 있는 발끝 자리. 앞 칸부터 차례로 빈 곳을 고른다
-  local bx, by = g.x - e.x, (g.y - e.y) / .6
-  local base, narrow = math.atan2(by, bx), min(1, 165 / max(1, sqrt(bx * bx + by * by)))      -- 대장이 멀수록 좁게 벌려 곁을 지킨다
-  for k = 2, slot do
-    local want, side = math.abs(FAN[k]) * narrow, FAN[k] < 0 and -1 or 1
-    local x, y = farSpot(g, e, base + side * want * math.pi / 180, 0)
-    if not farFree(g, e, k, x, y) then
-      for n = 1, 100 do                               -- 7도씩: 제 쪽 바깥 → 안쪽 → 반대쪽 순서로 가까운 곳부터
-        local any, q = n > 50, (n - 1) % 50 + 1
-        local off = want + math.ceil(q / 2) * (q % 2 == 1 and 7 or -7)
-        if off < 176 and off > -176 then
-          local u, v = farSpot(g, e, base + side * off * math.pi / 180, 0)
-          if not farFree(g, e, k, u, v, any) then u, v = farSpot(g, e, base + side * off * math.pi / 180, 45) end      -- 한 줄 뒤
-          if farFree(g, e, k, u, v, any) then x, y = u, v; break end
-        end
-      end
-    end
-    spotX[k], spotY[k] = x, y
-  end
-  return spotX[slot], spotY[slot]
-end
+-- 싸울 때 설 자리(근거리·원거리)는 palspot.lua
 local function pals(g, dt, home)
   if home or g.down > 0 then g.target = nil end
+  g.palT = (g.palT or 0) + dt
   forget(g)
   local fight = not home and g.down <= 0
   local warp = palCenter(g, dt)
@@ -1353,13 +1315,13 @@ local function pals(g, dt, home)
     p.x, p.y, p.lift = tx + p.jx, ty + p.jy, lift
     p.face = g.face                                  -- 대장과 같은 쪽을 본다
     -- 자기 쿨타임대로 때린다. 못 때리는 동안에도 쿨타임은 돌아서, 물러났다가 다시 싸우면 다 같이 때린다
-    local e = fight and palTarget(g, R.palReach(g, p.slot)) or nil      -- 대장 자리에서 잰 거리가 이 부하의 사거리 안인가
+    local e = fight and palTarget(g, R.palReach(g, p.slot), R.slotFar(g, p.slot)) or nil      -- 대장 자리에서 잰 거리가 이 부하의 사거리 안인가
     p.cool = p.cool - dt * g.stats.haste * g.stats.palHaste * (g.cheer or 1)
     if not e or palGate(g, p.slot) > 0 then p.cool = max(p.cool, R.PAL_LAG[p.animal])
     elseif p.cool <= 0 then
       p.cool = p.cool + R.PAL_COOL[p.animal]                         -- 지나친 만큼 빼서 간격이 프레임에 밀리지 않는다
       if R.slotFar(g, p.slot) then
-        local x, y = R.palFarSpot(g, p.slot, e)
+        local x, y = R.palSeat(g, p.slot, e)
         fire(g, p, p.slot, p.animal, e, x + (e.x > x and 14 or -14), y - 14)
       else palHit(g, p, e) end
     end
