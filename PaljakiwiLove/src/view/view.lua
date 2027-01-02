@@ -925,12 +925,23 @@ local function drawHero(g)
   Art.stand(bugs and V.bugs.body(art) or art, x, y, Art.fixed(art, size), g.face > 0 and not turned, puff, puff, tilt)
   if bugs then lg.setColor(1, 1, 1); V.bugs.draw(g.face > 0 and not turned, V.time) end
 end
+-- 내 레벨 이름표(2027-01-02 사용자 요청): 체력 막대 왼쪽 아래 모서리에 붙은 검은 판 + 금색 "LV 45"(체력 숫자와 같은 글꼴).
+-- 막대보다 왼쪽으로 조금 나가 얼굴을 가리지 않는다. 힘 모으기 막대가 있는 동물(용·뱀·말·원숭이·개)은 그 막대 자리 밑에 단다
+V.GAUGED = { [4] = true, [5] = true, [6] = true, [8] = true, [10] = true }
+function V.heroLevel(g, x, y)                       -- x·y: 체력 막대 테두리의 왼쪽 아래 모서리
+  local s = memo("heroLv", g.level, level)
+  local w = V.barFont:getWidth(s) + 12
+  x, y = x - 24, y + (V.GAUGED[g.animal] and 10 or -4)
+  lg.setColor(0, 0, 0); lg.rectangle("fill", x, y, w, 26)
+  Skin.setFont(V.barFont); color(GOLD); Skin.printf(s, x + 6, y + 4, w, "left")
+end
 local function heroTop(g)
   local ratio = g.hp / g.stats.hp
   -- 참고 그림(2026-12-30 사용자 첨부) 비율: 테두리까지 길이 = 발밑 표시 원 폭(크기)의 1.25배, 안쪽 높이 24, 숫자 높이 20
   local w = V.BAR_W
   hpBar(g.x - w / 2, g.y - V.heroSize(g) - 33, w, 24, ratio, V.heroColor(ratio), hpText(g), true)
   V.sx.gauge(g, g.x - w / 2, g.y - V.heroSize(g) - 7, w)
+  V.heroLevel(g, g.x - w / 2 - 4, g.y - V.heroSize(g) - 5)
 end
 
 -- 다시 나오기까지: 다시 나올 자리 땅에 둥근 시계(찬 만큼 다 됨)와 남은 시간(분:초)
