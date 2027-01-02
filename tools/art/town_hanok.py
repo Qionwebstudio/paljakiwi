@@ -1,7 +1,7 @@
 # 배꽃 마을을 중세풍에서 초가 마을로 되돌리는 그림(2027-01-02 사용자 결정 "중세풍은 안 어울린다, 이전 초가집 느낌으로").
 #   python tools/art/town_hanok.py      (저장소 루트에서)
 # 원본은 모두 전에 Codex가 그린 것: 큰 건물 합본(주막·대장간)과 마을 들판 합본(의뢰소·초가집·우물), 중세 바닥 합본의 흙.
-# 건물은 한 칸 3px, 땅은 4px(mid_pixel.py의 줄이기를 그대로 쓴다). 결과: assets/art/town/, assets/art/ground/dirt.png
+# 건물도 땅도 한 칸 2px(mid_pixel.py의 줄이기를 그대로 쓴다). 결과: assets/art/town/, assets/art/ground/dirt.png
 import numpy as np
 from PIL import Image
 from mid_pixel import shrink
@@ -59,7 +59,7 @@ def put(im, name, w, colors, line):
     """line: 바깥 외곽선을 두른다(둘레에 풀이 있는 큰 집은 풀이 땅에 이어지게 두르지 않는다)"""
     im = trim(im); im = resize(im, w, round(im.height * w / im.width))
     tmp = "%s.tmp.png" % name; im.save(tmp)
-    try: out = shrink(tmp, 3, colors, False, line)
+    try: out = shrink(tmp, 2, colors + 4, False, line)
     finally:
         import os; os.remove(tmp)
     Image.fromarray(out, "RGBA").save(OUT + "town/%s.png" % name, optimize=True)
@@ -75,6 +75,6 @@ if __name__ == "__main__":
     put(Image.open(OLD + "well.png"), "umul", 132, 20, False)
     soil = soften(seamless(Image.open(SOIL).convert("RGB").crop((512, 512, 1024, 1024))).resize((512, 512), Image.LANCZOS), .8, .93)
     tmp = "dirt.tmp.png"; soil.save(tmp)
-    try: Image.fromarray(shrink(tmp, 4, 5, True), "RGBA").save(OUT + "ground/dirt.png", optimize=True)
+    try: Image.fromarray(shrink(tmp, 2, 7, True), "RGBA").save(OUT + "ground/dirt.png", optimize=True)
     finally:
         import os; os.remove(tmp)

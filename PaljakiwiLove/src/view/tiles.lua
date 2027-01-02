@@ -1,7 +1,7 @@
--- 섬 땅 타일(2026-12-30): assets/art/tiles/<섬>.png 한 장 = 16×16 칸 8열 × 5줄
+-- 섬 땅 타일(2026-12-30): assets/art/tiles/<섬>.png 한 장 = 32×32 칸 8열 × 5줄(tools/art/tile_fine.py가 16칸 원본을 곱게 늘린 것)
 --   1줄: 바닥 4 · 길 4 / 2~3줄: 바닥↔길 경계 16(tools/art/road_depth.py로 살짝 파인 입체감을 입힘) / 4~5줄: 바닥↔물(못·용암) 경계 16
 --   경계 칸 번호 n = 길(물)인 모서리: 왼쪽 위 1 + 오른쪽 위 2 + 오른쪽 아래 4 + 왼쪽 아래 8
--- 세계는 64단위 칸(타일 한 픽셀 = 4단위 = 4분의 1 캔버스 한 칸). 모서리마다 바닥·길·물을 정해 칸 그림을 고른다.
+-- 세계는 64단위 칸(타일 한 픽셀 = 2단위 = 땅 캔버스 한 칸). 모서리마다 바닥·길·물을 정해 칸 그림을 고른다.
 -- 길은 칸에 맞춰 가로·세로로만 놓이므로(map.lua straight) 너비가 늘 같다: 큰길 3칸, 샛길 2칸
 -- 1024단위 덩이마다 SpriteBatch를 한 번 만들어 두고 다시 쓴다(매 프레임 새로 만들지 않는다).
 local M = require("src.game.map")
@@ -19,13 +19,13 @@ function T.load()
   for i = 1, #NAMES do
     local data = love.image.newImageData("assets/art/tiles/" .. NAMES[i] .. ".png")
     local r, g, b = 0, 0, 0
-    for y = 0, 15 do for x = 0, 15 do local pr, pg, pb = data:getPixel(x, y); r, g, b = r + pr, g + pg, b + pb end end
-    T.base[i] = { r / 256, g / 256, b / 256 }
+    for y = 0, 31 do for x = 0, 31 do local pr, pg, pb = data:getPixel(x, y); r, g, b = r + pr, g + pg, b + pb end end
+    T.base[i] = { r / 1024, g / 1024, b / 1024 }
     img[i] = lg.newImage(data); img[i]:setFilter("nearest", "nearest")
     chunks[i] = {}
   end
   local w, h = img[1]:getDimensions()
-  for k = 0, 39 do quads[k] = lg.newQuad(k % 8 * 16, floor(k / 8) * 16, 16, 16, w, h) end
+  for k = 0, 39 do quads[k] = lg.newQuad(k % 8 * 32, floor(k / 8) * 32, 32, 32, w, h) end
 end
 
 -- 모서리 종류: 0 바닥, 1 길, 2 물(못·용암. 분화구는 언덕이 그린다)
@@ -63,7 +63,7 @@ local function build(i, ci, cj)
         if n == 0 then q = GROUND_ODDS[floor(hash(cx, cy, i) * 10) + 1]
         elseif n == 15 and want == 1 then q = 4 + GROUND_ODDS[floor(hash(cx, cy, i + 9) * 10) + 1]
         else q = (want == 2 and 24 or 8) + n end
-        batch:add(quads[q], wx, wy, 0, 4, 4)
+        batch:add(quads[q], wx, wy, 0, 2, 2)
       end
     end
   end

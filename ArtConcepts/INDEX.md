@@ -95,3 +95,5 @@
 - `2027-01-02_초가마을/` · Claude(`town_hanok.py`, 원본은 `2026-12-30_배꽃마을건물/`·`2026-12-30_마을장신구/`) · 초가 마을·흙길 스크린샷, 게임에서 치운 중세 그림 15장 · 최종본 `PaljakiwiLove/assets/art/town/`·`ground/dirt.png`
 - `2027-01-02_걷기공격동작/` · Codex(gpt-6-sol) → `motion_sheet.py` · 십이지 48마리의 걷기 네 장면·공격 네 장면 시트(`원본/`, 기준 그림 `기준/`, 프롬프트 `프롬프트/`), 버린 첫 시도(`-버림`), 돼지 영수의 원본과 다른 안(`돼지4` = `-첫째`의 헤엄 + `-둘째`의 공격, `-셋째`, `-조각움직임` = Claude가 원래 그림을 조각으로 움직인 첫 판), 미리보기 · 최종본 `PaljakiwiLove/assets/art/motion/`
 - `2027-01-02_소환오각형과어그로/` · Claude · 소환 동물 정오각형(대장 네 단계), 원거리 소환 동물이 쏘는 자리, 몬스터 어그로 게이지 세 상태, 동물 칸 밖으로 끌어 빼기, 연습 모드 레벨 100, 피해 숫자 위치, 굴 표지판 권장 레벨 확인 스크린샷 8장 · 게임 그림 아님
+- `2027-01-02_동물굴과연못/` · Codex(gpt-6-sol) → `den_art.py` · 열두 동물 굴의 입구·표지판·바닥·벽·장식 시트와 연못·연꽃, 호랑이 새끼 걷기 시트(`원본/`, 안 쓴 안은 `-버림`), 사용자가 준 연꽃 그림(`기준/`), 프롬프트, 확인 스크린샷 · 최종본 `PaljakiwiLove/assets/art/den/`·`field/water-lotus1~5.png`·`ground/pond.png`·`motion/cubs/tiger.png`
+- `2027-01-02_맵픽셀줄이기/` · Claude(`tile_fine.py`·`mid_pixel.py`) · 맵 한 칸 4·3px → 2px. 16칸 원본 타일, 전의 굵은 픽셀 그림, 앞뒤 스크린샷 · 최종본 `PaljakiwiLove/assets/art/tiles/`·`town/`·`rocks/`·`ground/`

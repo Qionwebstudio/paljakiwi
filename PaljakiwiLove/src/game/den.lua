@@ -139,11 +139,13 @@ return function(M, cells, CELL)
   end
 
   -- ── 섬의 동굴 문 자리: 큰길의 가로로 뻗은 곳 북쪽, 평평하고 비어 있는 곳. 큰길에서 문 앞까지 샛길을 낸다 ──
-  M.DEN_W, M.DEN_H = 150, 230                        -- 동굴 그림의 반너비·높이(땅 자리에서 위로)
+  M.DEN_W, M.DEN_H = 272, 380                        -- 동굴 그림의 반너비·높이(땅 자리에서 위로). 2027-01-02 사용자 요청 "더 화려하고 크게"로 1.7배
+  M.SIGN_X, M.SIGN_Y = -238, 56                      -- 표지판 자리: 문에서 왼쪽 앞(오른쪽은 메뉴에 가린다)
   local function free(i, x, y, side)
     for py = y - M.DEN_H - 30, y + 90, 40 do
-      for px = x - 210, x + 250, 46 do
-        if M.tier(i, px, py) > 0 or M.lakeAt(i, px, py, 24) or not M.inside(i, px, py, 90) or side and py < y and M.onRoad(i, px, py) then return false end
+      for px = x - 322, x + 322, 46 do
+        local foot = py > y - M.DEN_H * .7             -- 발치만 평평하면 된다(지붕 뒤로 언덕·못이 보이는 것은 괜찮다)
+        if foot and (M.tier(i, px, py) > 0 or M.lakeAt(i, px, py, 24)) or not M.inside(i, px, py, foot and 90 or 40) or side and py < y and M.onRoad(i, px, py) then return false end
       end
     end
     if M.safeAt(i, x, y, 330) or M.nearGate(i, x, y, 430) then return false end
@@ -180,6 +182,8 @@ return function(M, cells, CELL)
     for q, animal in ipairs(list) do
       local mid, found, want, best = floor((SPOTS[q] or 0) * (n - 1)) + 1, nil, home == 3 and SQUARE[q], nil
       if want then mid = 1 end
+      local near = not want and M.doors[home][q - 1]    -- 어려운 굴은 앞 굴보다 포탈에서 멀어야 한다
+      local function fit(px, py) return (not near or px * px + py * py > near.x ^ 2 + near.y ^ 2) and free(home, px, py, true) end
       for off = 0, n do
         for s = -1, 1, 2 do
           local k = mid + off * s
@@ -187,13 +191,13 @@ return function(M, cells, CELL)
             local x, y, flat = main[k * 2 - 1], main[k * 2], main[k * 2] == main[k * 2 - 2] and main[k * 2] == main[k * 2 + 2]
             if flat then
               local px = floor(x / 64) * 64 + 32
-              for D = 352, 544, 64 do if not found and free(home, px, y - D, true) and lane(home, px, y - D, y) then found = { px, y - D, px, y } end end
+              for D = 352, 736, 64 do if not found and fit(px, y - D) and lane(home, px, y - D, y) then found = { px, y - D, px, y } end end
             elseif main[k * 2 - 1] == main[k * 2 - 3] and main[k * 2 - 1] == main[k * 2 + 1] then      -- 세로 길: 옆으로 낸 샛길 끝에서 위로
               local turn = floor(y / 64) * 64 + 32
-              for D = 352, 544, 64 do
+              for D = 416, 736, 64 do
                 for side = -1, 1, 2 do
                   local px = floor((x + side * D) / 64) * 64 + 32
-                  if not found and free(home, px, turn - 128, true) and lane(home, (px + x) / 2, turn - 60, turn + 60) and lane(home, px, turn - 128, turn) then found = { px, turn - 128, x, turn } end
+                  if not found and fit(px, turn - 128) and lane(home, (px + x) / 2, turn - 60, turn + 60) and lane(home, px, turn - 128, turn) then found = { px, turn - 128, x, turn } end
                 end
               end
             end
@@ -227,15 +231,19 @@ return function(M, cells, CELL)
     local list = M.doors[i]
     for k = 1, #list do local o = list[k]; if (x - o.x) ^ 2 + (y - o.y) ^ 2 < d * d then return o end end
   end
+  function M.nearCave(i, x, y)                       -- 동굴 그림과 표지판을 가리거나 가려지는 자리(장식을 두지 않는다)
+    local list = M.doors[i]
+    for k = 1, #list do local o = list[k]; if o.cave and abs(x - o.x) < 390 and y > o.y - 560 and y < o.y + 290 then return true end end
+    return false
+  end
   -- 동굴 바위와 표지판은 지나갈 수 없다(문 입만 빼고)
-  M.SIGN_X = 176
   function M.caveBlock(i, x, y)
     local list = M.doors[i]
     for k = 1, #list do
       local o = list[k]
       local dx, dy = x - o.x, y - o.y
-      if o.cave and dy < 4 and dy > -M.DEN_H * .7 and abs(dx) < M.DEN_W and not (abs(dx) < 46 and dy > -80) then return true end
-      if o.cave and abs(dx - M.SIGN_X) < 44 and abs(dy - 14) < 22 then return true end
+      if o.cave and dy < 4 and dy > -M.DEN_H * .7 and abs(dx) < M.DEN_W - 14 and not (abs(dx) < 46 and dy > -80) then return true end
+      if o.cave and abs(dx - M.SIGN_X) < 40 and abs(dy - M.SIGN_Y + 6) < 22 then return true end
     end
     return false
   end

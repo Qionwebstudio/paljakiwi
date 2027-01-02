@@ -1,11 +1,11 @@
-# 1px 그림(배꽃 마을·땅·바위)을 굵은 픽셀 그림으로 줄인다(2027-01-01 사용자 결정: 2px은 티가 안 난다 → 땅 한 칸 4px, 건물·나무·바위 3px).
+# 1px 그림(배꽃 마을·땅·바위)을 굵은 픽셀 그림으로 줄인다(2027-01-01 사용자 결정: 2px은 티가 안 난다 → 땅 4px·건물 3px → 2027-01-02 사용자 결정 "좀만 덜 픽셀스럽게": 모두 2px, 동물과 같은 굵기).
 # 잔결 지우기 → 색 수 줄이기(점묘 없음) → n×n칸에서 가장 많은 색(짙은 선은 더 쳐 준다) → 실루엣에 짙은 외곽선. 원본은 ArtConcepts/2027-01-01_중간픽셀/원본-1px.
 # 쓰는 법: python tools/art/mid_pixel.py   (저장소 루트에서)
 import glob, os
 import numpy as np
 from PIL import Image, ImageFilter
 SRC, OUT = "ArtConcepts/2027-01-01_중간픽셀/원본-1px/", "PaljakiwiLove/assets/art/"
-KIND = {"town": (3, 20), "rocks": (3, 14), "ground": (4, 9)}      # 한 칸(px) · 색 수
+KIND = {"town": (2, 24), "rocks": (2, 18), "ground": (2, 12)}      # 한 칸(px) · 색 수
 def shrink(f, n, colors, tile, line=True):           # line: 바깥 한 칸 외곽선
     im = Image.open(f).convert("RGBA")
     w, h = im.size

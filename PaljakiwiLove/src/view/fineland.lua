@@ -1,5 +1,5 @@
 -- 그림으로 만든 땅(2027-01-01 사용자 요청): 배꽃 마을(풀밭 위 흙길·흙 마당)과 수 섬(연못과 통나무다리). 나머지 섬은 tiles.lua 타일을 쓴다.
--- 그림은 assets/art/ground(tools/art/fine_land.py → mid_pixel.py, 한 칸 = 화면 4px)라 4분의 1 캔버스(V.ground4)에 네 배로 그린다(2027-01-01 사용자 결정 "좀 더 픽셀풍으로").
+-- 그림은 assets/art/ground(tools/art/fine_land.py → mid_pixel.py, 한 칸 = 화면 2px)라 반 크기 캔버스(V.landSheet)에 두 배로 그린다(2027-01-02 사용자 결정 "좀만 덜 픽셀스럽게", 전에는 4px).
 local M = require("src.game.map")
 local T = require("src.view.tiles")
 local lg = love.graphics
@@ -13,8 +13,8 @@ function F.load()
     img[n] = lg.newImage("assets/art/ground/" .. n .. ".png"); img[n]:setFilter("nearest", "nearest")
   end
   img.pond:setWrap("repeat", "repeat"); img.dirt:setWrap("repeat", "repeat"); img["logs-v"]:setWrap("clamp", "repeat"); img["logs-v-s"]:setWrap("clamp", "repeat"); img["logs-h"]:setWrap("repeat", "clamp"); img["logs-h-s"]:setWrap("repeat", "clamp")
-  F.pond, F.strip = lg.newQuad(0, 0, 128, 128, 128, 128), lg.newQuad(0, 0, 16, 16, 16, 16)
-  T.base[WATER] = { .46, .74, .87 }; T.base[M.TOWN] = { .68, .77, .46 }        -- 건너편에서 본 섬 색·그림자 바탕
+  F.pond, F.strip = lg.newQuad(0, 0, 256, 256, 256, 256), lg.newQuad(0, 0, 32, 32, 32, 32)
+  T.base[WATER] = { .518, .8, .918 }; T.base[M.TOWN] = { .68, .77, .46 }        -- 건너편에서 본 섬 색·그림자 바탕
 end
 -- 배꽃 마을의 흙길과 마당(2027-01-02 사용자 결정 "각지고 정확한 원은 로봇 같다"): 길 가장자리와 마당 둘레가 손으로 그린 듯 살짝 울퉁불퉁하다.
 -- 모양은 메시로 한 번만 만들고(늘 같은 모습), 겹쳐 그린다: 짙은 풀 가장자리 → 파인 흙벽 → 흙. 흙을 아래로 조금 내려 위쪽에만 흙벽이 보인다(살짝 파인 느낌)
@@ -82,7 +82,7 @@ local function dig()
 end
 local function town(i, x0, y0, x1, y1)
   for cy = floor(y0 / 512), floor(y1 / 512) do for cx = floor(x0 / 512), floor(x1 / 512) do
-    lg.draw((cx * 5 + cy * 3) % 4 < 2 and img["grass-flower"] or img.grass, cx * 512, cy * 512, 0, 4, 4)
+    lg.draw((cx * 5 + cy * 3) % 4 < 2 and img["grass-flower"] or img.grass, cx * 512, cy * 512, 0, 2, 2)
   end end
   if not soil then dig() end
   for l = 1, #LAYERS do
@@ -107,34 +107,29 @@ local function bridges(i)
     end
   end
 end
+-- 연못 물은 한 가지 하늘색(사용자 그림의 132·204·234)이다. 짙은 물빛 얼룩은 2027-01-02 사용자 결정으로 없앴다
 local function pond(i, x0, y0, x1, y1)
   local t = T.time or 0
-  local bx, by, w, h = floor(x0 / 4) * 4, floor(y0 / 4) * 4, floor(x1 - x0), floor(y1 - y0)
-  F.pond:setViewport(bx / 4 + floor(sin(t * .5) * 2.5), by / 4 + floor(sin(t * .37) * 1.8), w / 4, h / 4, 128, 128)      -- 물결이 천천히 일렁인다
-  lg.draw(img.pond, F.pond, bx, by, 0, 4, 4)
-  for n = 1, #M.deep do                            -- 깊은 곳: 짙은 물빛
-    local f = M.deep[n]
-    if f.mesh and abs(f.x - (x0 + x1) / 2) < f.r * 1.4 + w / 2 and abs(f.y - (y0 + y1) / 2) < f.r + h / 2 then
-      lg.setColor(.16, .46, .78, .3); lg.draw(f.mesh, f.x, f.y); lg.setColor(.1, .36, .7, .3); lg.draw(f.mesh, f.x, f.y + 6, 0, .8, .8)
-    end
-  end
+  local bx, by, w, h = floor(x0 / 2) * 2, floor(y0 / 2) * 2, floor(x1 - x0), floor(y1 - y0)
+  F.pond:setViewport(bx / 2 + floor(sin(t * .5) * 5), by / 2 + floor(sin(t * .37) * 3.6), w / 2, h / 2, 256, 256)      -- 물결이 천천히 일렁인다
+  lg.draw(img.pond, F.pond, bx, by, 0, 2, 2)
   if not runs then bridges(i) end
   for pass = 1, 2 do                               -- 1 물에 비친 그늘, 2 통나무
     for n = 1, #runs do
       local r = runs[n]
       local ax, bx2, ay, by2 = r.x0 - r.half, r.x1 + r.half, r.y0 - r.half, r.y1 + r.half
       if bx2 > x0 and ax < x1 and by2 > y0 and ay < y1 then
-        if pass == 1 then lg.setColor(.1, .32, .52, .45); lg.rectangle("fill", ax + 4, ay + 14, bx2 - ax - 8, by2 - ay - 4, 16)
+        if pass == 1 then lg.setColor(.4, .66, .79); lg.rectangle("fill", ax + 4, ay + 14, bx2 - ax - 8, by2 - ay - 4, 16)
         else
           local im = img[r.art]
           local iw, ih = im:getDimensions()
           lg.setColor(1, 1, 1)
           if r.flat then
             local a, b = max(ax, floor(x0 / 288) * 288), min(bx2, x1 + 8)
-            a = floor(a / 4) * 4; F.strip:setViewport(a % 288 / 4, 0, (b - a) / 4, ih, iw, ih); lg.draw(im, F.strip, a, r.y0 - r.half, 0, 4, 4)
+            a = floor(a / 2) * 2; F.strip:setViewport(a % 288 / 2, 0, (b - a) / 2, ih, iw, ih); lg.draw(im, F.strip, a, r.y0 - r.half, 0, 2, 2)
           else
             local a, b = max(ay, floor(y0 / 288) * 288), min(by2, y1 + 8)
-            a = floor(a / 4) * 4; F.strip:setViewport(0, a % 288 / 4, iw, (b - a) / 4, iw, ih); lg.draw(im, F.strip, r.x0 - r.half, a, 0, 4, 4)
+            a = floor(a / 2) * 2; F.strip:setViewport(0, a % 288 / 2, iw, (b - a) / 2, iw, ih); lg.draw(im, F.strip, r.x0 - r.half, a, 0, 2, 2)
           end
         end
       end
@@ -146,6 +141,6 @@ local function pond(i, x0, y0, x1, y1)
     if x > x0 - 240 and x < x1 + 240 and y > y0 - 240 and y < y1 + 240 then F.disc("deck", x, y, k) end
   end
 end
-function F.disc(name, x, y, k) local im = img[name]; lg.setColor(1, 1, 1); k = (k or 1) * 4; lg.draw(im, x, y, 0, k, k, im:getWidth() / 2, im:getHeight() / 2) end
+function F.disc(name, x, y, k) local im = img[name]; lg.setColor(1, 1, 1); k = (k or 1) * 2; lg.draw(im, x, y, 0, k, k, im:getWidth() / 2, im:getHeight() / 2) end
 function F.draw(i, x0, y0, x1, y1) lg.setColor(1, 1, 1); if i == WATER then pond(i, x0, y0, x1, y1) else town(i, x0, y0, x1, y1) end end
 return F

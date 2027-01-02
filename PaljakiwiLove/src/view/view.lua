@@ -23,7 +23,7 @@ local LANDS = {
   { { .55, .31, .24 }, { .62, .37, .27 }, { .35, .16, .16 }, { .3, .12, .16 }, { .3, .17, .16 }, { .76, .52, .36 } },
   { { .6, .58, .54 }, { .68, .66, .61 }, { .44, .42, .39 }, { .22, .37, .43 }, { .42, .39, .35 }, { .82, .79, .72 } },   -- 토: 회색빛 돌 언덕(2026-12-29 사용자 결정)
   { { .88, .82, .6 }, { .94, .89, .68 }, { .74, .62, .3 }, { .2, .27, .42 }, { .66, .52, .24 }, { .98, .95, .84 } },   -- 금: 밝은 금빛 벌(2026-12-29 사용자 결정, 눈밭에서 바꿈)
-  { { .46, .74, .87 }, { .56, .82, .92 }, { .26, .5, .6 }, { .12, .3, .52 }, { .4, .27, .17 }, { .74, .53, .33 } },   -- 수: 연못과 통나무다리(2027-01-01 사용자 결정)
+  { { .518, .8, .918 }, { .6, .86, .95 }, { .36, .62, .76 }, { .12, .3, .52 }, { .4, .27, .17 }, { .74, .53, .33 } },   -- 수: 연못과 통나무다리(2027-01-01 사용자 결정)
   { { .66, .76, .45 }, { .7, .8, .5 }, { .5, .62, .32 }, { .15, .32, .46 }, { .47, .44, .4 }, { .76, .73, .66 } },   -- 배꽃 마을: 밝은 풀밭과 돌길(2027-01-01 중세풍)
 }
 local DIVINE = { "azure-dragon", "vermilion-bird", "earth-dragon", "white-tiger", "black-tortoise" }
@@ -465,20 +465,20 @@ local BIG = {
   { "rock", "charpine", "basalt-s", "vent", "deadtree", "obsidian", "crystal-s", "deadtree-s", "rock-s", "basalt", "deadtree-s", "crystal" },   -- 화: 잎 있는 나무는 숯 소나무 하나
   { "mound", "boulder-s", "reed", "menhir-s", "dolmen", "boulder", "menhir", "mound", "boulder-s", "dolmen", "menhir-s" },   -- 토: 나무 없음
   { "menhir", "goldore", "crystal-s", "sword", "menhir-s", "goldore", "crystal", "sword", "menhir", "goldore", "crystal-s" },   -- 금: 눈 덮인 소나무·서리 나무는 뺌
-  { "reed", "lotus", "shellrock-s", "coral-s", "bluerock", "lotus", "reed", "shellrock", "reed-s", "coral", "bluerock-s", "pond" },   -- 수: 나무 없음
+  { "lotus1", "reed-s", "lotus2", "bluerock-s", "lotus1", "reed", "shellrock-s", "lotus3", "lotus1", "bluerock-s", "lotus2", "reed-s" },   -- 수: 하늘빛 연못에 연꽃(2027-01-02 사용자 결정. 붉은 산호와 연못 속 작은 못은 뺌)
   { "pear", "pear-s", "bush", "rock", "pear-s", "bush", "pear", "rock", "bush", "pear-s" } }   -- 배꽃 마을: 배나무·꽃덤불·이끼 바위만(2027-01-02 중세 소품은 뺌)
 local FOREST_TREES = {
   { "forest-l", "forest-m", "forest-l", "forest-s", "forest-m", "oak" },
   { "burnt1", "burnt2", "burnt3", "burnt4", "deadtree", "burnt1", "burnt3", "deadtree-s", "burnt2", "burnt4", "burnt1", "forest-m" }, {}, {}, {}, { "pear", "pear", "pear-s", "bush", "pear", "pear-s" } }   -- 배꽃 마을: 길 둘레 밖을 막는 배나무 숲(2026-12-30)   -- 목은 숲 나무, 화는 앙상하게 불탄 나무(잎 있는 건 12그루에 1그루), 토·금·수는 숲 없음(M.WOODED, 2026-12-29 사용자 결정)
 local MARKS = {   -- 지형물(2026-12-29 Codex 합본): 큰 것 둘 + 바닥 무늬 하나. 갈라진 땅·금모래는 바닥에서 보이게 다시 칠한 2번(Claude)
   { "shrinetree", "pavilion", "flowers" }, { "lavapool", "burntshrine", "cracked2" }, { "cairn", "mudwall", "gravel" },
-  { "goldbell", "stele", "goldsand2" }, { "bridge", "well", "puddle" }, { "shrinetree", "pavilion", "flowers" } }
+  { "goldbell", "stele", "goldsand2" }, { "bridge", "well", "lotus4" }, { "shrinetree", "pavilion", "flowers" } }
 local PROPS, DETAILS, HOUSE_ART = {}, {}, {}
 for i = 1, 6 do
   PROPS[i], DETAILS[i], HOUSE_ART[i] = {}, {}, i == 6 and "town/choga" or "field/house-" .. ISLES[i]
   for k = 1, #BIG[i] do PROPS[i][k] = i == 6 and "town/" .. BIG[i][k] or "field/" .. ISLES[i] .. "-" .. BIG[i][k] end
   local d = i == 6 and "wood" or ISLES[i]
-  for k = 1, 6 do DETAILS[i][k] = "field/" .. d .. "-d" .. (i == 5 and k == 3 and 2 or k) end    -- 물결(water-d3)은 점처럼 보여 연잎으로 대신
+  for k = 1, 6 do DETAILS[i][k] = i == 5 and "field/water-" .. ({ "lotus5", "d2", "lotus4", "d2", "lotus5", "d2" })[k] or "field/" .. d .. "-d" .. k end    -- 수 섬은 연꽃과 연잎만 떠 있다
   PROPS[i].marks, DETAILS[i].flat = { "field/" .. d .. "-" .. MARKS[i][1], "field/" .. d .. "-" .. MARKS[i][2] }, i == 6 and "field/town-petals" or "field/" .. d .. "-" .. MARKS[i][3]
   PROPS[i].trees = {}                                                       -- 숲에 쓰는 나무만
   for k = 1, #FOREST_TREES[i] do local n = FOREST_TREES[i][k]; PROPS[i].trees[k] = i == 6 and "town/" .. n or "field/" .. ISLES[i] .. "-" .. n end
@@ -493,7 +493,7 @@ end
 local function still(a, x, y, flip) Art.stand(a, x, y, Art.fixed(a, 0), flip) end
 -- 내 동물이 뒤에 가려지면 비쳐 보이게
 local function drawProp(g, o)
-  local a, k = o.prop, o.scale or 1                 -- 그림자는 땅(4px 캔버스)에 PROPS.add 때 칠했다
+  local a, k = o.prop, o.scale or 1                 -- 그림자는 땅 캔버스에 PROPS.add 때 칠했다
   local hidden = o.y > g.y and o.y - g.y < (a.oh or a.h) * 2 * k and abs(o.x - g.x) < (a.ow or a.w) * k + 30
   lg.setColor(1, 1, 1, hidden and .5 or 1)
   if k == 1 then still(a, o.x, o.y, o.flip) else Art.stand(a, o.x, o.y, Art.fixed(a, 0) * k, o.flip) end
@@ -505,7 +505,7 @@ local RELIEF = {
   { a = { .33, .23, .23 }, b = { .45, .22, .17 }, hill = { { .34, .2, .2 }, { .24, .14, .16 }, { .5, .3, .26 }, { .4, .24, .22 } }, lake = { { .2, .11, .12 }, { .78, .2, .08 }, { .95, .42, .12 }, { 1, .82, .32 } } },
   { a = { .52, .5, .46 }, b = { .76, .73, .67 }, hill = { { .5, .47, .43 }, { .4, .38, .35 }, { .78, .76, .7 }, { .65, .62, .57 } }, lake = { { .48, .46, .42 }, { .25, .45, .45 }, { .35, .58, .55 }, { .85, .93, .8 } } },
   { a = { 1, .93, .62 }, b = { .66, .52, .26 }, hill = { { .7, .56, .26 }, { .56, .43, .2 }, { .98, .91, .64 }, { .88, .76, .44 } }, lake = { { .72, .6, .32 }, { .26, .48, .66 }, { .46, .7, .82 }, { 1, .9, .5 } } },
-  { a = { .36, .64, .8 }, b = { .56, .82, .92 }, hill = { { .62, .53, .38 }, { .48, .4, .3 }, { .68, .84, .52 }, { .52, .72, .44 } }, lake = { { .7, .8, .76 }, { .16, .42, .72 }, { .3, .62, .88 }, { .85, .96, 1 } } },
+  { a = { .47, .76, .89 }, b = { .58, .85, .94 }, hill = { { .62, .53, .38 }, { .48, .4, .3 }, { .68, .84, .52 }, { .52, .72, .44 } }, lake = { { .7, .8, .76 }, { .16, .42, .72 }, { .3, .62, .88 }, { .85, .96, 1 } } },
   { a = { .6, .75, .5 }, b = { .46, .6, .4 }, hill = { { .52, .42, .3 }, { .42, .33, .24 }, { .64, .79, .54 }, { .53, .69, .43 } }, lake = { { .6, .52, .38 }, { .2, .48, .62 }, { .31, .63, .73 }, { .8, .94, .95 } } },
 }
 local function buildRelief()
@@ -517,7 +517,6 @@ local function buildRelief()
   for i = 1, 5 do
     for _, f in ipairs(M.hills[i]) do mesh(f) end
     for _, f in ipairs(M.lakes[i]) do if not f.crater then mesh(f) end end
-    if i == 5 then for _, f in ipairs(M.deep) do mesh(f) end end
     for n, f in ipairs(M.patches[i]) do
       mesh(f)
       f.marks = {}                                -- 무늬 위의 잔 표시: x, y, 종류
@@ -583,7 +582,7 @@ function PROPS.add(a, x, y, flip, up)
   local o = props[propCount] or {}
   props[propCount] = o
   o.prop, o.x, o.y, o.flip, o.z, o.scale = a, x, y, flip, up * M.LIFT, 1
-  shadow(a, x, y - o.z)                           -- 땅 캔버스에 그림자(굵은 픽셀)
+  shadow(a, x, y - o.z)                           -- 땅 캔버스에 그림자
   return o
 end
 -- 지형물(기와집·무너진 다리 등): 섬마다 두 가지를 하나씩만, 정해진 자리에 3배로 크게(2026-12-30 사용자 결정. 그림이 이미 3배 크기)
@@ -601,7 +600,7 @@ function PROPS.findSpots(i, nearGateF)
       for gx = -12, 12 do
         local x, y = floor(tx + gx * 90), floor(ty + gy * 90)
         local d = (x - tx) ^ 2 + (y - ty) ^ 2
-        if (not bestD or d < bestD) and M.inside(i, x, y, 320) and not M.safeAt(i, x, y, 360) and not nearGateF(i, x, y) and not M.nearDoor(i, x, y, 560) then
+        if (not bestD or d < bestD) and M.inside(i, x, y, 320) and not M.safeAt(i, x, y, 360) and not nearGateF(i, x, y) and not M.nearDoor(i, x, y, 720) then
           local up = M.tier(i, x, y)
           local flat = up == M.tier(i, x - 260, y) and up == M.tier(i, x + 260, y) and up == M.tier(i, x, y - 120) and up == M.tier(i, x, y + 60)
           local other = spots[1] and ((x - spots[1][1]) ^ 2 + (y - spots[1][2]) ^ 2) < 1400 ^ 2
@@ -685,7 +684,7 @@ local function ground(g)
     for cx = x0, x1 do
       local h = hash(cx, cy, i + 20)
       local x, y = (cx + .15 + .7 * hash(cx, cy, 21)) * size, (cy + .15 + .7 * hash(cx, cy, 22)) * size
-      if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) and not nearGate(i, x, y) and not (i == M.TOWN and PROPS.nearHouse(x, y)) and not PROPS.nearMark(i, x, y) and not M.nearDoor(i, x, y + 90, 290) then
+      if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) and not nearGate(i, x, y) and not (i == M.TOWN and PROPS.nearHouse(x, y)) and not PROPS.nearMark(i, x, y) and not M.nearCave(i, x, y) then
         local up, flip = M.tier(i, x, y), hash(cx, cy, 23) < .5
         local flat = up == M.tier(i, x - 50, y) and up == M.tier(i, x + 50, y) and up == M.tier(i, x, y + 24) and up == M.tier(i, x, y - 24)
         local wood = i == M.TOWN and (M.townDeep(x, y) and 1 or 0) or M.WOODED[i] and M.forest(i, x, y) or 0   -- 마을: 돌담 바깥 먼 곳은 배나무 숲
@@ -712,7 +711,7 @@ local function ground(g)
 end
 
 -- 마을 돌담(2026-12-30): 걸을 수 있는 곳 가장자리에 돌담 조각. 자리마다 뻗은 방향에 맞는 그림(M.townWallDir)
--- { 그림, 벽 가운데 땅 자리에서 그림 맨 아래까지(4px 칸) }: 비스듬하거나 세로인 벽은 그림 아래 끝이 벽 가운데보다 남쪽이다
+-- { 그림, 벽 가운데 땅 자리에서 그림 맨 아래까지(4 단위) }: 비스듬하거나 세로인 벽은 그림 아래 끝이 벽 가운데보다 남쪽이다
 PROPS.WALL = { [0] = { "town/wall", 0 }, { "town/wall-d1", 7 }, { "town/wall-d2", 14 }, { "town/wall-d3", 15 }, { "town/wall-v", 15 } }
 function PROPS.wallsIn(g)
   if not M.townWall then M.buildWalls() end
@@ -1122,9 +1121,9 @@ local function world(g)
   lg.setScissor()
   heroZ = rise(V.heroLook, g.island, g.x, g.y)
   V.sky.cave = M.dens[g.island] ~= nil             -- 굴 안은 낮밤에 물들지 않는다
-  -- 땅·길·언덕·못·장식 그림자는 4분의 1 캔버스(한 칸 = 화면 4px)에 그려 2배로 얹는다(2026-12-30: 픽셀을 굵게)
+  -- 땅·길·언덕·못·장식 그림자는 반 크기 캔버스(한 칸 = 화면 2px, 동물과 같은 굵기)에 그려 얹는다(2027-01-02 사용자 결정 "좀만 덜 픽셀스럽게", 전에는 4px)
   local fine = V.fine.has(g.island)               -- 배꽃 마을·수 섬은 그림으로 만든 땅
-  local Q, sheet = P * 2, V.ground4
+  local Q, sheet = P, V.landSheet
   V.inTown = g.island == M.TOWN
   local gx, gy = floor(camX / Q) * Q, floor(camY / Q) * Q
   local c1 = V.tiles.base[g.island]
@@ -1139,7 +1138,7 @@ local function world(g)
   if M.dens[g.island] then propCount = 0; V.dv.ground(g) else ground(g); yard(g) end
   lg.pop()
   lg.setCanvas(canvas); lg.clear(0, 0, 0, 1)
-  lg.push(); lg.origin(); lg.setColor(1, 1, 1); V.sky.shade(true); lg.draw(sheet, camX - gx, camY - gy, 0, Q, Q)      -- 땅 한 칸 4px(2027-01-01 사용자 결정 "좀 더 픽셀풍으로")
+  lg.push(); lg.origin(); lg.setColor(1, 1, 1); V.sky.shade(true); lg.draw(sheet, camX - gx, camY - gy, 0, Q, Q)
  ; V.sky.shade(false); V.nightShade(true)
   lg.translate(camX, camY)
   for i = 1, #g.near do
@@ -1196,7 +1195,7 @@ local function world(g)
       if g.down <= 0 then for k = 1, #g.pals do local p = g.pals[k]; p.under = V.pv.under(g, p); if p.under then V.pv.draw(g, p) end end end      -- 대장과 겹친 부하는 대장 뒤로 지나간다
       drawHero(g)
     elseif o.drop then V.drop.draw(o)
-    elseif o.stand then if o.stand == "cave" then V.dv.draw(o) else V.dv.drawSign(o) end
+    elseif o.stand then if o.stand == "cave" then V.dv.draw(o, g) else V.dv.drawSign(o) end
     elseif o.prop then drawProp(g, o) elseif o.gate then portal(o.x, o.y, o.to)
     elseif o.totem then totem(o.x, o.y, o.flip) elseif o[1] then house(o[1], o[2], g.island, o[4], o[3]) else drawEnemy(g, o) end
     lg.pop()
@@ -2117,7 +2116,7 @@ function V.load()
   V.fine = require("src.view.fineland"); V.fine.load()
   canvas = lg.newCanvas(W, H); canvas:setFilter("linear", "linear")                -- 들판(2027-01-01: 화면과 같은 크기로. 도형·글자 가장자리가 부드럽다)
   V.mapCanvas = lg.newCanvas(W / Art.PIXEL, H / Art.PIXEL); V.mapCanvas:setFilter("nearest", "nearest")      -- 지도는 한 칸 2px 그대로
-  V.ground4 = lg.newCanvas(W / Art.PIXEL / 2 + 2, H / Art.PIXEL / 2 + 2); V.ground4:setFilter("nearest", "nearest")
+  V.landSheet = lg.newCanvas(W / Art.PIXEL + 2, H / Art.PIXEL + 2); V.landSheet:setFilter("nearest", "nearest")
   -- 들판·단추 그림은 미리 읽어 걷는 중에 끊기지 않게 한다
   for i = 1, 6 do
     Art.get(HOUSE_ART[i])

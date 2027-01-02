@@ -525,20 +525,15 @@ local function shots()
   do                                                          -- 열두 동물 굴: 입구 열둘, 굴 안 두 층, 왕, 지도
     local keep = { game.x, game.y, game.island }; R.populate(game)
     for i = 1, 5 do for _, o in ipairs(M.doors[i]) do
-      game.island, game.x, game.y, game.hp, game.scan = i, o.x + 40, o.y + 330, game.stats.hp, 0; run(.1); V.flash, V.noticeTime = 0, 0; shoot("den-door" .. o.animal)
-      game.x, game.y, game.scan = o.x - 10, o.y + 130, 0; run(.3); V.flash, V.noticeTime = 0, 0; shoot("den-sign" .. o.animal)      -- 문 앞: 표지판의 이름과 권장 레벨
-      if i ~= 3 or o.animal == 1 then
-        if o.animal % 2 == 1 or o.animal == 2 then
-          local t0 = love.timer.getTime()
-          for n = 1, M.DEN_FLOORS do
-            local id = M.denId(o.animal, n); local d = M.dens[id]
-            game.island, game.x, game.y, game.scan = id, d.inX, d.inY, 0; run(.2); V.flash, V.noticeTime = 0, 0; shoot("den" .. o.animal .. "-" .. n .. "a")
-            if n == 1 then print(("굴 첫 그림 %.0fms"):format((love.timer.getTime() - t0) * 1000)) end
-            for _, q in ipairs(M.doors[id]) do if q.up then game.x, game.y, game.scan = q.inX, q.inY + 150, 0; game.hp = game.stats.hp; run(.1); V.flash, V.noticeTime = 0, 0; shoot("den" .. o.animal .. "-" .. n .. "b") end end
-          end
-          for _, e in ipairs(game.enemies) do if e.king and e.animal == o.animal then game.x, game.y, game.scan, game.hp = e.hx + 20, e.hy + 210, 0, game.stats.hp; run(.1); V.flash, V.noticeTime = 0, 0; shoot("den" .. o.animal .. "-king") end end
-        end
+      game.island, game.x, game.y, game.hp, game.scan = i, o.x + 10, o.y + 110, game.stats.hp, 0; run(.3); V.flash, V.noticeTime = 0, 0; shoot("den-door" .. o.animal)      -- 문 앞: 입구와 표지판의 이름·권장 레벨
+      local t0 = love.timer.getTime()
+      for n = 1, M.DEN_FLOORS do
+        local id = M.denId(o.animal, n); local d = M.dens[id]
+        game.island, game.x, game.y, game.scan = id, d.inX, d.inY, 0; run(.2); V.flash, V.noticeTime = 0, 0; shoot("den" .. o.animal .. "-" .. n .. "a")
+        if n == 1 then print(("굴 첫 그림 %.0fms"):format((love.timer.getTime() - t0) * 1000)) end
+        for _, q in ipairs(M.doors[id]) do if q.up then game.x, game.y, game.scan = q.inX, q.inY + 150, 0; game.hp = game.stats.hp; run(.1); V.flash, V.noticeTime = 0, 0; shoot("den" .. o.animal .. "-" .. n .. "b") end end
       end
+      for _, e in ipairs(game.enemies) do if e.king and e.animal == o.animal then game.x, game.y, game.scan, game.hp = e.hx + 20, e.hy + 210, 0, game.stats.hp; run(.1); V.flash, V.noticeTime = 0, 0; shoot("den" .. o.animal .. "-king") end end
     end end
     V.map = true; shoot("den-map"); V.mapAt = 3; shoot("den-map3"); V.mapAt = nil; V.world = true; shoot("den-world"); V.map, V.world = false, false
     game.x, game.y, game.island = keep[1], keep[2], keep[3]; game.hp, game.down, game.scan = game.stats.hp, 0, 0

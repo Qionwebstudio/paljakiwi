@@ -65,8 +65,16 @@ Codex 원본(`ArtConcepts/2027-01-01_중세배꽃마을/`·`2027-01-01_수섬연
 - `python tools/art/fine_land.py` (저장소 루트에서)
 
 ## mid_pixel.py (Python, Pillow·numpy)
-배꽃 마을·땅·바위의 1px 그림(`ArtConcepts/2027-01-01_중간픽셀/원본-1px/`)을 굵은 픽셀 그림(땅 한 칸 4px·색 9, 건물 3px·색 20, 바위 3px·색 14, 짙은 외곽선)으로 줄여 `assets/art/{town,ground,rocks}/`에 둔다. `fine_land.py`·`rocks.py`로 새로 만들었으면 결과를 원본-1px로 옮긴 뒤 돌린다.
+배꽃 마을·땅·바위의 1px 그림(`ArtConcepts/2027-01-01_중간픽셀/원본-1px/`)을 한 칸 2px 그림(땅 색 12, 건물 색 24, 바위 색 18, 짙은 외곽선)으로 줄여 `assets/art/{town,ground,rocks}/`에 둔다. `fine_land.py`·`rocks.py`로 새로 만들었으면 결과를 원본-1px로 옮긴 뒤 돌린다.
 - `python tools/art/mid_pixel.py` (저장소 루트에서)
+
+## tile_fine.py (Python, Pillow·numpy)
+16칸짜리 섬 땅 타일(`ArtConcepts/2027-01-02_맵픽셀줄이기/원본타일-16칸/`)을 32칸(한 칸 2px)으로 다듬어 `assets/art/tiles/`에 둔다. `road_depth.py`로 타일을 새로 만들었으면 그 결과를 원본타일-16칸에 옮긴 뒤 돌린다.
+- `python tools/art/tile_fine.py` (저장소 루트에서)
+
+## den_art.py (Python, Pillow·numpy)
+Codex 시트(`ArtConcepts/2027-01-02_동물굴과연못/원본/`)에서 열두 동물 굴의 그림(`assets/art/den/<동물>/`)과 자리표(`src/view/dendata.lua`), 수 섬의 연못 물과 연꽃(`ground/pond.png`의 원본, `field/water-lotus1~5.png`)을 만든다.
+- `python tools/art/den_art.py` (굴) · `python tools/art/den_art.py 연못` 뒤 `mid_pixel.py` (연못)
 
 ## level_up.py (Python, Pillow·numpy)
 VfxSmith "Level up" 시트(`ArtConcepts/2027-01-01_레벨업이펙트/`)에서 사람 모양 잔상을 지우고 빈 끝 장면을 잘라 `assets/art/fx/level-up.png`를 만든다.

@@ -11,7 +11,7 @@ local function scale(a, size, free, fit)
 end
 -- 들판의 픽셀아트는 모든 그림을 같은 배율로 그린다(화면의 픽셀 크기가 같게). 그 배율이 되는 size
 Art.PIXEL = 2
-Art.PROP = 3                                       -- 들판 장식(나무·바위·집)의 한 칸
+Art.PROP = 2                                       -- 들판 장식(나무·바위·집)의 한 칸. 땅도 장식도 동물과 같은 2px(2027-01-02 사용자 결정 "맵 전체를 좀만 덜 픽셀스럽게")
 function Art.fixed(a, size) if a.pixel then return math.max(a.w, a.h) * (a.cell or Art.PIXEL) end return size end
 -- 픽셀아트는 1~5% 숨쉬기 같은 작은 늘림을 무시한다(격자가 일렁이지 않게)
 local function tweak(a, k) if a.pixel and abs((k or 1) - 1) < .05 then return 1 end return k or 1 end
@@ -142,7 +142,7 @@ function Art.stand(a, x, y, size, flip, sx, sy, angle)
   else love.graphics.draw(a.img, x, y, angle or 0, sx, sy, a.cx, a.foot) end
 end
 
--- 배꽃 마을·바위 그림(2027-01-01): 1px 그림을 tools/art/mid_pixel.py로 줄인 한 칸 = 화면 3px(Art.PROP) 픽셀 그림. 여백을 재지 않고 그림 아래 끝이 발끝이다
+-- 배꽃 마을·바위 그림(2027-01-01): 1px 그림을 tools/art/mid_pixel.py로 줄인 한 칸 = 화면 2px(Art.PROP) 픽셀 그림. 여백을 재지 않고 그림 아래 끝이 발끝이다
 local fines = {}
 function Art.fine(path)
   local a = fines[path]
@@ -154,8 +154,8 @@ function Art.fine(path)
   fines[path] = a
   return a
 end
--- 들판 장식: 모두 한 칸 3px(2027-01-01 사용자 결정 "좀 더 픽셀풍으로": 땅 4px, 장식 3px, 동물 2px)
-function Art.field(path) if path:sub(1, 5) == "town/" then return Art.fine(path) end return Art.third(path, Art.PROP) end
+-- 들판 장식: 모두 한 칸 2px(2027-01-02 사용자 결정). 원래 그림이 2px 칸이라 그대로 쓴다
+function Art.field(path) if path:sub(1, 5) == "town/" then return Art.fine(path) end return Art.get(path) end
 -- 들판 장식용 반 해상도 그림(2026-12-30): 2×2칸을 1칸으로(가장 많은 색, 같으면 어두운 색). 한 칸 = 화면 4px(cell)로 그려
 -- 크기는 원래와 같고 픽셀만 굵어진다. ow·oh = 원래 칸 수(그림자·가림 계산은 이것으로)
 local halves = {}
@@ -199,9 +199,8 @@ function Art.half(path)
 end
 
 -- 큰 픽셀 그림을 2/3로(대장 신수, 2027-01-01): 3칸을 2칸으로, 겹치는 칸 가운데 가장 많은 색(같으면 어두운 색). 한 칸은 그대로 화면 2px이라 캐릭터와 픽셀 크기가 같다
--- cell = 3이면 크기는 그대로 두고 픽셀만 굵게(들판 장식): 작은 그림도 바꾸고, ow·oh에 원래 칸 수를 남긴다
-local thirds, coarse = {}, {}
--- 계단 모양 타원(그림자·발밑 고리): 가로줄을 한 칸(cell, 없으면 3px) 높이로 쌓는다. line = 고리 두께(칸 수, 없으면 속을 채움)
+local thirds = {}
+-- 계단 모양 타원(그림자·발밑 고리): 가로줄을 한 칸(cell, 없으면 2px) 높이로 쌓는다. line = 고리 두께(칸 수, 없으면 속을 채움)
 local lg = love.graphics
 function Art.oval(x, y, rx, ry, line, cell)
   cell = cell or Art.PROP
@@ -217,12 +216,11 @@ function Art.oval(x, y, rx, ry, line, cell)
     else lg.rectangle("fill", X - w, Y + k * cell, w * 2, cell) end
   end
 end
-function Art.third(path, cell)
-  local thirds = cell and coarse or thirds
+function Art.third(path)
   local h = thirds[path]
   if h then return h end
   local a = Art.get(path)
-  if not a.pixel or a.data or not cell and max(a.w, a.h) < 90 then thirds[path] = a; return a end
+  if not a.pixel or a.data or max(a.w, a.h) < 90 then thirds[path] = a; return a end
   local src = love.image.newImageData("assets/art/" .. path .. ".png")
   local w, hh = src:getDimensions()
   local W, H = math.ceil(w * 2 / 3), math.ceil(hh * 2 / 3)
@@ -252,7 +250,6 @@ function Art.third(path, cell)
   local img = love.graphics.newImage(d)
   img:setFilter("nearest", "nearest")
   h = { img = img, pixel = true, cx = floor(a.cx * 2 / 3), cy = floor(a.cy * 2 / 3), foot = math.ceil(a.foot * 2 / 3), w = math.ceil(a.w * 2 / 3), h = math.ceil(a.h * 2 / 3) }
-  if cell then h.cell, h.ow, h.oh = cell, a.w, a.h end
   thirds[path] = h
   return h
 end
