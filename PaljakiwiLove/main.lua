@@ -646,9 +646,9 @@ local function shots()
     SAVE_FILE, V.canPractice, readOnly, game = file, can, true, keep
     print((wrote and inside and same and back) and "연습 모드 드나들기 확인 통과" or "연습 모드 드나들기 확인 실패: " .. tostring(wrote ~= nil) .. tostring(inside) .. tostring(same) .. tostring(back))
   end
-  do                                                -- 걷기·공격 동작(motion.lua): 48마리의 여덟 장면 모음 + 때리는 순간에 맞는지
+  do                                                -- 걷기·공격 동작(motion.lua): 48마리의 여덟 장면과 둘째 공격 네 장면 모음 + 때리는 순간에 맞는지
     local Art, Mo = require("src.view.art"), V.motion
-    local missing = 0
+    local missing, few = 0, 0
     for t = 1, 4 do
       love.graphics.setCanvas({ canvas, stencil = true }); love.graphics.clear(.47, .6, .36, 1)
       for a = 1, 12 do
@@ -657,10 +657,19 @@ local function shots()
         if set then for k = 1, 8 do local f = set[k]; love.graphics.draw(f.img, f.quad, 40 + k * 80, y, 0, 1, 1, f.cx, f.foot) end else missing = missing + 1 end
       end
       love.graphics.setCanvas(); canvas:newImageData():encode("png", "shot-motion-t" .. t .. ".png")
+      love.graphics.setCanvas({ canvas, stencil = true }); love.graphics.clear(.47, .6, .36, 1)
+      for a = 1, 12 do                                -- 왼쪽 넷 첫째 공격, 오른쪽 넷 둘째 공격
+        local y, set = a * 106 - 6, Mo.get(t, a)
+        love.graphics.setColor(1, 1, 1)
+        for k = 5, 8 do for n = 0, 1 do local f = n == 0 and set[k] or n == 1 and set.two and set.two[k]; if f then love.graphics.draw(f.img, f.quad, 45 + (k - 5 + n * 4) * 90, y, 0, 1, 1, f.cx, f.foot) end end end
+        if not set.two or not Mo.get(t, a, true).two then few = few + 1 end
+      end
+      love.graphics.setCanvas(); canvas:newImageData():encode("png", "shot-motion2-t" .. t .. ".png")
     end
     print(missing == 0 and "동작 그림 48마리 확인 통과" or "동작 그림 없는 동물 " .. missing .. "마리 오류")
+    print(few == 0 and "둘째 공격 그림 48마리 확인 통과" or "둘째 공격 그림 없는 동물 " .. few .. "마리 오류")
     V.practice = true
-    local bad, seen = "", 0
+    local bad, seen, looks = "", 0, { 0, 0 }
     for a = 0, 11 do for t = 1, 4 do                  -- 마리마다 2.6초 싸움: 때린 뒤 첫 그림이 7(때리는 순간)이고, 둘째 공격부터는 바로 앞 그림이 6(나감)이어야 한다
       practiceSet(a, t); game.hp, game.bite = game.stats.hp, .3; practiceSkill(0)
       local hits, was, ok, shown = 0, nil, true, {}
@@ -671,11 +680,12 @@ local function shots()
         V.consume(game, quiet); V.update(game, STEP)
         local _, _, k = Mo.hero(game, t)
         shown[k or 0] = true
-        if hit then hits = hits + 1; if k ~= 7 and not (a == 5 and t > 1 and k == 6) or hits > 1 and was ~= 6 and not (a == 5 and t > 1) then ok = false end end
+        if hit then hits = hits + 1; looks[Mo.look(game)] = looks[Mo.look(game)] + 1; if k ~= 7 and not (a == 5 and t > 1 and k == 6) or hits > 1 and was ~= 6 and not (a == 5 and t > 1) then ok = false end end
         was = k
       end
       if hits < 2 or not ok or not shown[7] then bad = bad .. " " .. a .. "-" .. t .. "(" .. hits .. ")" else seen = seen + 1 end
     end end
+    print(("공격 모습 첫째 %d번 · 둘째 %d번"):format(looks[1], looks[2]))
     local team, grade = {}, {}
     for k = 1, 6 do team[k], grade[k] = game.team[k], game.tgrade[k] end
     for k = 2, 6 do R.place(game, k, -1) end         -- 대장의 동작만 보이게 부하를 잠깐 비운다

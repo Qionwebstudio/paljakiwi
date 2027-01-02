@@ -461,9 +461,9 @@ local function stream(g, u)
   local lead = u == g
   local x0, y0 = hub(g, u)
   local x1, y1 = body(e)
-  local mouth = lead and Mo.MOUTH[R.heroTier(g)]      -- 입을 벌린 장면의 입 자리에서(motion.lua)
+  local mouth = lead and Mo.mouth(g, R.heroTier(g))      -- 입을 벌린 장면의 입 자리에서(motion.lua)
   local way = lead and (g.face > 0 and 1 or -1) or x1 < x0 and -1 or 1
-  if mouth then local m = mouth[Mo.breath()]; x0, y0 = g.x + way * m[1] * 2, g.y - m[2] * 2 else x0 = x0 + way * 12 end
+  if mouth then x0, y0 = g.x + way * mouth[1] * 2, g.y - mouth[2] * 2 else x0 = x0 + way * 12 end
   local dy, d = y1 - y0, (x1 - x0) * way              -- d: 입에서 앞으로 얼마나 떨어져 있나(음수 = 입보다 안쪽)
   if d * d + dy * dy > 420 * 420 then return end
   -- 바짝 붙은 몬스터(2027-01-02 사용자 지적): 입보다 안쪽에 있으면 불길이 제 몸 쪽으로 꺾였다. 불길은 늘 바라보는 쪽 앞으로 나가게 하고(많아야 위아래 60도쯤),

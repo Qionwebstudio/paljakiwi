@@ -1,5 +1,7 @@
 # 걷기·공격 동작 시트(코덱스, 가로 4 × 세로 2: 걷기 1~4 · 공격 1~4)를 게임용 픽셀 띠로 바꾼다.
 #   python tools/art/motion_sheet.py [--show 확인용폴더] [동물단계 …]      (저장소 루트에서)
+#   python tools/art/motion_sheet.py 둘째 [동물단계 …]      둘째 공격 네 장면(2027-01-02): ArtConcepts/2027-01-02_공격동작둘/원본/<윗줄>-<아랫줄>.png(한 장에 두 마리) → motion/<단계>/<이름>-2.png
+#   토끼 영수의 걷기는 그 폴더의 점잖은 걸음(토끼4걷기-토끼4걷기둘.png)을 쓴다
 # 원본: ArtConcepts/2027-01-02_걷기공격동작/원본/<동물><단계>.png   기준: 게임의 지금 그림(assets/art/<단계>/<이름>.png)과 그 고화질(최종/)
 # 결과: PaljakiwiLove/assets/art/motion/<단계>/<이름>.png      8장면 한 줄(대장·몬스터, 한 칸 = 화면 2px). 칸 너비 = 그림 너비 / 8, 기준점 = 칸 가로 가운데 · 아래에서 UNDER칸 위가 발끝
 #       PaljakiwiLove/assets/art/motion/pal-<단계>/<이름>.png  부하용(몸 넓이 1500칸, art.lua Art.sized와 같은 방법. 발끝은 아래에서 PAL_UNDER칸 위)
@@ -10,9 +12,13 @@ from PIL import Image
 from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zodiac_pixel import NAMES, DIRS
+TWO, CALM = "ArtConcepts/2027-01-02_공격동작둘/원본/", {"토끼4": ("토끼4걷기-토끼4걷기둘", 0)}      # 둘째 공격 시트 · 걷기를 바꾼 동물(시트, 줄)
 SRC, HI, ART = "ArtConcepts/2027-01-02_걷기공격동작/원본/", "ArtConcepts/2027-01-01_12동물새디자인/최종/", "PaljakiwiLove/assets/art/"
-UNDER, PAL_UNDER, PAL_AREA = 6, 10, 1500
+UNDER, PAL_UNDER, PAL_AREA, LEG = 6, 10, 1500, 13
 FLY = {"소4", "용4", "원숭이4", "돼지4"}          # 공중에 뜬 영수: 발끝이 아니라 몸통 높이를 맞춘다
+GROW = {"뱀4": .93, "양3": 1.07}                                          # 둘째 공격의 크기를 눈으로 보고 고친 배율(이름: 배)
+ALONE = {"닭2"}                                     # 둘째 공격 시트에 날아가는 것까지 그려진 동물: 몸에서 떨어진 조각을 버린다
+AGAIN = {"쥐2": ("쥐2다시-쥐2다시둘", 0)}            # 다시 받은 둘째 공격(시트, 줄)
 MIRROR = {}                                        # 이름: 뒤집을 장면(오른쪽을 보게 그려진 것)
 def read(p): return np.asarray(Image.open(p).convert("RGBA")).copy()
 def key(a):
@@ -27,9 +33,9 @@ def key(a):
     if c[1] > c[0]: out[..., 1][edge] = np.maximum(r, b)[edge]
     else: out[..., 0][edge] = np.minimum(r, g)[edge]; out[..., 2][edge] = np.minimum(b, g)[edge]
     return out.astype(np.uint8), solid
-def frames(name):
+def frames(name, folder=SRC, alone=-1):
     """시트를 여덟 장면으로: 가장 큰 덩어리 여덟이 몸, 떨어진 조각(잎·구슬·물방울)은 가장 가까운 몸에 붙인다"""
-    rgb, solid = key(read(SRC + name + ".png"))
+    rgb, solid = key(read(folder + name + ".png"))
     n, lab, st, _ = cv2.connectedComponentsWithStats(solid.astype(np.uint8), connectivity=8)
     big = sorted(range(1, n), key=lambda i: -st[i, 4])[:8]
     assert len(big) == 8 and st[big[7], 4] > st[big[0], 4] * .3, f"{name}: 몸이 여덟이 아니다 {[int(st[i, 4]) for i in big]}"
@@ -39,7 +45,8 @@ def frames(name):
     for i in range(1, n):
         if i in own or st[i, 4] < 30: continue
         x, y = mid(i)
-        own[i] = min(range(8), key=lambda k: np.hypot(max(st[big[k], 0] - x, 0, x - st[big[k], 0] - st[big[k], 2]), max(st[big[k], 1] - y, 0, y - st[big[k], 1] - st[big[k], 3])))
+        near = min(range(8), key=lambda k: np.hypot(max(st[big[k], 0] - x, 0, x - st[big[k], 0] - st[big[k], 2]), max(st[big[k], 1] - y, 0, y - st[big[k], 1] - st[big[k], 3])))
+        if near // 4 != alone: own[i] = near
     table = np.full(n, -1); table[list(own)] = list(own.values()); who = table[lab]
     res = []
     for k in range(8):
@@ -88,13 +95,13 @@ def pal_strip(strip, cw, foot, base):
     sc = 2 if s > 1 else 1; v = twice(strip) if sc == 2 else code(strip); s /= sc; k = 1 / s
     ax, ay = np.floor(cx * sc * s + .5), np.ceil(fy * sc * s); ox, oy = ax * k - cx * sc, ay * k - fy * sc      # 서 있는 부하 그림과 같은 칸 자리
     half, up, dn = int(np.ceil(cw / 2 * sc * s)) + 1, int(np.ceil(foot * sc * s)) + 1, PAL_UNDER
-    out = np.zeros((up + dn, half * 2 * 8, 4), np.uint8); colors = np.unique(v[v >= 0]); pal = np.stack([colors >> 16, colors >> 8 & 255, colors & 255], 1).astype(float)
+    many = strip.shape[1] // cw; out = np.zeros((up + dn, half * 2 * many, 4), np.uint8); colors = np.unique(v[v >= 0]); pal = np.stack([colors >> 16, colors >> 8 & 255, colors & 255], 1).astype(float)
     R = np.where(v >= 0, v >> 16, 0), np.where(v >= 0, v >> 8 & 255, 0), np.where(v >= 0, v & 255, 0), (v >= 0).astype(float)
     S = [np.pad(c.astype(float), ((1, 0), (1, 0))).cumsum(0).cumsum(1) for c in R]
     def integral(c, x0, x1, y0, y1):                 # 소수 자리까지 정확한 네모 합
         def at(y, x): y, x = np.clip(y, 0, c.shape[0] - 1.0001), np.clip(x, 0, c.shape[1] - 1.0001); i, j = np.floor(y).astype(int), np.floor(x).astype(int); f, g = y - i, x - j; return (c[i, j] * (1 - f) + c[i + 1, j] * f) * (1 - g) + (c[i, j + 1] * (1 - f) + c[i + 1, j + 1] * f) * g
         return at(y1, x1) - at(y0, x1) - at(y1, x0) + at(y0, x0)
-    for f in range(8):
+    for f in range(many):
         X, Y = np.meshgrid(np.arange(half * 2), np.arange(up + dn)); L = f * cw * sc; cen = L + cw // 2 * sc
         x0, y0 = cen + ox + (X - half) * k, foot * sc + oy + (Y - up) * k; x1, y1 = x0 + k, y0 + k; lo, hi = L, L + cw * sc
         x0, x1 = np.clip(x0, lo, hi), np.clip(x1, lo, hi); q = [integral(c, x0, x1, y0, y1) for c in S]; full = q[3]; on = full >= k * k * .5
@@ -102,8 +109,9 @@ def pal_strip(strip, cw, foot, base):
         cell = out[:, f * half * 2:(f + 1) * half * 2]; cell[on, :3] = pal[near]; cell[on, 3] = 255
     return out
 def convert(job):
-    ko, t = job; name, en = f"{ko}{t + 1}", NAMES[ko]
-    if not os.path.exists(SRC + name + ".png"): return name + " 없음"
+    ko, t, second = job; name, en = f"{ko}{t + 1}", NAMES[ko]
+    pair = next((f[:-4] for f in sorted(os.listdir(TWO)) if f.endswith(".png") and not f.endswith("버림.png") and name in f[:-4].split("-")), None) if second else None
+    if not os.path.exists(SRC + name + ".png") or second and not pair: return name + " 없음"
     base = read(f"{ART}{DIRS[t]}/{en}.png"); on = base[..., 3] > 128
     n, lab, st, _ = cv2.connectedComponentsWithStats(on.astype(np.uint8), connectivity=8)
     if name == "토끼4": on = lab == 1 + st[1:, 4].argmax()                                              # 따로 나는 나비는 몸이 아니다(flutter.lua)
@@ -112,10 +120,18 @@ def convert(job):
     bidx = np.full(on.shape, -1); bidx[on] = ((base[on][:, None, :3].astype(int) - cols[None].astype(int)) ** 2).sum(-1).argmin(1)
     fr = frames(name)
     for k in MIRROR.get(name, ()): fr[k - 1][0], fr[k - 1][1] = fr[k - 1][0][:, ::-1], fr[k - 1][1][:, ::-1]
-    k = (on.sum() / np.median([f[1].sum() for f in fr[:4]])) ** .5      # 걷는 네 장면의 몸 넓이 = 서 있는 그림의 몸 넓이
+    size = lambda part: np.median([f[1].sum() for f in part])
+    k = (on.sum() / size(fr[:4])) ** .5              # 걷는 네 장면의 몸 넓이 = 서 있는 그림의 몸 넓이
+    scale = [k, k]
+    if second:                                       # 둘째 공격: 첫째 공격의 몸 넓이에 맞춘다(같은 동물이 커졌다 작아지지 않게)
+        was = size(fr[4:]) * k * k; pair, row = AGAIN[name] if name in AGAIN and os.path.exists(TWO + AGAIN[name][0] + ".png") else (pair, pair.split("-").index(name)); new = frames(pair, TWO, row if name in ALONE else -1)[row * 4:row * 4 + 4]
+        fr = [None] * 4 + new; scale[1] = (was / size(new)) ** .5 * GROW.get(name, 1)
+    elif name in CALM and os.path.exists(TWO + CALM[name][0] + ".png"):
+        new = frames(CALM[name][0], TWO)[CALM[name][1] * 4:][:4]; scale[0] = (on.sum() / size(new)) ** .5; fr[:4] = new
     bx, by = core(on); got, info = [], []
-    for row in range(2):
-        part = fr[row * 4:row * 4 + 4]; low = [(f[3] + f[1].shape[0]) * k for f in part]; base_y = np.sort(low)[1:].mean() if row == 0 else np.median(low)
+    for row in ((1,) if second else (0, 1)):
+        k = scale[row]
+        part = fr[row * 4:row * 4 + 4]; low = [(f[3] + f[1].shape[0]) * k for f in part]; base_y = np.sort(low)[1:].mean() if row == 0 else max(low[0], low[3]) if second else np.median(low)
         cy = [(f[3] + core(f[1])[1]) * k for f in part]
         for i, (im, m, x0, y0) in enumerate(part):
             px = lab_of(im.reshape(-1, 3)); idx = np.empty(len(px), int)
@@ -138,9 +154,14 @@ def convert(job):
                     ref = np.pad(bidx, 40, constant_values=-1); score, dx, dy = match(board, ref, 3 if row == 0 else 4)
                     if best is None or score > best[0]: best = (score, p, X + (dx if row == 0 else 0), Y, dx)
             got.append(best[1:4]); info.append((best[0] / on.sum(), best[4]))
+            if row == 0 and name in CALM:                # 점잖은 걸음: 윗몸은 서 있는 그림 그대로 두고 다리(맨 아래 LEG줄)만 바꾼다
+                p, X, Y = got[-1]; whole = np.where(np.arange(on.shape[0])[:, None] < bfoot - LEG, bidx, -1)
+                for yy, xx in zip(*np.nonzero(p >= 0)):
+                    if bfoot - LEG <= yy + Y < on.shape[0] and 0 <= xx + X < on.shape[1]: whole[yy + Y, xx + X] = p[yy, xx]
+                got[-1] = (whole, 0, 0)
     # 모두 같은 칸에: 기준점 = 서 있는 그림의 기준점(가로 가운데·발끝)
     half = max(max(bcx - X, X + p.shape[1] - bcx) for p, X, Y in got) + 1; up = max(bfoot - Y for p, X, Y in got) + 1; cw = half * 2
-    strip = np.zeros((up + UNDER, cw * 8, 4), np.uint8)
+    strip = np.zeros((up + UNDER, cw * len(got), 4), np.uint8)
     for f, (p, X, Y) in enumerate(got):
         yy, xx = np.nonzero(p >= 0); dy, dx = yy + Y - bfoot + up, xx + X - bcx + half; keep = dy < strip.shape[0]
         strip[dy[keep], f * cw + dx[keep], :3] = cols[p[yy[keep], xx[keep]]]; strip[dy[keep], f * cw + dx[keep], 3] = 255
@@ -148,11 +169,11 @@ def convert(job):
     cut = np.nonzero(a.any(1))[0].min() - 1; strip = strip[max(0, cut):]; foot = strip.shape[0] - UNDER
     pal_ = pal_strip(strip, cw, foot, base)
     for d, im in ((DIRS[t], strip), ("pal-" + DIRS[t], pal_)):
-        os.makedirs(f"{ART}motion/{d}", exist_ok=True); Image.fromarray(im).save(f"{ART}motion/{d}/{en}.png", optimize=True)
+        os.makedirs(f"{ART}motion/{d}", exist_ok=True); Image.fromarray(im).save(f"{ART}motion/{d}/{en}{'-2' if second else ''}.png", optimize=True)
     return f"{name} 칸 {cw}×{strip.shape[0]} 배율 {k:.3f} 닮음 {' '.join(f'{s:.2f}' for s, _ in info)}"
 def main(*args):
-    args = list(args); only = [a for a in args]
-    jobs = [(ko, t) for t in range(4) for ko in NAMES if not only or f"{ko}{t + 1}" in only]
+    args = list(args); second = "둘째" in args; only = [a for a in args if a != "둘째"]
+    jobs = [(ko, t, second) for t in range(4) for ko in NAMES if not only or f"{ko}{t + 1}" in only]
     with ProcessPoolExecutor(4) as ex:
         for r in ex.map(convert, jobs): print(r, flush=True)
 if __name__ == "__main__": main(*sys.argv[1:])
