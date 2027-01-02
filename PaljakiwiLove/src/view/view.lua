@@ -1208,12 +1208,6 @@ local function world(g)
     for i = 1, #g.pals do n = n + 1; palOrder[n] = g.pals[i] end
     for i = n + 1, #palOrder do palOrder[i] = nil end
     table.sort(palOrder, V.byY)
-    for i = 1, #g.synergy.pairs do                -- 소환 관계 줄: 떠 있는 요정끼리(요정 밑에 깔린다)
-      local p = g.synergy.pairs[i]
-      local x1, y1 = V.pv.link(g, p[1]); local x2, y2 = V.pv.link(g, p[2])
-      color(INK, .6); lg.setLineWidth(6); lg.line(x1, y1, x2, y2)
-      color(SYN_COLOR[p[3]], .75 + .25 * sin(V.time * 4)); lg.setLineWidth(3); lg.line(x1, y1, x2, y2)
-    end
     for i = 1, n do if not palOrder[i].under then V.pv.draw(g, palOrder[i]) end end
   end
   for i = 1, #g.arrows do local a = g.arrows[i]; if a.animal == 3 or a.animal == 4 then V.sx.shot(a, g) else V.fx.shot(a.animal, a.x, a.y, a.e.x > a.x, nil, g.tgrade[a.slot]) end end

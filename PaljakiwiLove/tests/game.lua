@@ -267,7 +267,7 @@ return function(check)
       return worst < .5
     end
     check("소환 동물: 하늘에서 보면 정오각형", regular() and #s.pals, 5)
-    local px, cover = {}, 0
+    local px, cover = {}, 0; s.bodyHalf = 70             -- 넓은 대장의 반 너비(화면이 재어 주는 값)
     for i = 1, 5 do px[i] = s.pals[i].x end
     run(3); local still = true
     for i = 1, 5 do local p = s.pals[i]; still = still and p.x == px[i]

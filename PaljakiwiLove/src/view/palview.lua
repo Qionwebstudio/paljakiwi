@@ -180,12 +180,4 @@ function P.draw(g, p)
     Art.oval(mx, my, s + 2, s + 2, nil, 2); lg.setColor(l[1], l[2], l[3]); Art.oval(mx, my, s - 2, s - 2, nil, 2)
   end
 end
--- 소환 관계 줄의 끝: 부하는 떠 있는 자리(때리러 날아가도 줄은 그대로), 대장은 가슴
-function P.link(g, slot)
-  for i = 1, #g.pals do
-    local p = g.pals[i]
-    if p.slot == slot then return p.x + sway(p), p.y - p.lift - 25 + bob(p) end      -- 몸 가운데. 앞의 두 마리를 잇는 줄은 체력 막대 뒤로 숨는다
-  end
-  return g.x, g.y - 34
-end
 return P
