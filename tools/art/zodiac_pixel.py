@@ -4,6 +4,8 @@
 import os, sys
 import numpy as np, cv2
 from PIL import Image
+sys.path.insert(0, os.path.dirname(__file__))
+from zodiac_sheet import GROW
 NAMES = dict(쥐="rat", 소="ox", 호랑이="tiger", 토끼="rabbit", 용="dragon", 뱀="snake", 말="horse", 양="goat", 원숭이="monkey", 닭="rooster", 개="dog", 돼지="pig")
 # 줄이면서 뭉개진 곳(토끼 왕의 눈, 토끼 영수의 작은 나비)을 칸으로 다시 찍는다: 그림 → (왼쪽 위 칸, 줄마다 색 글자. . 그대로, _ 투명). 그 그림을 새로 그리면 자리를 다시 잡는다
 INKS = dict(A=(14, 5, 0), W=(253, 253, 252), G=(100, 160, 28), I=(96, 152, 29), C=(253, 241, 205), Y=(255, 225, 0), L=(255, 240, 110), O=(247, 165, 0))
@@ -24,6 +26,7 @@ def palette(a, k):
     return c, np.array([np.median(flat[lb[:, 0] == i], axis=0) for i in range(k)])
 
 def convert(path, tier):
+    grow = GROW.get(os.path.basename(path)[:-4], 1); goal = AREA[tier] * grow ** 2
     a = np.asarray(Image.open(path).convert("RGBA")).copy()
     x0, y0, x1, y1 = Image.fromarray(np.where(a[..., 3] > 128, 255, 0).astype(np.uint8)).getbbox(); a = a[y0:y1, x0:x1]
     lab, col = palette(a, COLORS[tier])
@@ -31,16 +34,16 @@ def convert(path, tier):
     idx = np.stack([((px - c) ** 2).sum(-1) for c in lab]).argmin(0)
     solid = (a[..., 3] > 128).astype(np.float32)
     dark = lab[:, 0] < min(22, lab[:, 0].min() + 7)          # 외곽선 색만(검은 몸은 선이 아니다)
-    size = CUB * (max(a.shape[:2]) / min(a.shape[:2])) ** .5 if tier == 0 else 60.
+    size = CUB * grow * (max(a.shape[:2]) / min(a.shape[:2])) ** .5 if tier == 0 else 60.
     for _ in range(12):                                # 면적이 맞을 때까지 긴 변을 고친다
         k = size / max(a.shape[:2]); w, h = max(1, round(a.shape[1] * k)), max(1, round(a.shape[0] * k))
         cover = cv2.resize(solid, (w, h), interpolation=cv2.INTER_AREA); m = cover > .5; got = int(m.sum())
         if tier == 0: break
-        if abs(got - AREA[tier]) <= AREA[tier] * .008: break
-        size *= (AREA[tier] / got) ** .5
+        if abs(got - goal) <= goal * .008: break
+        size *= (goal / got) ** .5
     cut = .5
-    if tier and abs(got - AREA[tier]) > AREA[tier] * .01:       # 크기 한 칸 차이로도 면적이 안 맞으면 가장자리 기준을 조금 옮긴다
-        cut = min(np.arange(.4, .601, .005), key=lambda t: abs(int((cover > t).sum()) - AREA[tier])); m = cover > cut; got = int(m.sum())
+    if tier and abs(got - goal) > goal * .01:       # 크기 한 칸 차이로도 면적이 안 맞으면 가장자리 기준을 조금 옮긴다
+        cut = min(np.arange(.4, .601, .005), key=lambda t: abs(int((cover > t).sum()) - goal)); m = cover > cut; got = int(m.sum())
     vote = np.stack([cv2.resize((idx == i) * solid, (w, h), interpolation=cv2.INTER_AREA) for i in range(len(col))])
     ink = vote[dark].sum(0) / np.maximum(cover, 1e-6)
     pad = np.pad(m, 1); rim = m & ~(pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:])

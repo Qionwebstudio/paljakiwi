@@ -60,16 +60,17 @@ return function(check)
   R.openBoard(t); zero(); R.reroll(t, 1); R.setMany(t, true); board({ wc, wc, ws, ws }); R.confirmBoard(t)
   check("×10 리롤 없이 ×10만 고르고 확정하면 1배", total(1), 10)
   check("등급 뽑기: 처음은 새끼, 끝은 영수", R.rollGrade(0, 1) * 10 + R.rollGrade(R.ODDS_SIDES - 1, 4), 14)
-  do                                                                  -- 확률표·배수를 고쳐도 지켜야 할 것(2026-12-31 사용자: 공명은 배수만, 등급 확률은 표 하나, 누가 뽑든 낮은 등급이 압도적으로 많게)
+  do                                                                  -- 확률표·배수를 고쳐도 지켜야 할 것(2026-12-31 사용자: 공명은 배수만, 등급 확률은 표 하나, 누가 뽑든 낮은 등급이 압도적으로 많게 → 2027-01-02 사용자 결정으로 공명 2개부터는 높은 등급이 크게 오른다)
     for n = 1, 4 do                                                   -- 줄 = 판 위 공명 기둥 수(2027-01-01 사용자 결정: 공명이 늘면 조금씩 오른다)
       local o, seen, was = R.GRADE_ODDS[n], { 0, 0, 0, 0 }, R.GRADE_ODDS[n - 1]
       check("확률 합 100% " .. n, math.floor((o[1] + o[2] + o[3] + o[4]) * 1000 + .5), 100000)
       for r = 0, R.ODDS_SIDES - 1 do local k = R.rollGrade(r, n); seen[k] = seen[k] + 1 end
       check("표대로 뽑힘 " .. n, table.concat(seen, ","), ("%d,%d,%d,%d"):format(o[1] * 1000 + .5, o[2] * 1000 + .5, o[3] * 1000 + .5, o[4] * 1000 + .5))
-      check("낮은 등급이 압도적(새끼 70% 이상, 차례대로 적어짐) " .. n, o[1] >= 70 and o[2] > o[3] * 3 and o[3] > o[4] * 3, true)
-      if was then check("공명이 늘면 높은 등급이 조금씩 오름 " .. n, o[1] < was[1] and o[1] >= was[1] - 6 and o[2] > was[2] and o[3] > was[3] and o[4] > was[4], true) end
+      check("성체 > 왕 > 영수 차례로 적어짐 " .. n, o[2] > o[3] and o[3] > o[4] and o[4] > 0, true)
+      if was then check("공명이 늘면 새끼는 줄고 높은 등급이 오름 " .. n, o[1] < was[1] and o[3] > was[3] and o[4] > was[4], true) end
     end
     local keep = t.hand; t.hand = { ws, G.index(3, 5), wc, ws }; check("판 위 공명 기둥은 동물이 달라도 센다(壬子·丁巳·甲子·壬子)", R.resonant(t), 3); t.hand = keep
+    check("공명 4개면 새끼가 나오지 않음", R.rollGrade(0, 4), 2)
     check("공명이 많을수록 배수가 큼", R.times(0) .. "," .. table.concat(R.TIMES, ","), "1,2,4,8,16")
   end
   do                                                                  -- 같은 판을 많이 확정하면 높은 등급도 나온다. 한 기둥의 조각은 모두 같은 등급(2027-01-01 사용자 결정)

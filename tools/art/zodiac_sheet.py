@@ -12,6 +12,9 @@ TALL = [250, 400, 560, 640]                                   # 단계마다 키
 WIDE = [330, 480, 640, 760]
 CUB = 268                                                     # 새끼는 √(가로×세로)를 모두 같게(2027-01-02 사용자 결정: 가로·세로 길이를 얼추 비슷하게)
 def fit(k, w, h): return CUB / (w * h) ** .5 if k == 0 else min(TALL[k] / h, WIDE[k] / w)
+GROW = {"토끼1": 1.1, "토끼2": 1.08}                          # 같은 단계의 다른 동물보다 살짝 크게(2027-01-02 사용자 결정. 귀가 길어 몸이 작아 보인다). 게임 픽셀에도 쓴다
+SHOW = {"토끼2": 1.18}                                          # 한 장 그림은 키로 맞추어 귀가 긴 토끼가 게임보다 작게 보인다: 이 그림에서만 더 키운다
+NATURAL = {"토끼1"}                                             # 네모에 가깝게 늘리지 않고 비율 그대로(늘리면 뚱뚱해 보인다, 2027-01-02 사용자 지적)
 FLOAT = {"소4", "호랑이4", "토끼4", "용3", "용4", "돼지4"}                   # 떠 있거나 둘레에 조각이 떠도는 그림(2027-01-02 사용자: 영수는 떠 있어도 됨)
 HOVER = {"소4", "용4"}                                          # 몸이 공중에 뜬 그림: 그림자 위로 띄운다
 FAR = dict(쥐="0111", 소="0000", 호랑이="0000", 토끼="0111", 용="0111", 뱀="0111", 말="0000", 양="0000", 원숭이="0001", 닭="0101", 개="0000", 돼지="0000")   # 1 = 원거리(rules.lua R.FAR)
@@ -24,7 +27,7 @@ def main(src, out):
         pics = []
         for k in range(4):
             a = Image.open(os.path.join(src, f"{name}{k + 1}.png")).convert("RGBA"); a = a.crop(a.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox())
-            s = fit(k, a.width, a.height)
+            s = fit(k, a.width, a.height) * SHOW.get(f"{name}{k + 1}", GROW.get(f"{name}{k + 1}", 1))
             pics.append(a.resize((round(a.width * s), round(a.height * s)), Image.LANCZOS if s < 1.3 else Image.NEAREST))
         total = sum(p.width for p in pics); gap = (W - total - 90) / 3
         if gap < 20:

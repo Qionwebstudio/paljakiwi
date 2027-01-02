@@ -4,12 +4,12 @@ import os, sys
 import numpy as np, cv2
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
-from zodiac_sheet import ROWS, FLOAT, fit
+from zodiac_sheet import ROWS, FLOAT, NATURAL, fit
 from style_check import measure
 def even(path, out, k, goal):
     w = measure(path, k)[0]; a = np.asarray(Image.open(path).convert("RGBA")); ys, xs = np.nonzero(a[..., 3] > 60)
     a = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-    if k == 0:                                         # 새끼: 옆으로 길거나 위로 긴 그림을 절반만큼만 네모에 가깝게(찌그러져 보이지 않는 만큼)
+    if k == 0 and os.path.basename(path)[:-4] not in NATURAL:                                         # 새끼: 옆으로 길거나 위로 긴 그림을 절반만큼만 네모에 가깝게(찌그러져 보이지 않는 만큼)
         r = (a.shape[1] / a.shape[0]) ** .25; a = np.asarray(Image.fromarray(a).resize((round(a.shape[1] / r), round(a.shape[0] * r)), Image.LANCZOS))
     s = fit(k, a.shape[1], a.shape[0])
     goal -= k == 0; d = float(np.clip((goal - w) / s, -9, 9)) if abs(goal - w) >= 1.5 else 0      # 새끼는 작게 보이므로 한 칸 가늘게
