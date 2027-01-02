@@ -19,6 +19,8 @@ function T.basic(a, t)
   local hit = a == 5 and floor(p * R.HEAT[1] + .5) .. "~" .. n(p * R.HEAT[2]) or n(p * k * (R.splashes(a, t) and R.SPLASH[1] or 1))
   return "적 1마리 " .. hit .. (R.splashes(a, t) and " + 둘레 " .. R.SPLASH_N .. "마리 " .. n(p * k * R.SPLASH[2]) or "") .. " · " .. ("%.2f"):format(gap) .. "초마다"
 end
+-- 쿨타임 한 마디(2027-01-02 사용자 요청): 그 스킬을 다시 쓸 때까지의 초. 늘 켜진 버프(계절 동물)는 없다(nil)
+function T.cool(a, t, k) local v = R.skillCool(a, t, k); return v and ("쿨타임 %.1f초"):format(v) or nil end
 local HIT, HURT = "의 피해를 입힌다.", "의 피해를 입히고 "
 -- 앞의 적 하나에게 main, 나머지(who)에게 side
 local function two(p, main, who, side, tail) return ONE .. "에게 공격력의 " .. n(p * main) .. ", " .. who .. "에게 " .. n(p * side) .. (tail or HIT) end

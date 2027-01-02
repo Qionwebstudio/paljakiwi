@@ -256,6 +256,9 @@ local function skillTab(t, lv, h, a)
     -- 윗줄: 이름 · 강화 점(아직이면 열리는 레벨), 아래 세 줄까지: 앞의 적 몇 마리에게 공격력의 몇 %를 어떻게(2027-01-02 사용자 결정)
     K.text(h and R.HOLY[h].skills[k].name or move[1], 150, y + 4, 300, "left", 36, on and K.CREAM or K.DIM)
     K.skin.setFont(K.tagFont)
+    local cool = K.memo(key("avsc", k), a * 10 + t, function() return Tell.cool(a, t, k) or "" end)      -- 쿨타임(2027-01-02 사용자 요청): 이름 바로 뒤
+    local cc = K.skin.pen(on and FIVE[5] or K.DIM); love.graphics.setColor(cc[1], cc[2], cc[3])
+    K.skin.printf(cool, 380, y + 8, 170, "right")
     if on then for p = 1, R.SKILL_MAX do color(p <= st and K.GOLD or K.LINE); K.prect(562 + (p - 1) * 22, y + 11, 16, 16, 0) end
     else
       local c = K.skin.pen(K.DIM); love.graphics.setColor(c[1], c[2], c[3])

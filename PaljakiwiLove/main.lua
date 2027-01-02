@@ -322,7 +322,7 @@ local function shots()
     foe.hp, foe.maxHp, foe.atk, foe.evade = 1e9, 1e9, 0, 0
     game.island, game.x, game.y, game.scan, game.bite, V.pals0 = 3, foe.x - 100, foe.y + 10, 0, 0, nil
     for n = 1, 4 do
-      for _ = 1, 200 do run(1 / 60); if game.hits == (n == 4 and 0 or n) and game.pals[#game.pals] and game.bite < R.BITE_COOL - (n % 2 == 0 and .27 or .17) then break end end
+      for _ = 1, 200 do run(1 / 60); if game.hits >= n and game.pals[#game.pals] and game.bite < R.BITE_COOL - (n % 2 == 0 and .27 or .17) then break end end
       V.noticeTime = 0; shoot("fight" .. n)
     end
     do                                                        -- 요정 다섯: 새끼 대장 곁에 가만히 · 한 박자 늦게 · 따라붙기 · 함께 때리기
@@ -337,7 +337,7 @@ local function shots()
       game.alv2[1], game.alv3[2], game.alv4[3] = 1, 1, 1; game.tgrade[2], game.tgrade[3], game.tgrade[4] = 2, 3, 4; R.pals(game); R.refresh(game); run(1); V.noticeTime, V.flash = 0, 0; shoot("fairy-grades")
       game.face = -game.face; run(.37); shoot("fairy-turn"); run(.8); shoot("fairy-turned")
       game.tgrade[2], game.tgrade[3], game.tgrade[4] = 1, 1, 1; R.pals(game); R.refresh(game)
-      foe.dead, game.x, game.y, game.scan, game.hits = 0, foe.x - 105, foe.y + 6, 0, 0; run(1)
+      foe.dead, game.x, game.y, game.scan = 0, foe.x - 105, foe.y + 6, 0; run(1)
       for n = 1, 4 do
         local cool = R.leadCool(game) - ({ .017, .1, .3, .5 })[n]                  -- 함께 때리는 순간 · 물러남 · 앞에서 기다림 · 다시 달려듦
         for _ = 1, 300 do local was = game.bite; run(1 / 60); if was > cool and game.bite <= cool and game.bite > 0 then break end end
@@ -431,7 +431,7 @@ local function shots()
     local foes = {}
     for _, e in ipairs(game.enemies) do if e.dir == 1 and e.kind == "wild" and #foes < 3 then foes[#foes + 1] = e end end
     local function stage(a, tier, n)
-      R.place(game, 1, a, tier); game.island, game.x, game.y = 1, M.along(1, .3); game.scan, game.bite, game.hits, game.turn, game.bombs, game.fields, game.heat, game.sun = 0, 0, 0, n or 0, {}, {}, 0, 0; game.iron, game.wall, game.door, game.rock, game.dawn = nil, nil, nil, nil, nil; V.sx.clear()
+      R.place(game, 1, a, tier); game.island, game.x, game.y = 1, M.along(1, .3); game.scan, game.bite, game.bombs, game.fields, game.heat, game.sun = 0, 0, {}, {}, 0, 0; R.skillCue(game, n or 0); game.iron, game.wall, game.door, game.rock, game.dawn = nil, nil, nil, nil, nil; V.sx.clear()
       for i, e in ipairs(foes) do e.dead, e.maxHp, e.hp, e.atk, e.evade, e.angry, e.cage, e.bubble, e.root, e.wet, e.daze, e.sleep, e.venom = 0, 1e12, 1e12, 0, 0, 0; e.hx, e.hy = game.x + (i == 1 and 120 or 90 + i * 34), game.y + (i == 1 and 0 or i == 2 and -70 or 66); e.x, e.y = e.hx, e.hy end
       game.hp, game.events = game.stats.hp * .6, {}
     end
@@ -452,9 +452,9 @@ local function shots()
       end
       for tier = 1, 4 do stage(a, tier); till(0, .1); if a == 5 then run(3.4) end; shoot("style-" .. a .. "-t" .. tier) end
       for k = 4, 6 do                                 -- 왕(4)·영수(5·6)만의 스킬: 나가는 중과 터진 뒤
-        stage(a, k == 4 and 3 or 4, k == 6 and 1 or 0); game.hits = 4; till(k, .17); shoot("style-" .. a .. "-k" .. k); run(a == 4 and k == 5 and .36 or a == 9 and k == 6 and .52 or a == 7 and k == 6 and .5 or .24); shoot("style-" .. a .. "-k" .. k .. "b")
+        stage(a, k == 4 and 3 or 4, k == 6 and 2 or 1); till(k, .17); shoot("style-" .. a .. "-k" .. k); run(a == 4 and k == 5 and .36 or a == 9 and k == 6 and .52 or a == 7 and k == 6 and .5 or .24); shoot("style-" .. a .. "-k" .. k .. "b")
       end
-      for k = 1, 3 do stage(a, k + 1, ({ 0, 1, 2 })[k]); game.hits = 4; till(k, a == 3 and k == 3 and .9 or a == 11 and k > 1 and .26 or a == 8 and k == 1 and .2 or a == 0 and k == 3 and .25 or a == 1 and k == 2 and .22 or a == 4 and .2 or a == 7 and k == 2 and .25 or a == 9 and k == 3 and .25 or .12); shoot("style-" .. a .. "-k" .. k) end
+      for k = 1, 3 do stage(a, k + 1, k); till(k, a == 3 and k == 3 and .9 or a == 11 and k > 1 and .26 or a == 8 and k == 1 and .2 or a == 0 and k == 3 and .25 or a == 1 and k == 2 and .22 or a == 4 and .2 or a == 7 and k == 2 and .25 or a == 9 and k == 3 and .25 or .12); shoot("style-" .. a .. "-k" .. k) end
     end
     for _, q in ipairs({ { 4, 2 }, { 4, 3 }, { 4, 4 }, { 8, 4 }, { 9, 2 }, { 9, 4 }, { 0, 4 } }) do      -- 쏜 것이 날아가는(떨어지는) 중
       stage(q[1], q[2]); foes[1].hx = game.x + 210; foes[1].x = foes[1].hx
@@ -791,7 +791,6 @@ function practiceLevel(lv)
 end
 -- 공격 골라 보기(2027-01-02 사용자 결정): 처음에는 모두 꺼져 있고, 켠 것만 나간다(0 평타 · 1~3 그 등급의 스킬). 한 번 더 누르면 꺼진다. 여럿을 켜면 차례로.
 -- V.practiceK = 켠 것의 표(없으면 nil). 켜면 앞에 안 쓰러지는 몬스터 셋을 불러 세운다
-local chosen = {}
 function practiceSkill(k)
   local s = V.practiceK or {}
   s[k] = not s[k] or nil
@@ -806,17 +805,18 @@ function practiceSkill(k)
       e.hx, e.hy = game.x + f * (n == 1 and 120 or 90 + n * 34), game.y + (n == 1 and 0 or n == 2 and -70 or 66); e.x, e.y = e.hx, e.hy
     end
   end
-  game.scan, game.hits, game.turn = 0, 0, 0
+  game.scan = 0
+  if k > 0 then R.skillCools(game, game, 1)[k] = 0 end       -- 막 켠 스킬은 바로 한 번, 그다음부터는 쿨타임마다
 end
 function practiceStep()                     -- 매 걸음 앞: 고른 것만 나가게 하고 몬스터를 채워 준다
-  local on, n = V.practiceK, 0
+  local on = V.practiceK
   if not on then game.bite = math.max(game.bite, 1) end                                     -- 다 꺼져 있으면 때리지 않는다
   if not on or not on[0] then for i = 1, #game.pals do game.pals[i].cool = math.max(game.pals[i].cool, 1) end      -- 소환 동물은 평타를 켰을 때만, 평타만
-  else for i = 1, #game.pals do game.pals[i].hits = 0 end end
+  else for i = 1, #game.pals do R.skillCue(game, 0, game.pals[i], game.pals[i].slot) end end
   if not on then return end
-  for k = 0, 3 do if on[k] then n = n + 1; chosen[n] = k end end
-  local k = chosen[(game.count or 0) % n + 1]
-  if k == 0 then game.hits = 0 else game.turn, game.hits = k - 1, math.max(game.hits or 0, R.SKILL_HITS - 1) end
+  local cools, ready = R.skillCools(game, game, 1), on[0]                        -- 스킬은 켜 두어도 쿨타임마다 나간다(2027-01-02 사용자 요청. 전에는 켜 두면 매번 나갔다)
+  for k = 1, 3 do if not on[k] then cools[k] = math.max(cools[k], 1) elseif cools[k] <= 0 and #game.arrows == 0 then ready = true end end
+  if not ready then game.bite = math.max(game.bite, .05) end                      -- 평타를 껐으면 쿨타임이 돌 때까지 가만히 기다린다
   for _, e in ipairs(game.near) do if e.dummy then e.hp, e.dead = e.maxHp, 0 end end
 end
 function practice()

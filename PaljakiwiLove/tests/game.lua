@@ -1281,25 +1281,25 @@ return function(check)
     local p2, p6 = u.stats.palAtk[2], u.stats.palAtk[6]
     u.absorb[2] = 100; R.refresh(u); check("화는 대장과 화 부하(뱀)만", u.stats.atk > a0 and u.stats.palAtk[2] == p2 and u.stats.palAtk[6] > p6, true)
     a0 = u.stats.atk; u.absorb[5] = 100; R.refresh(u); check("수는 부하 모두와 수 대장(쥐)", u.stats.atk > a0 and u.stats.palAtk[2] > p2, true)
-    -- 대장이 한 번 때리면 부하 다섯이 따라 때리고, 5대마다 스킬
+    -- 대장이 한 번 때리면 부하 다섯이 따라 때리고, 쿨타임마다 스킬
     u.alv2[12] = 10; R.place(u, 1, 11, 2)              -- 돼지 성체(수, 근거리)
     local e; for _, o in ipairs(u.enemies) do if o.kind == "lone" and o.dir ~= M.TOWN and G.branchElement(o.animal) == 0 then e = o; break end end
     for _, o in ipairs(u.enemies) do if o ~= e then o.dead = 1e9 end end
     e.hp, e.maxHp, e.atk, e.evade = 1e12, 1e12, 0, 0
     u.island, u.x, u.y, u.scan, u.bite = e.dir, e.x - 80, e.y, 0, 0
     clear(u)
-    local bites, pals, skill, early, colors = 0, 0, 0, 0, {}
-    for f = 1, 60 * 6 do
+    local bites, pals, skill, gaps, colors = 0, 0, 0, {}, {}
+    for f = 1, 60 * 16 do
       R.step(u, 1 / 60, 0, 0)
       for _, ev in ipairs(u.events) do
-        if ev.kind == "bite" then bites = bites + 1; if ev.b > 0 then skill = skill + 1; if bites % 5 ~= 0 then early = early + 1 end end
+        if ev.kind == "bite" then bites = bites + 1; if ev.b > 0 then skill = skill + 1; gaps[#gaps + 1] = f / 60 - (gaps.at or 0); gaps.at = f / 60 end
         elseif ev.kind == "palCast" then
           pals = pals + 1
         elseif ev.kind == "hit" then colors[(ev.small and "s" or "b") .. ev.rel] = true end
       end
       clear(u)
     end
-    local want = 0; for k = 2, 6 do want = want + 6 / R.PAL_COOL[u.team[k]] end
+    local want = 0; for k = 2, 6 do want = want + 16 / R.PAL_COOL[u.team[k]] end
     do                                                -- 부하 사거리는 대장 자리에서 잰다: 근거리 부하 140, 원거리 부하는 더 멀리. 부하가 떠 있는 곳은 상관없다
       local bad, near, far = 0, 0, 0
       for _, d in ipairs({ 100, 200, 330, 360 }) do
@@ -1416,7 +1416,7 @@ return function(check)
       check("원거리 부하: 걷는 동안 안 쏨, 서면 쏨", shot .. ":" .. tostring(hit > 0), "0:true")
       u.x, u.y, u.bite, u.scan, u.target = e.hx - 80, e.hy, 0, 0, nil
     end
-    check("부하는 저마다 자기 공격속도로 때림", bites >= 10 and math.abs(pals - want) <= 5, true)
+    check("부하는 저마다 자기 공격속도로 때림", bites >= 26 and math.abs(pals - want) <= 8, true)
     do local off = 0; for a = 0, 11 do if math.abs(R.PAL_COOL[a] / R.BITE_COOL - 1) > .21 then off = off + 1 end end; check("부하 공격속도는 기본 간격과 비슷(20% 안)", off, 0) end
     -- 대장이 원거리(.9초)·호랑이(1.1초)·쥐(.28초)여도 서 있는 부하의 간격은 그대로이고, 물러났다가 다시 싸우면 다 같이 때린다
     for _, lead in ipairs({ { 3, 2 }, { 2, 1 }, { 0, 1 } }) do
@@ -1455,8 +1455,26 @@ return function(check)
       check("평타가 둘레까지 닿는 것은 영수 셋뿐", table.concat(wide, " "), "용4 원숭이4 돼지4")
       check("빨라지거나 느려져도 초당 피해는 같음", uneven, 0)
     end
+    do                                                -- 스킬 쿨타임: 평균 3~4초, 센 스킬일수록 길고, 오래 남는 효과는 끝난 뒤에야 다시
+      local Tell, sum, n, lo, hi, short, order, line = require("src.game.skilltext"), 0, 0, 99, 0, 0, 0, {}
+      for a = 0, 11 do
+        local row = {}
+        for t = 2, 4 do for k, m in ipairs(R.KIT[t]) do
+          local v = R.skillCool(a, t, k); sum, n, lo, hi = sum + v, n + 1, math.min(lo, v), math.max(hi, v)
+          if R.skillLast(a, m) > 0 and v < R.skillLast(a, m) + R.SKILL_REST - .001 then short = short + 1 end
+          if not Tell.cool(a, t, k):find(("%.1f"):format(v), 1, true) then short = short + 1 end
+          row[#row + 1] = ("%.1f"):format(v)
+        end end
+        if R.skillCool(a, 4, 3) < R.skillCool(a, 4, 1) then order = order + 1 end      -- 30레벨 스킬이 10레벨 스킬보다 길다
+        line[#line + 1] = G.animalNames[a + 1] .. " " .. table.concat(row, "·")
+      end
+      print(("스킬 쿨타임(성체·왕 둘·영수 셋) 평균 %.2f초, %.1f~%.1f: "):format(sum / n, lo, hi) .. table.concat(line, " / "))
+      check("스킬 쿨타임 평균 3~4초", sum / n >= 3 and sum / n <= 4, true)
+      check("센 스킬일수록 길고 오래 남는 것은 끝난 뒤에야", order .. "/" .. short, "0/0")
+      line = {}; for a = 12, 15 do for k = 1, 3 do line[#line + 1] = ("%.1f"):format(R.skillCool(a, R.HOLY_GRADE, k)) end end; print("신수 쿨타임 " .. table.concat(line, "·"))
+    end
     do local lag, same = {}, 0; for a = 0, 11 do local v = R.PAL_LAG[a]; if lag[v] or v > .12 then same = same + 1 end; lag[v] = true end; check("부하 열둘의 때리는 때: 모두 .12초 안, 서로 다름", same, 0) end
-    check("스킬은 꼭 5대마다", skill == math.floor(bites / 5) and early == 0, true)
+    do local off = 0; for _, v in ipairs(gaps) do if math.abs(v - R.skillCool(11, 2, 1)) > .2 then off = off + 1 end end; check("스킬은 적힌 쿨타임마다(처음에도 한 번 채운 뒤)", #gaps >= 5 and off, 0) end
     check("숫자 크기·강약 표시(돼지 수 → 관련 없음, 원숭이·닭 없음)", colors.b0 and colors.s0 and true, true)
     local function raise(a) local m = R.new(a, rng(4)); local before = m.stats.atk; m.absorb[4] = 100; R.refresh(m); return math.floor((m.stats.atk - before) * 100 + .5) end
     check("금만 먹으면 금 대장만 공격이 오르고 한도(30)까지만", raise(8) .. "," .. raise(9) .. "," .. raise(0) .. "," .. raise(2), "600,600,0,0")
@@ -1531,7 +1549,7 @@ return function(check)
         -- 개: 5초마다 돌방패가 생겨 한 대를 막는다. 돌문은 대신 맞다가 터진다 · 원숭이: 꼭 치명타마다 단단 · 돼지: 젖은 상대는 부하에게 더 아프다
         b, o = duel(10, "lone"); b.x = o.x + 60; o.atk, o.angry = 1, 9; local blocks = mark(b, "block", 21, function() b.hp, o.angry = b.stats.hp, 9 end); check("개의 돌방패는 5초마다 한 대", blocks >= 3 and blocks <= 4, true)
         b, o = duel(10, "lone"); b.x = o.x + 60; b.wall = 2; o.atk, o.angry = 1, 9; local hp0 = b.hp; local hurts = mark(b, "hurt", .45); check("돌방패가 있으면 안 아픔", hurts == 0 and b.wall, 1)
-        b, o = duel(10, "lone"); b.x = o.x + 60; b.alv4[11], b.tgrade[1] = 30, 4; b.level = 45; R.refresh(b); b.stats.crit = 0; b.hits, b.turn, b.bite, b.scan = 4, 2, 0, 0; go(b, .2)
+        b, o = duel(10, "lone"); b.x = o.x + 60; b.alv4[11], b.tgrade[1] = 30, 4; b.level = 45; R.refresh(b); b.stats.crit = 0; b.bite, b.scan = 0, 0; R.skillCue(b, 3); go(b, .2)
         check("돌문이 섬", (b.door or 0) > b.stats.hp * .1, true); o.atk = b.stats.hp; o.angry = 9; hp0 = b.hp; check("돌문은 대신 맞고 깨지며 터짐", mark(b, "doorBurst", R.foeCool(o) + .1) == 1 and b.hp >= hp0 * .99, true)
         b, o = duel(10, "wild"); b.x = o.x + 60; o.root, o.angry = 2, 9; b.x = o.x + 300; local ox = o.x; b.scan, b.bite = 0, 9; go(b, 1.5, 0, function() o.angry = 9 end); check("파묻힌 상대는 못 쫓아옴", math.abs(o.x - ox) < 1, true); go(b, 1, 0, function() o.angry = 9 end); check("2초 뒤 풀림", math.abs(o.x - ox) > 20, true)
         b, o = duel(8, "lone"); b.x = o.x + 60; go(b, 8, 0, function() b.hp = b.stats.hp end); check("원숭이는 치명타마다 단단", (b.iron or 0) >= .08, true); go(b, 12, 0, function() b.hp = b.stats.hp; o.dead = 1e9 end); check("싸움이 끝나면 풀림", b.iron, nil)
@@ -1556,11 +1574,11 @@ return function(check)
           local b, o = duel(a, "wild"); b[R.LV[tier]][a + 1], b.tgrade[1], b.level, b.alv[2] = 30, tier, 30, 10; R.refresh(b); b.stats.crit, b.stats.critDamage = 0, 2
           local foes = { o }; for _, q in ipairs(b.enemies) do if q.kind == "wild" and q.dir == 1 and q ~= o and #foes < (alone and 1 or 3) then foes[#foes + 1] = q end end
           b.x = o.x + 90; for i, q in ipairs(foes) do q.dead, q.hp, q.maxHp, q.evade, q.atk, q.angry = 0, 1e12, 1e12, 0, 0, 9; q.x, q.y = o.x - (i - 1) * 60, o.y + (i - 2) * (i > 1 and 120 or 0); q.hx, q.hy = q.x, q.y end
-          b.hits, b.turn, b.bite, b.scan, b.aim = 4, turn, 0, 0, 9; R.pals(b); clear(b)
+          b.bite, b.scan, b.aim = 0, 0, 9; R.skillCue(b, turn + 1); R.pals(b); clear(b)
           return b, o, foes
         end
         local function pain(armor) b, o = ready(1, 3, true); go(b, .1); if not armor then b.rock = nil end; o.atk = 50; for _ = 1, 180 do b.bite, o.angry = 9, 9; R.step(b, 1 / 60, 0, 0); for _, ev in ipairs(b.events) do if ev.kind == "hurt" then clear(b); return ev.a end end; clear(b) end; print("안 맞음", o.x - b.x, o.y - b.y, o.dead, b.hp, o.back) end
-        check("소의 바위 갑옷: 약 30% 덜 아픔", math.abs(pain(true) / pain(false) - .7) < .03, true); pain(true); go(b, 5.1, 0, function() b.hits, b.hp = 0, b.stats.hp end); check("바위 갑옷은 5초 뒤 끝남", b.rock, nil)
+        check("소의 바위 갑옷: 약 30% 덜 아픔", math.abs(pain(true) / pain(false) - .7) < .03, true); pain(true); go(b, 5.1, 0, function() R.skillCue(b, 0); b.hp = b.stats.hp end); check("바위 갑옷은 5초 뒤 끝남", b.rock, nil)
         b, o = ready(1, 1); go(b, .1); check("소의 땅 울림: 발이 멈춤", (o.root or 0) > .5, true)
         local foes; b, o, foes = ready(4, 2); local wide = math.abs(foes[3].y - o.y); go(b, 1.2, 0, function() o.angry, foes[3].angry = 9, 9 end); check("용의 흙바람: 끌려 모임", math.abs(foes[3].y - foes[1].y) < wide, true)
         b, o = ready(7, 3); go(b, .5); ox = o.x; local caged = o.cage; b.x = b.x + 250; b.bite = 9; go(b, 1, 0, function() o.angry, b.bite = 9, 9 end); check("양의 수정 동굴: 갇혀서 못 움직임", caged and caged > 1 and math.abs(o.x - ox) < 1, true)
@@ -1579,7 +1597,7 @@ return function(check)
           for t = 3, 4 do                               -- 서서 한 마리를 때릴 때 초당 피해(30레벨, 치명타 없음)
             local lo, hi, out = 9, 0, {}
             for a = 0, 11 do
-              local b, o = ready(a, t == 3 and 4 or 5, true); b.hits = 0; o.element = G.branchElement(a); b.stats.critDamage = 1.5
+              local b, o = ready(a, t == 3 and 4 or 5, true); b.cdOf = nil; o.element = G.branchElement(a); b.stats.critDamage = 1.5
               local _, _, sum = go(b, 40, 0, function() b.hp, b.runT = b.stats.hp, 0; o.x, o.y, o.slow, o.daze, b.clock = b.x - 90, b.y, 0, 0, G.isYang(a) and 0 or 700 end)
               local v = sum / b.stats.atk / 40 * R.BITE_COOL / R.SKY_POWER; lo, hi = math.min(lo, v), math.max(hi, v); out[a + 1] = ("%s %.2f"):format(G.animalNames[a + 1], v)
             end
@@ -1589,7 +1607,7 @@ return function(check)
         end
         b, o = ready(7, 6); go(b, .3); ox = o.x; check("양의 자장가: 잠들어 못 움직임", (o.sleep or 0) > .8 and o.daze > .8, true)
         b, o = ready(5, 4); go(b, .2); check("뱀의 불기둥: 불이 남음", (o.venom or 0) > 0, true)
-        b, o = ready(0, 4); R.place(b, 2, 1, 1); R.pals(b); go(b, .6); check("쥐의 응원: 부하가 빨라짐", b.cheer, R.CHEER[1]); go(b, 4.5, 0, function() b.hits = 0 end); check("응원은 4초 뒤 끝남", b.cheer, nil)
+        b, o = ready(0, 4); R.place(b, 2, 1, 1); R.pals(b); go(b, .6); check("쥐의 응원: 부하가 빨라짐", b.cheer, R.CHEER[1]); go(b, 4.5, 0, function() R.skillCue(b, 0) end); check("응원은 4초 뒤 끝남", b.cheer, nil)
         b, o = ready(10, 6); go(b, .4); check("개의 호통: 쫓아내고 돌방패", b.x - o.x > 180 and (b.wall or 0) >= 1, true)
         b, o = ready(4, 5); local fell = mark(b, "boom", 1); check("용의 산: 떨어져 맞고 멈춤", (o.root or 0) > 0 and fell, 1)
         b, o = ready(4, 6); go(b, .8); local pearl; for _, f in ipairs(b.fields) do if f.kind == "tremor" then pearl = f end end; local hp0 = o.hp; b.bite = 9; go(b, 1.1, 0, function() b.bite, o.angry = 9, 9 end); check("용의 지진: 나를 따라다니며 계속 아픔", pearl and pearl.x == b.x and o.hp < hp0, true); go(b, 4, 0, function() b.bite = 9 end); check("여의주는 4초 뒤 사라짐", #b.fields, 0)
@@ -1604,12 +1622,12 @@ return function(check)
             local said = {}; for v in text:gmatch("%d+") do said[tonumber(v)] = true end
             local first = heat == 1 and text:match("공격력의 %d+~(%d+)%%") or text:match("공격력의 (%d+)")
             local venom = a == 5 and R.KIT[t][k] == 4 or a == 13 and k == 1      -- 불이 붙는 스킬: 나눠서 아픈 것은 모아서 견준다
-            local seen, odd, cast, shot, turn = false, {}, nil, false, b.turn      -- cast: 스킬이 나간 뒤 지난 걸음, shot: 이미 쐈다(다음 것은 막는다)
+            local seen, odd, cast, shot = false, {}, nil, false      -- cast: 스킬이 나간 뒤 지난 걸음, shot: 이미 쐈다(다음 것은 막는다)
             for f = 1, 600 do
               b.hp, b.runT = b.stats.hp, 0
               for i, q in ipairs(foes) do q.angry = 9; q.x, q.y = o.x - (i - 1) * 40, o.y + (i == 1 and 0 or (i - 2.5) * 44); q.hp = 1e12 end
               if cast or shot then b.bite = 9 end
-              b.hits, b.turn = cast and 0 or 4, turn
+              R.skillCue(b, cast and 0 or k)
               R.step(b, 1 / 60, 0, 0)
               for _, ev in ipairs(b.events) do if ev.kind == "shoot" then shot = true elseif ev.kind == "bite" and ev.b > 0 then cast = cast or 0 end end
               local atk = b.stats.atk * R.skyRate(b, a)
@@ -1630,7 +1648,7 @@ return function(check)
             local b, o, foes = ready(a, m); fight(b, o, foes, a, t, k, R.MOVES[a][m][1], a == 5 and heat or nil)
           end end end end
           for a = 12, 15 do for k = 1, 3 do
-            local b, o, foes = ready(1, 1); b.hlv[a - 11] = 30; R.place(b, 1, a, R.HOLY_GRADE); R.refresh(b); b.stats.crit = 0; b.hits, b.turn, b.bite, b.scan, b.aim = 4, k - 1, 0, 0, 9; clear(b)
+            local b, o, foes = ready(1, 1); b.hlv[a - 11] = 30; R.place(b, 1, a, R.HOLY_GRADE); R.refresh(b); b.stats.crit = 0; b.bite, b.scan, b.aim = 0, 0, 9; clear(b)
             fight(b, o, foes, a, R.HOLY_GRADE, k, R.HOLY[a - 11].skills[k].name)
           end end
           for _, s in ipairs(wrong) do print("  설명이 틀림 " .. s) end
@@ -1733,7 +1751,7 @@ return function(check)
     check("다시 누르면 그대로", R.autoTeam(u), false)
     u.level = 1; for k = 2, 6 do u.team[k] = -1 end; R.pals(u); R.autoTeam(u); check("닫힌 칸은 비움", u.team[2], -1)
     local s = R.new(0, rng(1)); s.level = 45; for a = 1, 12 do s.alv[a] = 1 end
-    for k, a in ipairs({ 2, 3, 4 }) do R.place(s, k + 1, a) end; check("방합은 뺌: 부하 스킬 5대마다", s.stats.palHits, 5)
+    for k, a in ipairs({ 2, 3, 4 }) do R.place(s, k + 1, a) end; check("방합은 뺌: 부하 스킬 쿨타임 그대로", s.stats.palCut, 1)
     s.alv[9] = 1; for k = 2, 6 do R.place(s, k, -1) end; R.place(s, 2, 5); R.place(s, 3, 8); check("뱀·원숭이(육합이자 형)는 효과 없음", (s.synergy.count.punish or 0) + (s.synergy.count.pair or 0), 0)
   end
   check("레벨 보상 표", table.concat({ R.milestone(4, 5) }, ",") .. "/" .. table.concat({ R.milestone(4, 45) }, ",") .. "/" .. table.concat({ R.milestone(4, 55) }, ",") .. "/" .. table.concat({ R.milestone(4, 20) }, ","), "bonus,1/bonus,5/bonus,1/open,2")

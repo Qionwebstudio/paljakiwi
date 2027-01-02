@@ -61,7 +61,7 @@ function R.teamOpen(g)
   return n
 end
 -- 소환 동물끼리의 지지 관계(전통 이름)마다 효과 하나(게임 효과, 2026-12-29 사용자 요청: 관계마다 효과를 하나씩).
--- 삼합(세 지지가 한 오행으로 모임) = 그 오행 속성 공격력 +50% · 방합(같은 계절 셋) = 부하 스킬이 5대 → 4대마다
+-- 삼합(세 지지가 한 오행으로 모임) = 그 오행 속성 공격력 +50% · 방합(같은 계절 셋) = 부하 스킬 쿨타임 -20%
 -- 육합(두 지지의 짝) = 쌍마다 최대 체력 +10% · 충(정면으로 부딪침) = 쌍마다 치명타 확률 +8%p
 -- 형(형벌) = 쌍마다 받는 피해 +10% · 자형(같은 지지 둘) = 쌍마다 체력 회복 -20%
 R.SYNERGY = { trio = .5, season = .2, pair = .1, clash = .08, punish = .1, self = .2 }
@@ -167,9 +167,9 @@ end
 R.SKILL_COUNT = { 0, 1, 2, 3, 3 }               -- 신수도 영수처럼 3개(2027-01-01 사용자 결정)
 R.SKILL_OPEN = { 10, 20, 30 }
 R.SKILL_UP, R.SKILL_EVERY, R.SKILL_MAX = 40, 10, 5
--- 스킬은 5대마다 평타 대신 나간다(2026-12-31 사용자 결정). 열린 스킬을 첫째부터 차례로 쓴다.
+-- 스킬은 쿨타임이 다 돌면 평타 대신 나간다(2027-01-02 사용자 결정, 전에는 5대마다 차례로). 쿨타임은 skillcool.lua
 -- 피해 = 그 자리의 평타 × 배율(첫째·둘째·셋째) + 강화 한 단계마다 +.3. 모양은 오행으로: 목·금 한 상대, 화·토·수 둘레까지(임시)
-R.SKILL_HITS, R.SKILL_POWER, R.SKILL_STEP, R.SKILL_WIDE = 5, { 2.5, 3, 3.5 }, .3, 100
+R.SKILL_POWER, R.SKILL_STEP, R.SKILL_WIDE = { 2.5, 3, 3.5 }, .3, 100
 function R.skillPower(k, step) return R.SKILL_POWER[k] + R.SKILL_STEP * step end
 -- out[k] = -1 잠김(그 등급에 없거나 아직), 0~5 강화 단계
 function R.skills(t, lv, out)
@@ -183,7 +183,7 @@ function R.skills(t, lv, out)
   return out
 end
 local skillBuf = {}
--- 신수 스킬(2027-01-01 사용자 결정): 여는 레벨·강화는 동물과 같다. 청룡·주작·백호·현무는 5대마다 나가는 센 공격, 계절 동물은 팀에 있는 동안 늘 켜진 버프(R.HOLY의 skills)
+-- 신수 스킬(2027-01-01 사용자 결정): 여는 레벨·강화는 동물과 같다. 청룡·주작·백호·현무는 쿨타임마다 나가는 센 공격, 계절 동물은 팀에 있는 동안 늘 켜진 버프(R.HOLY의 skills)
 function R.holyPower(h, k, step) return R.HOLY[h].skills[k].power + R.HOLY_STEP * step end          -- 공격 스킬 배율
 function R.holyBuff(h, k, step) return R.HOLY[h].skills[k].buff * (1 + R.HOLY_BUFF_STEP * step) end   -- 버프 크기(비율)
 -- 팀에 있는 계절 동물의 버프를 종류마다 더한다
@@ -202,26 +202,7 @@ function R.holyBuffs(g, out)
   end
   return out
 end
--- 그 자리 동물이 이번에 쓸 스킬 배율(turn번째 스킬 차례)과 스킬 번호(1~6). 열린 스킬이 없으면 nil
-function R.nextSkill(g, slot, turn)
-  local h = R.holyOf(g.team[slot])
-  if h and R.HOLY[h].season then return nil end        -- 계절 동물의 스킬은 늘 켜진 버프라 따로 나가지 않는다
-  R.skills(max(1, R.slotGrade(g, slot)), R.slotLevel(g, slot), skillBuf)
-  local n = 0
-  for k = 1, 3 do if skillBuf[k] >= 0 then n = n + 1 end end
-  if n < 1 then return nil end
-  local k = turn % n + 1
-  if h then return R.holyPower(h, k, skillBuf[k]), k end
-  return R.skillPower(k, skillBuf[k]), R.KIT[max(1, R.slotGrade(g, slot))][k]      -- 등급마다 다른 스킬(style2.lua)
-end
-function R.skillAverage(g, slot, every)   -- 평타 한 대로 고른 평균 배율(전투력 계산용)
-  local h = R.holyOf(g.team[slot])
-  if h and R.HOLY[h].season then return 1 end
-  R.skills(max(1, R.slotGrade(g, slot)), R.slotLevel(g, slot), skillBuf)
-  local n, sum = 0, 0
-  for k = 1, 3 do if skillBuf[k] >= 0 then n, sum = n + 1, sum + (h and R.holyPower(h, k, skillBuf[k]) or R.skillPower(k, skillBuf[k])) end end
-  return n < 1 and 1 or (every - 1 + sum / n * (slot > 1 and g.stats.palSkill or 1)) / every
-end
+-- 어느 스킬이 언제 나가는가(쿨타임)와 전투력용 평균은 skillcool.lua
 -- 소환 동물 오행 보너스: 같은 오행 소환 동물이 n마리면 그 오행 속성 공격력 +10%×n(n+1)/2 (1 → 10%, 3 → 60%, 5 → 150%)
 function R.elementBonus(n) return .1 * n * (n + 1) / 2 end
 -- 셋 모임(2026-12-31 사용자 결정): 대장까지 세어 같은 오행이 3마리 이상이면 그 오행 피해가 통째로 2배. 등급이 다른 같은 동물도 센다
@@ -425,7 +406,7 @@ function R.refresh(g)
   s.regenSpeed = s.regenSpeed * max(.2, 1 - R.SYNERGY.self * (c.self or 0))        -- 자형
   s.guard0 = 1 + R.SYNERGY.punish * (c.punish or 0)             -- 받는 피해 배율(형). 장신구 옥패가 더 줄인다
   s.critBase = .15 + R.SYNERGY.clash * (c.clash or 0)           -- 치명타 확률(충). 장신구 가락지가 더한다
-  s.palHits = max(2, round(R.SKILL_HITS * (1 - R.SYNERGY.season * (c.season or 0))))   -- 방합: 부하 스킬이 더 자주(5대 → 4대마다)
+  s.palCut = max(.4, 1 - R.SYNERGY.season * (c.season or 0))    -- 방합: 부하 스킬의 쿨타임 배율
   s.same = s.same or {}                                         -- 오행마다 팀에 있는 마리 수(대장 포함)
   s.element = s.element or {}                                   -- 오행 속성 공격력 배율: 삼합 + 같은 오행 소환 동물 수
   for e = 1, 5 do
@@ -1103,6 +1084,7 @@ local function strike(g, e, mult, element, palAtk, sure)      -- sure: 꼭 치�
 end
 require("src.game.palspot")(R)
 Style = require("src.game.style")(R, strike, emit)
+require("src.game.skillcool")(R)
 R.fireMult = Style.fireMult
 
 local function hurt(g, damage)
@@ -1146,7 +1128,7 @@ function R.leadNext(g)
 end
 
 -- ── 소환 동물: 2~6번째 칸. 내 머리 둘레에 떠서 따라다니는 요정(2027-01-01 사용자 결정) ──
--- 부하도 평타를 친다(2026-12-31). 대장과 같은 상대를 자기 공격속도(R.PAL_COOL)로 때리고, 5대마다 고유 스킬이 나간다
+-- 부하도 평타를 친다(2026-12-31). 대장과 같은 상대를 자기 공격속도(R.PAL_COOL)로 때리고, 쿨타임이 돌면 고유 스킬이 나간다
 -- 칸에 넣은 동물로 소환 목록을 다시 만든다. 같은 칸의 같은 동물은 자리를 이어 받는다
 function R.pals(g)
   local old, list = g.pals or {}, {}
@@ -1155,7 +1137,7 @@ function R.pals(g)
     if a and a >= 0 then
       local p
       for i = 1, #old do if old[i].slot == k and old[i].animal == a then p = old[i] end end
-      p = p or { pal = true, slot = k, animal = a, x = g.x, y = g.y, face = 1, lift = 0, hits = 0, turn = 0, cool = R.palCool(g, k) }
+      p = p or { pal = true, slot = k, animal = a, x = g.x, y = g.y, face = 1, lift = 0, hits = 0, cool = R.palCool(g, k) }
       p.element = R.element(a)
       list[#list + 1] = p
     end
@@ -1206,18 +1188,15 @@ local function palCenter(g, dt)
     end
   end
 end
--- 한 대(대장·부하 공용): 차례가 되면 스킬, 아니면 평타. u = 세는 표(hits 때린 수, turn 스킬 차례), palAtk는 부하만
-local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 느리게 때리는 만큼의 배율
-  local el, power, k, sk = R.element(animal), nil, nil, nil
-  if palAtk then palAtk, rate = palAtk * rate, 1 end
-  u.hits = (u.hits or 0) + 1
-  if u.hits >= every then
-    power, k = R.nextSkill(g, slot, u.turn or 0)
-    u.hits, u.turn = 0, (u.turn or 0) + 1
-    if k and palAtk then power = power * g.stats.palSkill end
-    sk = k and R.holyOf(animal) and R.HOLY[R.holyOf(animal)].skills[k]
+-- 한 대(대장·부하 공용): 쿨타임이 다 돈 스킬이 있으면 스킬, 아니면 평타. u = 세는 표(hits 때린 수, cds 남은 쿨타임), palAtk는 부하만
+local function attack(g, u, slot, animal, e, palAtk, rate)      -- rate: 느리게 때리는 만큼의 배율
+  local el, power, k = R.element(animal), R.nextSkill(g, u, slot)
+  local sk = k and R.holyOf(animal) and R.HOLY[R.holyOf(animal)].skills[k]
+  if palAtk then                                    -- 부하의 스킬은 대장일 때와 같은 쿨타임·같은 세기
+    if k then power, rate = power * g.stats.palSkill, R.skillGap(animal, R.slotGrade(g, slot)) / R.BITE_COOL end
+    palAtk, rate = palAtk * rate, 1
   end
-  u.count = (u.count or 0) + 1
+  u.hits, u.count = (u.hits or 0) + 1, (u.count or 0) + 1
   emit(g, palAtk and "palCast" or "bite", e.x, e.y, u, k or 0, e)
   g.dawnHit, u.dawn = u.dawn, nil
   if R.MOVES[animal] then Style[animal](g, u, e, k, power, rate, el, palAtk)      -- 십이지: 저마다 특징과 스킬(style.lua)
@@ -1269,12 +1248,12 @@ end
 -- 부하 한 대. 자기 간격이 긴 만큼 세게 친다(초당 피해는 어느 부하든 같다)
 local function palHit(g, p, e)
   local rate = R.palCool(g, p.slot) / R.BITE_COOL
-  attack(g, p, p.slot, p.animal, e, g.stats.palHits, g.stats.palAtk[p.slot] * R.skyRate(g, p.animal), rate)
+  attack(g, p, p.slot, p.animal, e, g.stats.palAtk[p.slot] * R.skyRate(g, p.animal), rate)
 end
 -- 날아가는 것(원거리 대장·부하): 상대를 따라가 닿으면 때린다
 local function fire(g, u, slot, animal, e, x, y)
   if animal == 5 then                               -- 뱀의 불길은 날아가지 않고 바로 닿는다
-    if slot == 1 then g.shotT = R.FAR_CALM; attack(g, g, 1, animal, e, R.SKILL_HITS, nil, R.leadPower(g)) else palHit(g, u, e) end
+    if slot == 1 then g.shotT = R.FAR_CALM; attack(g, g, 1, animal, e, nil, R.leadPower(g)) else palHit(g, u, e) end
     return
   end
   g.arrows[#g.arrows + 1] = { u = u, slot = slot, animal = animal, e = e, x = x, y = y, life = 1.5 }
@@ -1292,7 +1271,7 @@ local function arrows(g, dt, shelter)
     if shelter or a.life <= 0 or e.dead > 0 or e.dir ~= g.island or g.team[a.slot] ~= a.animal then table.remove(g.arrows, k)
     elseif d <= go + 6 then
       table.remove(g.arrows, k)
-      if a.slot == 1 then attack(g, g, 1, a.animal, e, R.SKILL_HITS, nil, R.leadPower(g)) else palHit(g, a.u, e) end
+      if a.slot == 1 then attack(g, g, 1, a.animal, e, nil, R.leadPower(g)) else palHit(g, a.u, e) end
     else a.x, a.y, a.vx = a.x + dx / d * go, a.y + dy / d * go, dx end
   end
 end
@@ -1807,6 +1786,7 @@ function R.step(g, dt, mx, my)
   local far = R.leadFar(g)
   g.aim = g.moving and 0 or (g.aim or 0) + dt               -- 원거리: 멈춰서 겨눈 시간
   g.bite = g.bite - dt * s.haste
+  R.skillTick(g, dt)
   if g.bite <= 0 and not shelter and (not far or g.aim >= R.FAR_STOP) then
     local e = nearest(g, R.leadReach(g))
     if e and not far and e.kind ~= "box" and (e.rangeT or 0) < R.FIRST_GAP then e = nil end   -- 상대가 먼저 친 뒤에 문다
@@ -1816,7 +1796,7 @@ function R.step(g, dt, mx, my)
       g.target = e
       g.charge = g.runT > R.CHARGE_FROM and min(1, (g.runT - R.CHARGE_FROM) / (R.CHARGE_FULL - R.CHARGE_FROM)) or false; g.runT = 0      -- 0~1
       if g.charge then g.charged = (g.charged or 0) + 1 end
-      if far then fire(g, g, 1, g.animal, e, g.x, g.y - 40) else attack(g, g, 1, g.animal, e, R.SKILL_HITS, nil, R.leadPower(g)) end
+      if far then fire(g, g, 1, g.animal, e, g.x, g.y - 40) else attack(g, g, 1, g.animal, e, nil, R.leadPower(g)) end
     end
   end
   g.sheltered = shelter and true or false
@@ -2275,10 +2255,10 @@ end
 -- 팀 전투력(보기용) = 한 번에 때리는 피해(대장 + 부하, 스킬 평균·치명타·오행 속성) × 8 + 체력 ÷ 받는 피해
 function R.teamPower(g)
   local s = g.stats
-  local hit = s.atk * (R.leadFar(g) and R.FAR_POWER or 1) * s.element[R.element(g.animal) + 1] * R.skillAverage(g, 1, R.SKILL_HITS)
+  local hit = s.atk * (R.leadFar(g) and R.FAR_POWER or 1) * s.element[R.element(g.animal) + 1] * R.skillAverage(g, 1)
   for k = 2, R.TEAM do
     local a = g.team[k]
-    if a and a >= 0 then hit = hit + s.palAtk[k] * s.palHaste * s.element[R.element(a) + 1] * R.skillAverage(g, k, s.palHits) end
+    if a and a >= 0 then hit = hit + s.palAtk[k] * s.palHaste * s.element[R.element(a) + 1] * R.skillAverage(g, k) end
   end
   return hit * (1 + min(1, s.crit) * (s.critDamage - 1)) * 8 + s.hp / max(.1, s.guard) + s.def * 15
 end
