@@ -842,14 +842,16 @@ local function enemyTop(g, e)
     local w = V.barW(e)
     hpBar(e.x - w / 2, top - 10, w, 24, e.hp / e.maxHp, RED, hpText(e), true)
     V.aggroBar(e, e.x - w / 2, top + 18, w)
-    V.gainMark(e, e.x - w / 2 - 6, top - 40)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
+    if not V.stacks[e] then V.gainMark(e, e.x - w / 2 - 6, top - 40) end      -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘. 피해 숫자가 뜨는 동안은 자리를 비켜 준다
     if not e.town then V.matchup(e, e.x + w / 2 + 13, top - 10) end   -- 배꽃 마을 상대는 강·약 없음                -- 체력 막대 바로 오른쪽(한자 가운데 = 체력 숫자 가운데): 이 상대에게 강한 오행(청록)·약한 오행(빨강)
   end
-  if (e.rage or 0) > 40 then outlined("!!", e.x + 4, top - 52 - floor(abs(sin(V.time * 8)) * 3) * 2, 80, "center", 36, RED) end   -- 화남(우두머리·신수): 빨라지는 중
+  -- 화남·위험 표시는 막대 왼쪽 옆에: 막대 바로 위는 피해 숫자 자리다(2027-01-02 사용자 결정)
+  local side = e.x - V.barW(e) / 2 - 24
+  if (e.rage or 0) > 40 then outlined("!!", side - 42, top - 18 - floor(abs(sin(V.time * 8)) * 3) * 2, 50, "center", 36, RED) end   -- 화남(우두머리·신수): 빨라지는 중
   -- 위험 표시: 몇 대 못 버티는 상대
   if e.kind ~= "boss" and g.stats.hp < e.atk * 7 then
-    color(INK); lg.circle("fill", e.x, top - 44, 15); color(RED); lg.circle("fill", e.x, top - 44, 12)
-    color(CREAM); lg.rectangle("fill", e.x - 2, top - 52, 4, 10); lg.rectangle("fill", e.x - 2, top - 40, 4, 4)
+    color(INK); lg.circle("fill", side, top + 2, 15); color(RED); lg.circle("fill", side, top + 2, 12)
+    color(CREAM); lg.rectangle("fill", side - 2, top - 6, 4, 10); lg.rectangle("fill", side - 2, top + 6, 4, 4)
   end
 end
 -- 잡으면 얻는 오행 능력치(숫자 + 아이콘 icons/stat-*.png, Codex 2026-12-30). 아이콘 파일이 없으면 오행 한자를 그 색으로 쓴다
@@ -990,7 +992,7 @@ function V.pushDmg(owner, s, c, crit, small, el, elColor)      -- elColor: 한�
   if not list then list = {}; V.stacks[owner] = list end
   local f, h = crit and 48 or 24, crit and 40 or 28
   if small then f, h = crit and 24 or 22, crit and 26 or 20 end
-  table.insert(list, 1, { s = s, c = c, f = f, h = h, t = 0, at = -h * .5, el = el, ec = elColor, w = font[f]:getWidth(s) })
+  table.insert(list, 1, { s = s, c = c, f = f, h = h, t = 0, at = -h * .15, el = el, ec = elColor, w = font[f]:getWidth(s) })
   for k = #list, V.DMG_LINES + 1, -1 do list[k] = nil end
 end
 function V.dmgUpdate(dt)
@@ -1006,11 +1008,11 @@ function V.dmgUpdate(dt)
     if #list == 0 then V.stacks[owner] = nil end
   end
 end
--- 대상의 체력 막대 위쪽 가장자리(월드 좌표). 몬스터는 막대 위 능력치 표시 줄 위, 신수는 몸 위
+-- 피해 숫자의 바닥 = 대상의 체력 막대 바로 위(월드 좌표. 몬스터도 2027-01-02 사용자 결정으로 막대에 붙임)
 function V.dmgBase(g, o)
   if o == g then return g.y - V.barBase(g) - 40, heroZ end
   local z = floor((o.riseZ or 0) / 2 + .5) * 2
-  return o.y - o.size - 52 - 50, z
+  return o.y - o.size - 52 - 17, z
 end
 function V.drawStacks(g)
   for o, list in pairs(V.stacks) do

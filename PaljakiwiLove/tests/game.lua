@@ -267,10 +267,13 @@ return function(check)
       return worst < .5
     end
     check("소환 동물: 하늘에서 보면 정오각형", regular() and #s.pals, 5)
-    local low, moved, px = 1e9, 0, s.pals[1].x
-    for _ = 1, 60 * 13 do run(1 / 60); moved = math.max(moved, math.abs(s.pals[1].x - px)); for i = 1, 5 do local p = s.pals[i]; low = math.min(low, p.lift - (p.y - s.y)) end end
-    check("소환 동물: 대장 둘레를 천천히 돈다", moved > R.PAL_R and regular(), true)
-    check("소환 동물: 맨 앞에 와도 둥실거려도 대장 체력 막대보다 위", low - 7 >= R.heroSize(s) + 37, true)
+    local px, cover = {}, 0
+    for i = 1, 5 do px[i] = s.pals[i].x end
+    run(3); local still = true
+    for i = 1, 5 do local p = s.pals[i]; still = still and p.x == px[i]
+      for dx = -5, 5, 5 do for dy = -7, 7, 7 do if R.palCovers(s, p.x + dx, p.y - p.lift + dy, 0) then cover = cover + 1 end end end end      -- 흔들림(좌우 5, 위아래 7)까지
+    check("소환 동물: 돌지 않고 제자리", still, true)
+    check("소환 동물: 흔들려도 대장·체력 막대를 안 가림", cover, 0)
     local hi, x0 = s.palX, s.x
     run(.1, 1); check("소환 동물: 내가 움직여도 한 박자 가만히", s.palX == hi and s.x > x0 + 10, true)
     local top, round = 0, true

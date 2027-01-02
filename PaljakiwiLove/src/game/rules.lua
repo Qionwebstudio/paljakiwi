@@ -1118,21 +1118,21 @@ function R.pals(g)
   g.pals = list
   R.teamBonus(g)
 end
--- 소환 동물 자리(2027-01-02 사용자 결정): 대장 머리 위 하늘에서 정오각형을 그리며 천천히 돈다(전에는 머리 둘레 정해진 자리에 가만히).
--- 하늘에서 내려다보면 정오각형이고, 대장 밑 하얀 고리와 같은 기울기(PAL_TILT = 고리의 세로 ÷ 가로)로 비스듬히 보여 준다. 칸 2~6이 꼭짓점 하나씩이고, 빈 칸의 꼭짓점은 비워 둔다.
--- 가장 앞(아래)으로 온 꼭짓점도 대장 체력 막대보다 위다: 막대와 대장을 가리지 않는다. 돌려주는 값: 땅 자리(그림자), 떠 있는 높이
-R.PAL_R, R.PAL_TILT, R.PAL_SPIN, R.PAL_OVER = 106, .34, .5, 48      -- 반지름, 기울기, 도는 빠르기(라디안/초), 크기 값 위로 막대(37) + 둥실거림(7) + 틈
+-- 소환 동물 자리(2027-01-02 사용자 결정): 대장 머리 위 하늘의 정오각형. 돌지 않고 제자리에서 살랑살랑 흔들린다(흔들림은 palview.lua).
+-- 하늘에서 내려다보면 정오각형이고, 대장 밑 하얀 고리와 같은 기울기(PAL_TILT = 고리의 세로 ÷ 가로)로 비스듬히 보여 준다.
+-- 칸 2 = 뒤 가운데(체력 막대 위), 3·6 = 오른쪽·왼쪽, 4·5 = 앞 오른쪽·앞 왼쪽. 앞의 둘은 체력 막대 양옆에 떠서 막대와 대장을 가리지 않는다(그래서 반지름이 막대보다 넓다).
+-- 돌려주는 값: 땅 자리(그림자), 떠 있는 높이
+R.PAL_R, R.PAL_TILT, R.PAL_UP = 165, .34, 32      -- 반지름, 기울기, 오각형 가운데의 높이(체력 막대 밑에서 위로)
 function R.palSpot(g, slot)
-  local a = (g.palTurn or 0) + (slot - 2) * math.pi * .4 - math.pi / 2
-  local x, y = (g.palX or g.x) + math.cos(a) * R.PAL_R, (g.palY or g.y) + math.sin(a) * R.PAL_R * R.PAL_TILT
-  return x, y, R.heroSize(g) - (g.barDrop or 0) + R.PAL_OVER + R.PAL_R * R.PAL_TILT      -- barDrop: 체력 막대를 머리 쪽으로 내린 만큼(V.barDrop)
+  local a = (slot - 2) * math.pi * .4 - math.pi / 2
+  return (g.palX or g.x) + math.cos(a) * R.PAL_R, (g.palY or g.y) + math.sin(a) * R.PAL_R * R.PAL_TILT,
+    R.heroSize(g) - (g.barDrop or 0) + R.PAL_UP      -- barDrop: 체력 막대를 머리 쪽으로 내린 만큼(V.barDrop)
 end
 -- 따라가기(2027-01-01 사용자 결정: 한 템포 살짝 늦게 출발해 빠르게 따라붙는다). 오각형 가운데(g.palX·palY)가 따라오므로 달리는 동안에도 오각형이 일그러지지 않는다.
 -- 내가 움직이면 PAL_LATE초 가만히 있다가, 남은 거리 × PAL_CHASE의 빠르기로 쫓아온다. 자리는 보이기만 할 뿐 피해와 상관없다
 -- 칸을 옮기거나 새로 나온 부하는 지금 선 자리에서 제 꼭짓점으로 날아간다(PAL_SEAT)
-R.PAL_LATE, R.PAL_CHASE, R.PAL_WARP, R.PAL_SEAT = .14, 11, 460, 7
+R.PAL_LATE, R.PAL_CHASE, R.PAL_WARP, R.PAL_SEAT = .14, 18, 460, 7
 local function palCenter(g, dt)
-  g.palTurn = ((g.palTurn or 0) + dt * R.PAL_SPIN) % (math.pi * 2)
   local x, y = g.palX or g.x, g.palY or g.y
   local dx, dy = g.x - x, g.y - y
   local far = dx * dx + dy * dy
@@ -1282,7 +1282,7 @@ function R.palCovers(g, x, y, pad)
   local top = R.heroSize(g) - (g.barDrop or 0)
   local dx, up = math.abs(x - g.x) - R.PAL_HALF - pad, g.y - y            -- up: 대장 발끝보다 얼마나 위인가
   if up + R.PAL_TALL + pad < 0 or up > top + 37 + pad then return false end      -- 발밑보다 아래, 막대보다 위
-  return dx < (g.bodyHalf or top * .5) or dx < R.BAR_HALF and up + R.PAL_TALL + pad > top - 12
+  return dx < (g.bodyHalf or top * .5) and up < top - 20 + pad or dx < R.BAR_HALF and up + R.PAL_TALL + pad > top - 12      -- 머리는 막대보다 20쯤 아래
 end
 local FAN = { [2] = -32, [3] = 32, [4] = -64, [5] = 64, [6] = 95 }
 local spotX, spotY = {}, {}
@@ -1334,9 +1334,7 @@ local function pals(g, dt, home)
     p.jx, p.jy = p.jx * f, p.jy * f
     if p.jx * p.jx + p.jy * p.jy < 1 then p.jx, p.jy = 0, 0 end
     p.x, p.y, p.lift = tx + p.jx, ty + p.jy, lift
-    -- 대장을 따라 달리는 동안은 대장과 같은 쪽, 그 밖에는 날아가는 쪽을 본다(앞쪽을 지날 때와 뒤쪽을 지날 때가 반대)
-    if g.moving or g.palFar > 36 then p.face = g.face
-    else local way = (g.palY or g.y) - ty; if math.abs(way) > 6 then p.face = way > 0 and 1 or -1 end end
+    p.face = g.face                                  -- 대장과 같은 쪽을 본다
     -- 자기 쿨타임대로 때린다. 못 때리는 동안에도 쿨타임은 돌아서, 물러났다가 다시 싸우면 다 같이 때린다
     local e = fight and palTarget(g, R.palReach(g, p.slot)) or nil      -- 대장 자리에서 잰 거리가 이 부하의 사거리 안인가
     p.cool = p.cool - dt * g.stats.haste * g.stats.palHaste * (g.cheer or 1)

@@ -1,7 +1,7 @@
 -- 소환 동물(부하) 그리기: 대장을 따라다니는 요정(2027-01-01 사용자 결정).
 --   · 크기는 모두 같다(2027-01-01 사용자 결정): 새끼 부하보다 살짝 크게, 성체·왕·영수·신수가 되어도 그대로(몸 넓이 P.AREA칸, 한 칸 = 화면 1px, Art.sized).
 --   · 정령처럼(2027-01-01 사용자 요청): 제자리에서 위아래로 둥실거리고, 제 오행 색 빛가루가 뒤를 따라온다(서 있으면 밑으로 흩날린다).
---   · 대장 머리 위 하늘에서 정오각형을 그리며 천천히 돈다(2027-01-02 사용자 결정. 대장 밑 하얀 고리와 같은 기울기). 대장이 움직이면 오각형째로 한 박자 늦게 따라붙는다(rules.lua R.palSpot·pals).
+--   · 대장 머리 위 하늘에 정오각형으로 떠서 제자리에서 살랑살랑 흔들린다(2027-01-02 사용자 결정. 대장 밑 하얀 고리와 같은 기울기). 대장이 움직이면 오각형째로 한 박자 늦게 따라붙는다(rules.lua R.palSpot·pals).
 --   · 싸울 때: 근거리 부하는 몬스터 앞으로 나서서, 저마다 자기 공격속도(R.PAL_COOL)에 맞춰 달려들어 부딪치고 살짝 물러났다가 또 달려든다.
 --     원거리 부하는 대장 곁에서 부채꼴로 벌려 몬스터와 거리를 두고 서서(R.palFarSpot, 대장 몸과 체력 막대 앞은 비운다), 몸을 뒤로 젖혀 기운을 모았다가 앞으로 내지르며 쏜다.
 --     싸움이 끝나면 제자리로 돌아온다. 때리는 순간과 피해는 규칙(palCast)이 정하고 여기서는 그때에 맞춰 보이기만 한다(R.palNext).
@@ -16,6 +16,7 @@ P.HOP = 12                             -- 튕겨 오르는 높이
 P.KICK = .2                            -- 원거리 부하: 쏘며 앞으로 내지른 몸이 돌아오는 시간
 P.WIND, P.HOLD = .26, .3                -- 원거리 부하: 쏘기 전 몸을 젖혀 기운을 모으는 시간 · 대장이 잠깐 움직여도 자리를 지키는 시간(초)
 P.AREA = Art.PAL_AREA                  -- 몸 넓이(px²). 전에는 새끼 748, 성체 1685, 왕 3094, 영수 3274였다
+P.SWAY, P.SWAY_SPEED = 5, 1.9             -- 좌우로 흔들리는 폭(px), 빠르기
 P.BOB, P.BOB_SPEED = 7, 3.4             -- 둥실거리는 높이(위아래 px), 빠르기
 P.DUST, P.DUST_STEP, P.DUST_LIFE = 14, .045, .62   -- 빛가루: 한 마리의 알갱이 수, 떨구는 간격, 남는 시간(초)
 local ART, ELEMENT, fx
@@ -26,6 +27,7 @@ function P.init(kit)
 end
 -- 지금 둥실거린 높이. 달려들어 때리는 동안은 멈춘다(float 0..1)
 local function bob(p) return sin((p.clock or 0) * P.BOB_SPEED + p.slot * 1.9) * P.BOB * (p.float or 1) end
+local function sway(p) return sin((p.clock or 0) * P.SWAY_SPEED + p.slot * 2.6) * P.SWAY * (p.float or 1) end
 -- 빛가루 떨구기: 지나온 자리를 돌려 쓰는 표에 적는다(새 표를 만들지 않게 처음 한 번만)
 local function dust(p, dt)
   p.clock = (p.clock or 0) + dt
@@ -125,7 +127,7 @@ function P.update(g, dt)
 end
 -- 지금 몸이 있는 자리(발끝)와 땅 자리의 가로
 function P.at(p)
-  local x, y = p.x + (p.ox or 0), p.y - p.lift + (p.oy or 0) + bob(p)
+  local x, y = p.x + (p.ox or 0) + sway(p), p.y - p.lift + (p.oy or 0) + bob(p)
   if p.back then y = y - sin(pi * p.back / P.STEP) * P.HOP end
   local look = p.look or p.face
   if p.recoil then x = x + look * 12 * p.recoil                       -- 내지르기
@@ -182,7 +184,7 @@ end
 function P.link(g, slot)
   for i = 1, #g.pals do
     local p = g.pals[i]
-    if p.slot == slot then return p.x, p.y - p.lift - 16 + bob(p) end
+    if p.slot == slot then return p.x + sway(p), p.y - p.lift - 25 + bob(p) end      -- 몸 가운데. 앞의 두 마리를 잇는 줄은 체력 막대 뒤로 숨는다
   end
   return g.x, g.y - 34
 end
