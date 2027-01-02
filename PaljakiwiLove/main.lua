@@ -427,6 +427,12 @@ local function shots()
       run(.1); V.flash, V.noticeTime = 0, 0; shoot("style-" .. q[1] .. "-fly" .. q[2])
     end
     stage(6, 3); game.y = game.y; for _, e in ipairs(foes) do e.dead = 1e9 end; run(1.6, -1, .3); shoot("style-6-run")
+    for n = 1, 2 do                                 -- 개의 방패: 막는 순간 · 금이 감 · 흩어짐 (1 돌방패, 2 바위 방패). 그 밖의 때에는 안 보인다
+      stage(10, n * 2); run(.6); game.wall = n == 1 and 1 or 0; if n == 2 then game.door, game.doorMax, game.doorT, game.doorPower, game.doorAtk = 50, 100, 5, 0, nil end
+      V.sx.clear(); V.flash, V.noticeTime = 0, 0; shoot("shield" .. n .. "-0"); V.sx.guard(game, "block", n)
+      for q, t in ipairs({ .05, .1, .14 }) do V.sx.update(game, t); shoot("shield" .. n .. "-" .. q) end
+      game.wall, game.door = 0, nil
+    end
     for _, e in ipairs(foes) do e.dead = 0 end
     stage(0, 1); R.place(game, 2, 2, 4); R.place(game, 3, 3, 4); R.place(game, 4, 5, 4); R.place(game, 5, 6, 4); run(2.3); V.flash, V.noticeTime = 0, 0; shoot("style-pals")
     R.place(game, 2, 8, 4); R.place(game, 3, 10, 4); R.place(game, 4, 11, 4); R.place(game, 5, -1); run(2.3); V.flash, V.noticeTime = 0, 0; shoot("style-pals2")

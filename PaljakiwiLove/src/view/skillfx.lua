@@ -1,4 +1,4 @@
--- 오행별 공격 개성의 모습(2027-01-01, 규칙은 src/game/style.lua): 호랑이 발톱 · 토끼 활과 꽃밭 · 뱀 불길 · 말 불칼·불 회오리 · 개 흙벽과 돌문 · 원숭이 금구슬·방망이·금종 · 돼지 고드름·항아리·고래.
+-- 오행별 공격 개성의 모습(2027-01-01, 규칙은 src/game/style.lua): 호랑이 발톱 · 토끼 활과 꽃밭 · 뱀 불길 · 말 불칼·불 회오리 · 개 돌방패와 바위 방패 · 원숭이 금구슬·방망이·금종 · 돼지 고드름·항아리·고래.
 -- 몸 그림은 그대로 두고 때릴 때만 나타난다. 반투명 없이 픽셀 그림(코드로 만든 글리프)과 단색 도형만 쓴다. 대장은 한 칸 2px, 부하는 작은 글리프.
 local R = require("src.game.rules")
 local lg = love.graphics
@@ -94,23 +94,24 @@ local function brick(w, h, bw, bh)                  -- 돌쌓기 무늬
   end
 end
 function X.init2(Art)                               -- 개·원숭이·돼지
-  local wall = brick(0, 0, 8, 5)
-  G.wall = shape(30, 18, function(x, y) if x < 2 or x > 29 or y < 3 + (floor((x - 1) / 7) % 2) * 2 or y > 17 then return end; if y < 6 and (x * 3 + y) % 7 < 2 then return "g" end; return wall(x, y) end, DIRT, Art)
-  local function gate(crack)                        -- 바위 방패(개 영수, 2027-01-02에 돌문에서 바꿈): 모난 바위판, 속에서 호박빛이 샌다. crack 0~2 = 깨질수록 빛나는 금이 는다
-    return shape(34, 40, function(x, y)
-      local dx, dy = (x - 17.5) / 16, (y - 20.5) / 19
-      local a = atan2(dy, dx)
-      if sqrt(dx * dx + dy * dy * .96) > .93 + .07 * cos(a * 6 + .7) or y > 38 then return end
-      local zig = (y * .31) % 2 - 1; zig = math.abs(zig) * 5 - 2.5
-      if math.abs(x - 17 - zig) < 1.1 and y > 9 and y < 32 then return "a" end
-      if crack > 0 and math.abs(x - 9 - zig * .7) < .9 and y > 14 then return "a" end
-      if crack > 1 and math.abs(x - 26 + zig * .8) < .9 and y < 30 then return "a" end
-      if math.abs(dx * .8 + dy * .6 - .5) < .035 or math.abs(dx * .7 - dy * .7 + .55) < .035 then return "d" end      -- 바위 결
-      local v = dx * .8 + dy
-      return v < -.85 and "w" or v < -.1 and "l" or v < .75 and "b" or "d"
+  -- 개의 돌방패(2027-01-02 사용자 요청: 늘 서 있던 벽돌 담 대신): 둥근 회색 돌방패에 호박빛 발자국. 작은 것 = 돌방패, 큰 것 = 영수의 바위 방패. crack 0~2 = 깨질수록 금이 는다
+  local function shield(w, h, crack)
+    return shape(w, h, function(x, y)
+      local dx, dy = (x - w / 2 - .5) / (w / 2 - 1), (y - h / 2 - .5) / (h / 2 - 1)
+      local r = sqrt(dx * dx + dy * dy)
+      if r > 1 then return end
+      local v = dx * .8 + dy                           -- 왼쪽 위가 밝다
+      if r > .8 then return v < -.7 and "w" or v < .25 and "l" or "d" end
+      if r > .72 then return "d" end                   -- 테두리 안쪽 홈
+      if crack > 0 and math.abs(dx - .12 - math.abs((dy * 3.2) % 2 - 1) * .3) < .05 and dy < .55 then return "k" end
+      if crack > 1 and math.abs(dy + .1 - math.abs((dx * 3.4) % 2 - 1) * .3) < .05 then return "k" end
+      if (dx / .3) ^ 2 + ((dy - .22) / .24) ^ 2 < 1 then return "a" end      -- 발바닥과 발가락 넷
+      for k = -1, 1, 2 do if ((dx - k * .42) / .12) ^ 2 + ((dy + .08) / .15) ^ 2 < 1 or ((dx - k * .15) / .12) ^ 2 + ((dy + .32) / .16) ^ 2 < 1 then return "a" end end
+      return v < -.35 and "l" or "b"
     end, GLOW, Art)
   end
-  G.door = { gate(0), gate(1), gate(2) }
+  G.shield = { { shield(24, 26, 0), shield(24, 26, 1), shield(24, 26, 2) }, { shield(36, 39, 0), shield(36, 39, 1), shield(36, 39, 2) } }
+  G.chip = { Art.glyph({ ".kkk.", "klbbk", "kbbdk", "kbddk", ".kkk." }, STONE), Art.glyph({ "..kkkk..", ".klbbbk.", "klbbbddk", "kbbbdbdk", "kbdbbddk", ".kddddk.", "..kkkk.." }, STONE) }      -- 깨진 방패 조각
   G.clod = { Art.glyph({ ".kkk.", "klbbk", "kbbdk", "kbddk", ".kkk." }, DIRT), Art.glyph({ "..kkkk..", ".klbbbk.", "klbbbddk", "kbbbdbdk", "kbdbbddk", ".kddddk.", "..kkkk.." }, DIRT) }
   G.mound = shape(30, 11, function(x, y) local d = math.abs(x - 15.5) / 14; if d > 1 then return end; local top = 10 - sqrt(1 - d * d) * (7 + sin(x * 1.3) * 1.2); return y > top and y < 11 and (y < top + 2 and "l" or (x * 5 + y * 3) % 11 < 2 and "d" or "b") or nil end, DIRT, Art)
   G.orb = shape(15, 15, function(x, y) local dx, dy = x - 8, y - 8; local r = sqrt(dx * dx + dy * dy); if r > 6.4 or r < 3.1 then return end; local v = dx + dy; return v < -5 and "w" or v < 1 and "y" or v < 6 and "g" or "d" end, GOLD, Art)      -- 금가락지(2027-01-02에 금구슬에서 바꿈)
@@ -238,7 +239,7 @@ local function fire(size, x, y, s, seed, foot)
 end
 local function add(kind, life, x, y)
   local f = table.remove(free) or {}
-  f.kind, f.t, f.life, f.x, f.y, f.to, f.big, f.n, f.a, f.small, f.gold = kind, 0, life, x, y, nil, nil, nil, nil, nil, nil
+  f.kind, f.t, f.life, f.x, f.y, f.to, f.big, f.n, f.a, f.small, f.gold, f.gray = kind, 0, life, x, y, nil, nil, nil, nil, nil, nil, nil
   if #list > 120 then free[#free + 1] = table.remove(list, 1) end
   list[#list + 1] = f
   return f
@@ -381,12 +382,19 @@ function X.hit(g, u, animal, e, k, tier)
   return true
 end
 function X.orb(x, y, e, i) local f = add("orb", .15, x, y - 30); f.to, f.t = e, -(i - 1) * .11 end
--- 개의 흙벽이 서고·막고·돌문이 터질 때, 원숭이가 단단해질 때
+-- 개의 돌방패가 막고·깨지고·터질 때, 원숭이가 단단해질 때. 방패는 그 순간에만 나타난다(2027-01-02 사용자 결정): 공격을 막을 때, 방패를 드는 스킬을 쓸 때.
+-- n: 1 돌방패 · 2 바위 방패. 저절로 다시 생길 때(n 없음)는 아무것도 안 보이고, 체력 막대 밑 가는 막대가 차는 것으로만 안다
+local function raise(life, big, crack) X.shT, X.shLife, X.shBig, X.shCrack = 0, life, big, crack end
 function X.guard(g, kind, n)
   if kind == "iron" then for i = 1, 5 do local f = add("glint", .4, g.x + cos(i * 1.26) * 44, g.y - 50 + sin(i * 1.26) * 44); f.n = i end
-  elseif kind == "wallUp" then X.rise = 0
-  elseif kind == "block" then X.hurtT = .18; local f = add("clods", .36, g.x + (X.side or 1) * 52, g.y - 26); f.n, f.big = n == 2 and 4 or 9, n ~= 2
-  else local f = add("clods", .6, g.x, g.y - 40); f.n, f.big, f.a = 26, true, 190; local r = add("ring2", .4, g.x, g.y); r.n = 190 end
+  elseif kind == "wallUp" then if n then raise(n == 2 and .8 or .55, n == 2, nil) end
+  elseif kind == "block" then
+    local big = n == 2
+    local left = big and max(0, g.door or 0) / (g.doorMax or 1) or 0
+    raise(big and .34 or .26, big, big and (left > .66 and 1 or left > .33 and 2 or 3) or 2)
+    local f = add("clods", .42, g.x + (X.side or 1) * R.heroSize(g) * .5, g.y - R.heroSize(g) * .3); f.n, f.big, f.gray = big and 4 or 9, not big, true
+    if not big then f.t = -.2 end                      -- 금이 간 뒤에 흩어진다
+  else local f = add("clods", .6, g.x, g.y - 40); f.n, f.big, f.a, f.gray = 26, true, 190, true; local r = add("ring2", .4, g.x, g.y); r.n = 190; raise(.16, true, 3) end
 end
 function X.vineShot(g, u, e) local x, y = hub(g, u); local f = add("shot", .14, x, y); f.to = e; local q = add("bind", .8, 0, 0); q.to = e end
 function X.leap(x, y, e) local f = add("ball", .2, x, y - 30); f.to, f.n = e, 1 end
@@ -395,8 +403,8 @@ function X.ring(x, y, r) VF.play("firering", x, y + 4, false, r > 110 and 2 or 1
 function X.clear() VF.clear(); while #list > 0 do free[#free + 1] = table.remove(list) end end      -- 그리던 것을 모두 거둔다
 function X.update(g, dt)
   time = time + dt; VF.update(dt)
-  X.rise, X.hurtT = min(1, (X.rise or 1) + dt * 5), max(0, (X.hurtT or 0) - dt)
-  local e = g and g.target                                 -- 벽은 싸우는 상대 쪽에 선다(첫 화면에서는 아직 g가 없다)
+  if X.shT then X.shT = X.shT + dt; if X.shT >= X.shLife then X.shT = nil end end
+  local e = g and g.target                                 -- 방패는 싸우는 상대 쪽에 든다(첫 화면에서는 아직 g가 없다)
   if e and e.dead <= 0 and e.dir == g.island then X.side = e.x < g.x and -1 or 1 end
   for i = #list, 1, -1 do local f = list[i]; f.t = f.t + dt; if f.t >= f.life then free[#free + 1] = table.remove(list, i) end end
 end
@@ -472,24 +480,17 @@ function X.shot(a, g)                               -- 날아가는 새순 화�
   VF.loop("arrow", time, a.x, a.y, atan2(e.y - e.size * .35 - a.y, e.x - a.x), a.slot == 1 and 2 or 1)
 end
 
--- 개의 흙벽(쌓인 만큼)과 돌문: 상대 쪽 앞을 막아 선다
-local function guardWall(g)
-  if g.down > 0 then return end
-  local side, shake = X.side or 1, (X.hurtT or 0) > 0 and (floor(time * 40) % 2 * 4 - 2) or 0
-  local x = g.x + side * R.heroSize(g) * .52 + shake
-  if (g.door or 0) > 0 then
-    local left = g.door / g.doorMax
-    put(G.door[left > .66 and 1 or left > .33 and 2 or 3], x, g.y + 14, 2, 0, false, true)
-  end
-  for i = 1, g.door and 0 or g.wall or 0 do
-    local a = G.wall
-    local h = i == g.wall and X.rise or 1              -- 땅에서 솟는다: 윗부분부터 보이게 잘라 그린다
-    local rows = max(1, floor(a.h * h))
-    G.cut = G.cut or lg.newQuad(0, 0, a.w, a.h, a.w, a.h)
-    G.cut:setViewport(0, 0, a.w, rows)
-    lg.setColor(1, 1, 1)
-    lg.draw(a.img, G.cut, floor((x + (i - 1) * side * 12) / 2) * 2, floor((g.y + 12 - (i - 1) * 16) / 2) * 2 - rows * 2, 0, 2, 2, a.w / 2, 0)
-  end
+-- 개의 방패: 상대 쪽으로 쑥 내밀었다가 사라진다. 막은 것이면 부르르 떨고 금이 간다
+local function guardShield(g)
+  local t = X.shT
+  if not t or g.down > 0 then return end
+  local side, size = X.side or 1, R.heroSize(g)
+  local hit = X.shCrack ~= nil
+  local out = min(1, t / .07) * 12 - 12                -- 몸에서 앞으로
+  local shake = hit and t < .16 and floor(t * 50) % 2 * 4 - 2 or 0
+  local a = G.shield[X.shBig and 2 or 1][hit and t > .07 and X.shCrack or 1]
+  if not hit and X.shLife - t < .15 and floor(t * 30) % 2 == 0 then return end      -- 깜빡이며 사라진다
+  put(a, g.x + side * (size * .5 + out) + shake, g.y - size * .32, 2, 0, side < 0)
 end
 -- 소의 바위 갑옷: 돌 다섯이 몸을 돈다. side -1 = 몸 뒤(땅 그릴 때), 1 = 몸 앞
 function X.armor(g, y, side)
@@ -504,7 +505,7 @@ end
 function X.over(g)
   if g.animal == 5 then stream(g, g) end
   for i = 1, #g.pals do if g.pals[i].animal == 5 then stream(g, g.pals[i]) end end
-  guardWall(g)
+  guardShield(g)
   X.armor(g, g.y, 1)
   X.lasting(g); X.bombs(g); VF.draw(false)
   if g.dawn and g.down <= 0 then put(G.spark, g.x, g.y - R.heroSize(g) * .9 - 12 - (floor(time * 6) % 2) * 2, 2) end      -- 새벽 울음: 다음 한 대가 치명타
@@ -614,8 +615,9 @@ function X.over(g)
         local q = p * 1.5 - (k % 4) * .12
         if q > 0 and q < 1 then put(G.clod[(f.small or k % 3 ~= 0) and 1 or 2], f.x + (x - f.x) * q + cos(k * 2.3) * 22 * q, f.y + (y - f.y) * q + sin(k * 2.3) * 20 * q - sin(q * pi) * (26 + k % 3 * 14), 2, k) end
       end
+    elseif kind == "clods" and f.t < 0 then
     elseif kind == "clods" then
-      for k = 1, f.n do local a, q = k * 2.4, (f.a or 46) * (.3 + .7 * ((k * 7) % 10) / 10) * p; put(G.clod[f.big and k % 2 + 1 or 1], f.x + cos(a) * q, f.y + sin(a) * q * .6 - sin(p * pi) * 40 + p * 24, 2, k) end
+      for k = 1, f.n do local a, q = k * 2.4, (f.a or 46) * (.3 + .7 * ((k * 7) % 10) / 10) * p; put((f.gray and G.chip or G.clod)[f.big and k % 2 + 1 or 1], f.x + cos(a) * q, f.y + sin(a) * q * .6 - sin(p * pi) * 40 + p * 24, 2, k) end
     elseif kind == "bury" then for k = 1, 8 do put(G.clod[k % 2 + 1], f.x + cos(k * .8) * 50 * (1 - p), f.y + sin(k * .8) * 26 * (1 - p) - sin(p * pi) * 46, 2, k) end
     elseif kind == "pour" then                        -- 물을 끼얹는다: 방울 줄기
       local x, y = body(f.to)
@@ -637,14 +639,15 @@ function X.over(g)
   end
   lg.setColor(1, 1, 1)
 end
--- 체력 막대 아래 가는 막대: 뱀의 열, 말의 달린 힘(차오르는 만큼 세다), 원숭이의 금 갑옷(금색), 개의 다음 흙벽(흙색), 소의 바위 갑옷(돌색, 남은 시간)
+-- 체력 막대 아래 가는 막대: 뱀의 열, 말의 달린 힘(차오르는 만큼 세다), 원숭이의 금 갑옷(금색), 개의 다음 돌방패(돌색. 차 있으면 한 대를 막는다)와 바위 방패(호박색, 남은 힘), 소의 바위 갑옷(돌색, 남은 시간)
 function X.gauge(g, x, y, w)
   local v, c
   if g.animal == 5 then v = (g.sun or 0) > 0 and 1 or g.heat or 0
   elseif g.animal == 6 then v = max(0, min(1, (g.runT - R.CHARGE_FROM) / (R.CHARGE_FULL - R.CHARGE_FROM)))
   elseif g.animal == 8 then v, c = (g.iron or 0) / R.IRON_MAX[1], GOLD.g
   elseif g.rock then v, c = g.rockT / R.ROCK_TIME, STONE.l
-  elseif g.animal == 10 then v, c = (g.wall or 0) > 0 and 1 or (g.wallT or 0) / R.WALL_TIME[1], DIRT.l end
+  elseif g.animal == 10 and (g.door or 0) > 0 then v, c = g.door / g.doorMax, GLOW.a
+  elseif g.animal == 10 then v, c = (g.wall or 0) > 0 and 1 or (g.wallT or 0) / R.WALL_TIME[1], STONE.l end
   if not v or v < .03 or g.down > 0 then return end
   lg.setColor(INK); lg.rectangle("fill", x, y, w, 12)
   lg.setColor(c or v >= .98 and FIRE.y or FIRE.o); lg.rectangle("fill", x + 3, y + 3, floor((w - 6) * v / 2) * 2, 6)

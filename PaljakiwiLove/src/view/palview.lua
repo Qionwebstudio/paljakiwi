@@ -17,7 +17,7 @@ P.KICK = .2                            -- 원거리 부하: 쏘며 앞으로 내
 P.WIND, P.HOLD = .26, .3                -- 원거리 부하: 쏘기 전 몸을 젖혀 기운을 모으는 시간 · 대장이 잠깐 움직여도 자리를 지키는 시간(초)
 P.AREA = Art.PAL_AREA                  -- 몸 넓이(px²). 전에는 새끼 748, 성체 1685, 왕 3094, 영수 3274였다
 P.SWAY, P.SWAY_SPEED = 3, 1.9             -- 좌우로 흔들리는 폭(px), 빠르기
-P.BOB, P.BOB_SPEED = 5, 3             -- 둥실거리는 높이(위아래 px), 빠르기
+P.BOB, P.BOB_SPEED = 4, 3             -- 둥실거리는 높이(위아래 px), 빠르기
 P.DUST, P.DUST_STEP, P.DUST_LIFE = 14, .045, .62   -- 빛가루: 한 마리의 알갱이 수, 떨구는 간격, 남는 시간(초)
 local ART, ELEMENT, fx
 local LIGHT = {}                       -- 갓 나온 빛가루: 오행 색을 밝게

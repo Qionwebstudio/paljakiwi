@@ -17,7 +17,7 @@ return function(R, strike, emit)
     [5] = { { "불덩이", "한 마리에게 불덩이를 던져요. 옆의 둘에게도 불이 옮겨붙어요" }, { "불의 고리", "내 둘레로 불이 둥글게 퍼져 가까운 몬스터를 모두 태워요" }, { "태양 숨결", "3초 동안 내뿜는 불이 아주 세져요" } },
     [6] = { { "꿰뚫는 돌진", "앞으로 꿰뚫어 한 줄을 모두 때려요. 지나간 자리에 불이 남아요" }, { "불칼 베기", "불칼을 크게 휘둘러 앞쪽을 넓게 베어요" }, { "불 회오리", "불 회오리가 둘레까지 휩쓸고, 그 자리에 넓은 불길이 남아요" } },
     [8] = { { "금가락지 튕기기", "꼬리의 금가락지가 몬스터 사이를 튕기며 넷까지 때려요" }, { "금 방망이", "방망이가 길게 늘어나 한 줄에 선 몬스터를 모두 때려요" }, { "금종 울림", "종을 울려 둘레를 때리고, 6초 동안 받는 피해가 20% 줄어요" } },
-    [10] = { { "흙벽 세우기", "한 마리를 세게 때리고 흙벽을 세워요. 벽 하나가 공격을 한 번 막아 줘요" }, { "파묻기", "셋까지 땅에 파묻어요. 2초 동안 발이 묶여 못 움직여요" }, { "바위 방패", "5초 동안 커다란 바위 방패가 대신 맞아 주고, 끝나면 터지며 둘레를 때려요" } },
+    [10] = { { "돌방패 들기", "한 마리를 세게 때리고 돌방패를 들어요. 방패 하나가 공격을 한 번 막아 줘요" }, { "파묻기", "셋까지 땅에 파묻어요. 2초 동안 발이 묶여 못 움직여요" }, { "바위 방패", "5초 동안 커다란 바위 방패가 대신 맞아 주고, 끝나면 터지며 둘레를 때려요" } },
     [11] = { { "고드름 벼락", "한 마리에게 큰 고드름을 떨어뜨려 느리게 하고 적셔요. 젖으면 부하 공격이 더 아파요" }, { "우물 쏟기", "등에 진 우물물을 쏟아 둘레를 때리고 모두 적셔요. 젖으면 부하 공격이 더 아파요" }, { "고래 물결", "고래가 얼음 기둥을 세우며 한 줄을 꿰뚫고 모두 적셔요. 젖으면 부하 공격이 더 아파요" } },
   }
   R.LEECH, R.LEECH_MAX = .08, { .01, .0025 }            -- 호랑이: 준 피해의 8%를 되찾되 한 대에 최대 체력의 1%(대장)·.25%(부하)까지
@@ -32,7 +32,7 @@ return function(R, strike, emit)
 
   R.SURE, R.SURE_EVERY = .92, 4                        -- 원숭이: 한 대의 세기, 몇 번째마다 꼭 치명타
   R.IRON, R.IRON_MAX, R.IRON_TIME = { .04, .01 }, { .2, .05 }, 6    -- 원숭이: 꼭 치명타마다 이만큼씩 덜 아프다(대장, 부하), 한도, 남는 초
-  R.WALL_TIME, R.WALL_MAX = { 5, 16 }, 2                -- 개: 흙벽이 다시 서는 초(대장, 부하), 쌓아 둘 수 있는 벽
+  R.WALL_TIME, R.WALL_MAX = { 5, 16 }, 2                -- 개: 돌방패(코드 이름은 wall)가 다시 생기는 초(대장, 부하), 쌓아 둘 수 있는 수
   R.BURY = 2                                            -- 파묻기: 발이 묶이는 초(우두머리·신수는 느려지기만)
   R.DOOR, R.DOOR_TIME, R.DOOR_R = { .12, .03 }, 5, 190  -- 바위 방패(코드 이름은 door): 대신 맞는 양(최대 체력의 배), 서 있는 초, 터지는 반지름
   R.WET, R.WET_TIME = { 1.2, 1.06 }, 4                  -- 돼지: 젖은 상대가 부하에게 더 아픈 배율(대장, 부하), 마르는 초
@@ -166,10 +166,10 @@ return function(R, strike, emit)
     elseif k == 2 then others(g, e, ahead(fx, fy, dx, dy, 330, 40), function(o) strike(g, o, power * .6 * rate, el, palAtk) end)
     elseif k == 3 then others(g, e, within(g.x, g.y, 200), function(o) strike(g, o, power * .6 * rate, el, palAtk) end) end
   end
-  S[10] = function(g, u, e, k, power, rate, el, palAtk) -- 개: 흙벽은 S.step이 세운다
+  S[10] = function(g, u, e, k, power, rate, el, palAtk) -- 개: 돌방패는 S.step이 채운다
     local n = share(palAtk)
     strike(g, e, k and power * (k == 3 and .8 or 1.2) * rate or rate, el, palAtk)
-    if k == 1 then g.wall = min(R.WALL_MAX, (g.wall or 0) + 1); emit(g, "wallUp", g.x, g.y)
+    if k == 1 then g.wall = min(R.WALL_MAX, (g.wall or 0) + 1); emit(g, "wallUp", g.x, g.y, 1)
     elseif k == 2 then
       local left = 2
       local function bury(o) if o.kind == "elite" or o.kind == "boss" then o.slow = max(o.slow or 0, R.BURY) else o.root = R.BURY end end
@@ -178,7 +178,7 @@ return function(R, strike, emit)
     elseif k == 3 then                                  -- 돌문: 대신 맞고, 깨지거나 때가 되면 터진다
       g.door, g.doorMax, g.doorT = g.stats.hp * R.DOOR[n], g.stats.hp * R.DOOR[n], R.DOOR_TIME
       g.doorPower, g.doorAtk, g.doorEl = power * .6 * rate, palAtk, el
-      emit(g, "wallUp", g.x, g.y)
+      emit(g, "wallUp", g.x, g.y, 2)
     end
   end
   S[11] = function(g, u, e, k, power, rate, el, palAtk) -- 돼지: 맞은 상대가 젖는다
@@ -296,7 +296,7 @@ return function(R, strike, emit)
     if (g.wall or 0) > 0 then g.wall = g.wall - 1; emit(g, "block", g.x, g.y, 1); return 0 end
     return damage * (1 - (g.iron or 0)) * (1 - (g.rock or 0))
   end
-  local function shelter(g, dt)                         -- 흙벽이 다시 서고, 금 갑옷과 돌문의 때가 간다
+  local function shelter(g, dt)                         -- 돌방패가 다시 차고, 금 갑옷과 돌문의 때가 간다
     local every = g.animal == 10 and R.WALL_TIME[1] or nil
     if not every then for i = 1, #g.pals do if g.pals[i].animal == 10 then every = R.WALL_TIME[2] end end end
     if every then

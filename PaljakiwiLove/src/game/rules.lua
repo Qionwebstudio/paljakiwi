@@ -661,7 +661,7 @@ R.FAR = {
 }
 R.FAR_REACH, R.FAR_STOP, R.FAR_COOL, R.FAR_POWER, R.FAR_SPEED = 250, .4, .9, .9, 760
 -- ── 동물마다 하나씩 특징(2026-12-31 사용자 결정) ── 새끼부터 영수까지 같다. 부하일 때도 작게 붙는다. 한 대의 세기를 맞춰 초당 피해는 서로 비슷하다
-R.TRAIT = { [0] = "약하지만 빠름", "가장 튼튼", "세게, 체력 흡수", "쏘며 체력 회복", "여럿을 함께", "버틸수록 세짐", "달릴수록 세짐", "밀어내기", "치명타마다 단단", "세 번 연달아", "흙벽이 막아 줌", "젖게 해 부하 강화" }
+R.TRAIT = { [0] = "약하지만 빠름", "가장 튼튼", "세게, 체력 흡수", "쏘며 체력 회복", "여럿을 함께", "버틸수록 세짐", "달릴수록 세짐", "밀어내기", "치명타마다 단단", "세 번 연달아", "돌방패로 막아 줌", "젖게 해 부하 강화" }
 R.PACE = { [0] = .5, [2] = 2, [5] = .5 }             -- 쥐·뱀은 2배 빠르게 반만큼, 호랑이는 2배 느리게 2배만큼
 R.OX_HP = { 1.15, 1.5 }                              -- 소: 대장일 때 체력, 부하일 때 보태는 체력
 R.SPLASH, R.SPLASH_N = { .95, .4 }, 2                -- 용: 한 상대 .95배(2027-01-02 성체부터 원거리가 되며 .9에서 올림) + 둘레 둘까지 .4배
@@ -1064,7 +1064,7 @@ local function hurt(g, damage)
   if g.down > 0 or g.dun and g.dun.over then return end
   if g.stats.evade > 0 and g.draw(1000) < g.stats.evade * 1000 then emit(g, "dodge", g.x, g.y); return end   -- 장신구 망토
   damage = R.armor(damage, g.stats.def) * g.stats.guard            -- 금 방어, 그다음 장신구 옥패(비율)
-  damage = Style.guard(g, damage)                                   -- 개의 흙벽·돌문, 원숭이의 금 갑옷
+  damage = Style.guard(g, damage)                                   -- 개의 돌방패·바위 방패, 원숭이의 금 갑옷
   if damage <= 0 then g.calm = 0; return end
   g.hp, g.calm = g.hp - damage, 0
   emit(g, "hurt", g.x, g.y, damage)
@@ -1122,7 +1122,7 @@ end
 -- 하늘에서 내려다보면 정오각형이고, 대장 밑 하얀 고리와 같은 기울기(PAL_TILT = 고리의 세로 ÷ 가로)로 비스듬히 보여 준다.
 -- 칸 2 = 뒤 가운데(체력 막대 위), 3·6 = 오른쪽·왼쪽, 4·5 = 앞 오른쪽·앞 왼쪽. 앞의 둘은 대장 머리 양옆에 떠서 막대와 대장을 가리지 않는다(그래서 반지름이 막대보다 넓다).
 -- 돌려주는 값: 땅 자리(그림자), 떠 있는 높이
-R.PAL_R, R.PAL_TILT, R.PAL_UP = 146, .34, -3      -- 반지름, 기울기, 오각형 가운데의 높이(체력 막대 밑에서 위로. 더 낮추면 뒤 가운데 한 마리가 막대를 가린다)
+R.PAL_R, R.PAL_TILT, R.PAL_UP = 132, .34, 0      -- 반지름, 기울기, 오각형 가운데의 높이(체력 막대 밑에서 위로. 더 낮추면 뒤 가운데 한 마리가 막대를 가린다)
 function R.palSpot(g, slot)
   local a = (slot - 2) * math.pi * .4 - math.pi / 2
   return (g.palX or g.x) + math.cos(a) * R.PAL_R, (g.palY or g.y) + math.sin(a) * R.PAL_R * R.PAL_TILT,

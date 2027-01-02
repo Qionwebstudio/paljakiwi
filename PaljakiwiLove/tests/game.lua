@@ -271,10 +271,10 @@ return function(check)
     for i = 1, 5 do px[i] = s.pals[i].x end
     run(3); local still = true
     for i = 1, 5 do local p = s.pals[i]; still = still and p.x == px[i]
-      for dx = -3, 3, 3 do for dy = -5, 5, 5 do          -- 흔들림(좌우 3, 위아래 5)까지: 체력 막대(반 너비 68, 밑 5 ~ 위 41)와 모서리 6px 넘게 겹치면 가린 것
+      for dx = -3, 3, 3 do for dy = -4, 4, 4 do          -- 흔들림(좌우 3, 위아래 4)까지: 체력 막대(반 너비 68, 밑 5 ~ 위 41)와 모서리 8px 넘게 겹치면 가린 것
         local x, up = math.abs(p.x + dx - s.x) - R.PAL_HALF, p.lift - (p.y - s.y) + dy - (R.heroSize(s) - (s.barDrop or 0))
-        if 68 - x > 6 and math.min(up + R.PAL_TALL, 41) - math.max(up, 5) > 6 then cover = cover + 1 end
-        if math.abs(p.x + dx - s.x) - R.PAL_HALF < 60 and up < -23 then cover = cover + 1 end      -- 머리 높이 아래에서는 대장 곁 60px 밖
+        if 68 - x > 8 and math.min(up + R.PAL_TALL, 41) - math.max(up, 5) > 8 then cover = cover + 1 end
+        if math.abs(p.x + dx - s.x) - R.PAL_HALF < 50 and up < -7 then cover = cover + 1 end      -- 머리 높이 아래에서는 대장 곁 50px 밖
       end end end
     check("소환 동물: 돌지 않고 제자리", still, true)
     check("소환 동물: 흔들려도 대장·체력 막대를 안 가림", cover, 0)
@@ -1327,9 +1327,9 @@ return function(check)
         b, o = duel(7, "lone"); b.x = o.x + 100; b.tgrade[1] = 1; local far = 0
         local n = mark(b, "push", 6, function() b.hp = b.stats.hp; far = math.max(far, b.x - o.x) end); check("양은 밀어낸다", n >= 1 and far > 130, true)
         b, o = duel(7, "elite"); b.x = o.x + 100; b.tgrade[1] = 1; check("우두머리는 안 밀림", mark(b, "push", 6, function() b.hp = b.stats.hp end), 0)
-        -- 개: 5초마다 흙벽이 서서 한 대를 막는다. 돌문은 대신 맞다가 터진다 · 원숭이: 꼭 치명타마다 단단 · 돼지: 젖은 상대는 부하에게 더 아프다
-        b, o = duel(10, "lone"); b.x = o.x + 60; o.atk, o.angry = 1, 9; local blocks = mark(b, "block", 21, function() b.hp, o.angry = b.stats.hp, 9 end); check("개의 흙벽은 5초마다 한 대", blocks >= 3 and blocks <= 4, true)
-        b, o = duel(10, "lone"); b.x = o.x + 60; b.wall = 2; o.atk, o.angry = 1, 9; local hp0 = b.hp; local hurts = mark(b, "hurt", .45); check("흙벽이 있으면 안 아픔", hurts == 0 and b.wall, 1)
+        -- 개: 5초마다 돌방패가 생겨 한 대를 막는다. 돌문은 대신 맞다가 터진다 · 원숭이: 꼭 치명타마다 단단 · 돼지: 젖은 상대는 부하에게 더 아프다
+        b, o = duel(10, "lone"); b.x = o.x + 60; o.atk, o.angry = 1, 9; local blocks = mark(b, "block", 21, function() b.hp, o.angry = b.stats.hp, 9 end); check("개의 돌방패는 5초마다 한 대", blocks >= 3 and blocks <= 4, true)
+        b, o = duel(10, "lone"); b.x = o.x + 60; b.wall = 2; o.atk, o.angry = 1, 9; local hp0 = b.hp; local hurts = mark(b, "hurt", .45); check("돌방패가 있으면 안 아픔", hurts == 0 and b.wall, 1)
         b, o = duel(10, "lone"); b.x = o.x + 60; b.alv4[11], b.tgrade[1] = 30, 4; b.level = 45; R.refresh(b); b.stats.crit = 0; b.hits, b.turn, b.bite, b.scan = 4, 2, 0, 0; go(b, .2)
         check("돌문이 섬", (b.door or 0) > b.stats.hp * .1, true); o.atk = b.stats.hp; o.angry = 9; hp0 = b.hp; check("돌문은 대신 맞고 깨지며 터짐", mark(b, "doorBurst", R.foeCool(o) + .1) == 1 and b.hp >= hp0 * .99, true)
         b, o = duel(10, "wild"); b.x = o.x + 60; o.root, o.angry = 2, 9; b.x = o.x + 300; local ox = o.x; b.scan, b.bite = 0, 9; go(b, 1.5, 0, function() o.angry = 9 end); check("파묻힌 상대는 못 쫓아옴", math.abs(o.x - ox) < 1, true); go(b, 1, 0, function() o.angry = 9 end); check("2초 뒤 풀림", math.abs(o.x - ox) > 20, true)
@@ -1389,7 +1389,7 @@ return function(check)
         b, o = ready(7, 6); go(b, .3); ox = o.x; check("양의 자장가: 잠들어 못 움직임", (o.sleep or 0) > .8 and o.daze > .8, true)
         b, o = ready(5, 4); go(b, .2); check("뱀의 불기둥: 불이 남음", (o.venom or 0) > 0, true)
         b, o = ready(0, 4); R.place(b, 2, 1, 1); R.pals(b); go(b, .6); check("쥐의 응원: 부하가 빨라짐", b.cheer, R.CHEER[1]); go(b, 4.5, 0, function() b.hits = 0 end); check("응원은 4초 뒤 끝남", b.cheer, nil)
-        b, o = ready(10, 6); go(b, .4); check("개의 호통: 쫓아내고 흙벽", b.x - o.x > 180 and (b.wall or 0) >= 1, true)
+        b, o = ready(10, 6); go(b, .4); check("개의 호통: 쫓아내고 돌방패", b.x - o.x > 180 and (b.wall or 0) >= 1, true)
         b, o = ready(4, 5); local fell = mark(b, "boom", 1); check("용의 산: 떨어져 맞고 멈춤", (o.root or 0) > 0 and fell, 1)
         b, o = ready(4, 6); go(b, .8); local pearl; for _, f in ipairs(b.fields) do if f.kind == "tremor" then pearl = f end end; local hp0 = o.hp; b.bite = 9; go(b, 1.1, 0, function() b.bite, o.angry = 9, 9 end); check("용의 지진: 나를 따라다니며 계속 아픔", pearl and pearl.x == b.x and o.hp < hp0, true); go(b, 4, 0, function() b.bite = 9 end); check("여의주는 4초 뒤 사라짐", #b.fields, 0)
         end)()

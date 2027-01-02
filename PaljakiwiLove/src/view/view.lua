@@ -925,16 +925,16 @@ local function drawHero(g)
   Art.stand(bugs and not act and V.bugs.body(art) or art, x, y, Art.fixed(art, size), g.face > 0 and not turned, puff, puff, tilt)
   if bugs then lg.setColor(1, 1, 1); V.bugs.draw(g.face > 0 and not turned, V.time) end
 end
--- 내 레벨(2027-01-02 사용자 결정): 체력 막대 밑에 작은 하얀 글씨 "LV 45". 배경 판 없이 얇은 검은 테두리만(밝은 땅에서도 보이게).
--- 막대 왼쪽 끝에 맞춰 왼쪽 정렬하고 그 밖으로 나가지 않는다. 힘 모으기 막대가 있는 동물(용·뱀·말·원숭이·개)은 그 막대 밑에 단다
+-- 내 레벨(2027-01-02 사용자 결정): 체력 막대 왼쪽 위에 작은 하얀 글씨 "LV 45"(같은 날 막대 밑에서 옮김). 배경 판 없이 얇은 검은 테두리만(밝은 땅에서도 보이게).
+-- 막대 왼쪽 끝에 맞춰 왼쪽 정렬하고 그 밖으로 나가지 않는다. 힘 모으기 막대가 있는 동물(용·뱀·말·원숭이·개)은 체력 막대 밑에 그 막대가 붙는다
 V.GAUGED = { [4] = true, [5] = true, [6] = true, [8] = true, [10] = true }
-function V.heroLevel(g, x, y)                       -- x·y: 체력 막대 테두리의 왼쪽 아래 모서리
+function V.heroLevel(g, x, y)                       -- x·y: 체력 막대 테두리의 왼쪽 위 모서리
   local s = memo("heroLv", g.level, level)
-  V.boldOutlined(s, x + 2, y + (V.GAUGED[g.animal] and 14 or 3), 200, "left", WHITE, V.lvFont)      -- + 2: 테두리까지 막대 끝에 맞게
+  V.boldOutlined(s, x + 2, y - 17, 200, "left", WHITE, V.lvFont)      -- + 2: 테두리까지 막대 끝에 맞게
 end
--- 체력 막대를 머리에 붙인다(2027-01-02 사용자 요청): 크기 값(R.heroSize)이 아니라 실제 그림의 머리 높이에 맞춘다. 막대와 머리 사이에는 레벨 글씨(와 힘 모으기 막대)만 들어간다.
+-- 체력 막대를 머리에 붙인다(2027-01-02 사용자 요청): 크기 값(R.heroSize)이 아니라 실제 그림의 머리 높이에 맞춘다. 막대와 머리 사이에는 힘 모으기 막대만 들어간다(레벨 글씨는 막대 위로 옮겨 더 바짝 붙였다).
 -- 돌려주는 값 = 전보다 내린 px(올리지는 않는다). 소환 동물 다섯도 이만큼 같이 내려온다(R.palSpot)
-V.BAR_GAP, V.BAR_GAUGE = 18, 11
+V.BAR_GAP, V.BAR_GAUGE = 2, 11
 function V.barDrop(g)
   local a = lookArt(R.heroTier(g), g.animal + 1, "side")
   local size = V.heroSize(g)
@@ -950,7 +950,7 @@ local function heroTop(g)
   local y = g.y - V.barBase(g)
   hpBar(g.x - w / 2, y - 33, w, 24, ratio, V.heroColor(ratio), hpText(g), true)
   V.sx.gauge(g, g.x - w / 2, y - 7, w)
-  V.heroLevel(g, g.x - w / 2 - 4, y - 5)
+  V.heroLevel(g, g.x - w / 2 - 4, y - 37)
 end
 
 -- 다시 나오기까지: 다시 나올 자리 땅에 둥근 시계(찬 만큼 다 됨)와 남은 시간(분:초)
