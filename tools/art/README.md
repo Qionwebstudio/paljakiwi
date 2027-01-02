@@ -105,3 +105,7 @@ VfxSmith "Level up" 시트(`ArtConcepts/2027-01-01_레벨업이펙트/`)에서 �
 ## vfx_sheet.py (Python, Pillow·numpy·opencv)
 받은 공격 이펙트 26개(`ArtConcepts/2027-01-02_공격이펙트/원본/`)를 게임 그림체로 바꿔 `assets/art/fx/vfx-1.png`와 `src/view/vfxdata.lua`를 만든다. 어디에 쓰는지는 `docs/EFFECTS.md`.
 - `python tools/art/vfx_sheet.py` (저장소 루트에서)
+
+## hanja_brush.py (Python, Pillow)
+오행 한자 다섯(木火土金水)을 명식판과 같은 붓글씨 글꼴(kai-board, OFL)로 세 크기(30·24·48칸) 그려 `assets/art/ui/hanja.png`로 저장한다. 색은 `src/view/hanja.lua`가 입힌다.
+- `python tools/art/hanja_brush.py` (저장소 루트에서)

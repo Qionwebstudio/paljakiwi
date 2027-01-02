@@ -630,8 +630,17 @@ R.REACH = 140
 function R.reach() return R.REACH end
 -- 같은 사거리에 들어오면 상대가 아주 살짝 먼저 친다: 상대는 들어온 순간 치고, 나는 R.FIRST_GAP초 뒤부터 문다
 R.FIRST_GAP = .08
--- 물기 간격(초). 상대는 늘 나보다 아주 살짝 빠르게 친다(R.FOE_FASTER배, 2026-12-30 사용자 결정)
-R.BITE_COOL, R.FOE_FASTER = .55, .92
+-- 내 물기 간격(초)
+R.BITE_COOL = .55
+-- 몬스터의 공격 간격(초, 2027-01-02 사용자 결정): 전에는 모두 .51초로 나보다 살짝 빨랐다. 전체적으로 늦추고(평균 .9초) 몬스터마다 조금씩 다르게.
+-- 동물마다 다르고(날쌘 쥐가 가장 빠르고 무거운 소가 가장 느리다), 같은 동물도 생김새 셋이 조금씩 다르다(R.FOE_LOOK). 신수는 오행마다. 한 대의 피해는 그대로다
+R.FOE_COOL = { [0] = .8, 1.02, .9, .82, .96, .84, .86, .98, .83, .88, .89, 1 }
+R.FOE_LOOK = { [0] = -.04, 0, .04 }
+R.FOE_BOSS = { [0] = .9, .84, 1, .86, .96 }        -- 청룡 · 주작 · 가운데(토) · 백호 · 현무
+function R.foeCool(e)
+  if e.kind == "boss" then return R.FOE_BOSS[e.element] end
+  return (R.FOE_COOL[e.animal or 0] or .9) + R.FOE_LOOK[(e.monster or 1) % 3]
+end
 -- 쫓아오기 시작하는 거리: 2026-12-30 사용자 요청으로 전(신수 420 · 110 + 고리×25)의 3/4, 다만 사거리보다는 조금 멀게
 function R.sight(e) return max(R.reach(e) + 15, (e.kind == "boss" and 420 or 110 + e.ring * 25) * .75) end   -- 가까운 고리일수록 순하다
 -- ── 근거리·원거리(2026-12-31 사용자 결정) ── 대장의 거리로 싸운다. 부하는 자기 공격속도와 자기 사거리로 때리되, 거리는 대장 자리에서 잰다(2027-01-01). 멈춰 겨누기는 대장을 따른다.
@@ -1037,7 +1046,7 @@ local function strike(g, e, mult, element, palAtk, sure)      -- sure: 꼭 치�
   e.hp, e.angry = e.hp - damage, 4
   emit(g, "hit", e.x, e.y - e.size * .8, damage, crit, e)
   local ev = g.events[#g.events]
-  ev.rel, ev.small = rel, palAtk ~= nil              -- 숫자 색 = 강약, 숫자 크기 = 대장·부하
+  ev.rel, ev.small, ev.el = rel, palAtk ~= nil, element + 1      -- 숫자 색 = 강약, 숫자 크기 = 대장·부하, 숫자 왼쪽 한자 = 때린 오행(1~5)
   if e.wound then Style.struck(g, e) end
   if e.hp <= 0 then e.venom, e.venomT, e.wound, e.wet, e.root, e.cage, e.bubble, e.sleep = nil, nil, nil, nil, nil, nil, nil, nil; eat(g, e) end
   return damage, rel
@@ -1105,6 +1114,18 @@ end
 -- 따라가기(2027-01-01 사용자 결정: 한 템포 살짝 늦게 출발해 빠르게 따라붙는다). 내가 움직이면 PAL_LATE초(칸마다 PAL_LATE_EACH씩 더) 가만히 있다가,
 -- 남은 거리 × PAL_CHASE의 빠르기로 쫓아온다. 따라붙은 뒤에는 바로 뒤를 따르고, 내가 멈추면 제자리에 선다. 자리는 보이기만 할 뿐 피해와 상관없다
 R.PAL_LATE, R.PAL_LATE_EACH, R.PAL_CHASE, R.PAL_WARP = .14, .045, 11, 460
+-- 대장이 돌아 반대편으로 건너갈 때(2027-01-02 사용자 요청): 한 박자 늦게 출발해, 머무를 자리를 살짝(건너간 거리의 8%쯤, 약 20px) 지나쳤다가 돌아온다.
+-- 용수철처럼 끌려가는 셈: SWAY 빠르기, SWAY_EASE 1보다 작을수록 더 지나친다, SWAY_TIME초 뒤에는 보통 따라가기로
+R.PAL_SWAY, R.PAL_SWAY_EASE, R.PAL_SWAY_TIME = 12, .62, .95
+local function sway(p, tx, dt)
+  local w, n = R.PAL_SWAY, max(1, math.ceil(dt * 60))
+  local h = dt / n
+  for _ = 1, n do
+    p.pace = p.pace + ((p.late <= 0 and (tx - p.x) * w * w or 0) - 2 * R.PAL_SWAY_EASE * w * p.pace) * h      -- 기다리는 동안은 미끄러지다 멈춘다
+    p.x = p.x + p.pace * h
+  end
+  if p.late <= 0 then p.sway = p.sway > dt and p.sway - dt or nil end
+end
 -- 한 대(대장·부하 공용): 차례가 되면 스킬, 아니면 평타. u = 세는 표(hits 때린 수, turn 스킬 차례), palAtk는 부하만
 local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 느리게 때리는 만큼의 배율
   local el, power, k, sk = R.element(animal), nil, nil, nil
@@ -1162,7 +1183,7 @@ local function venom(g, e, dt)
   e.hp = e.hp - d
   emit(g, "hit", e.x, e.y - e.size * .8, d, false, e)
   local ev = g.events[#g.events]
-  ev.rel, ev.small = e.venomRel or 0, true
+  ev.rel, ev.small, ev.el = e.venomRel or 0, true, 2   -- 남은 불 = 화
   if e.hp <= 0 then e.venom, e.venomT = nil, nil; eat(g, e) end
 end
 -- 부하 한 대. 자기 간격이 긴 만큼 세게 친다(초당 피해는 어느 부하든 같다)
@@ -1268,7 +1289,13 @@ local function pals(g, dt, home)
   if g.palSide == g.face then g.palTurn = 0
   else
     g.palTurn = (g.palTurn or 0) + dt
-    if g.palTurn >= R.PAL_TURN then g.palSide, g.palTurn = g.face, 0 end
+    if g.palTurn >= R.PAL_TURN then
+      g.palSide, g.palTurn = g.face, 0
+      for k = 1, #g.pals do                          -- 건너갈 부하만(머리 위 부하는 그대로)
+        local p = g.pals[k]
+        if SPOTS[p.slot][1] ~= 0 then p.sway, p.pace, p.late = R.PAL_SWAY_TIME, p.pace or 0, R.PAL_LATE + R.PAL_LATE_EACH * (p.slot - 2) end
+      end
+    end
   end
   for k = 1, #g.pals do
     local p = g.pals[k]
@@ -1279,15 +1306,19 @@ local function pals(g, dt, home)
     local dx, dy = tx - p.x, ty - p.y
     local far = dx * dx + dy * dy
     p.lift = lift
-    if far > R.PAL_WARP ^ 2 then p.x, p.y, p.late = tx, ty, nil      -- 포탈·깨어남: 바로 제자리로
+    if far > R.PAL_WARP ^ 2 then p.x, p.y, p.late, p.sway, p.pace = tx, ty, nil, nil, 0      -- 포탈·깨어남: 바로 제자리로
+    elseif p.sway then
+      p.late = p.late - dt
+      sway(p, tx, dt)
+      if p.late <= 0 then p.y = p.y + dy * min(1, dt * R.PAL_CHASE) end
     elseif far < 1 then
-      p.x, p.y = tx, ty
+      p.x, p.y, p.pace = tx, ty, 0
       if not g.moving then p.late = nil end                          -- 제자리에 섰다: 다음에 또 한 박자 늦게 출발
     else
       p.late = (p.late or R.PAL_LATE + R.PAL_LATE_EACH * (p.slot - 2)) - dt
       if p.late <= 0 then
         local f = min(1, dt * R.PAL_CHASE * min(1, .3 - p.late * 7))  -- .1초 동안 빨라진다
-        p.x, p.y = p.x + dx * f, p.y + dy * f
+        p.x, p.y, p.pace = p.x + dx * f, p.y + dy * f, dt > 0 and dx * f / dt or 0
       end
     end
     p.face = far > 36 and math.abs(dx) > 4 and (dx > 0 and 1 or -1) or g.face      -- 쫓아갈 때는 가는 쪽, 서 있으면 나와 같은 쪽을 본다
@@ -1458,7 +1489,7 @@ local function enemies(g, dt, home)
         end
         e.swing = e.swing - dt
         if d < reach and e.swing <= 0 then
-          e.swing = R.BITE_COOL / g.stats.haste * R.FOE_FASTER
+          e.swing = R.foeCool(e)
           emit(g, "swing", e.x, e.y, e)
           e.rage = 0
           hurt(g, e.atk)

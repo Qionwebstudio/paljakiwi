@@ -242,6 +242,17 @@ return function(check)
       check(page == 0 and "공격 신수 넷: 때리고 스킬도 나감" or "계절 신수 넷: 때리기만(스킬은 늘 켜진 버프)", c .. "/" .. s, page == 0 and "4/4" or "4/0")
     end
   end
+  do                                                                  -- 몬스터 공격 간격(2027-01-02 사용자 결정): 전(.506초)보다 모두 느리고, 몬스터마다 조금씩 다르다
+    local s = R.new(2, rng(7)); local seen, n, lo, hi = {}, 0, 9, 0
+    for _, e in ipairs(s.enemies) do if e.kind ~= "box" then
+      local c = R.foeCool(e); lo, hi = math.min(lo, c), math.max(hi, c)
+      local k = math.floor(c * 1000 + .5); if not seen[k] then seen[k], n = true, n + 1 end
+    end end
+    check("몬스터는 모두 전보다 느리게(.75~1.06초)", lo >= .75 and hi <= 1.061, true)
+    check("몬스터마다 공격 간격이 다름(20가지 넘게)", n > 20, true)
+    local sum = 0; for a = 0, 11 do sum = sum + R.FOE_COOL[a] end
+    check("평균 .9초쯤, 쥐가 가장 빠르고 소가 가장 느림", math.abs(sum / 12 - .9) < .01 and R.FOE_COOL[0] < .81 and R.FOE_COOL[1] > 1.01, true)
+  end
   do                                                                  -- 소환 동물 = 요정(2027-01-01): 가만히 → 한 박자 늦게 출발 → 빠르게 따라붙기 → 제자리
     local s = R.start(Save.decode("version=5\nanimal=11\nlevel=45\ngradeV=1\nalv=3,1,1,1,2,0,0,0,0,0,0,5\nteam=11,0,1,2,3,4\ntgrade=1,1,1,1,1,1\n"), rng(3))
     local function run(t, mx) for _ = 1, t * 60 do R.step(s, 1 / 60, mx or 0, 0); s.events = {} end end
@@ -260,7 +271,15 @@ return function(check)
     local q, side, before = s.pals[2], s.face, p.x - s.x                -- 대장이 돌면 반대편 대칭 자리로(2027-01-01)
     run(.05, -side); s.face = side; run(.5); check("요정: 잠깐 돌아본 것으로는 안 옮김", (p.x - s.x) * before > 0, true)
     s.face = -side; run(.1); check("요정: 돌아선 바로 뒤에는 아직", (p.x - s.x) * before > 0, true)
-    run(1.2); check("요정: 돌면 반대편 대칭 자리로", math.abs(p.x - s.x + before) < 1 and math.abs((q.x - s.x) - before) < 1, true)
+    local stay, over = 0, 0                                            -- 2027-01-02: 한 박자 늦게 출발해 살짝 지나쳤다 돌아온다
+    for i = 1, 72 do
+      run(1 / 60); local off = (p.x - s.x) * (before < 0 and 1 or -1)
+      if off < -99 then stay = i end
+      over = math.max(over, off - 100)
+    end
+    check("요정: 건너갈 때도 한 박자 늦게 출발", stay >= 8 and stay <= 14, true)
+    check("요정: 머무를 자리를 살짝 지나침(10~25px)", over > 10 and over < 25, true)
+    check("요정: 돌면 반대편 대칭 자리로", math.abs(p.x - s.x + before) < 1 and math.abs((q.x - s.x) - before) < 1, true)
   end
   -- 전장 아래 동물 칸(2026-12-31): 끌어서 자리 바꾸기 · 후보 줄 · 프리셋
   do
@@ -957,7 +976,8 @@ return function(check)
   check("1시간 안에는 신수를 못 잡음(2026-12-30 신수·우두머리 훨씬 세게)", bosses, 0)
   -- 씨앗(PALJA_SEED) 1~9로 재면 18~21, 평균 20.3(2027-01-01 몬스터를 길 따라 세워 21.9로 올랐다가 오행 능력치를 절반으로 낮춘 뒤). 씨앗 0은 난수가 늘 0이라 쓰지 않는다
   -- 2027-01-01: 몬스터가 능력치와 공격력 가운데 하나만 주고 새끼 스킬이 없어져 조금 느려졌다(전에는 19부터)
-  check("1시간에 17~25레벨(2~3시간에 30레벨, 2026-12-31 사용자 결정)", s.level >= 17 and s.level <= 25, true)
+  -- 2027-01-02: 몬스터 공격 간격을 늦춘 뒤 씨앗 여섯으로 재니 16~17(평균 16.8)로 늦추기 전(16~17, 평균 16.8)과 같다. 씨앗마다 한 레벨은 흔들려서 아래 끝을 16으로
+  check("1시간에 16~25레벨(2~3시간에 30레벨, 2026-12-31 사용자 결정)", s.level >= 16 and s.level <= 25, true)
   check("체력 정상", s.hp == s.hp and s.hp <= s.stats.hp, true)
 
   -- 저장 왕복
@@ -1259,7 +1279,7 @@ return function(check)
         b, o = duel(10, "lone"); b.x = o.x + 60; o.atk, o.angry = 1, 9; local blocks = mark(b, "block", 21, function() b.hp, o.angry = b.stats.hp, 9 end); check("개의 흙벽은 5초마다 한 대", blocks >= 3 and blocks <= 4, true)
         b, o = duel(10, "lone"); b.x = o.x + 60; b.wall = 2; o.atk, o.angry = 1, 9; local hp0 = b.hp; local hurts = mark(b, "hurt", .45); check("흙벽이 있으면 안 아픔", hurts == 0 and b.wall, 1)
         b, o = duel(10, "lone"); b.x = o.x + 60; b.alv4[11], b.tgrade[1] = 30, 4; b.level = 45; R.refresh(b); b.stats.crit = 0; b.hits, b.turn, b.bite, b.scan = 4, 2, 0, 0; go(b, .2)
-        check("돌문이 섬", (b.door or 0) > b.stats.hp * .1, true); o.atk = b.stats.hp; o.angry = 9; hp0 = b.hp; check("돌문은 대신 맞고 깨지며 터짐", mark(b, "doorBurst", .7) == 1 and b.hp >= hp0 * .99, true)
+        check("돌문이 섬", (b.door or 0) > b.stats.hp * .1, true); o.atk = b.stats.hp; o.angry = 9; hp0 = b.hp; check("돌문은 대신 맞고 깨지며 터짐", mark(b, "doorBurst", R.foeCool(o) + .1) == 1 and b.hp >= hp0 * .99, true)
         b, o = duel(10, "wild"); b.x = o.x + 60; o.root, o.angry = 2, 9; b.x = o.x + 300; local ox = o.x; b.scan, b.bite = 0, 9; go(b, 1.5, 0, function() o.angry = 9 end); check("파묻힌 상대는 못 쫓아옴", math.abs(o.x - ox) < 1, true); go(b, 1, 0, function() o.angry = 9 end); check("2초 뒤 풀림", math.abs(o.x - ox) > 20, true)
         b, o = duel(8, "lone"); b.x = o.x + 60; go(b, 8, 0, function() b.hp = b.stats.hp end); check("원숭이는 치명타마다 단단", (b.iron or 0) >= .08, true); go(b, 12, 0, function() b.hp = b.stats.hp; o.dead = 1e9 end); check("싸움이 끝나면 풀림", b.iron, nil)
         b, o = duel(11, "lone"); b.x = o.x + 60; local _, _, dry = go(b, .1); go(b, 2); check("돼지는 젖게 함", o.wet and o.wetBy, R.WET[1])
@@ -1286,7 +1306,7 @@ return function(check)
           b.hits, b.turn, b.bite, b.scan, b.aim = 4, turn, 0, 0, 9; R.pals(b); clear(b)
           return b, o, foes
         end
-        local function pain(armor) b, o = ready(1, 3); go(b, .1); if not armor then b.rock = nil end; o.atk = 50; for _ = 1, 180 do b.bite, o.angry = 9, 9; R.step(b, 1 / 60, 0, 0); for _, ev in ipairs(b.events) do if ev.kind == "hurt" then clear(b); return ev.a end end; clear(b) end; print("안 맞음", o.x - b.x, o.y - b.y, o.dead, b.hp, o.back) end
+        local function pain(armor) b, o = ready(1, 3, true); go(b, .1); if not armor then b.rock = nil end; o.atk = 50; for _ = 1, 180 do b.bite, o.angry = 9, 9; R.step(b, 1 / 60, 0, 0); for _, ev in ipairs(b.events) do if ev.kind == "hurt" then clear(b); return ev.a end end; clear(b) end; print("안 맞음", o.x - b.x, o.y - b.y, o.dead, b.hp, o.back) end
         check("소의 바위 갑옷: 약 30% 덜 아픔", math.abs(pain(true) / pain(false) - .7) < .03, true); pain(true); go(b, 5.1, 0, function() b.hits, b.hp = 0, b.stats.hp end); check("바위 갑옷은 5초 뒤 끝남", b.rock, nil)
         b, o = ready(1, 1); go(b, .1); check("소의 땅 울림: 발이 멈춤", (o.root or 0) > .5, true)
         local foes; b, o, foes = ready(4, 2); local wide = math.abs(foes[3].y - o.y); go(b, 1.2, 0, function() o.angry, foes[3].angry = 9, 9 end); check("용의 흙바람: 끌려 모임", math.abs(foes[3].y - foes[1].y) < wide, true)

@@ -315,7 +315,7 @@ function V.consume(g, play)
     local e = g.events[i]
     local k = e.kind
     if k == "hit" then                            -- 색 = 강약(강함 청록 · 약함 빨강 · 관련 없음 하양), 크기 = 대장 크게·부하 작게, 치명타 한 단계 크게 + "!"
-      V.pushDmg(e.c or g, V.number(e.a) .. (e.b and "!" or ""), (e.rel or 0) > 0 and V.STRONG or (e.rel or 0) < 0 and V.WEAK or WHITE, e.b, e.small)
+      V.pushDmg(e.c or g, V.number(e.a) .. (e.b and "!" or ""), (e.rel or 0) > 0 and V.STRONG or (e.rel or 0) < 0 and V.WEAK or WHITE, e.b, e.small, e.el)
       if not e.small then play("hit") end
     elseif k == "bite" then
       if not R.leadFar(g) and g.animal ~= 5 then V.lunge, V.lungeX, V.lungeY = 1, (e.x - g.x) * (g.animal == 6 and g.charge and 2 or 1), (e.y - g.y) * (g.animal == 6 and g.charge and 2 or 1) end      -- 뱀은 서서 뿜고, 달려온 말은 크게 들이받는다
@@ -869,30 +869,8 @@ function V.gainMark(e, x, y)
   else outlined(G.elementHanja[k], x + w + 4, y - 5, 60, "left", 24, ELEMENT[k]) end
 end
 -- 상극 표시(2026-12-30 사용자 결정): 이 상대를 이기는 오행 공격은 강하고(청록, 피해 ×1.2), 이 상대가 이기는 오행 공격은 약하다(빨강, ×0.8).
--- 예) 수 몬스터: 토극수라 土 청록, 수극화라 火 빨강. 얇은 한자가 잘 안 보여서 2px 겹쳐 굵게 + 먹색 테두리로 그린다
+-- 예) 수 몬스터: 토극수라 土 청록, 수극화라 火 빨강. 글씨는 명식판과 같은 붓글씨에 짙은 테두리(hanja.lua, 2027-01-02 사용자 요청)
 V.STRONG, V.WEAK = { .2, .9, .82 }, { 1, .3, .26 }
-function V.boldHanja(s, x, y, c)
-  lg.setFont(font[24]); color(INK)
-  for dx = -2, 4, 2 do for dy = -2, 2, 2 do lg.print(s, x + dx, y + dy) end end
-  color(c); lg.print(s, x, y); lg.print(s, x + 2, y)
-end
--- 체력 막대와 함께 0.8배로 줄인다(2026-12-30 사용자 요청). 작은 픽셀 글꼴은 한자가 깨져서, 24 글꼴로 또렷하게 그린 그림을 부드럽게 줄인다
-V.HANJA_K = .8
-function V.hanjaArt()
-  V.hanja = {}
-  local cw, ch = font[24]:getWidth(G.elementHanja[1]) + 10, 38
-  for k = 1, 5 do
-    V.hanja[k] = {}
-    for j = 1, 2 do
-      local cv = lg.newCanvas(cw, ch)
-      lg.setCanvas(cv); lg.clear(0, 0, 0, 0)
-      V.boldHanja(G.elementHanja[k], 2, 2, j == 1 and V.STRONG or V.WEAK)
-      lg.setCanvas(); cv:setFilter("linear", "linear")
-      V.hanja[k][j] = cv
-    end
-  end
-  V.hanjaW = (cw - 6) * V.HANJA_K + 4
-end
 function V.matchup(e, left, y)
   if not e.strong then
     for a = 0, 4 do
@@ -900,10 +878,7 @@ function V.matchup(e, left, y)
       if R.beats(e.element, a) then e.weak = a + 1 end
     end
   end
-  local k = V.HANJA_K
-  lg.setColor(1, 1, 1)
-  lg.draw(V.hanja[e.strong][1], left, y, 0, k, k)
-  lg.draw(V.hanja[e.weak][2], left + V.hanjaW, y, 0, k, k)
+  V.hanja.draw(e.strong, 1, left - 6, y - 3, V.STRONG); V.hanja.draw(e.weak, 1, left + 25, y - 3, V.WEAK)      -- 붓글씨 한자(hanja.lua)
 end
 -- 의뢰 NPC 밑 글자: 지금 의뢰와 진행 수(바뀔 때만 새 글자를 만든다)
 local questKey, questStr = -1, ""
@@ -937,15 +912,12 @@ local function drawHero(g)
   Art.stand(bugs and V.bugs.body(art) or art, x, y, Art.fixed(art, size), g.face > 0 and not turned, puff, puff, tilt)
   if bugs then lg.setColor(1, 1, 1); V.bugs.draw(g.face > 0 and not turned, V.time) end
 end
--- 내 레벨 이름표(2027-01-02 사용자 요청): 체력 막대 왼쪽 아래 모서리에 붙은 검은 판 + 금색 "LV 45"(체력 숫자와 같은 글꼴).
--- 막대보다 왼쪽으로 조금 나가 얼굴을 가리지 않는다. 힘 모으기 막대가 있는 동물(용·뱀·말·원숭이·개)은 그 막대 자리 밑에 단다
+-- 내 레벨(2027-01-02 사용자 결정): 체력 막대 밑에 작은 하얀 글씨 "LV 45". 배경 판 없이 얇은 검은 테두리만(밝은 땅에서도 보이게).
+-- 막대 왼쪽 끝에 맞춰 왼쪽 정렬하고 그 밖으로 나가지 않는다. 힘 모으기 막대가 있는 동물(용·뱀·말·원숭이·개)은 그 막대 밑에 단다
 V.GAUGED = { [4] = true, [5] = true, [6] = true, [8] = true, [10] = true }
 function V.heroLevel(g, x, y)                       -- x·y: 체력 막대 테두리의 왼쪽 아래 모서리
   local s = memo("heroLv", g.level, level)
-  local w = V.barFont:getWidth(s) + 12
-  x, y = x - 24, y + (V.GAUGED[g.animal] and 10 or -4)
-  lg.setColor(0, 0, 0); lg.rectangle("fill", x, y, w, 26)
-  Skin.setFont(V.barFont); color(GOLD); Skin.printf(s, x + 6, y + 4, w, "left")
+  V.boldOutlined(s, x + 2, y + (V.GAUGED[g.animal] and 14 or 3), 200, "left", WHITE, V.lvFont)      -- + 2: 테두리까지 막대 끝에 맞게
 end
 local function heroTop(g)
   local ratio = g.hp / g.stats.hp
@@ -989,12 +961,13 @@ V.stacks = setmetatable({}, { __mode = "k" })     -- 맞은 대상 → 숫자 �
 V.DMG_LINES, V.DMG_LIFE = 8, .9
 V.GOLD_DMG, V.CREAM_DMG, V.RED_DMG = GOLD, CREAM, RED   -- 스크린샷용
 -- small: 부하의 숫자(작게). f 22 = V.hpFont
-function V.pushDmg(owner, s, c, crit, small)
+-- el: 때린 오행 1~5(숫자 왼쪽에 그 한자를 그 오행 색으로, 2027-01-02 사용자 요청). 내가 맞은 숫자에는 없다
+function V.pushDmg(owner, s, c, crit, small, el)
   local list = V.stacks[owner]
   if not list then list = {}; V.stacks[owner] = list end
   local f, h = crit and 48 or 24, crit and 40 or 28
   if small then f, h = crit and 24 or 22, crit and 26 or 20 end
-  table.insert(list, 1, { s = s, c = c, f = f, h = h, t = 0, at = -h * .5 })
+  table.insert(list, 1, { s = s, c = c, f = f, h = h, t = 0, at = -h * .5, el = el, w = font[f]:getWidth(s) })
   for k = #list, V.DMG_LINES + 1, -1 do list[k] = nil end
 end
 function V.dmgUpdate(dt)
@@ -1027,7 +1000,10 @@ function V.drawStacks(g)
         local a = min(1, (V.DMG_LIFE - d.t) * 5)
         local cy = base - z - d.at - d.h * .5
         lg.push(); lg.translate(o.x + floor(sin(d.t * 90) * 5 * pop + .5), cy); lg.scale(sc, sc)   -- 터질 때 좌우로 떨린다
-        outlined(d.s, -200, -(d.f == 48 and 24 or d.f == 22 and 11 or 16), 400, "center", d.f, pop > .6 and CREAM or d.c, a)
+        local k = d.el and (d.f == 48 and 3 or d.f == 22 and 2 or 1)
+        local hw = k and V.hanja.SIZE[k] or 0       -- 한자와 숫자를 한 덩어리로 가운데에
+        if k then V.hanja.draw(d.el, k, -(d.w + hw) / 2 - 1, -hw / 2, nil, a) end
+        outlined(d.s, -200 + hw / 2 + 1, -(d.f == 48 and 24 or d.f == 22 and 11 or 16), 400, "center", d.f, pop > .6 and CREAM or d.c, a)
         lg.pop()
       end
     end
@@ -2083,10 +2059,11 @@ function V.load()
   end
   -- 체력 막대 숫자·능력치 숫자(2026-12-30 사용자 요청으로 작게)
   V.barFont = require("src.view.barfont")()
+  V.lvFont = require("src.view.barfont")(true)       -- 체력 막대 아래 내 레벨(14px)
   V.hpFont = lg.newFont("assets/fonts/neodgm.ttf", 22, "mono"); V.hpFont:setFilter("nearest", "nearest")
   font[22] = V.hpFont                                -- 부하 피해 숫자
   Skin.face(font[24], 28, 32); Skin.face(font[36], 30, 32); Skin.face(font[48], 42, 48); Skin.face(font[72], 58, 64); Skin.face(V.tagFont, 21, 26); Skin.face(V.hpFont, 20, 22)
-  V.hanjaArt()   -- 강·약 한자 그림(체력 막대와 함께 0.8배)
+  V.hanja = require("src.view.hanja"); V.hanja.load()      -- 강·약, 데미지 숫자의 오행 한자
   buildIslands(); buildRelief()
   V.tiles = require("src.view.tiles"); V.tiles.load()
   V.fine = require("src.view.fineland"); V.fine.load()

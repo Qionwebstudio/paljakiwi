@@ -137,7 +137,7 @@ local function shots()
   for _, e in ipairs(game.near) do local d = (e.x - game.x) ^ 2 + (e.y - game.y) ^ 2; if e.dead <= 0 and e.kind ~= "box" and (not nd or d < nd) then near, nd = e, d end end
   for _, e in ipairs({ near }) do
     if e then
-      for n = 1, 6 do V.pushDmg(e, V.number(n * 1234), n % 3 == 0 and V.STRONG or n % 3 == 1 and V.WEAK or V.CREAM_DMG, n == 4, n % 2 == 0); for _ = 1, 3 do V.dmgUpdate(.04) end end
+      for n = 1, 6 do V.pushDmg(e, V.number(n * 1234), n % 3 == 0 and V.STRONG or n % 3 == 1 and V.WEAK or V.CREAM_DMG, n == 4, n % 2 == 0, (n - 1) % 5 + 1); for _ = 1, 3 do V.dmgUpdate(.04) end end
       break
     end
   end
