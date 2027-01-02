@@ -2175,6 +2175,9 @@ function R.roster(g, element, out)
   end
   for i = #out, n + 1, -1 do out[i] = nil end
   table.sort(out, function(p, q)
+    local ph, qh = p.a > 11 and p.a < 16, q.a > 11 and q.a < 16      -- 청룡·주작·백호·현무는 영수보다 센 신수라 늘 맨 앞(2027-01-02 사용자 결정)
+    if ph ~= qh then return ph end
+    if ph then return p.a < q.a end
     if p.own ~= q.own then return p.own end
     if p.own and p.power ~= q.power then return p.power > q.power end
     if p.can ~= q.can then return p.can end

@@ -301,10 +301,11 @@ local function shots()
     touch(360, 1072); want("빈 프리셋은 그대로", R.presetOn(game, 1))
     V.list.reset(); V.team, V.slot = true, 2; touch(560, 980); want("저장 단추", V.strip.saving); touch(228, 980); want("3번에 저장", R.presetOn(game, 3) and not V.strip.saving)
     do                                                      -- 십이지 창 카드를 아래 칸으로 끌어 바꾸기·빈칸에 넣기, 넘기기와 섞이지 않기
-      touch(80, 392, 414, 1060); want("카드를 4번째 칸에", game.team[4] == V.list.at(1).a and game.tgrade[4] == V.list.at(1).t and not V.animal)
-      local was = game.team[5]; R.place(game, 5, -1); touch(213, 392, 510, 1060); want("빈칸에 카드 넣기", game.team[5] == V.list.at(2).a); if was >= 0 then R.place(game, 5, was) end
+      touch(80, 392, 414, 1060); want("없는 동물 카드는 안 들림", game.team[4] == keepT[4] and V.list.at(1).a == 12 and not V.list.at(1).own); V.list.reset()      -- 맨 앞 네 장은 사방신
+      touch(612, 392, 414, 1060); want("카드를 4번째 칸에", game.team[4] == V.list.at(5).a and game.tgrade[4] == V.list.at(5).t and not V.animal)
+      local was = game.team[5]; R.place(game, 5, -1); touch(80, 584, 510, 1060); want("빈칸에 카드 넣기", game.team[5] == V.list.at(6).a); if was >= 0 then R.place(game, 5, was) end
       local t4 = game.team[4]; touch(80, 800, 80, 500); want("위로 끌면 넘기기만", V.list.scroll > 0 and game.team[4] == t4 and not V.animal); V.list.reset()
-      shoot("touch"); local a, b = at(80, 392); love.mousepressed(a, b, 1); love.mousemoved(at(300, 760)); love.mousemoved(at(414, 1050)); shoot("team-drag"); V.strip.cancel(); love.mousereleased(a, b, 1)
+      shoot("touch"); local a, b = at(612, 392); love.mousepressed(a, b, 1); love.mousemoved(at(560, 760)); love.mousemoved(at(414, 1050)); shoot("team-drag"); V.strip.cancel(); love.mousereleased(a, b, 1)
       touch(80, 392); want("그냥 누르면 동물 창", V.animal ~= nil); V.animal = nil
       touch(594, 64); want("느낌표 → 능력치 창", V.stat.open); shoot("stat-help"); touch(360, 260); want("줄을 누르면 계산식", V.stat.more == 3); shoot("stat-detail"); touch(20, 1250); want("밖을 누르면 계산식만 닫힘", V.stat.open and not V.stat.more); touch(20, 1250); want("밖을 누르면 창이 닫힘", not V.stat.open and V.team and not V.animal)
     end

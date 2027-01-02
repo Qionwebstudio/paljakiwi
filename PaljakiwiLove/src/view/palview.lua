@@ -8,6 +8,7 @@
 local R = require("src.game.rules")
 local Art = require("src.view.art")
 local Mo = require("src.view.motion")
+local Aurora = require("src.view.aurora")
 local lg = love.graphics
 local floor, min, max, abs, sin, sqrt, pi = math.floor, math.min, math.max, math.abs, math.sin, math.sqrt, math.pi
 local P = {}
@@ -24,6 +25,7 @@ local ART, ELEMENT, fx
 local LIGHT = {}                       -- 갓 나온 빛가루: 오행 색을 밝게
 function P.init(kit)
   ART, ELEMENT, fx = kit.ART, kit.ELEMENT, kit.fx
+  Aurora.load(ELEMENT)
   for i = 1, 5 do local c = ELEMENT[i]; LIGHT[i] = { c[1] + (1 - c[1]) * .65, c[2] + (1 - c[2]) * .65, c[3] + (1 - c[3]) * .65 } end
 end
 -- 지금 둥실거린 높이. 달려들어 때리는 동안은 멈춘다(float 0..1)
@@ -135,6 +137,11 @@ function P.shadow(p)
     y = p.y - p.lift + p.oy + p.lift * (1 - k) + 16 * k
   end
   lg.setColor(0, 0, 0, .22); Art.oval(x, y, 14, 5, nil, 2)
+end
+-- 몸 뒤의 옅은 오로라: 대장·몬스터·막대를 덮지 않게 모두보다 먼저 그린다
+function P.aurora(p)
+  local x, y = P.at(p)
+  Aurora.draw(x, y, p.element, p.clock or 0, p.slot)
 end
 function P.draw(g, p)
   local x, y = P.at(p)

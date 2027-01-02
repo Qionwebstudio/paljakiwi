@@ -769,7 +769,8 @@ return function(check)
     -- 십이지 창 "전체": 센 차례, 없는 것은 맨 뒤
     u.alv2[6], u.alv4[1], u.alv[9], u.hlv[3] = 12, 3, 40, 5; R.refresh(u)
     local list, own = R.roster(u); local okOrder = true
-    for i = 2, #list do if list[i].own and not list[i - 1].own or list[i].own and list[i].power > list[i - 1].power then okOrder = false end end
+    local four = ""; for i = 1, 4 do four = four .. R.nameOf(list[i].a) end; check("청룡·주작·백호·현무는 늘 맨 앞", four, "청룡주작백호현무")
+    for i = 6, #list do if list[i].own and not list[i - 1].own or list[i].own and list[i].power > list[i - 1].power then okOrder = false end end
     check("전체 목록: 56장, 센 차례, 없는 동물은 맨 뒤", #list .. "/" .. own .. "/" .. tostring(okOrder), "56/5/true")
     local wood = R.roster(u, 1); local only = true; for i = 1, #wood do if R.element(wood[i].a) ~= 0 then only = false end end
     check("오행 갈래: 목 동물 둘 × 등급 넷 + 목 신수 둘", #wood .. tostring(only), "10true")

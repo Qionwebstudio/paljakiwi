@@ -18,12 +18,11 @@ local list, seen, seenAt = {}, nil, -9
 local tall = 0
 local T = { on = false }
 local KEY = {}
-local INK = { 0, 0, 0 }                            -- 카드 왼쪽 위 한자의 색(매번 새 표를 만들지 않게)
 for i = 1, 100 do KEY[i] = { "alLv" .. i, "alNm" .. i, "alSh" .. i } end
 
--- 카드 바탕 그림(처음에 한 번만 만든다): 등급 다섯 × 가짐·없음. 짙은 테두리 · 밝은 안테두리 · 등급 색과 열두 갈래 빛살 · 아래 이름 칸
-local DEEP = { { .86, .66, .36 }, { .42, .76, .16 }, { .13, .46, .98 }, { .60, .22, .94 }, { .05, .70, .70 } }      -- 새끼 모래빛 · 성체 초록 · 왕 파랑 · 영수 보라 · 신수 청록
-local FOOT, DENSE = 110, 2                         -- 이름 칸이 시작하는 높이 · 화면 한 칸에 그림 두 칸
+-- 카드 바탕 그림(처음에 한 번만 만든다): 등급 다섯과 사방신 × 가짐·없음. 짙은 테두리 · 밝은 안테두리 · 등급 색과 열두 갈래 빛살 · 아래 이름 칸
+local DEEP = { { .86, .66, .36 }, { .42, .76, .16 }, { .13, .46, .98 }, { .60, .22, .94 }, { .05, .70, .70 }, { 1, .80, .06 } }      -- 새끼 모래빛 · 성체 초록 · 왕 파랑 · 영수 보라 · 계절 신수 청록 · 청룡·주작·백호·현무 노랑(2027-01-02 사용자 결정)
+local FOOT, DENSE = 120, 2                         -- 이름 칸이 시작하는 높이 · 화면 한 칸에 그림 두 칸
 local face = {}
 local function bake(c, own)
   local w, h, r = CW, CH - 8, 13
@@ -40,7 +39,7 @@ local function bake(c, own)
     elseif inn < 5 then lift = y > FOOT and 1.1 or 1.5
     elseif y >= FOOT then lift = y < FOOT + 2 and 1.45 or .5
     else
-      local dx, dy = x - w / 2, y - 62
+      local dx, dy = x - w / 2, y - 64
       local far = math.sqrt(dx * dx + dy * dy)
       local ray = math.atan2(dy, dx) * 12 / math.pi
       lift = .86 + max(0, 1 - far / 74) * .5 + (floor(ray + .5) % 2 == 0 and .07 or 0)
@@ -56,54 +55,50 @@ local function bake(c, own)
 end
 function L.init(kit)
   K = kit
-  for t = 1, 5 do face[t] = { [true] = bake(DEEP[t], true), [false] = bake(DEEP[t], false) } end
+  for t = 1, #DEEP do face[t] = { [true] = bake(DEEP[t], true), [false] = bake(DEEP[t], false) } end
 end
 local function color(c, a) c = K.skin.fill(c); lg.setColor(c[1], c[2], c[3], a or 1) end
 function L.reset() L.scroll, seen = 0, nil end
 function L.at(i) return list[i] end                -- i번째 카드(확인용)
 function L.stale() seen = nil end                  -- 레벨업·교환 뒤 바로 다시 줄 세운다
 local function limit() return max(0, tall - high) end
-local function nameOf(c)
-  local h = R.holyOf(c.a)
-  return h and R.HOLY[h].name or R.TIER_NAMES[c.t] .. " " .. G.animalNames[c.a + 1]
+-- 조금 작은 글씨(2027-01-02 사용자 요청 "아래 글씨랑 조각 개수 작게"): 같은 글꼴을 줄여 쓴다
+local function tiny(s, x, y, w, align, size, c)
+  lg.push(); lg.translate(x, y); lg.scale(size / 22)
+  K.outlined(s, 0, 0, w * 22 / size, align, 22, c)
+  lg.pop()
 end
 local function spot(i) return X + (i - 1) % N * PX, floor((i - 1) / N) * PY + 8 end      -- i번째 카드 자리(목록 위에서부터)
--- 초상화는 그림 칸의 아래 가운데, 레벨은 오른쪽 위에 조금 작게(2027-01-02 사용자 결정). 강화 화살표와 금빛 +는 레벨을 가리지 않게 조각 막대 오른쪽 끝에
+-- 초상화는 그림 칸의 아래 가운데(영수 머리가 안 잘리게 넉넉히 내림), 레벨은 그림 왼쪽 아래에 작게, 이름에는 등급을 안 붙인다(등급은 바탕색. 2027-01-02 사용자 결정). 강화 화살표와 금빛 +는 레벨을 가리지 않게 조각 막대 오른쪽 끝에
 local function card(g, i, c, x, y, swap)
-  local h, t, el = R.holyOf(c.a), c.t, K.ELEMENT[R.element(c.a) + 1]
+  local h, t = R.holyOf(c.a), c.t
   local n = h and g.holy[h] or g[R.SH[t]][c.a + 1]
   local need = R.shardNeed(c.lv)
   -- 누르는 자리는 보이는 만큼만
   local y0, y1 = max(y, top), min(y + CH, top + high)
   if y1 > y0 then K.button(swap and "swapPiece" or "pick", t * 100 + c.a, x, y0, CW, y1 - y0) end
-  lg.setColor(1, 1, 1); lg.draw(face[h and 5 or t][c.own], x, y, 0, 1 / DENSE, 1 / DENSE)
+  lg.setColor(1, 1, 1); lg.draw(face[h and (h < 5 and 6 or 5) or t][c.own], x, y, 0, 1 / DENSE, 1 / DENSE)
   if not c.own then lg.setColor(.56, .53, .58) end                                -- 아직 없는 동물은 어둡게
-  if not K.portrait.draw(c.a, t, x + CW / 2, y + 103) then Art.center(K.face(c.a, t), x + CW / 2, y + 56, 92) end
-  local pen, dim = K.skin.pen(el), c.own and 1 or .6                              -- 왼쪽 위: 한지 동그라미에 오행 색 글자
-  lg.setColor(.16, .09, .06); lg.circle("fill", x + 21, y + 21, 16, 32); lg.setColor(1 * dim, .96 * dim, .87 * dim); lg.circle("fill", x + 21, y + 21, 13.5, 32)
-  INK[1], INK[2], INK[3] = pen[1] * dim, pen[2] * dim, pen[3] * dim
-  if h then K.skin.setFont(K.small); lg.setColor(INK); K.skin.printf(G.elementHanja[R.element(c.a) + 1], x + 1, y + 9, 40, "center")
-  else K.branch(c.a, x + 21, y + 21, 21, INK) end                                -- 명식판과 같은 붓글씨
-  if c.own then K.outlined(K.memo(KEY[i][1], c.lv, K.level), x, y + 11, CW - 13, "right", 22, K.CREAM) end
-  K.skin.setFont(K.small); if c.own then lg.setColor(1, .98, .92) else lg.setColor(.72, .69, .72) end
-  K.skin.printf(K.memo(KEY[i][2], t * 100 + c.a, function() return nameOf(c) end), x - 10, y + 115, CW + 20, "center")
+  if not K.portrait.draw(c.a, t, x + CW / 2, y + 114) then Art.center(K.face(c.a, t), x + CW / 2, y + 66, 92) end
+  if c.own then tiny(K.memo(KEY[i][1], c.lv, K.level), x + 9, y + FOOT - 22, CW, "left", 17, K.CREAM) end
+  tiny(R.nameOf(c.a), x, y + FOOT + 5, CW, "center", 19, c.own and K.CREAM or K.PALE)
   -- 모은 조각
   if swap then
     local can = not h and R.canExchange(g, c.a, t)
-    K.bar(x + 8, y + 138, CW - 16, 28, can and 1 or 0, K.GOLD)
-    K.outlined(K.memo(KEY[i][3], -n * 10 - t, function() return (h or t > 3) and "-" or n .. "/" .. R.EXCHANGE end), x, y + 140, CW, "center", 22, can and K.CREAM or K.PALE)
+    K.bar(x + 12, y + 148, CW - 24, 20, can and 1 or 0, K.GOLD)
+    tiny(K.memo(KEY[i][3], -n * 10 - t, function() return (h or t > 3) and "-" or n .. "/" .. R.EXCHANGE end), x, y + 149, CW, "center", 16, can and K.CREAM or K.PALE)
   elseif not c.own then
-    K.outlined("미보유", x, y + 141, CW, "center", 24, K.CREAM)
+    tiny("미보유", x, y + 148, CW, "center", 18, K.CREAM)
   else
-    K.bar(x + 8, y + 138, CW - 16, 28, n / need, K.GOLD)
-    K.outlined(K.memo(KEY[i][3], n * 1000 + need, function() return n .. "/" .. need end), x, y + 140, CW, "center", 22, K.CREAM)
+    K.bar(x + 12, y + 148, CW - 24, 20, n / need, K.GOLD)
+    tiny(K.memo(KEY[i][3], n * 1000 + need, function() return n .. "/" .. need end), x, y + 149, CW, "center", 16, K.CREAM)
   end
   if R.usedAt(g, c.a, t) then lg.setColor(.95, .6, .05); K.pframe(x - 2, y - 2, CW + 4, CH - 4, 12, 4) end      -- 팀에 있음
   if K.glow(c.a, t) > 0 then color(K.GOLD, .5 * K.glow(c.a, t)); K.prect(x, y, CW, CH - 8, 10) end
   local up = h and R.canHolyUp(g, h) or not h and (R.canUpgrade(g, c.a, t) or c.own and R.canPromote(g, c.a, t))
-  if up then K.arrow(x + CW - 18, y + 152 + floor(sin(K.time() * 5) * 2 + .5) * 2, 12)
+  if up then K.arrow(x + CW - 17, y + 154 + floor(sin(K.time() * 5) * 2 + .5) * 2, 12)
   elseif h and R.tradeMax(g, h) > 0 then           -- 왕 조각 셋이 다 있다: 금빛 +
-    lg.setColor(.25, .12, .05); K.prect(x + CW - 36, y + 138, 28, 28, 6); color(K.GOLD); K.prect(x + CW - 32, y + 149, 20, 6, 0); K.prect(x + CW - 25, y + 142, 6, 20, 0)
+    lg.setColor(.25, .12, .05); K.prect(x + CW - 33, y + 145, 26, 26, 6); color(K.GOLD); K.prect(x + CW - 29, y + 155, 18, 6, 0); K.prect(x + CW - 23, y + 149, 6, 18, 0)
   end
 end
 -- 누르고 있는 카드를 들어 올린다

@@ -1149,6 +1149,7 @@ local function world(g)
   if g.down <= 0 and #g.pals > 0 then
     lg.push(); lg.translate(0, -heroZ)
     for i = 1, #g.pals do V.pv.shadow(g.pals[i]) end
+    for i = 1, #g.pals do V.pv.aurora(g.pals[i]) end
     lg.pop()
   end
   if g.island == M.TOWN then V.vil.stands(g, order) end      -- 집과 울타리는 가운데 마을에만(섬 마을은 포탈 자리만)
@@ -2135,7 +2136,7 @@ function V.load()
     ART = ART, ELEMENT = ELEMENT, EDGE = EDGE, PANEL = PANEL, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD })
   V.portrait = require("src.view.portrait"); V.portrait.load()                 -- 십이지 창 초상화(고화질)
   V.list = require("src.view.animallist")          -- 십이지 창 목록
-  V.list.init({ branch = Board.branch, portrait = V.portrait, skin = Skin, strip = function() return V.strip end, small = V.tagFont, button = button, text = text, outlined = outlined, box = box, bar = bar, memo = memo, prect = prect, pframe = pframe, level = level, face = V.face, arrow = V.av.arrow,
+  V.list.init({ portrait = V.portrait, skin = Skin, strip = function() return V.strip end, small = V.tagFont, button = button, text = text, outlined = outlined, box = box, bar = bar, memo = memo, prect = prect, pframe = pframe, level = level, face = V.face, arrow = V.av.arrow,
     time = function() return V.time end, glow = function(a, t) return V.cardGlow > 0 and V.cardAnimal == t * 100 + a and V.cardGlow or 0 end,
     ELEMENT = ELEMENT, EDGE = EDGE, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, PALE = { .87, .79, .66 } })
   V.strip = require("src.view.teamstrip")          -- 전장 아래 동물 칸: 끌기·후보 줄·프리셋
