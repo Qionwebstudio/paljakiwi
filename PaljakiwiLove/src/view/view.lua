@@ -1614,7 +1614,7 @@ local function slot(g, k, x, y, size, picked)
   else
     color(ELEMENT[R.element(a) + 1]); lg.setLineWidth(4); lg.rectangle("line", x + 2, y + 2, size - 4, size - 4, 10)
     local away = V.strip.lifted(k)                  -- 끌려 나간 동물은 흐리게
-    lg.setColor(1, 1, 1, away and .3 or 1); V.strip.portrait(V.face(a, max(1, R.slotGrade(g, k))), x, y, size)
+    lg.setColor(1, 1, 1, away and .3 or 1); V.strip.face(a, max(1, R.slotGrade(g, k)), x, y, size)
     if not away then outlined(memo(SLOT_KEYS[k], R.slotLevel(g, k), level), x - 10, y + size - 28, size + 20, "center", 24, CREAM) end
   end
   if k == 1 then V.crown(x + 22, y + 16, 40) end
@@ -2151,12 +2151,13 @@ function V.load()
   V.av.init({ skin = Skin, tagFont = V.tagFont, close = close, stoneArt = V.stoneArt, RED = RED, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
     grade = function() return V.animal and V.animal > 11 and R.HOLY_GRADE or V.grade or 1 end, face = V.face, slot = function() return V.slot end, crown = V.crown, time = function() return V.time end, mouse = function() return V.mx, V.my end,
     ART = ART, ELEMENT = ELEMENT, EDGE = EDGE, PANEL = PANEL, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD })
+  V.portrait = require("src.view.portrait"); V.portrait.load()                 -- 십이지 창 초상화(고화질)
   V.list = require("src.view.animallist")          -- 십이지 창 목록
-  V.list.init({ skin = Skin, strip = function() return V.strip end, small = V.tagFont, button = button, text = text, outlined = outlined, box = box, bar = bar, memo = memo, prect = prect, pframe = pframe, level = level, face = V.face, arrow = V.av.arrow,
+  V.list.init({ portrait = V.portrait, skin = Skin, strip = function() return V.strip end, small = V.tagFont, button = button, text = text, outlined = outlined, box = box, bar = bar, memo = memo, prect = prect, pframe = pframe, level = level, face = V.face, arrow = V.av.arrow,
     time = function() return V.time end, glow = function(a, t) return V.cardGlow > 0 and V.cardAnimal == t * 100 + a and V.cardGlow or 0 end,
     ELEMENT = ELEMENT, EDGE = EDGE, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, PALE = { .87, .79, .66 } })
   V.strip = require("src.view.teamstrip")          -- 전장 아래 동물 칸: 끌기·후보 줄·프리셋
-  V.strip.init({ button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, number = V.number, prect = prect, pframe = pframe, level = level,
+  V.strip.init({ portrait = V.portrait, window = function() return V.team end, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, number = V.number, prect = prect, pframe = pframe, level = level,
     slotBox = function(k) local x, y, s = V.slotBox(k); return x, y + (V.team and V.TEAM_UP or 0), s end, skin = Skin, face = V.face, time = function() return V.time end, ART = ART, ELEMENT = ELEMENT, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, RED = RED })
   V.tv = require("src.view.taskview")
   V.gv = require("src.view.gearview")

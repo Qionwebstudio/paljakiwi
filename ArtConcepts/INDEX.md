@@ -86,3 +86,4 @@
 - `2027-01-01_12동물새디자인/` · 사용자(기준 네 마리) + Codex(gpt-6-sol medium, 12마리 시안) · 12동물 4단계 새 디자인: 기준 그림 4장, 12마리 1~11차 시안과 한 장 모음(최신 `시안11-12마리-한장.png`), 게임 속 공격 모습 스크린샷, 떼어 낸 48장(`분리/`), 외곽선까지 맞춘 48장(`최종/`), 버린 시안, 프롬프트, 나란히·게임 픽셀 크기 미리보기 · 최종본 `PaljakiwiLove/assets/art/cubs/`·`adults/`·`kings/`·`spirits/`
 - `2027-01-02_새동물연결/` · Claude(`zodiac_pixel.py`) · 새 12동물 48장을 게임 픽셀로 바꿔 넣음: 한 장 모음, 여러 화면 스크린샷, 바꾸기 전 픽셀 그림(`예전픽셀/`) · 최종본 `PaljakiwiLove/assets/art/{cubs,adults,kings,spirits}/`
 - `2027-01-02_공격이펙트/` · VfxSmith(MIT, 사용자가 받음) + Claude(`vfx_sheet.py`) · 공격 이펙트 26개 원본 PNG·JSON(`원본/`), 오행 색 픽셀로 바꾼 모습, 게임 속 기본 공격·스킬 스크린샷 · 최종본 `PaljakiwiLove/assets/art/fx/vfx-1.png`
+- `2027-01-02_십이지창초상화/` · Claude(`portraits.py`) · 십이지 창 고화질 초상화(등급마다 크기 다름) 스크린샷. 원본은 `2027-01-01_12동물새디자인/최종/`과 `2026-12-29_픽셀풍-임시변환/원본-손그림/divine/` · 최종본 `PaljakiwiLove/assets/art/ui/portraits.png`

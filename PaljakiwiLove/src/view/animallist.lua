@@ -35,6 +35,8 @@ local function spot(i)
   local k = i - own
   return X + (k - 1) % N * PX, rows * PY + (own > 0 and 46 or 0) + floor((k - 1) / N) * PY + 8
 end
+-- 초상화는 등급마다 크기가 달라 작은 그림은 왼쪽으로 조금 비켜, 오른쪽 아래 레벨 글자와 겹치지 않는다
+local ASIDE = { 28, 18, 8, 0, 0 }
 local function card(g, i, c, x, y, swap)
   local h, t, el = R.holyOf(c.a), c.t, K.ELEMENT[R.element(c.a) + 1]
   local n = h and g.holy[h] or g[R.SH[t]][c.a + 1]
@@ -45,7 +47,7 @@ local function card(g, i, c, x, y, swap)
   K.box(x, y, CW, CH - 8, K.CARD, 10)
   lg.setColor(el[1], el[2], el[3], c.own and .34 or .14); K.prect(x + 8, y + 8, CW - 16, 98, 6)
   if c.own then lg.setColor(1, 1, 1) else lg.setColor(.3, .24, .2, .55) end       -- 아직 없는 동물은 그림자
-  Art.center(K.face(c.a, t), x + CW / 2, y + 56, 92)
+  if not K.portrait.draw(c.a, t, x + CW / 2 - (c.own and ASIDE[t] or 0), y + 103) then Art.center(K.face(c.a, t), x + CW / 2, y + 56, 92) end
   local pen = K.skin.pen(el)
   K.skin.setFont(K.small); lg.setColor(pen[1], pen[2], pen[3]); K.skin.print(h and G.elementHanja[R.element(c.a) + 1] or G.branches[c.a + 1], x + 12, y + 10)
   if c.own then K.outlined(K.memo(KEY[i][1], c.lv, K.level), x, y + 76, CW - 10, "right", 24, K.CREAM) end

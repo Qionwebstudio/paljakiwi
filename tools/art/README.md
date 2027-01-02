@@ -98,6 +98,10 @@ VfxSmith "Level up" 시트(`ArtConcepts/2027-01-01_레벨업이펙트/`)에서 �
 `최종/`의 12동물 그림을 게임용 픽셀로 줄인다. 칸마다 가장 많은 색을 고르고 짙은 외곽선을 살리며, 성체·왕·영수는 몸 면적(1685·3094·3274칸), 새끼는 가로·세로 길이(√(가로×세로) 34칸)를 맞춘다.
 - `python tools/art/zodiac_pixel.py ArtConcepts/2027-01-01_12동물새디자인/최종 PaljakiwiLove/assets/art [닭4 용4 …]` (저장소 루트에서, 이름을 적으면 그 그림만)
 
+## portraits.py (Python, Pillow·numpy·opencv)
+십이지 창 초상화. 줄이기 전의 큰 원본(12동물 `최종/` 48장, 신수 넷 손그림)에서 화질 좋은 초상화를 만들어 `assets/art/ui/portraits.png` 한 장과 `src/view/portraitdata.lua`(자리표)로 저장한다. 등급마다 크기가 다르고(`SIZE`: 새끼 44 · 성체 60 · 왕 76 · 영수 100), 픽셀 느낌은 `MIX`(0 = 매끈, 1 = 픽셀)로 조절한다. 동물 그림(`최종/`)을 바꾸면 `zodiac_pixel.py`와 함께 다시 돌린다.
+- `python tools/art/portraits.py` (저장소 루트에서)
+
 ## vfx_sheet.py (Python, Pillow·numpy·opencv)
 받은 공격 이펙트 26개(`ArtConcepts/2027-01-02_공격이펙트/원본/`)를 게임 그림체로 바꿔 `assets/art/fx/vfx-1.png`와 `src/view/vfxdata.lua`를 만든다. 어디에 쓰는지는 `docs/EFFECTS.md`.
 - `python tools/art/vfx_sheet.py` (저장소 루트에서)

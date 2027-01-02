@@ -45,10 +45,16 @@ function S.portrait(art, x, y, size)
   Art.center(art, cx, cy, size - 9)
   lg.setScissor(); if sx then lg.setScissor(sx, sy, sw, sh) end
 end
+-- 십이지 창에서는 화질 좋은 초상화(등급마다 크기가 다르다), 전장에서는 픽셀 그림. 작은 그림은 아래 레벨 글자에 덜 가리게 조금 올린다
+local LIFT = { 26, 20, 11, 4, 4 }
+function S.face(a, t, x, y, size)
+  if K.window() and K.portrait.draw(a, t, x + size / 2, y + size - LIFT[t], size / 84 * .76) then return end
+  S.portrait(K.face(a, t), x, y, size)
+end
 local function tile(a, t, x, y, size, alpha)       -- 동물 한 칸: 먹색 바탕 + 오행 색 테두리
   color(K.CARD, .95 * alpha); K.prect(x, y, size, size, 12)
   color(K.ELEMENT[R.element(a) + 1], alpha); K.pframe(x, y, size, size, 12, 4)
-  love.graphics.setColor(1, 1, 1, alpha); S.portrait(K.face(a, t), x, y, size)
+  love.graphics.setColor(1, 1, 1, alpha); S.face(a, t, x, y, size)
 end
 function S.draw(g)
   if not S.slot then return end
