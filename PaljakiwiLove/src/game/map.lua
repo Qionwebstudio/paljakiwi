@@ -30,9 +30,12 @@ M.REGIONS = {
 -- 회복·부활·정기 담기는 여기서만 된다(다섯 섬의 쉼터는 없앴고, 섬 마을은 포탈 자리만 남았다).
 M.TOWN, M.TOWN_R = 6, 2600               -- 마을 섬 번호, 반지름. 2026-12-30 사용자 요청: 시작 마을이라 다섯 섬(평균 반지름 2415)보다 크게(전 1472)
 M.TOWN_PUSH = M.TOWN_R - 850              -- 마을이 커진 만큼 다섯 섬을 바깥으로 민다(섬 안쪽 마을 자리가 바닷길에 잘리지 않게)
-M.PLAZA = 370                            -- 가운데 광장(회복·부활·포탈) 반지름. 몬스터도 들어온다. 2027-01-02 사용자 요청으로 넓힘(전 280)
-M.CASTLE = { y = -430, w = 222, h = 300 }  -- 마을 성(중세풍, 2027-01-01): 밑동 자리. 걸어서 지나가지 못한다(뒤로 돌아가 숨지도 못하게 돌담까지 막음)
-M.SMITH, M.NPC = { x = -290, y = -60 }, { x = 290, y = -60 }   -- 대장간·의뢰 NPC 자리(상점 건물은 2027-01-01 사용자 요청으로 없앰: 상점은 오른쪽 위 단추로만)
+-- 2027-01-02 사용자 결정 "정확한 원은 로봇 같다": 마당과 마을 터는 크기가 다른 둥근 땅 셋을 겹쳐 한쪽이 조금씩 불룩하다. { 가운데 x, y, 반지름 }
+M.PLAZA = 370                            -- 가운데 마당의 대략 크기. 회복·부활·포탈 자리는 M.TOWN_YARD 안. 몬스터도 들어온다
+M.TOWN_YARD = { { -100, -35, 290 }, { 125, 15, 300 }, { -15, 140, 285 } }          -- 흙 마당
+M.TOWN_ROOM = { { -195, 25, 590 }, { 170, -30, 600 }, { 35, 195, 560 } }           -- 마을 터(건물 자리, 걸을 수 있는 곳)
+M.INN = { x = 15, y = -395, w = 185, h = 330 }   -- 주막(2027-01-02, 전에는 중세 성): 밑동 자리와 반너비. 걸어서 지나가지 못한다(뒤로 돌아가 숨지도 못하게 돌담까지 막음)
+M.SMITH, M.NPC = { x = -335, y = -70 }, { x = 365, y = -35 }   -- 대장간·의뢰 NPC 자리(상점 건물은 2027-01-01 사용자 요청으로 없앰: 상점은 오른쪽 위 단추로만)
 M.TALK = 110                             -- NPC와 말할 수 있는 거리
 M.PORTAL_SPOT = 220                      -- 섬 마을(포탈 자리) 반지름: 몬스터는 못 들어오지만 회복은 없다
 -- 길 설계도 셋(d, l). main: 큰길(마을 → 신수), rest: 쉼터가 놓일 큰길 점 번호, side: 샛길(앞 셋의 끝은 2·4·6번째 고리 우두머리 터)
@@ -218,20 +221,54 @@ end
 -- 그 밖은 배나무·돌담 숲으로 막힌다(M.walk). 샛길 둘에는 상자가 있다(M.TOWN_BOX)
 M.ARENA = { x = 0, y = 1450, w = 1000, h = 640 }  -- 결투장 흙 마당(가운데·너비·높이)
 M.TOWN_WALK = 300                                   -- 길 가운데에서 이만큼까지 걸을 수 있다(몬스터는 길 옆에 선다)
-M.TOWN_ROUTE = {                                    -- 순례길 꺾는 점(광장 동쪽 문 → 결투장 서쪽 문). 가로·세로로만 간다(2027-01-01)
-  256, 64, 1856, 64, 1856, -832, 1344, -832,                    -- 1구간 동쪽 들머리
-  1344, -1536, -1216, -1536, -1216, -832,                       -- 2구간 북쪽 고갯길
-  -1856, -832, -1856, 832, -1216, 832,                          -- 3구간 서쪽 골짜기
-  -1216, 1472, -448, 1472 }                                     -- 결투장 앞
+-- 2027-01-02 사용자 결정: 곧은 길 위주지만, 어느 만큼 가면 살짝 옆으로 올라섰다가 다시 곧게 간다. 모퉁이는 둥글다(trail)
+M.TOWN_ROUTE = {                                    -- 순례길 꺾는 점(마당 동쪽 → 결투장 서쪽)
+  300, 88, 840, 78, 990, -22, 1470, -28, 1610, 54, 1862, 60,                                -- 1구간 동쪽 들머리
+  1856, -330, 1768, -460, 1776, -842, 1350, -836,
+  1344, -1090, 1266, -1216, 1272, -1534, 770, -1528, 630, -1618, 130, -1610, -10, -1530,     -- 2구간 북쪽 고갯길
+  -480, -1538, -615, -1452, -1212, -1458, -1218, -1130, -1290, -1010, -1284, -836,
+  -1852, -828, -1860, -430, -1774, -300, -1780, 150, -1862, 280, -1854, 840, -1224, 832,     -- 3구간 서쪽 골짜기
+  -1218, 1110, -1140, 1225, -1146, 1478, -800, 1472, -690, 1428, -440, 1434 }                -- 결투장 앞
 M.TOWN_SIDES = {                                    -- 샛길
-  { 1504, 96, 1504, 1312, 448, 1312 },              -- 동쪽 들머리 → 결투장 오른쪽 위(2027-01-02 사용자 요청: 막다른 길을 결투장까지 이음)
-  { -32, -1504, -32, -1120 } }                     -- 북쪽 고갯길에서 내려오는 막다른 길(넓어진 광장과 붙지 않게 짧게)
-M.TOWN_BOX = { { 1660, 1430 }, { -32, -1120 } }     -- 샛길 상자 둘: 결투장 가는 샛길의 꺾이는 모퉁이 · 막다른 길 끝
+  { 1502, -20, 1508, 430, 1434, 550, 1442, 1316, 1010, 1310, 880, 1236, 430, 1242 },      -- 동쪽 들머리 → 결투장 오른쪽 위(2027-01-02 사용자 요청)
+  { -40, -1530, -34, -1390, -92, -1290, -86, -1125 } }                                      -- 북쪽 고갯길에서 내려오는 막다른 길
+M.TOWN_BOX = { { 1610, 1430 }, { -86, -1125 } }     -- 샛길 상자 둘: 결투장 가는 샛길의 꺾이는 모퉁이 · 막다른 길 끝
+-- 손으로 낸 듯한 길: 점들을 곧게 잇고 꺾이는 곳은 둥글게 깎아, 약 STEP 간격의 점으로 나눈다
+local function trail(pts, half)
+  local n, line = #pts / 2, { pts[1], pts[2] }
+  for k = 2, n - 1 do
+    local ax, ay, x, y, bx, by = pts[k * 2 - 3], pts[k * 2 - 2], pts[k * 2 - 1], pts[k * 2], pts[k * 2 + 1], pts[k * 2 + 2]
+    local la, lb = sqrt((x - ax) ^ 2 + (y - ay) ^ 2), sqrt((bx - x) ^ 2 + (by - y) ^ 2)
+    local c = min(half * 1.7, la * .45, lb * .45)
+    local sx, sy, ex, ey = x + (ax - x) / la * c, y + (ay - y) / la * c, x + (bx - x) / lb * c, y + (by - y) / lb * c
+    for q = 0, 8 do
+      local t = q / 8
+      line[#line + 1] = (1 - t) ^ 2 * sx + 2 * t * (1 - t) * x + t * t * ex
+      line[#line + 1] = (1 - t) ^ 2 * sy + 2 * t * (1 - t) * y + t * t * ey
+    end
+  end
+  line[#line + 1], line[#line + 2] = pts[n * 2 - 1], pts[n * 2]
+  local long = 0
+  for k = 3, #line - 1, 2 do long = long + sqrt((line[k] - line[k - 2]) ^ 2 + (line[k + 1] - line[k - 1]) ^ 2) end
+  local parts = max(1, floor(long / STEP))
+  local out, gone, want = { half = half, line[1], line[2] }, 0, long / parts
+  for k = 3, #line - 1, 2 do
+    local x1, y1, x2, y2 = line[k - 2], line[k - 1], line[k], line[k + 1]
+    local d = sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
+    while #out / 2 < parts and d > 0 and gone + d >= want * (#out / 2) do
+      local t = (want * (#out / 2) - gone) / d
+      out[#out + 1] = x1 + (x2 - x1) * t; out[#out + 1] = y1 + (y2 - y1) * t
+    end
+    gone = gone + d
+  end
+  out[#out + 1], out[#out + 2] = line[#line - 1], line[#line]
+  return out
+end
 local function polar(a, r) return cos(math.rad(a)) * r, sin(math.rad(a)) * r end
 do
-  local paths = { (straight(M.TOWN_ROUTE, M.ROAD)) }
+  local paths = { trail(M.TOWN_ROUTE, M.ROAD) }
   M.townRoute = paths[1]                            -- 순례길 점들(앞에서 뒤로): 몬스터 순서·걸을 수 있는 곳에 쓴다
-  for k = 1, #M.TOWN_SIDES do paths[#paths + 1] = straight(M.TOWN_SIDES[k], M.PATH) end
+  for k = 1, #M.TOWN_SIDES do paths[#paths + 1] = trail(M.TOWN_SIDES[k], M.PATH) end
   M.paths[M.TOWN], cells[M.TOWN], M.elites[M.TOWN] = paths, {}, {}
   for _, p in ipairs(paths) do
     for k = 1, #p - 3, 2 do
@@ -254,14 +291,25 @@ local function segment(x, y, x1, y1, x2, y2)       -- 점과 선분 사이 거�
   return (x - x1 - dx * t) ^ 2 + (y - y1 - dy * t) ^ 2
 end
 -- 걸을 수 있는 곳(2026-12-30): 가운데 마을은 광장·결투장·길 둘레(M.TOWN_WALK)만, 다른 섬은 어디든
-M.PLAZA_WALK = 720                                  -- 광장 둘레(건물 자리). 2027-01-02 사용자 요청으로 넓힘(전 520)
+local function inRounds(list, x, y, m)             -- 겹친 둥근 땅(M.TOWN_YARD·M.TOWN_ROOM) 안인가. m: 그만큼 넓혀서
+  for k = 1, #list do local c = list[k]; if (x - c[1]) ^ 2 + (y - c[2]) ^ 2 < (c[3] + m) ^ 2 then return true end end
+  return false
+end
+function M.inYard(x, y, m) return inRounds(M.TOWN_YARD, x, y, m or 0) end
+function M.inRoom(x, y, m) return inRounds(M.TOWN_ROOM, x, y, m or 0) end
+M.ARENA_ROUND = 240                                 -- 결투장 둘레의 둥근 모서리
+function M.nearArena(x, y, m)                      -- 결투장 흙 마당에서 m 안인가(모서리는 둥글다)
+  local A, r = M.ARENA, M.ARENA_ROUND
+  local dx, dy = abs(x - A.x) - (A.w / 2 + m - r), abs(y - A.y) - (A.h / 2 + m - r)
+  if dx > r or dy > r then return false end
+  return dx <= 0 or dy <= 0 or dx * dx + dy * dy < r * r
+end
 function M.walk(i, x, y)
   if i > M.TOWN then return M.denOpen(i, x, y, 24) end
   if i ~= M.TOWN then return not M.caveBlock(i, x, y) end
-  if abs(x) < M.CASTLE.w and y < M.CASTLE.y + 6 and y > M.CASTLE.y - M.CASTLE.h then return false end
-  if x * x + y * y < M.PLAZA_WALK * M.PLAZA_WALK then return true end
-  local A = M.ARENA
-  if abs(x - A.x) < A.w / 2 + 120 and abs(y - A.y) < A.h / 2 + 120 then return true end
+  local I = M.INN
+  if abs(x - I.x) < I.w and y < I.y + 6 and y > I.y - I.h then return false end
+  if M.inRoom(x, y) or M.nearArena(x, y, 120) then return true end
   return M.roadNear(x, y, M.TOWN_WALK)
 end
 -- 마을 길(순례길·샛길) 가운데에서 d 안인가
@@ -289,7 +337,9 @@ function M.wallDir(nx, ny)                         -- nx, ny: 벽이 막는 쪽(
 end
 function M.buildWalls()
   local list, dirs, D = {}, {}, M.WALL_STEP
+  local I = M.INN
   local function add(x, y, nx, ny)
+    if abs(x - I.x) < I.w + 40 and y < I.y + 60 and M.inRoom(x, y, 20) then return end         -- 주막이 막은 자리에는 담을 쌓지 않는다
     if M.walk(M.TOWN, x, y) or not M.walk(M.TOWN, x - nx * 50, y - ny * 50) then return end   -- 가장자리 바로 바깥만
     if not M.inside(M.TOWN, x, y, 30) then return end                                          -- 바다 쪽은 쌓지 않는다
     for k = 1, #list, 2 do if (list[k] - x) ^ 2 + (list[k + 1] - y) ^ 2 < (D * .75) ^ 2 then return end end
@@ -310,28 +360,32 @@ function M.buildWalls()
     end
     for k = 1, #p - 1, 2 do                        -- 꺾이는 곳 바깥쪽과 막다른 끝은 둥글게 잇는다
       local x, y = p[k], p[k + 1]
-      if k == 1 or k == #p - 1 or p[k - 2] ~= p[k + 2] and p[k - 1] ~= p[k + 3] then
+      local turn = 1
+      if k > 1 and k < #p - 1 then turn = abs((x - p[k - 2]) * (p[k + 3] - y) - (y - p[k - 1]) * (p[k + 2] - x)) / (STEP * STEP) end
+      if turn > .05 then
         for q = 0, 71 do local c, s = cos(q * pi / 36), sin(q * pi / 36); add(x + c * (M.TOWN_WALK + 25), y + s * (M.TOWN_WALK + 25), c, s) end
       end
     end
   end
-  for k = 0, 143 do                              -- 광장 둘레
-    local a = k * pi / 72
+  for k = 0, 431 do                              -- 마을 터 둘레
+    local o, a = M.TOWN_ROOM[floor(k / 144) + 1], k * pi / 72
     local c, s = cos(a), sin(a)
-    add(c * (M.PLAZA_WALK + 25), s * (M.PLAZA_WALK + 25), c, s)
+    add(o[1] + c * (o[3] + 25), o[2] + s * (o[3] + 25), c, s)
   end
-  local A = M.ARENA                              -- 결투장 둘레
-  local hw, hh = A.w / 2 + 145, A.h / 2 + 145
-  for x = -hw, hw, D * .5 do add(A.x + x, A.y - hh, 0, -1); add(A.x + x, A.y + hh, 0, 1) end
-  for y = -hh, hh, D * .5 do add(A.x - hw, A.y + y, -1, 0); add(A.x + hw, A.y + y, 1, 0) end
+  local A, r = M.ARENA, M.ARENA_ROUND            -- 결투장 둘레(모서리는 둥글게)
+  local hw, hh = A.w / 2 + 120, A.h / 2 + 120
+  for x = r - hw, hw - r, D * .5 do add(A.x + x, A.y - hh - 25, 0, -1); add(A.x + x, A.y + hh + 25, 0, 1) end
+  for y = r - hh, hh - r, D * .5 do add(A.x - hw - 25, A.y + y, -1, 0); add(A.x + hw + 25, A.y + y, 1, 0) end
+  for k = 0, 71 do
+    local c, s = cos(k * pi / 36), sin(k * pi / 36)
+    add(A.x + (c < 0 and -1 or 1) * (hw - r) + c * (r + 25), A.y + (s < 0 and -1 or 1) * (hh - r) + s * (r + 25), c, s)
+  end
   M.townWall, M.townWallDir = list, dirs
 end
 -- 돌담 바깥 먼 곳(배나무 숲 자리): 돌담이 나무에 가리지 않게 가장자리에서 조금 더 떨어진 곳
 function M.townDeep(x, y)
   local m = 110
-  if x * x + y * y < (M.PLAZA_WALK + m) ^ 2 then return false end
-  local A = M.ARENA
-  if abs(x - A.x) < A.w / 2 + 120 + m and abs(y - A.y) < A.h / 2 + 120 + m then return false end
+  if M.inRoom(x, y, m) or M.nearArena(x, y, 120 + m) then return false end
   return not M.roadNear(x, y, M.TOWN_WALK + m)
 end
 -- 순례길 위 t(0..1) 자리와 그 점의 진행 방향
@@ -346,7 +400,7 @@ end
 function M.onRoad(i, x, y)
   if i > M.TOWN then return true end                -- 굴 바닥은 단단해서 길처럼 빠르다
   if i == M.TOWN then
-    if x * x + y * y < M.PLAZA * M.PLAZA then return true end
+    if M.inYard(x, y) then return true end
     local A = M.ARENA
     if abs(x - A.x) < A.w / 2 and abs(y - A.y) < A.h / 2 then return true end   -- 결투장 흙 마당
   elseif x * x + y * y < M.HOME * M.HOME then return true end
@@ -448,6 +502,7 @@ for i = 1, 5 do
 end
 M.safe[M.TOWN] = { { x = 0, y = 0, r = M.PLAZA, padX = 0, padY = 200, village = true, heal = true, open = true, town = true } }
 function M.safeAt(i, x, y, margin)
+  if i == M.TOWN then return M.inYard(x, y, margin) and M.safe[i][1] or nil end
   for k = 1, #M.safe[i] do
     local s = M.safe[i][k]
     local r = s.r + (margin or 0)

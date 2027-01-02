@@ -92,3 +92,4 @@
 - `2027-01-02_배꽃마을넓히기/` · Claude(`fine_land.py`·`mid_pixel.py`) · 넓힌 광장·벌린 건물·결투장 샛길 스크린샷, 사용자 첨부 · 최종본 `PaljakiwiLove/assets/art/ground/plaza.png`(전 그림은 `2027-01-01_중간픽셀/이전-plaza-반지름286.png`)
 - `2027-01-02_십이지창능력치/` · Claude · 십이지 창 맨 위 능력치 다섯과 "능력치 자세히" 창 스크린샷 · 코드 그림(`PaljakiwiLove/src/view/statview.lua`)
 - `2027-01-02_오행한자와몬스터속도/` · Claude(`hanja_brush.py`) · 붓글씨 강·약 한자, 피해 숫자 왼쪽 공격 오행, 십이지 카드 초상화 자리, 하얀 내 레벨 스크린샷 · 최종본 `PaljakiwiLove/assets/art/ui/hanja.png`
+- `2027-01-02_초가마을/` · Claude(`town_hanok.py`, 원본은 `2026-12-30_배꽃마을건물/`·`2026-12-30_마을장신구/`) · 초가 마을·흙길 스크린샷, 게임에서 치운 중세 그림 15장 · 최종본 `PaljakiwiLove/assets/art/town/`·`ground/dirt.png`

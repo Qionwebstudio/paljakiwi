@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 SRC, OUT = "ArtConcepts/2027-01-01_중간픽셀/원본-1px/", "PaljakiwiLove/assets/art/"
 KIND = {"town": (3, 20), "rocks": (3, 14), "ground": (4, 9)}      # 한 칸(px) · 색 수
-def shrink(f, n, colors, tile):
+def shrink(f, n, colors, tile, line=True):           # line: 바깥 한 칸 외곽선
     im = Image.open(f).convert("RGBA")
     w, h = im.size
     if not tile:                                     # 가로 가운데·발끝 아래를 지키며 n의 배수로(바깥 선이 들어갈 한 칸 여백)
@@ -32,7 +32,7 @@ def shrink(f, n, colors, tile):
     mask = solid.reshape(h // n, n, w // n, n).mean((1, 3)) >= .5
     out = np.zeros((h // n, w // n, 4), "uint8")
     out[..., :3] = table[votes.argmax(-1)]; out[..., 3] = np.where(mask, 255, 0)
-    if not tile:                                     # 외곽선: 바깥 한 칸을 짙은 색으로
+    if not tile and line:                            # 외곽선: 바깥 한 칸을 짙은 색으로
         m = np.pad(mask, 1)
         near = (m[:-2, 1:-1] | m[2:, 1:-1] | m[1:-1, :-2] | m[1:-1, 2:]) & ~mask
         out[near] = (38, 26, 30, 255)
@@ -41,6 +41,7 @@ def shrink(f, n, colors, tile):
 if __name__ == "__main__":
     for kind, (n, colors) in KIND.items():
         for f in sorted(glob.glob(SRC + kind + "/*.png")):
+            if not os.path.exists(OUT + kind + "/" + os.path.basename(f)): continue      # 게임에서 치운 그림(중세 마을 등)은 다시 만들지 않는다
             out = shrink(f, n, colors, kind == "ground")
             Image.fromarray(out, "RGBA").save(OUT + kind + "/" + os.path.basename(f), optimize=True)
             print(kind, os.path.basename(f), out.shape[1], out.shape[0])

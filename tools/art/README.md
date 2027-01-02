@@ -109,3 +109,7 @@ VfxSmith "Level up" 시트(`ArtConcepts/2027-01-01_레벨업이펙트/`)에서 �
 ## hanja_brush.py (Python, Pillow)
 오행 한자 다섯(木火土金水)을 명식판과 같은 붓글씨 글꼴(kai-board, OFL)로 세 크기(30·24·48칸) 그려 `assets/art/ui/hanja.png`로 저장한다. 색은 `src/view/hanja.lua`가 입힌다.
 - `python tools/art/hanja_brush.py` (저장소 루트에서)
+
+## town_hanok.py (Python, Pillow·numpy)
+배꽃 마을의 주막·대장간·의뢰소·초가집·우물(`assets/art/town/`)과 흙(`ground/dirt.png`)을 전에 받은 Codex 원본에서 만든다. 큰 집 둘레의 풀은 게임 풀밭 색으로 물들인다. `mid_pixel.py`는 이제 게임에 남아 있는 그림만 다시 만든다.
+- `python tools/art/town_hanok.py` (저장소 루트에서)

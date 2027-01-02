@@ -1,45 +1,94 @@
--- 그림으로 만든 땅(2027-01-01 사용자 요청): 배꽃 마을(중세풍 돌길·광장)과 수 섬(연못과 통나무다리). 나머지 섬은 tiles.lua 타일을 쓴다.
+-- 그림으로 만든 땅(2027-01-01 사용자 요청): 배꽃 마을(풀밭 위 흙길·흙 마당)과 수 섬(연못과 통나무다리). 나머지 섬은 tiles.lua 타일을 쓴다.
 -- 그림은 assets/art/ground(tools/art/fine_land.py → mid_pixel.py, 한 칸 = 화면 4px)라 4분의 1 캔버스(V.ground4)에 네 배로 그린다(2027-01-01 사용자 결정 "좀 더 픽셀풍으로").
 local M = require("src.game.map")
 local T = require("src.view.tiles")
 local lg = love.graphics
 local floor, min, max, abs, sin = math.floor, math.min, math.max, math.abs, math.sin
 local F = {}
-local CELL, CHUNK = 64, 16
 local WATER = 5
-local img, quads, chunks = {}, {}, {}
+local img = {}
 function F.has(i) return i == M.TOWN or i == WATER end
 function F.load()
-  for _, n in ipairs({ "grass", "grass-flower", "pond", "cobble", "plaza", "deck", "logs-v", "logs-h", "logs-v-s", "logs-h-s" }) do
+  for _, n in ipairs({ "grass", "grass-flower", "pond", "dirt", "deck", "logs-v", "logs-h", "logs-v-s", "logs-h-s" }) do
     img[n] = lg.newImage("assets/art/ground/" .. n .. ".png"); img[n]:setFilter("nearest", "nearest")
   end
-  img.pond:setWrap("repeat", "repeat"); img["logs-v"]:setWrap("clamp", "repeat"); img["logs-v-s"]:setWrap("clamp", "repeat"); img["logs-h"]:setWrap("repeat", "clamp"); img["logs-h-s"]:setWrap("repeat", "clamp")
-  for m = 0, 15 do for p = 0, 15 do quads[m * 16 + p] = lg.newQuad(m % 4 * 64 + p % 4 * 16, floor(m / 4) * 64 + floor(p / 4) * 16, 16, 16, 256, 256) end end
+  img.pond:setWrap("repeat", "repeat"); img.dirt:setWrap("repeat", "repeat"); img["logs-v"]:setWrap("clamp", "repeat"); img["logs-v-s"]:setWrap("clamp", "repeat"); img["logs-h"]:setWrap("repeat", "clamp"); img["logs-h-s"]:setWrap("repeat", "clamp")
   F.pond, F.strip = lg.newQuad(0, 0, 128, 128, 128, 128), lg.newQuad(0, 0, 16, 16, 16, 16)
   T.base[WATER] = { .46, .74, .87 }; T.base[M.TOWN] = { .68, .77, .46 }        -- 건너편에서 본 섬 색·그림자 바탕
 end
--- 돌길 한 덩이(1024단위): 길이 걸친 칸만
-local kinds = {}
-local function cobble(i, ci, cj)
-  local batch, x0, y0 = lg.newSpriteBatch(img.cobble, 64, "static"), ci * CHUNK, cj * CHUNK
-  for v = 0, CHUNK do for u = 0, CHUNK do kinds[v * (CHUNK + 1) + u] = T.corner(i, (x0 + u) * CELL, (y0 + v) * CELL) == 1 end end
-  for v = 0, CHUNK - 1 do for u = 0, CHUNK - 1 do
-    local s, cx, cy = v * (CHUNK + 1) + u, x0 + u, y0 + v
-    local n = (kinds[s] and 1 or 0) + (kinds[s + 1] and 2 or 0) + (kinds[s + CHUNK + 2] and 4 or 0) + (kinds[s + CHUNK + 1] and 8 or 0)
-    if n > 0 then batch:add(quads[n * 16 + cy % 4 * 4 + cx % 4], cx * CELL, cy * CELL, 0, 4, 4) end
-  end end
-  return batch
+-- 배꽃 마을의 흙길과 마당(2027-01-02 사용자 결정 "각지고 정확한 원은 로봇 같다"): 길 가장자리와 마당 둘레가 손으로 그린 듯 살짝 울퉁불퉁하다.
+-- 모양은 메시로 한 번만 만들고(늘 같은 모습), 겹쳐 그린다: 짙은 풀 가장자리 → 파인 흙벽 → 흙. 흙을 아래로 조금 내려 위쪽에만 흙벽이 보인다(살짝 파인 느낌)
+local LAYERS = { { e = 7, y = 0, c = { .40, .43, .2 } }, { e = 2, y = 0, c = { .55, .42, .27 } }, { e = -2, y = 5, c = { 1, 1, 1 }, soil = true } }
+local function wave(s, seed, big, small)           -- -big..big의 완만한 흔들림 + 잔 흔들림
+  return (love.math.noise(s / 340, seed) - .5) * 2 * big + (love.math.noise(s / 95, seed + 40) - .5) * 2 * small
+end
+local function soilMesh(list, mode, layer)
+  for k = 1, #list do local v = list[k]; v[2] = v[2] + layer.y; v[3], v[4] = v[1] / 512, v[2] / 512 end
+  local m = lg.newMesh(list, mode, "static")
+  if layer.soil then m:setTexture(img.dirt) end
+  return m
+end
+local function road(p, seed, layer)                -- 길 하나: 왼쪽·오른쪽 가장자리가 따로 흔들리는 띠
+  local list, s, n = {}, 0, #p / 2
+  for k = 1, n do
+    local a, b = max(1, k - 1), min(n, k + 1)
+    local dx, dy = p[b * 2 - 1] - p[a * 2 - 1], p[b * 2] - p[a * 2]
+    local d = max(1, math.sqrt(dx * dx + dy * dy))
+    local x, y = p[k * 2 - 1], p[k * 2]
+    local steps = k < n and 3 or 1                  -- 점 사이를 셋으로 나눠 잔 흔들림까지
+    for q = 0, steps - 1 do
+      local t = q / 3
+      local px, py = x + (k < n and (p[k * 2 + 1] - x) * t or 0), y + (k < n and (p[k * 2 + 2] - y) * t or 0)
+      local l, r = p.half + layer.e + wave(s, seed, 11, 5), p.half + layer.e + wave(s, seed + 9, 11, 5)
+      list[#list + 1] = { px - dy / d * l, py + dx / d * l }; list[#list + 1] = { px + dy / d * r, py - dx / d * r }
+      s = s + 20
+    end
+  end
+  return soilMesh(list, "strip", layer)
+end
+local function round(cx, cy, reach, seed, layer)   -- 둥근 땅: reach(각도) = 가운데에서 가장자리까지
+  local list, N = { { cx, cy } }, 120
+  for q = 0, N do
+    local a = q % N * 2 * math.pi / N
+    local c, s = math.cos(a), math.sin(a)
+    local r = reach(c, s, a) + layer.e + (love.math.noise(c * 1.7 + seed, s * 1.7) - .5) * 30 + (love.math.noise(c * 6 + seed, s * 6) - .5) * 14
+    list[#list + 1] = { cx + c * r, cy + s * r }
+  end
+  return soilMesh(list, "fan", layer)
+end
+local function yardReach(c, s)                     -- 겹친 둥근 땅 셋(M.TOWN_YARD)의 바깥선
+  local best = 0
+  for k = 1, #M.TOWN_YARD do
+    local o = M.TOWN_YARD[k]
+    local along = c * o[1] + s * (o[2] - 40)
+    best = max(best, along + math.sqrt(max(0, along * along - o[1] ^ 2 - (o[2] - 40) ^ 2 + o[3] ^ 2)))
+  end
+  return best
+end
+local function arenaReach(c, s) local A = M.ARENA; return (abs(c / (A.w / 2)) ^ 5 + abs(s / (A.h / 2)) ^ 5) ^ -.2 end      -- 모서리가 둥근 네모
+local soil
+local function dig()
+  soil = {}
+  for l = 1, #LAYERS do
+    local layer, list = LAYERS[l], {}
+    for n = #M.paths[M.TOWN], 1, -1 do
+      local p = M.paths[M.TOWN][n]
+      list[#list + 1] = road(p, n * 17, layer)
+      for _, k in ipairs({ 1, #p - 1 }) do list[#list + 1] = round(p[k], p[k + 1], function() return p.half - 4 end, n * 5 + k, layer) end      -- 길 끝
+    end
+    list[#list + 1] = round(0, 40, yardReach, 3, layer); list[#list + 1] = round(M.ARENA.x, M.ARENA.y, arenaReach, 8, layer)
+    soil[l] = list
+  end
 end
 local function town(i, x0, y0, x1, y1)
   for cy = floor(y0 / 512), floor(y1 / 512) do for cx = floor(x0 / 512), floor(x1 / 512) do
     lg.draw((cx * 5 + cy * 3) % 4 < 2 and img["grass-flower"] or img.grass, cx * 512, cy * 512, 0, 4, 4)
   end end
-  local size = CELL * CHUNK
-  for cj = floor(y0 / size), floor(y1 / size) do for ci = floor(x0 / size), floor(x1 / size) do
-    local key = ci * 4096 + cj
-    chunks[key] = chunks[key] or cobble(i, ci, cj)
-    lg.draw(chunks[key])
-  end end
+  if not soil then dig() end
+  for l = 1, #LAYERS do
+    lg.setColor(LAYERS[l].c)
+    for n = 1, #soil[l] do lg.draw(soil[l][n]) end
+  end
 end
 -- 통나무다리: 길마다 꺾이지 않는 토막으로 나눠 두고(한 번만), 걷는 방향에 맞는 그림을 이어 그린다. 꺾이는 곳은 나중 토막이 위에 겹친다
 local runs

@@ -789,13 +789,29 @@ return function(check)
   check("가운데 마을 몬스터 수·오행 골고루·광장 가까이는 약함", town == want and els[1] and els[2] and els[3] and els[4] and els[5], true)
   -- 2027-01-02: 결투장 오른쪽 위 ↔ 동쪽 들머리 샛길, 넓어진 광장
   check("샛길로 들머리 → 결투장까지 걸어감", (function()
-    local x, y = 1504, 64
-    for _, to in ipairs({ { 1504, 1312 }, { 400, 1312 } }) do
+    local p = M.TOWN_SIDES[1]
+    local x, y, way = p[1], p[2], {}
+    for k = 3, #p - 1, 2 do way[#way + 1] = { p[k], p[k + 1] } end
+    for _, to in ipairs(way) do
       for _ = 1, 200 do local dx, dy = to[1] - x, to[2] - y; local d = (dx * dx + dy * dy) ^ .5; if d < 12 then break end; x, y = R.move(M.TOWN, x, y, dx / d * 10, dy / d * 10) end
     end
-    return math.abs(x - 400) < 20 and math.abs(y - 1312) < 20 and M.onRoad(M.TOWN, 1000, 1312)
+    return math.abs(x - p[#p - 1]) < 20 and math.abs(y - p[#p]) < 20 and M.nearArena(x, y, 0) and M.onRoad(M.TOWN, 1200, 1313)
   end)(), true)
-  check("광장 북쪽은 막힘(성·돌담)", (function() for x = -700, 700, 20 do local open = true; for y = -860, -600, 10 do if not M.walk(M.TOWN, x, y) then open = false end end; if open then return x end end return "막힘" end)(), "막힘")
+  check("광장 북쪽은 막힘(주막·돌담)", (function() for x = -700, 700, 20 do local open = true; for y = -860, -600, 10 do if not M.walk(M.TOWN, x, y) then open = false end end; if open then return x end end return "막힘" end)(), "막힘")
+  check("마을 터 한가운데에는 돌담 조각이 없음", (function()      -- 2027-01-02: 주막 앞마당에 담이 하나 끼어든 적이 있다
+    if not M.townWall then M.buildWalls() end
+    for k = 1, #M.townWall, 2 do if M.inRoom(M.townWall[k], M.townWall[k + 1], -10) then return M.townWall[k] .. "," .. M.townWall[k + 1] end end
+    return "없음"
+  end)(), "없음")
+  check("길은 곧은 길 위주에 살짝 옆으로 비킴", (function()      -- 2027-01-02 사용자 결정: 점 간격은 고르고, 대부분 가로·세로로 곧되 비스듬한 데도 있다
+    local p, flat, slope, even = M.townRoute, 0, 0, true
+    for k = 3, #p - 1, 2 do
+      local dx, dy = math.abs(p[k] - p[k - 2]), math.abs(p[k + 1] - p[k - 1])
+      if (dx * dx + dy * dy) ^ .5 > 75 then even = false end
+      if math.min(dx, dy) < 6 then flat = flat + 1 else slope = slope + 1 end
+    end
+    return even and flat > slope and slope > 20
+  end)(), true)
   check("막힌 자리에 선 옛 저장은 광장으로", (function() local o = R.new(0, rng(3)); o.island, o.x, o.y = M.TOWN, 0, -500; o = R.start(Save.decode(Save.encode(o, 1)), rng(3)); return o.x .. "/" .. o.y end)(), "0/90")
   local tg = R.new(0, rng(8)); tg.gold = 1e12; R.refresh(tg)
   check("새 게임은 가운데 마을 광장에서", tg.island == M.TOWN and M.safeAt(M.TOWN, tg.x, tg.y).heal, true)
