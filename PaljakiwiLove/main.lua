@@ -57,7 +57,7 @@ local function loadSave()
 end
 
 -- 확인용: 장면별 그림을 720×1280으로 저장 폴더에 남긴다(저장 파일은 건드리지 않는다)
-local practiceSet, practiceSkill, practiceStep       -- 연습 모드(아래)
+local practice, practiceSet, practiceSkill, practiceStep       -- 연습 모드(아래)
 local function shots()
   local canvas = love.graphics.newCanvas(VIEW_W, VIEW_H)
   local function quiet() end
@@ -532,6 +532,9 @@ local function shots()
     end
     print("연습 스킬 고르기: 고른 것 " .. seen .. "번, 다른 것 " .. other .. "번")
     V.flash, V.noticeTime = 0, 0; shoot("practice-skill"); V.practice, V.practiceK = false, nil
+    local keep = game                               -- practice.bat으로 켰을 때의 첫 화면: 생일 고르기가 아니라 바로 들판이어야 한다
+    practice(); local bad = choosing(); run(.3); shoot("practice-start"); game, V.practice, V.practiceK = keep, false, nil
+    print(bad and "연습 모드 첫 화면 확인 실패: 생일 고르기 화면이 뜬다" or "연습 모드 첫 화면 확인 통과")
   end
   -- 걷기 프레임 확인: 돼지·쥐 새끼·성체·왕의 서기·앞·뒤를 4배로
   local Art = require("src.view.art")
@@ -586,9 +589,10 @@ function practiceStep()                     -- 매 걸음 앞: 고른 것만 나
   if k == 0 then game.hits = 0 else game.turn, game.hits = k - 1, math.max(game.hits or 0, 2) end
   for _, e in ipairs(game.near) do if e.dummy then e.hp, e.dead = e.maxHp, 0 end end
 end
-local function practice()
+function practice()
   readOnly, V.practice = true, true
-  game = R.new(11, draw)
+  local b = V.birth                                 -- 사주가 있어야 첫 화면(생일 고르기)을 건너뛴다(2027-01-02 연습 모드가 첫 화면에 막혔던 까닭)
+  game = R.new(R.birth(V.birthPillars(), { b.year, b.month, b.day, b.hour }, 1), draw)
   for i = 1, 5 do game.absorb[i] = 2000 end         -- 넉넉한 힘: 어디든 다니며 볼 수 있게
   practiceSet(11, 1)
   game.island = 1; game.x, game.y = M.along(1, .3)
