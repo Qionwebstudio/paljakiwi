@@ -35,6 +35,7 @@ E = {
     "slashF": dict(src="sword-slash", f=L((1, 9, 1), 11), fps=30, at=(72, 62), ink="fire", to=[("blue", "fire")]),
     "slashY": dict(src="sword-slash", f=L((1, 9, 1), 11), fps=30, at=(72, 62), ink="gold", to=[("all", "gold")]),
     "combo": dict(src="sword-combo", f=L((1, 7, 1), 9, (15, 26, 1), (38, 50, 1)), fps=36, at=(118, 108), ink="fire", to=[("blue", "fire"), ("pink", "fire")]),
+    "comboY": dict(src="sword-combo", f=L((1, 7, 1), 9, (15, 26, 1), (38, 50, 1)), fps=36, at=(118, 108), ink="gold", to=[("all", "gold")]),
     "dash": dict(src="dash-strike", f=L((6, 17, 1)), fps=24, at=(233, 108), ink="fire", to=[("blue", "fire")]),
     "breath": dict(src="fire-breath", f=L((0, 44, 2)), fps=15, at=(12, 72), ink="fire", loop=1),
     "thrower": dict(src="flamethrower", f=L((0, 20, 2), (34, 46, 2)), fps=15, at=(30, 60), ink="fire", loop=1),

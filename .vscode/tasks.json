@@ -2,6 +2,7 @@
   "version": "2.0.0",
   "tasks": [
     { "label": "게임 실행", "type": "shell", "command": "powershell -ExecutionPolicy Bypass -File tools/love/run.ps1", "group": { "kind": "build", "isDefault": true }, "problemMatcher": [] },
+    { "label": "연습 모드", "type": "shell", "command": "powershell -ExecutionPolicy Bypass -File tools/love/run.ps1 --practice", "problemMatcher": [] },
     { "label": "시험", "type": "shell", "command": "powershell -ExecutionPolicy Bypass -File tools/love/run.ps1 --test", "group": "test", "problemMatcher": [] },
     { "label": ".love 묶기", "type": "shell", "command": "powershell -ExecutionPolicy Bypass -File tools/love/pack.ps1", "problemMatcher": [] }
   ]

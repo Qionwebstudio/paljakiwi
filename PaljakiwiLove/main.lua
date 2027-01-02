@@ -57,7 +57,7 @@ local function loadSave()
 end
 
 -- 확인용: 장면별 그림을 720×1280으로 저장 폴더에 남긴다(저장 파일은 건드리지 않는다)
-local practice, practiceSet, practiceSkill, practiceStep       -- 연습 모드(아래)
+local practice, practiceSet, practiceSkill, practiceStep, act       -- 연습 모드 · 단추 처리(아래)
 local function shots()
   local canvas = love.graphics.newCanvas(VIEW_W, VIEW_H)
   local function quiet() end
@@ -535,6 +535,16 @@ local function shots()
     local keep = game                               -- practice.bat으로 켰을 때의 첫 화면: 생일 고르기가 아니라 바로 들판이어야 한다
     practice(); local bad = choosing(); run(.3); shoot("practice-start"); game, V.practice, V.practiceK = keep, false, nil
     print(bad and "연습 모드 첫 화면 확인 실패: 생일 고르기 화면이 뜬다" or "연습 모드 첫 화면 확인 통과")
+    -- 설정 창 단추로 들어갔다 나오기: 내 저장 글이 한 자도 안 바뀌고, 나오면 그 저장의 대장·레벨로 돌아오는지(진짜 저장은 건드리지 않게 이름을 잠깐 바꿔 시험한다)
+    local file, can, lv = SAVE_FILE, V.canPractice, game.level
+    SAVE_FILE, V.canPractice, readOnly = "practice-check.txt", true, false
+    act("practiceOn"); local wrote, inside = love.filesystem.read(SAVE_FILE), V.practice and not choosing() and not V.settings
+    run(.3); V.settings = true; shoot("settings-practice"); V.settings = false; save()
+    local same = love.filesystem.read(SAVE_FILE) == wrote
+    act("practiceOff"); local back = not V.practice and game and game.level == lv
+    love.filesystem.remove(SAVE_FILE); love.filesystem.remove(SAVE_FILE .. ".bak")
+    SAVE_FILE, V.canPractice, readOnly, game = file, can, true, keep
+    print((wrote and inside and same and back) and "연습 모드 드나들기 확인 통과" or "연습 모드 드나들기 확인 실패: " .. tostring(wrote ~= nil) .. tostring(inside) .. tostring(same) .. tostring(back))
   end
   -- 걷기 프레임 확인: 돼지·쥐 새끼·성체·왕의 서기·앞·뒤를 4배로
   local Art = require("src.view.art")
@@ -597,6 +607,16 @@ function practice()
   practiceSet(11, 1)
   game.island = 1; game.x, game.y = M.along(1, .3)
 end
+local function closeAll()                   -- 열린 창을 모두 닫는다
+  V.settings, V.profile, V.fate, V.reading = false, false, false, false
+  V.restart, V.team, V.panel, V.pick, V.map, V.portal, V.shop, V.gear, V.tasks, V.week, V.stick = false, false, false, false, false, false, false, false, false, false, nil
+end
+-- 게임 안에서 연습 모드로(설정 창 단추, 2027-01-02 사용자 요청): 내 저장을 먼저 쓰고 들어가고, 나올 때 그 저장을 다시 읽는다
+local function practiceOn() save(); closeAll(); practice() end
+local function practiceOff()
+  closeAll(); V.practice, V.practiceK, readOnly, game = false, nil, false, nil
+  loadSave()
+end
 
 function love.load(args)
   local mode
@@ -614,6 +634,7 @@ function love.load(args)
   R, M, Save = require("src.game.rules"), require("src.game.map"), require("src.game.save")
   V, Sfx = require("src.view.view"), require("src.view.sfx")
   V.load(); V.sound = true
+  V.canPractice = not love.filesystem.isFused()    -- 설정 창의 연습 모드 단추: 묶어서 내보낸 출시판에서는 숨긴다
   fit()
   if mode == "shot" then
     readOnly = true; shots()
@@ -626,7 +647,7 @@ function love.load(args)
   loadSave()
 end
 
-local function act(id, arg)
+function act(id, arg)
   local ok = true
   if id == "birthRead" then                          -- 생일을 고른 뒤 내 사주 읽기(남·여를 안 골랐으면 그 칸이 반짝인다)
     if V.birth.sex == 0 then V.askSex = 1.2 else V.reading = true end
@@ -806,9 +827,9 @@ local function act(id, arg)
     local old = love.filesystem.read(SAVE_FILE)
     if old then love.filesystem.write("field-before-restart.txt", old) end
     love.filesystem.remove(SAVE_FILE); love.filesystem.remove(SAVE_FILE .. ".bak")
-    game = nil
-    V.settings, V.profile, V.fate, V.reading = false, false, false, false
-    V.restart, V.team, V.panel, V.pick, V.map, V.portal, V.shop, V.gear, V.tasks, V.week, V.stick = false, false, false, false, false, false, false, false, false, false, nil
+    game = nil; closeAll()
+  elseif id == "practiceOn" then practiceOn()
+  elseif id == "practiceOff" then practiceOff()
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
   elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, math.min(4, R.heroTier(game)))
   elseif id == "pTier" then practiceSet(game.animal, arg)

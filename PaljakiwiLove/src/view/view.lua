@@ -1732,20 +1732,30 @@ local function menu(g)
     end
   end
 end
--- 설정: 소리 켜고 끄기 · 처음부터
+-- 설정: 소리 켜고 끄기 · 연습 모드(파일을 따로 열지 않고 여기서 들어간다, 2027-01-02. 출시판에서는 V.canPractice가 꺼져 안 보인다) · 처음부터
 local function settingsMenu()
   veil()
-  V.sheet("설정", 110, 440, 500, 400)
+  V.sheet("설정", 110, 440, 500, V.canPractice and 504 or 400)
   local dy = button("sound", nil, 150, 510, 420, 90) and 4 or 0
   box(150, 512 + dy, 420, 80, LINE, 12)
   Art.icon(Art.get("icons/sound"), 200, 552 + dy, 60, V.sound and 1 or .35)
   text("소리", 250, 534 + dy, 150, "left", 36, CREAM); text(V.sound and "켬" or "끔", 430, 534 + dy, 110, "right", 36, V.sound and GOLD or DIM)
-  dy = button("restart", nil, 150, 614, 420, 90) and 4 or 0
-  box(150, 616 + dy, 420, 80, LINE, 12)
-  Art.icon(Art.get("icons/restart"), 200, 656 + dy, 60)
-  text("처음부터", 250, 638 + dy, 290, "left", 36, CREAM)
-  dy = button("settings", nil, 230, 734, 260, 80) and 4 or 0
-  box(230, 738 + dy, 260, 72, GOLD); text("닫기", 230, 754 + dy, 260, "center", 36, INK)
+  local y = 614
+  if V.canPractice then
+    dy = button(V.practice and "practiceOff" or "practiceOn", nil, 150, y, 420, 90) and 4 or 0
+    box(150, y + 2 + dy, 420, 80, LINE, 12)
+    Art.icon(Art.get("icons/q-attack"), 200, y + 42 + dy, 60)
+    text(V.practice and "연습 끝내기" or "연습 모드", 250, y + 24 + dy, 290, "left", 36, V.practice and GOLD or CREAM); y = y + 104
+  end
+  if not V.practice then                            -- 연습 중에는 내 저장을 지우는 단추를 숨긴다
+    dy = button("restart", nil, 150, y, 420, 90) and 4 or 0
+    box(150, y + 2 + dy, 420, 80, LINE, 12)
+    Art.icon(Art.get("icons/restart"), 200, y + 42 + dy, 60)
+    text("처음부터", 250, y + 24 + dy, 290, "left", 36, CREAM)
+  end
+  y = y + 120
+  dy = button("settings", nil, 230, y, 260, 80) and 4 or 0
+  box(230, y + 4 + dy, 260, 72, GOLD); text("닫기", 230, y + 20 + dy, 260, "center", 36, INK)
 end
 local function restartMenu()
   veil()
@@ -1957,7 +1967,7 @@ end
 
 -- 연습 모드 단추: ◀ 동물 ▶ · 새끼·성체·왕·영수 / 평타·그 등급의 스킬들
 local function practicePanel(g)
-  local y, t = 770, R.heroTier(g)          -- 캐릭터 아래 빈 곳(이펙트를 가리지 않게)
+  local y, t = 752, R.heroTier(g)          -- 캐릭터 아래 빈 곳(이펙트를 가리지 않게)
   lg.push(); lg.translate(16, 0)
   panel(96, y - 6, 460, 76, .85)
   for k = -1, 1, 2 do
@@ -1981,7 +1991,9 @@ local function practicePanel(g)
       button("pSkill", k, x + 16, by, 222, 48); box(x, by, 222, 48, k == V.practiceK and GOLD or DIM, 10)
       text(k == 0 and "평타" or moves[kit[k]][1], x, by + 9, 222, "center", 24, INK)
     end
+    y = y + rows * 56 + 10
   end
+  button("practiceOff", nil, 96 + 16, y - 6, 460, 60); panel(96, y - 6, 460, 56, .85); text("연습 끝내기", 96, y + 9, 460, "center", 24, GOLD)
   lg.pop()
 end
 

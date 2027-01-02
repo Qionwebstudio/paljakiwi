@@ -58,7 +58,7 @@
 │  ├─ references/          화풍·캐릭터 기준 그림 (새끼·성체·왕·영수 12마리 합본, 쥐 4단계)
 │  ├─ <날짜>_<작업명>/       작업별 시안·합본·원본
 │  └─ INDEX.md             보관함 목록
-├─ tools/love/             run.ps1(실행 · --test 시험 · --shot 스크린샷, --only 이름으로 일부만 · --practice 연습) · practice.bat(연습 모드: 동물·등급·스킬을 골라 이펙트 보기, 두 번 눌러 실행) · pack.ps1(build/paljakiwi.love 묶기)
+├─ tools/love/             run.ps1(실행 · --test 시험 · --shot 스크린샷, --only 이름으로 일부만 · --practice 연습) · practice.bat(연습 모드: 동물·등급·스킬을 골라 이펙트 보기. 게임 안 설정 창의 "연습 모드" 단추로도 들어간다) · pack.ps1(build/paljakiwi.love 묶기)
 ├─ build/                  .love·APK 결과물 (git 제외)
 └─ PaljakiwiLove/          LÖVE 11.5 게임 (LuaJIT = Lua 5.1). 이 폴더가 .love 파일이 된다
    ├─ conf.lua · main.lua   창 설정 · 시작점(입력·저장·시간 진행)
