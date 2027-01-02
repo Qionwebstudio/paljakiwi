@@ -562,6 +562,15 @@ return function(check)
     check("포탈에서 가까운 굴일수록 쉬움", wrong, "")
     local function ring(a) return M.dens[M.denId(a, 1)].ring * 10 + M.dens[M.denId(a, 2)].ring end
     check("토 굴: 개가 가장 쉽고 소·양은 같고 용이 가장 어려움", ring(10) < ring(1) and ring(1) == ring(7) and ring(7) < ring(4), true)
+    local odd, by = 0, {}                              -- 권장 레벨: 5단위 시작, 센 굴일수록 낮지 않게, 두 층이 같게
+    for a = 0, 11 do
+      local d, e = M.dens[M.denId(a, 1)], M.dens[M.denId(a, 2)]
+      if d.level % 5 ~= 0 or d.level ~= e.level then odd = odd + 1 end
+      for b = 0, 11 do if ring(a) < ring(b) and d.level > M.dens[M.denId(b, 1)].level then odd = odd + 1 end end
+      by[a + 1] = d.level
+    end
+    check("굴 권장 레벨(쥐~돼지의 시작 레벨, +10까지)", odd .. "/" .. table.concat(by, ",") .. "/" .. M.DEN_SPAN, "0/25,20,25,10,25,10,25,20,10,25,10,10/10")
+    check("목 섬: 토끼굴이 호랑이굴보다 쉬움", ring(3) .. "<" .. ring(2), "13<46")
     local few, area = 99, 0; for i = M.TOWN + 1, M.TOWN + 24 do few = math.min(few, #M.dens[i].marks); local d = M.dens[i]; area = math.max(area, d.w * d.h) end
     check("큰 굴: 넓이 4배, 층마다 몬스터 10 넘음(2027-01-02 줄임)", area >= 15 * 22 * 3.8 and few >= 11, true)
     check("굴 안 모든 자리와 문에 걸어갈 수 있음", lost .. "/" .. doors, "0/36"); check("깊은 굴일수록 셈", rise, true)

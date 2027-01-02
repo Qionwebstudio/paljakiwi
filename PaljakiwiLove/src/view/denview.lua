@@ -436,15 +436,15 @@ end
 local NAME, KING = {}, {}
 for a = 0, 11 do NAME[a], KING[a] = G.animalNames[a + 1] .. "굴", G.animalNames[a + 1] .. " 왕" end
 local STEP = { "1굴", "2굴" }
-local HARD, HARD_COLOR = { "쉬움", "보통", "어려움" }, { { .55, .9, .45 }, { 1, .82, .35 }, { 1, .5, .4 } }      -- 표지판 아래 난이도
+local LEVEL, LEVEL_COLOR = {}, { 1, .82, .35 }       -- 표지판 아래 권장 레벨(2027-01-02 사용자 결정: 쉬움·어려움 대신)
+for a = 0, 11 do local d = M.dens[M.denId(a, 1)]; LEVEL[a] = ("권장레벨 :\n%d~%d레벨"):format(d.level, d.level + M.DEN_SPAN) end      -- 두 줄: 문 앞에 섰을 때 오른쪽 메뉴에 가리지 않게
 function D.labels(g)
   local list, den = M.doors[g.island], M.dens[g.island]
   for k = 1, #list do
     local o = list[k]
     if abs(o.x - g.x) < 620 and abs(o.y - g.y) < 1000 then
       if o.cave then
-        local h = M.dens[o.to].hard
-        K.outlined(NAME[o.animal], o.x + M.SIGN_X - 100, o.y + 24, 200, "center", 36, K.CREAM); K.outlined(HARD[h], o.x + M.SIGN_X - 100, o.y + 58, 200, "center", 24, HARD_COLOR[h])
+        K.outlined(NAME[o.animal], o.x + M.SIGN_X - 100, o.y + 24, 200, "center", 36, K.CREAM); K.outlined(LEVEL[o.animal], o.x + M.SIGN_X - 100, o.y + 62, 200, "center", 24, LEVEL_COLOR)
       elseif o.up then K.outlined(STEP[o.floor], o.x - 100, o.y - 176, 200, "center", 36, K.CREAM)
       else K.outlined(o.floor == 0 and "밖" or STEP[o.floor], o.x - 100, o.y - 76, 200, "center", 36, K.CREAM) end
     end

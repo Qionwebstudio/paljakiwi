@@ -76,12 +76,17 @@ return function(M, cells, CELL)
     return out
   end
 
-  -- 굴마다 세기(2027-01-01 사용자 결정): 포탈에서 가까운 굴은 쉽고 먼 굴은 어렵다. { 1굴 고리, 2굴 고리, 난이도(1 쉬움 · 2 보통 · 3 어려움) }
+  -- 굴마다 세기(2027-01-01 사용자 결정): 포탈에서 가까운 굴은 쉽고 먼 굴은 어렵다. { 1굴 고리, 2굴 고리 }
+  -- 목 섬은 토끼굴이 쉽고 호랑이굴이 어렵다(2027-01-02 사용자 결정, 전에는 반대)
   -- 토 섬은 굴 넷을 네모 꼴로 놓고 개(가까움) < 소 = 양 < 용(가장 멂)
-  local RANKS = { [2] = { { 1, 3, 1 }, { 4, 6, 3 } }, [4] = { { 1, 3, 1 }, { 3, 5, 2 }, { 3, 5, 2 }, { 5, 6, 3 } } }
+  local RANKS = { [2] = { { 1, 3 }, { 4, 6 } }, [4] = { { 1, 3 }, { 3, 5 }, { 3, 5 }, { 5, 6 } } }
+  -- 권장 레벨(표지판, 2027-01-02 사용자 결정: 5단위로 10레벨 구간). 2굴 고리 → 시작 레벨. 자동 사냥으로 키운 캐릭터를 굴 몬스터와 하나씩 싸우게 해 잰 값:
+  -- 시작 = 2굴의 보통 몬스터를 혼자 이기는 레벨, 끝(+10) = 2굴의 왕을 잡는 무렵. 몬스터나 성장 수치를 바꾸면 다시 잰다
+  M.DEN_LEVEL, M.DEN_SPAN = { [3] = 10, [5] = 20, [6] = 25 }, 10
   local SPOTS = { .2, .62 }                         -- 큰길의 어디쯤에 굴이 있나(굴이 둘인 섬)
   local SQUARE = { { 10, 544, 416 }, { 1, 1180, -1700 }, { 7, 1890, 224 }, { 4, 3168, -1700 } }      -- 토 섬: 동물과 놓고 싶은 자리
   local function orderOf(home)                      -- 쉬운 굴부터 동물 번호
+    if home == 1 then return { 3, 2 } end             -- 토끼 · 호랑이
     if home ~= 3 then return M.REGIONS[home].animals end
     local t = {}; for k = 1, 4 do t[k] = SQUARE[k][1] end
     return t
@@ -112,7 +117,7 @@ return function(M, cells, CELL)
         local plan, rows = grow(PLANS[n][(q - 1) % #PLANS[n] + 1], 77 + animal * 31 + n), {}
         local flip = animal % 2 == 1
         for k = 1, #plan do rows[k] = flip and plan[k]:reverse() or plan[k] end
-        local d = { id = i, animal = animal, floor = n, home = home, rows = rows, w = #rows[1], h = #rows, rank = q, ring = RANKS[#list][q][n], hard = RANKS[#list][q][3], marks = {} }
+        local d = { id = i, animal = animal, floor = n, home = home, rows = rows, w = #rows[1], h = #rows, rank = q, ring = RANKS[#list][q][n], level = M.DEN_LEVEL[RANKS[#list][q][M.DEN_FLOORS]], marks = {} }
         M.dens[i], M.doors[i] = d, {}
         M.REGIONS[i] = { name = G.animalNames[animal + 1] .. "굴 " .. NEXT[n], animals = { animal }, den = true }
         M.paths[i], M.elites[i], M.gates[i], M.safe[i], M.hills[i], M.lakes[i], M.patches[i] = {}, {}, {}, {}, {}, {}, {}

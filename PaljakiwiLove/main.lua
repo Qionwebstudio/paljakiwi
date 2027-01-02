@@ -520,6 +520,7 @@ local function shots()
     local keep = { game.x, game.y, game.island }; R.populate(game)
     for i = 1, 5 do for _, o in ipairs(M.doors[i]) do
       game.island, game.x, game.y, game.hp, game.scan = i, o.x + 40, o.y + 330, game.stats.hp, 0; run(.1); V.flash, V.noticeTime = 0, 0; shoot("den-door" .. o.animal)
+      game.x, game.y, game.scan = o.x - 10, o.y + 130, 0; run(.3); V.flash, V.noticeTime = 0, 0; shoot("den-sign" .. o.animal)      -- 문 앞: 표지판의 이름과 권장 레벨
       if i ~= 3 or o.animal == 1 then
         if o.animal % 2 == 1 or o.animal == 2 then
           local t0 = love.timer.getTime()
