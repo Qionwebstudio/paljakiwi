@@ -398,6 +398,13 @@ local function shots()
   V.animal, V.grade, V.place = 9, 1, true; V.av.resetPlace(); shoot("place"); V.animal, V.grade = game.animal, 3; V.av.resetPlace(); shoot("place-king"); V.place = false; shoot("team-animal"); V.grade = 1; V.animal = 8; shoot("team-animal-metal"); V.animal, V.grade = 3, 2; shoot("team-animal-far"); V.animal = 8; shoot("team-animal-far-metal"); V.grade = 4; shoot("team-animal-back"); V.grade = 1; V.animal = 2; shoot("team-animal-heavy"); V.animal = 0; shoot("team-animal-trait0"); V.animal = 9; shoot("team-animal-trait9"); V.animal = game.animal; shoot("team-animal-cub")
   V.animal, V.grade, V.av.tipFor = 3, 2, 3; V.av.touchTip(1); shoot("animal-tip1"); V.av.touchTip(2); shoot("animal-tip2"); V.animal = 0; V.mx, V.my = 370, 550; shoot("animal-tip3"); V.mx, V.my = nil, nil; V.animal = game.animal
   V.grade = 3; game.stones = 7; V.av.tab = 2; shoot("animal-rank"); V.av.tab = 3; shoot("animal-skill"); V.av.tab = 1
+  for n, q in ipairs({ { 6, 3, 0 }, { 6, 2, 3 }, { 8, 4, 5 }, { 8, 4, 7 }, { 3, 4, 10 }, { 4, 4, 12 }, { 0, 1, 1 } }) do      -- 걸어 다니는 그림과 승급 별(0·3·5·7·10·12·1개), 스킬 설명
+    local rank, lv = game[R.RANK[q[2]]], game[R.LV[q[2]]]; local i = q[1] + 1; local r0, l0 = rank[i], lv[i]
+    V.animal, V.grade, V.av.tab, rank[i], lv[i] = q[1], q[2], n == 6 and 2 or 3, q[3], 60
+    shoot("animal-walk" .. n); for _ = 1, 45 do V.update(game, STEP) end; shoot("animal-walk" .. n .. "b")
+    rank[i], lv[i] = r0, l0
+  end
+  V.animal, V.grade, V.av.tab = game.animal, 3, 1
   for a = 0, 11 do V.animal = a; V.grade = a % 4 + 1; shoot("animal-" .. a) end                -- 십이지 음양·오행 표시 확인
   V.animal, V.grade = nil, 1
   for a = 1, 12 do game.shards3[a] = 2 end; R.trade(game, 1); game.holy[2], game.hlv[3] = 3, 2; V.list.reset(); V.list.wheel(-6); shoot("team-holy")
@@ -462,6 +469,14 @@ local function shots()
     for k = 1, 6 do t[k], gr[k] = game.team[k], game.tgrade[k] end
     for h = 1, 8 do lv[h] = game.hlv[h]; game.hlv[h] = ({ 42, 12, 2, 0, 33, 8, 61, 25 })[h] end
     for h = 1, 8 do V.animal = 11 + h; V.av.tab = (h - 1) % 3 + 1; shoot("holy-win" .. h) end
+    do                                              -- 스킬 설명이 칸(세 줄) 안에 들어가는지: 가장 긴 0단계·5단계
+      local Tell, Skin, long, n = require("src.game.skilltext"), require("src.view.skin"), "", 0
+      Skin.begin()
+      for a = 0, 19 do for t = a > 11 and R.HOLY_GRADE or 2, a > 11 and R.HOLY_GRADE or 4 do for k = 1, R.SKILL_COUNT[t] do for st = 0, R.SKILL_MAX do
+        n = n + 1; if Skin.lines(V.tagFont, Tell.text(a, t, k, st), V.av.SKILL_W) > V.av.SKILL_LINES then long = long .. " " .. R.nameOf(a) .. t .. "-" .. k end
+      end end end end
+      Skin.finish(); print(long == "" and "스킬 설명 " .. n .. "개 세 줄 안 확인 통과" or "스킬 설명이 칸을 넘음 오류" .. long)
+    end
     V.animal, V.place = 12, true; V.av.resetPlace(); shoot("holy-place"); V.animal, V.place, V.filter, V.team, V.av.tab = nil, false, nil, false, 1
     game.hlv[4], game.hlv[6] = 20, 20
     local keep = { game.x, game.y, game.island }
@@ -657,6 +672,19 @@ local function shots()
       go(.6); for _ = 1, 200 do local t = R.leadNext(game); if t and t < .2 then break end; go(STEP) end
       for n = 1, 5 do V.flash, V.noticeTime = 0, 0; shoot("act-" .. q[1] .. "-" .. n); go(n == 5 and .4 or .09) end
       V.practiceK = nil; go(.35, -1); shoot("act-" .. q[1] .. "-walk"); go(.11, -1); shoot("act-" .. q[1] .. "-walk2")
+    end
+    for n, q in ipairs({ { 6, 3, 2 }, { 9, 3, 2 } }) do      -- 말 왕 불칼 베기 · 닭 왕 쌍칼 베기: 베고 → 엇베고 → 땅을 내려치는 일곱 순간(땅 갈라짐은 몬스터 발밑에)
+      practiceSet(q[1], q[2]); practiceSkill(q[3]); game.bite = .5
+      local at, last = 0, 0
+      for _ = 1, 400 do
+        practiceStep(); R.step(game, STEP, 0, 0); game.hp = game.stats.hp
+        local cast = false
+        for _, ev in ipairs(game.events) do if ev.kind == "bite" and (ev.b or 0) > 0 then cast = true end end
+        V.consume(game, quiet); V.update(game, STEP)
+        if cast and at == 0 then at, last = 1, 0 elseif at > 0 then last = last + 1 end
+        if at > 0 and last == ({ 3, 9, 15, 21, 26, 34, 48 })[at] then V.flash, V.noticeTime = 0, 0; shoot((n == 1 and "blaze-" or "twin-") .. at); at = at + 1; if at > 7 then break end end
+      end
+      if at <= 7 then print("베기 스킬이 안 나감 오류 " .. n) end
     end
     for t = 1, 4 do                                 -- 뱀: 몬스터가 바짝 붙었을 때(옆·아래·위·대각선)와 멀 때의 불길(2027-01-02 사용자 지적)
       for n, at in ipairs({ { 52, 6 }, { 8, 52 }, { -8, -48 }, { 42, 44 }, { 190, -20 } }) do

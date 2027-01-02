@@ -53,6 +53,8 @@ local function pose(since, next, gap)
   if since < hit + min(Mo.BACK, gap * .26) then return 8 end
 end
 local function step(set, t) local n = #set.walk; return set.walk[floor(t * Mo.PACE * n / 4) % n + 1] end      -- 장면이 많아도 발 박자는 같다
+-- 동물 창에서 계속 걷는 그림(단계 1~4, 동물 번호 + 1). 동작 그림이 없으면(신수) nil
+function Mo.walking(t, a, time) local set = get(t, a); return set and step(set, time) or nil end
 function Mo.breath() return floor(clock * 6) % 4 == 0 and 6 or 7 end      -- 불을 뿜는 동안의 장면: 입을 벌린 둘을 오간다
 -- 내 대장의 지금 그림. 넘길 장면이 없으면 nil
 function Mo.hero(g, t)

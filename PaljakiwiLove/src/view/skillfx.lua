@@ -253,6 +253,7 @@ local function body(e) return e.x, e.y - e.size * .38 end
 
 require("src.view.skillfx2")(X, { G = G, put = put, add = add, fire = fire, hub = hub, body = body, shape = shape, time = function() return time end, pal = function(p) return pv.at(p) end,
   colors = { INK = INK, GOLD = GOLD, DIRT = DIRT, WATER = WATER, FIRE = FIRE, STONE = STONE }, bump = function(...) Hit.bump(...) end })
+X.SLAM = .33                                        -- 불칼 베기가 땅을 내려치는 때(blaze 열한 번째 장면)
 -- 한 대가 들어간 순간(bite·palCast). k = 스킬 번호(0 평타, 4~6은 skillfx2.lua). 돌려주는 값: 이 동물의 모습을 여기서 그렸나
 function X.hit(g, u, animal, e, k, tier)
   if not R.MOVES[animal] then return false end
@@ -290,7 +291,19 @@ function X.hit(g, u, animal, e, k, tier)
     if tier < 3 and k == 0 or not lead then local b = add("burst", .3, x, y + e.size * .2); b.n = lead and (k > 0 and 8 or 4 + floor(charge * 5)) or 3; b.big, b.small = k > 0 or charge > .5, not lead end
     if k == 3 then                                    -- 불 회오리 셋: 가운데는 서 있고 양옆은 벌어진다
       for i = 0, lead and 2 or 0 do local f = VF.play("tornado", e.x + (i == 1 and -34 or i == 2 and 34 or 0), e.y + (i == 0 and 12 or 4), i == 1, z, i * .06); f.life = .95; f.dx, f.dy = i == 1 and -120 or i == 2 and 120 or 0, 0 end
-    elseif k == 2 then VF.play("combo", x, y + 8 * z, left, big)
+    elseif k == 2 then                                -- 불칼 베기(2027-01-02 더 크게): 가로 베고, 엇베고, 내려쳐 몬스터 발밑의 땅을 가른다
+      local f = VF.play("blaze", e.x, e.y + 2, left, z); f.on, f.hold = e, X.SLAM
+      f = VF.play("fissure", e.x, e.y + 2, false, z, X.SLAM, 1, true); f.on, f.hold = e, 0
+      for i = 0, lead and 2 or 0 do local b = add("burst", .36, e.x + (i == 1 and -60 or i == 2 and 60 or 0), e.y - 10); b.n, b.big, b.small, b.t = i == 0 and 12 or 6, lead, not lead, -X.SLAM - i * .03 end
+      if lead then X.joltT = X.SLAM end
+      local dx, dy = e.x - fx, e.y - (lead and g.y or u.y)                 -- 함께 베인 부채꼴 안의 다른 몬스터에게도 불칼 자국(규칙과 같은 120도·200)
+      local d = max(1, sqrt(dx * dx + dy * dy))
+      for i = 1, #g.near do
+        local o = g.near[i]
+        local px, py = o.x - (lead and g.x or u.x), o.y - (lead and g.y or u.y)
+        local q = sqrt(px * px + py * py)
+        if o ~= e and o.dead <= 0 and o.kind ~= "box" and q < 200 + o.size * .25 and px * dx / d + py * dy / d > .5 * q then VF.play("slashF", o.x, o.y - o.size * .38, left, z, .08) end
+      end
     elseif k == 1 or tier == 4 then VF.play("dash", x, y, left, k == 1 and big or z)
     elseif tier == 3 then VF.play("slashF", x, y, left, big) end
   elseif animal == 10 and tier == 4 and k == 0 then    -- 영수: 바위 발톱 두 번
@@ -365,7 +378,7 @@ function X.hit(g, u, animal, e, k, tier)
     end
   elseif animal == 9 then
     if k == 1 then for i = -4, 4 do local f = add("fan", .3, fx, fy); f.a, f.small, f.n, f.gold = a + i * .24, not lead, i, true end      -- 꼬리의 칼날 수리검이 부채처럼
-    elseif k == 2 then VF.play("comboY", x, y + 8 * z, left, big)      -- 두 칼날 날개로 잇달아 벤다
+    elseif k == 2 then VF.play("comboY", e.x, e.y + 2, left, big)      -- 두 칼날 날개로 잇달아 벤다(마지막 땅 고리는 몬스터 발밑)
     elseif k == 3 then
       VF.play("smite", e.x, e.y + 8, left, z)          -- 새벽빛이 기둥으로 내려꽂힌다
       local f = add("dawn", .7, g.x, g.y); f.small = not lead
@@ -403,6 +416,7 @@ function X.ring(x, y, r) VF.play("firering", x, y + 4, false, r > 110 and 2 or 1
 function X.clear() VF.clear(); while #list > 0 do free[#free + 1] = table.remove(list) end end      -- 그리던 것을 모두 거둔다
 function X.update(g, dt)
   time = time + dt; VF.update(dt)
+  if X.joltT then X.joltT = X.joltT - dt; if X.joltT <= 0 then X.joltT, X.jolt = nil, 9 end end      -- 땅을 내려친 순간 화면이 흔들린다(view.lua가 읽는다)
   if X.shT then X.shT = X.shT + dt; if X.shT >= X.shLife then X.shT = nil end end
   local e = g and g.target                                 -- 방패는 싸우는 상대 쪽에 든다(첫 화면에서는 아직 g가 없다)
   if e and e.dead <= 0 and e.dir == g.island then X.side = e.x < g.x and -1 or 1 end
@@ -547,6 +561,7 @@ function X.over(g)
       lg.setColor(1, 1, 1)
       VF.loop(kind == "ball" and "fireball" or "arrow", time, qx, qy, atan2(y - f.y, x - f.x), (f.small or f.n) and 1 or 2, (x < f.x and -1 or 1) * ((f.small or f.n) and 1 or 2))
     elseif kind == "bind" then local x, y = body(f.to); if f.t > .12 and f.to.dead <= 0 then put(G.vine, x, y + 14, 2) end
+    elseif f.t < 0 then                               -- 아직 차례가 아니다
     elseif kind == "burst" then
       for k = 1, f.n do
         local a, q = k * 2 * pi / f.n + .5, (10 + p * (f.big and 64 or 40)) * s / 2
@@ -554,7 +569,6 @@ function X.over(g)
       end
     elseif kind == "ring" then
       for k = 1, 16 do local a, q = k * pi / 8, f.n * (.3 + .7 * (1 - (1 - p) ^ 2)); fire(p < .6 and 3 or p < .85 and 2 or 1, f.x + cos(a) * q, f.y + sin(a) * q * .6, 2, k, true) end
-    elseif f.t < 0 then                               -- 아직 차례가 아니다
     elseif X.draw2[kind] then X.draw2[kind](f, p)
     elseif kind == "missile" or kind == "lance" then    -- 쥐: 휘어 날아가는 물방울 혜성 · 곧게 꽂히는 얼음 창
       local x, y = body(f.to)

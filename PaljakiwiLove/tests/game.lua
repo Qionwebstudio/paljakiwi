@@ -1508,6 +1508,51 @@ return function(check)
         b, o = ready(10, 6); go(b, .4); check("개의 호통: 쫓아내고 돌방패", b.x - o.x > 180 and (b.wall or 0) >= 1, true)
         b, o = ready(4, 5); local fell = mark(b, "boom", 1); check("용의 산: 떨어져 맞고 멈춤", (o.root or 0) > 0 and fell, 1)
         b, o = ready(4, 6); go(b, .8); local pearl; for _, f in ipairs(b.fields) do if f.kind == "tremor" then pearl = f end end; local hp0 = o.hp; b.bite = 9; go(b, 1.1, 0, function() b.bite, o.angry = 9, 9 end); check("용의 지진: 나를 따라다니며 계속 아픔", pearl and pearl.x == b.x and o.hp < hp0, true); go(b, 4, 0, function() b.bite = 9 end); check("여의주는 4초 뒤 사라짐", #b.fields, 0)
+        -- 스킬 설명(skilltext.lua)의 숫자가 실제로 때린 피해와 같다: 설명에 적힌 첫 피해가 정말 나오고, 나온 피해는 모두 설명에 있다
+        ;(function()
+          local Tell, wrong, checked = require("src.game.skilltext"), {}, 0
+          local function fight(b, o, foes, a, t, k, name, heat)
+            local text = Tell.text(a, t, k, 0)
+            b.stats.critDamage, b.heat, b.runT = 1, heat, 0
+            for e = 1, 5 do b.stats.element[e] = 1 end
+            for _, q in ipairs(foes) do q.element, q.rock = R.element(a), nil end
+            local said = {}; for v in text:gmatch("%d+") do said[tonumber(v)] = true end
+            local first = heat == 1 and text:match("공격력의 %d+~(%d+)%%") or text:match("공격력의 (%d+)")
+            local venom = a == 5 and R.KIT[t][k] == 4 or a == 13 and k == 1      -- 불이 붙는 스킬: 나눠서 아픈 것은 모아서 견준다
+            local seen, odd, cast, shot, turn = false, {}, nil, false, b.turn      -- cast: 스킬이 나간 뒤 지난 걸음, shot: 이미 쐈다(다음 것은 막는다)
+            for f = 1, 600 do
+              b.hp, b.runT = b.stats.hp, 0
+              for i, q in ipairs(foes) do q.angry = 9; q.x, q.y = o.x - (i - 1) * 40, o.y + (i == 1 and 0 or (i - 2.5) * 44); q.hp = 1e12 end
+              if cast or shot then b.bite = 9 end
+              b.hits, b.turn = cast and 0 or 4, turn
+              R.step(b, 1 / 60, 0, 0)
+              for _, ev in ipairs(b.events) do if ev.kind == "shoot" then shot = true elseif ev.kind == "bite" and ev.b > 0 then cast = cast or 0 end end
+              local atk = b.stats.atk * R.skyRate(b, a)
+              for _, ev in ipairs(b.events) do if ev.kind == "hit" and ev.a then
+                local v, ok = ev.a / atk * 100, false
+                for d = -1, 1 do local n = math.floor(v + .5) + d; if math.abs(n - v) < 1.01 and said[n] then ok = true end end
+                if math.abs(v - tonumber(first)) < 1.01 then seen = true end
+                if not ok then odd[#odd + 1] = ("%.1f"):format(v) end
+              end end
+              if venom and o.venom then local v = math.floor(o.venom / atk * 100 + .5); if not (said[v] or said[v - 1] or said[v + 1]) then odd[#odd + 1] = "불 " .. v end end
+              clear(b)
+              if cast then cast = cast + 1; if cast > (venom and 2 or 330) then break end end
+            end
+            checked = checked + 1
+            if not seen or #odd > 0 then wrong[#wrong + 1] = name .. (heat and " 열" .. heat or "") .. ": " .. (seen and "" or "첫 피해가 안 나옴 ") .. table.concat(odd, ",", 1, math.min(4, #odd)) .. " / " .. text end
+          end
+          for a = 0, 11 do for t = 2, 4 do for k, m in ipairs(R.KIT[t]) do for heat = 0, a == 5 and 1 or 0 do
+            local b, o, foes = ready(a, m); fight(b, o, foes, a, t, k, R.MOVES[a][m][1], a == 5 and heat or nil)
+          end end end end
+          for a = 12, 15 do for k = 1, 3 do
+            local b, o, foes = ready(1, 1); b.hlv[a - 11] = 30; R.place(b, 1, a, R.HOLY_GRADE); R.refresh(b); b.stats.crit = 0; b.hits, b.turn, b.bite, b.scan, b.aim = 4, k - 1, 0, 0, 9; clear(b)
+            fight(b, o, foes, a, R.HOLY_GRADE, k, R.HOLY[a - 11].skills[k].name)
+          end end
+          for _, s in ipairs(wrong) do print("  설명이 틀림 " .. s) end
+          check("스킬 설명의 숫자가 실제 피해와 같음(십이지 78번·신수 12번)", checked .. "/" .. #wrong, "90/0")
+          local blank = 0; for a = 16, 19 do for k = 1, 3 do for st = 0, 5 do if not Tell.text(a, R.HOLY_GRADE, k, st):find("%d%%") then blank = blank + 1 end end end end
+          check("계절 동물 설명에도 모두 몇 %인지 있음", blank, 0)
+        end)()
         end)()
         -- 등급마다 정해진 스킬이 차례로 나가고(대장·부하) 오류가 없다
         ;(function() local b

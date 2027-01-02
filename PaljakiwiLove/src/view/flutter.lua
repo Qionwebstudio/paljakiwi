@@ -78,5 +78,15 @@ function B.draw(flip, time)
     end
   end
 end
+-- 동물 창(2027-01-02): 걸어 다니는 그림 곁에서 난다. a = 원래 그림, (x, y) 발끝, cell = 한 칸의 화면 px
+function B.near(a, x, y, flip, time, cell)
+  B.body(a)
+  for i = 1, #set do
+    local b = set[i]
+    local shut = (time * 5 + i * .37) % 1 > .6
+    local px, py = x + (b.mx - a.cx) * cell * (flip and -1 or 1) + sin(time * 1.5) * 4 * cell, y + (b.my - a.foot + sin(time * 2.7) * 3 + (shut and 1 or 0)) * cell
+    love.graphics.draw(shut and b.shut or b.open, floor(px + .5), floor(py + .5), 0, flip and -cell or cell, cell, floor(b.w / 2), floor(b.h / 2))
+  end
+end
 function B.count() if not set then build() end return #set end
 return B

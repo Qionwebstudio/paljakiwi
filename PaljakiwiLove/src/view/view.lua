@@ -420,6 +420,7 @@ function V.update(g, dt)
   V.motion.update(dt)
   if g then Board.update(g, dt, V.panel); V.sky.update(g, dt); g.barDrop = V.barDrop(g) end
   fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt); V.dmgUpdate(dt); V.fx.update(dt); V.levelFx.update(dt); V.sx.update(g, dt); V.drop.update(g, dt); if g then V.dv.warm(g) end
+  if V.sx.jolt then V.shake, V.sx.jolt = max(V.shake, V.sx.jolt), nil end
   V.shake = max(0, V.shake - 30 * dt)
   V.noticeTime = max(0, V.noticeTime - dt)
   for i = 1, #TIMERS do local k = TIMERS[i]; V[k] = max(0, (V[k] or 0) - 6 * dt) end
@@ -2113,7 +2114,7 @@ function V.load()
     local dy = button(id, nil, 612, 22, 90, 86) and 4 or 0
     Skin.close(624, 32 + dy)
   end
-  V.av.init({ skin = Skin, tagFont = V.tagFont, close = close, stoneArt = V.stoneArt, RED = RED, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
+  V.av.init({ skin = Skin, tagFont = V.tagFont, motion = V.motion, bugs = V.bugs, hero = function(t, a) return lookArt(t, a, "side") end, width = function(size, s) return Skin.width(font[size], s) end, close = close, stoneArt = V.stoneArt, RED = RED, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
     grade = function() return V.animal and V.animal > 11 and R.HOLY_GRADE or V.grade or 1 end, face = V.face, slot = function() return V.slot end, crown = V.crown, time = function() return V.time end, mouse = function() return V.mx, V.my end,
     ART = ART, ELEMENT = ELEMENT, EDGE = EDGE, PANEL = PANEL, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD })
   V.portrait = require("src.view.portrait"); V.portrait.load()                 -- 십이지 창 초상화(고화질)

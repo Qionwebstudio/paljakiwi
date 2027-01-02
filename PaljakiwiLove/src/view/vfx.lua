@@ -28,7 +28,7 @@ function F.loop(name, t, x, y, angle, sx, sy) local d = DATA[name]; F.cell(name,
 -- 한 번 재생. left = 왼쪽을 보게, s = 배율, wait = 기다릴 초, rate = 빠르기, under = 캐릭터 아래에
 function F.play(name, x, y, left, s, wait, rate, under)
   local f = table.remove(free) or {}
-  f.name, f.x, f.y, f.left, f.s, f.t, f.rate, f.under, f.to, f.life, f.dx, f.dy = name, x, y, left, s or 2, -(wait or 0), rate or 1, under, nil, nil, nil, nil
+  f.name, f.x, f.y, f.left, f.s, f.t, f.rate, f.under, f.to, f.life, f.dx, f.dy, f.on, f.hold = name, x, y, left, s or 2, -(wait or 0), rate or 1, under, nil, nil, nil, nil, nil, nil
   if #list > 70 then free[#free + 1] = table.remove(list, 1) end
   list[#list + 1] = f
   return f
@@ -38,6 +38,7 @@ function F.update(dt)
   for i = #list, 1, -1 do
     local f = list[i]
     f.t = f.t + dt * (f.t < 0 and 1 or f.rate)
+    if f.on and f.t < f.hold then f.x, f.y = f.on.x, f.on.y + 2 end      -- 상대 발밑에 붙어 다닌다(hold초까지: 땅을 내려친 뒤에는 그 자리에 남는다)
     if f.dx and f.t > 0 then f.x, f.y = f.x + f.dx * dt, f.y + f.dy * dt end
     if f.t >= (f.life or F.time(f.name)) then free[#free + 1] = table.remove(list, i) end
   end

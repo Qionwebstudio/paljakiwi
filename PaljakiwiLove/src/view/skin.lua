@@ -36,6 +36,7 @@ function Skin.printf(s, x, y, w, align)
 end
 function Skin.print(s, x, y) if soft then lg.print(s, x, y + soft[3], 0, soft[2], soft[2]) else lg.print(s, x, y) end end
 function Skin.width(f, s) local j = Skin.on and jua[f]; return j and j[1]:getWidth(s) * j[2] or f:getWidth(s) end
+function Skin.lines(f, s, w) local j = Skin.on and jua[f]; local _, l = (j and j[1] or f):getWrap(s, j and w / j[2] or w); return #l end      -- 폭 w에 쓰면 몇 줄인가
 
 -- ── 도형 ──
 local function round(w, h, r) return max(0, min(r or 0, w / 2, h / 2)) end

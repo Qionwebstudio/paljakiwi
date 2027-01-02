@@ -34,8 +34,10 @@ E = {
     "clawS": dict(src="claw-swipe", f=L((1, 10, 1), 12, 14), fps=30, at="mid", ink="stone", to=[("all", "amber")]),
     "slashF": dict(src="sword-slash", f=L((1, 9, 1), 11), fps=30, at=(72, 62), ink="fire", to=[("blue", "fire")]),
     "slashY": dict(src="sword-slash", f=L((1, 9, 1), 11), fps=30, at=(72, 62), ink="gold", to=[("all", "gold")]),
-    "combo": dict(src="sword-combo", f=L((1, 7, 1), 9, (15, 26, 1), (38, 50, 1)), fps=36, at=(118, 108), ink="fire", to=[("blue", "fire"), ("pink", "fire")]),
-    "comboY": dict(src="sword-combo", f=L((1, 7, 1), 9, (15, 26, 1), (38, 50, 1)), fps=36, at=(118, 108), ink="gold", to=[("all", "gold")]),
+    # 말 왕 불칼 베기(2027-01-02 사용자 요청 "더 크고 멋있게"): 같은 세 번 베기를 2.1배 칸으로 키우고, 기준점을 마지막 내려치기의 땅 고리 한가운데(몬스터 발밑)로
+    "blaze": dict(src="sword-combo", f=[2, 4, 6, 7, 17, 18, 20, 22, 39, 40, 41, 42, 43, 44, 45, 46, 48, 50], fps=30, at=(123, 131), ink="fire", to=[("all", "fire")], zoom=2.1),
+    "fissure": dict(make="fissure", f=list(range(12)), fps=12, at=(95, 52), ink="fire"),      # 그 발밑에서 갈라지는 땅(이 파일이 그린다)
+    "comboY": dict(src="sword-combo", f=L((1, 7, 1), 9, (15, 26, 1), (38, 50, 1)), fps=36, at=(123, 131), ink="gold", to=[("all", "gold")]),
     "dash": dict(src="dash-strike", f=L((6, 17, 1)), fps=24, at=(233, 108), ink="fire", to=[("blue", "fire")]),
     "breath": dict(src="fire-breath", f=L((0, 44, 2)), fps=15, at=(12, 72), ink="fire", loop=1),
     "thrower": dict(src="flamethrower", f=L((0, 20, 2), (34, 46, 2)), fps=15, at=(30, 60), ink="fire", loop=1),
@@ -64,7 +66,46 @@ def recolor(col, rules):
         r = np.array(RAMP[to], float); lo, hi = (26, 190) if to == "stone" else (40, 236); pos = np.clip((lum - lo) / (hi - lo), 0, 1) * (len(r) - 1); i = np.round(pos).astype(int)
         col[m] = r[i[m]]
     return col
+def fissure():
+    """땅이 갈라지는 장면 열둘: 1~3 쩍 벌어짐 · 4~7 속이 벌겋게 달아오름 · 8~12 식으며 가늘어짐. 납작하게(세로 .5배) 땅에 눕힌다"""
+    W, H, S = 190, 104, 4; rng = np.random.default_rng(11); arms = []
+    for k in range(9):                                 # 큰 금 아홉 갈래와 잔금
+        a = k * 2 * np.pi / 9 + rng.uniform(-.16, .16); L = rng.uniform(58, 88); p = [(0., 0.)]; b = a; n = 7
+        for i in range(n): b = a + rng.uniform(-.55, .55); p.append((p[-1][0] + np.cos(b) * L / n, p[-1][1] + np.sin(b) * L / n))
+        arms.append((p, 11, 0))
+        for i in (2, 4): c = b + rng.choice([-1, 1]) * rng.uniform(.7, 1.1); q = p[i]; arms.append(([q, (q[0] + np.cos(c) * 9, q[1] + np.sin(c) * 9), (q[0] + np.cos(c + .4) * 17, q[1] + np.sin(c + .4) * 17)], 5, i / n))
+    def layer(reach, wide):                            # reach: 금이 뻗은 만큼, wide: 벌어진 너비
+        m = np.zeros((H * S, W * S), np.uint8)
+        for p, w, start in arms:
+            n = len(p) - 1
+            for i in range(n):
+                t = start + (1 - start) * i / n
+                if t > reach: break
+                th = w * wide * (1 - .8 * t)
+                if th < .5: continue
+                x0, y0, x1, y1 = [int(round(v * S)) for v in (p[i][0] + W / 2, p[i][1] * .5 + H / 2, p[i + 1][0] + W / 2, p[i + 1][1] * .5 + H / 2)]
+                cv2.line(m, (x0, y0), (x1, y1), 255, max(1, int(th * S)))
+        if wide > .2: cv2.ellipse(m, (W * S // 2, H * S // 2), (int(21 * wide * S * min(1, reach * 2)), int(10.5 * wide * S * min(1, reach * 2))), 0, 0, 360, 255, -1)
+        return cv2.resize(m, (W, H), interpolation=cv2.INTER_AREA) > 110
+    dark, deep, red, orange, yellow, white = (44, 20, 22), (112, 26, 26), (196, 52, 36), (246, 128, 44), (255, 212, 88), (255, 250, 214)
+    plan = [(.35, 1, 3), (.75, 1.1, 3), (1, 1.15, 3), (1, 1.1, 3), (1, 1.05, 2), (1, 1.1, 3), (1, 1, 2), (1, .95, 1), (1, .85, 1), (1, .72, 0), (1, .55, 0), (1, .36, 0)]
+    out = []
+    for reach, wide, hot in plan:
+        a = np.zeros((H, W, 4), np.uint8)
+        lip = np.roll(layer(reach, wide * 1.15), 1, 0)                   # 아래쪽 벽: 벌어진 깊이
+        cols = [(1, dark), (.72, deep), (.5, red), (.34, orange), (.2, yellow)] if hot > 1 else [(1, dark), (.66, deep), (.42, red), (.2, orange)] if hot == 1 else [(1, dark), (.5, deep)]
+        if hot > 2: cols = cols[:3] + [(.42, orange), (.3, yellow), (.16, white)]
+        a[lip] = (*deep, 255)
+        for w, c in cols: a[layer(reach, wide * w)] = (*c, 255)
+        out.append(a)
+    return out
 def convert(e):
+    if "make" in e:                                    # 이 파일이 직접 그린 것: 색은 그대로, 여백만 자른다
+        res = []
+        for b in globals()[e["make"]]():
+            ys, xs = np.nonzero(b[..., 3]); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+            res.append((b[y0:y1, x0:x1], e["at"][0] - x0, e["at"][1] - y0))
+        return res
     get = cells(e["src"]); fr = [get(i) for i in e["f"]]
     for a in fr:
         a[..., 3] = np.where(a[..., 3] >= 246, 255, 0)
@@ -77,6 +118,13 @@ def convert(e):
         for i in range(1, n):
             if st[i, 4] < 2: a[lab == i] = 0
         a[a[..., 3] == 0] = 0
+    if "zoom" in e:                                    # 칸 수를 늘려 크게: 부드럽게 키운 뒤 다시 또렷한 칸으로
+        z = e["zoom"]; big_ = []
+        for a in fr:
+            f = a.astype(np.float32) / 255; f[..., :3] *= f[..., 3:]
+            g = cv2.resize(f, None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC); m = g[..., 3] >= .5
+            b = np.zeros(g.shape, np.uint8); b[m, :3] = np.clip(g[m, :3] / g[m, 3:], 0, 1) * 255; b[m, 3] = 255; big_.append(b)
+        fr = big_; e = dict(e, at=(round(e["at"][0] * z), round(e["at"][1] * z)))
     px = np.concatenate([a[a[..., 3] > 0][:, :3] for a in fr]).astype(np.float32)
     k = min(14, len(np.unique(px, axis=0))); cv2.setRNGSeed(3); rng = np.random.default_rng(2)
     _, _, c = cv2.kmeans(px[rng.choice(len(px), min(50000, len(px)), False)], k, None, (3, 30, .5), 2, cv2.KMEANS_PP_CENTERS)
