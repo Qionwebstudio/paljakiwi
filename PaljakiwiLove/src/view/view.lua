@@ -1149,7 +1149,7 @@ local function world(g)
   if g.down <= 0 and #g.pals > 0 then
     lg.push(); lg.translate(0, -heroZ)
     for i = 1, #g.pals do V.pv.shadow(g.pals[i]) end
-    for i = 1, #g.pals do V.pv.aurora(g.pals[i]) end
+    for i = 1, #g.pals do V.pv.fire(g.pals[i]) end
     lg.pop()
   end
   if g.island == M.TOWN then V.vil.stands(g, order) end      -- 집과 울타리는 가운데 마을에만(섬 마을은 포탈 자리만)

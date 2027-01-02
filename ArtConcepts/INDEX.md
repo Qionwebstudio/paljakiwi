@@ -106,3 +106,4 @@
 - `2027-01-02_공격동작둘/` · Codex(gpt-6-sol) → `motion_sheet.py 둘째` · 48마리의 둘째 공격 네 장면(한 장에 두 마리, `원본/`)과 토끼 영수의 점잖은 걷기, 기준 그림·프롬프트·확인 그림 · 최종본 `PaljakiwiLove/assets/art/motion/*/*-2.png`·`motion/spirits/rabbit.png`
 - `2027-01-02_걷기다시/` · Codex(gpt-6-sol) → `motion_sheet.py`·`menu_icons.py`·`moon_drop.py` · 소 영수 날기·호랑이·토끼 영수 걷기·용 왕 꼬리로 날기 시트(`원본/`), 기준 그림·프롬프트, 곱게 바꾼 동물·메뉴 아이콘·이펙트·한자 색 확인 그림 · 최종본 `PaljakiwiLove/assets/art/motion/`·`menu/`·`fx/moondrop.png`
 - `2027-01-02_카드와오로라/` · Claude · 십이지 창 새 카드(노란 사방신, 왼쪽 아래 레벨)와 소환 동물 오로라 확인 스크린샷 · 최종본 `src/view/animallist.lua`·`aurora.lua`
+- `2027-01-02_소환동물불길/` · Claude · 오로라를 바꾼 소환 동물의 오행 불길: 여덟 장면 미리보기와 확인 스크린샷(다섯 오행·왕·싸울 때) · 최종본 `PaljakiwiLove/src/view/palfire.lua`(코드로 그림)

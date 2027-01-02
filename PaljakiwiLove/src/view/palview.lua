@@ -1,6 +1,6 @@
 -- 소환 동물(부하) 그리기: 대장을 따라다니는 요정(2027-01-01 사용자 결정).
 --   · 크기는 모두 같다(2027-01-01 사용자 결정): 새끼 부하보다 살짝 크게, 성체·왕·영수·신수가 되어도 그대로(몸 넓이 P.AREA칸, 한 칸 = 화면 1px, Art.sized).
---   · 정령처럼(2027-01-01 사용자 요청): 제자리에서 위아래로 둥실거리고, 제 오행 색 빛가루가 뒤를 따라온다(서 있으면 밑으로 흩날린다).
+--   · 정령처럼(2027-01-01 사용자 요청): 제자리에서 위아래로 둥실거리고, 제 오행 색 불길이 발밑에서 타오르고(palfire.lua), 불티가 위로 날린다.
 --   · 대장의 체력 막대 둘레 다섯 자리(왼쪽·오른쪽·위·왼쪽 아래·오른쪽 아래)에 떠서 제자리에서 살랑살랑 흔들린다(2027-01-02 사용자 결정). 대장이 움직이면 다섯이 함께 한 박자 늦게 따라붙는다(rules.lua R.palSpot·pals).
 --   · 싸울 때(2027-01-02 사용자 결정): 근거리 부하는 대장 곁 제자리에 있다가, 저마다 자기 공격속도에 맞춰 바로 달려들어 들이받고(R.palButt) 바로 제자리로 돌아온다.
 --     원거리 부하는 대장 곁에서 몬스터와 거리를 두고, 몸을 뒤로 젖혀 기운을 모았다가 앞으로 내지르며 쏜다.
@@ -8,7 +8,7 @@
 local R = require("src.game.rules")
 local Art = require("src.view.art")
 local Mo = require("src.view.motion")
-local Aurora = require("src.view.aurora")
+local Fire = require("src.view.palfire")
 local lg = love.graphics
 local floor, min, max, abs, sin, sqrt, pi = math.floor, math.min, math.max, math.abs, math.sin, math.sqrt, math.pi
 local P = {}
@@ -25,7 +25,7 @@ local ART, ELEMENT, fx
 local LIGHT = {}                       -- 갓 나온 빛가루: 오행 색을 밝게
 function P.init(kit)
   ART, ELEMENT, fx = kit.ART, kit.ELEMENT, kit.fx
-  Aurora.load(ELEMENT)
+  Fire.load(ELEMENT)
   for i = 1, 5 do local c = ELEMENT[i]; LIGHT[i] = { c[1] + (1 - c[1]) * .65, c[2] + (1 - c[2]) * .65, c[3] + (1 - c[3]) * .65 } end
 end
 -- 지금 둥실거린 높이. 달려들어 때리는 동안은 멈춘다(float 0..1)
@@ -56,7 +56,7 @@ local function drawDust(p)
     if age >= 0 and age < 1 then                   -- 반투명 없이 작아지며 사라진다
       local s, col = 2 * math.ceil((1 - age) * 4), age < .35 and l or c
       lg.setColor(col[1], col[2], col[3])
-      lg.rectangle("fill", floor((d.x[k] + sin(age * 5 + k) * 4 - s / 2) / 2) * 2, floor((d.y[k] + age * 30 - s / 2) / 2) * 2, s, s)
+      lg.rectangle("fill", floor((d.x[k] + sin(age * 5 + k) * 4 - s / 2) / 2) * 2, floor((d.y[k] - age * 34 - s / 2) / 2) * 2, s, s)
     end
   end
 end
@@ -138,10 +138,10 @@ function P.shadow(p)
   end
   lg.setColor(0, 0, 0, .22); Art.oval(x, y, 14, 5, nil, 2)
 end
--- 몸 뒤의 옅은 오로라: 대장·몬스터·막대를 덮지 않게 모두보다 먼저 그린다
-function P.aurora(p)
+-- 발밑에서 몸 뒤로 타오르는 오행 불길: 대장·몬스터·막대를 덮지 않게 모두보다 먼저 그린다
+function P.fire(p)
   local x, y = P.at(p)
-  Aurora.draw(x, y, p.element, p.clock or 0, p.slot)
+  Fire.draw(x, y, p.element, p.clock or 0, p.slot)
 end
 function P.draw(g, p)
   local x, y = P.at(p)
