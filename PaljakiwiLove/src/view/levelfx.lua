@@ -7,14 +7,26 @@ local W, H, COLS, N, FPS, FX, FY, P = 176, 138, 9, 90, 30, 88, 114, 2
 local CUT, BAND = 64, 20                           -- 글자가 끝나는 줄 · 이어 그릴 빛기둥 토막 높이(칸)
 local TEXT = 104                                  -- 발에서 글자 아래 끝까지(화면 px)
 local img, quad, t
+local small = {}                                 -- 소환 동물의 작은 이펙트: 칸 → 지난 시간
 function L.load()
   img = lg.newImage("assets/art/fx/level-up.png"); img:setFilter("nearest", "nearest")
   quad = lg.newQuad(0, 0, W, H, img:getDimensions())
 end
 function L.start() t = 0 end
-function L.on() return t ~= nil end
-function L.update(dt) if t then t = t + dt; if t * FPS >= N then t = nil end end end
-local function part(f, v, h, x, y) quad:setViewport(f % COLS * W, floor(f / COLS) * H + v, W, h, img:getDimensions()); lg.draw(img, quad, x, y, 0, P, P) end
+function L.startPal(slot) small[slot] = 0 end
+function L.on(slot) if slot then return small[slot] ~= nil end return t ~= nil end
+function L.update(dt)
+  if t then t = t + dt; if t * FPS >= N then t = nil end end
+  for k, v in pairs(small) do v = v + dt; small[k] = v * FPS < N and v or nil end
+end
+local function part(f, v, h, x, y, s) quad:setViewport(f % COLS * W, floor(f / COLS) * H + v, W, h, img:getDimensions()); lg.draw(img, quad, x, y, 0, s or P, s or P) end
+-- 소환 동물(2027-01-03 사용자 요청): 같은 그림을 한 칸 1px로 그 동물 발밑에 조그맣게. 글자가 저절로 머리 위에 온다
+function L.drawPal(slot, x, y)
+  local v = small[slot]
+  if not v then return end
+  lg.setColor(1, 1, 1)
+  part(min(N - 1, floor(v * FPS)), 0, H, floor(x + .5) - FX, floor(y + .5) - FY, 1)
+end
 -- (x, y) = 발, size = 동물 키. 글자는 체력 막대 위에 온다
 function L.draw(x, y, size)
   if not t then return end

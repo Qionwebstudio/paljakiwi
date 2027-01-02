@@ -158,14 +158,14 @@ return function(check)
   local pick = t.shards[1] >= 2 and 0 or nil
   for a = 0, 11 do if not pick and a ~= 6 and t.shards[a + 1] >= 2 then pick = a end end
   check("없는 동물은 못 넣음", R.place(t, 1, pick), false)
-  check("얻기", R.upgrade(t, pick), true); check("얻은 동물 LV1", t.alv[pick + 1], 1)
+  check("얻기", R.obtain(t, pick), true); check("얻은 동물 LV1", t.alv[pick + 1], 1); t.shards[pick + 1] = 999; check("얻은 뒤에는 조각으로 안 오름(사냥 경험치로)", R.obtain(t, pick), false); t.shards[pick + 1] = 0
   check("닫힌 칸에는 못 넣음", R.place(t, 2, pick), false)
   t.level = 5; R.refresh(t)
   check("5레벨 두 칸", R.teamOpen(t), 2)
   check("2번째 칸에 넣기", R.place(t, 2, pick), true); check("동료 하나", #t.pals, 1)
   check("나는 비울 수 없음", R.place(t, 1, -1), false)
   local atk = t.stats.atk
-  t.shards[7] = 100; R.upgrade(t, 6)
+  R.feedAnimals(t, R.expNeed(R.slotLevel(t, 1)))
   check("내 동물 강화 → 공격", t.stats.atk > atk, true)
   -- 칸 하나 리롤(천명록 규칙): 그 칸만, 같은 음양 안 다른 글자
   do
@@ -392,8 +392,8 @@ return function(check)
   local lv = t.level
   t.level = 60; check("사냥 레벨이 높아도 새끼", R.heroTier(t), 1); t.level = lv
   t.alv[7], t.shards[7] = 40, 100; R.refresh(t); check("새끼 레벨이 높아도 새끼(등급은 따로)", R.heroTier(t), 1)
-  check("성체 조각 없으면 성체 못 얻음", R.upgrade(t, 6, 2), false)
-  t.shards2[7] = 2; clear(t); R.upgrade(t, 6, 2)
+  check("성체 조각 없으면 성체 못 얻음", R.obtain(t, 6, 2), false)
+  t.shards2[7] = 2; clear(t); R.obtain(t, 6, 2)
   local evolved = false
   for _, ev in ipairs(t.events) do if ev.kind == "evolve" then evolved = true end end
   check("성체를 얻어도 칸 등급은 그대로", evolved or R.heroTier(t) * 10 + t.alv2[7], 11)
@@ -1100,7 +1100,7 @@ return function(check)
         R.openBoard(s); R.rerollAll(s); R.rerollAll(s)   -- 명식판 무료 리롤 2번(+다이아)을 하고 확정해 조각
         while s.luck >= R.ROLL_COST and R.rerollAll(s) do end
         R.confirmBoard(s)
-        for a = 0, 11 do for k = 1, 4 do R.upgrade(s, a, k) end end
+        for a = 0, 11 do for k = 1, 4 do R.obtain(s, a, k) end end
         for k = 2, R.teamOpen(s) do
           if s.team[k] < 0 then
             for a = 0, 11 do
@@ -1254,19 +1254,30 @@ return function(check)
   check("34레벨 승급 못 함", R.promote(q, 3, 2), false); q.alv2[4] = 35
   check("35레벨 승급", R.promote(q, 3, 2), true); check("드는 것", q.shards2[4] .. "," .. q.stones .. "," .. q.rank2[4], "45,5,1")
   q.shards2[4], q.stones = 1e6, 1e6
-  check("승급 셋 전엔 레벨 막힘", R.canUpgrade(q, 3, 2), false); R.promote(q, 3, 2); check("둘째 뒤도 막힘", R.upgrade(q, 3, 2), false); R.promote(q, 3, 2)
-  check("셋째 뒤 36레벨", R.upgrade(q, 3, 2) and q.alv2[4], 36); check("4번째는 45레벨부터", R.promote(q, 3, 2), false)
+  R.place(q, 1, 3, 2); R.feedAnimals(q, 1e30)
+  check("승급 셋 전엔 경험치가 가득 찬 채 레벨 막힘", q.alv2[4] .. "/" .. R.expRatio(q, 3, 2), "35/1"); R.promote(q, 3, 2); check("둘째 뒤도 막힘", q.alv2[4], 35); R.promote(q, 3, 2)
+  check("셋째 승급을 하면 모아 둔 경험치로 바로 36레벨", q.alv2[4], 36); check("4번째는 45레벨부터", R.promote(q, 3, 2), false)
   local gates = {}
-  for _ = 1, 500 do
-    if not R.upgrade(q, 3, 2) then
-      local r = q.rank2[4]; while R.promote(q, 3, 2) do end
-      if q.rank2[4] == r then break end
-      gates[#gates + 1] = q.alv2[4] .. ":" .. q.rank2[4]
-    end
+  for _ = 1, 50 do
+    R.feedAnimals(q, 1e30)
+    local r = q.rank2[4]; while R.promote(q, 3, 2) do end
+    if q.rank2[4] == r then break end
+    gates[#gates + 1] = (q.alv2[4] - (q.alv2[4] % 10 == 6 and 1 or 0)) .. ":" .. q.rank2[4]
   end
   check("관문 레벨:승급", table.concat(gates, " "), "45:6 55:9 65:12 75:15 85:18 95:21"); check("100레벨까지", q.alv2[4], 100)
   R.place(q, 1, 3, 2); q.rank2[4], q.alv2[4] = 0, 35; R.refresh(q); local a1 = q.stats.atk; q.rank2[4] = 1; R.refresh(q)
   check("승급 힘 +3%", math.abs(q.stats.atk / a1 - 1.03) < 1e-9, true)
+  do                                                                 -- 동물 레벨 = 사냥 경험치(2027-01-03): 대장은 그대로, 부하는 반, 칸 밖은 없음. 48마리가 저마다 따로
+    local u = R.new(0, rng(78)); u.level = 30; for t = 1, 4 do for a = 1, 12 do u[R.LV[t]][a] = 1 end end
+    R.place(u, 1, 0, 4); R.place(u, 2, 0, 1); R.place(u, 3, 5, 3); clear(u)
+    R.feedAnimals(u, 10); check("경험치: 대장 전부, 부하 반, 쉬는 동물은 없음", u.axp4[1] .. "/" .. u.axp[1] .. "/" .. u.axp3[6] .. "/" .. u.axp2[1], "10/5/5/0")
+    local atk = u.stats.atk; R.feedAnimals(u, R.expNeed(1))
+    local seen = {}; for _, ev in ipairs(u.events) do if ev.kind == "animalLevel" then seen[#seen + 1] = ev.a .. ":" .. ev.b end end
+    check("대장만 먼저 레벨 업, 바로 세짐", table.concat(seen, " ") .. "/" .. tostring(u.stats.atk > atk), "1:2/true")
+    check("플레이어 레벨과 따로(한도 없음)", u.level, 30); u.level = 1; R.feedAnimals(u, 1e6); check("플레이어 레벨을 넘을 수 있음", u.alv4[1] > 10 and u.level, 1)
+    local s = R.start(Save.decode(Save.encode(u, 1)), rng(1)); check("저장: 동물 경험치", s.axp4[1] == u.axp4[1] and s.alv4[1], u.alv4[1])
+    check("옛 저장: 경험치 0에서", Save.decode("version=5\nanimal=1\nlevel=3\n").axp4[12], 0)
+  end
 
   -- 대장·부하(2026-12-31)
   do

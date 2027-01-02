@@ -11,16 +11,17 @@ return function(R)
   R.NUM_HALF, R.NUM_TALL = 46, 130                    -- 몬스터가 받은 피해 숫자가 쌓이는 곳: 막대 위 반 너비·높이(대여섯 줄)
   R.BUTT_GAP = 14                                     -- 근거리 부하: 들이받는 순간 몬스터 몸(크기 × .42)에서 떨어진 거리
   R.SEAT_EVERY, R.SEAT_KEEP = .25, 260                -- 자리를 다시 살피는 간격(초), 이만큼 더 나은 자리가 있어야 옮긴다
+  R.BAR_TOP = 45                                      -- 막대 위쪽 끝까지: 체력 막대 37 + 그 위의 얇은 경험치 막대 8
   -- 발끝이 (x, y)인 부하가 대장 그림이나 체력 막대를 가리는가. bodyHalf·barDrop은 화면(V.barDrop)이 실제 그림에서 재어 준다
   function R.palCovers(g, x, y, pad, body)            -- body: 대장 그림만 본다(막대는 늘 맨 위에 그려져 가려지지 않는다)
     local top = R.heroSize(g) - (g.barDrop or 0)
     local dx, up = abs(x - g.x) - R.PAL_HALF - pad, g.y - y            -- up: 대장 발끝보다 얼마나 위인가
-    if up + R.PAL_TALL + pad < 0 or up > top + 37 + pad then return false end      -- 발밑보다 아래, 막대보다 위
+    if up + R.PAL_TALL + pad < 0 or up > top + R.BAR_TOP + pad then return false end      -- 발밑보다 아래, 막대보다 위
     return dx < (g.bodyHalf or top * .5) and up < top - 20 + pad or not body and dx < R.BAR_HALF and up + R.PAL_TALL + pad > top - 12      -- 머리는 막대보다 20쯤 아래
   end
   function R.palHides(g, x, y)                        -- 막대 위에 쌓이는 내가 받은 피해 숫자를 가리는가
     local up = g.y - y - (R.heroSize(g) - (g.barDrop or 0))
-    return abs(x - g.x) < R.HURT_HALF + R.PAL_HALF and up > 37 - R.PAL_TALL and up < 37 + R.HURT_TALL
+    return abs(x - g.x) < R.HURT_HALF + R.PAL_HALF and up > R.BAR_TOP - R.PAL_TALL and up < R.BAR_TOP + R.HURT_TALL
   end
   local function under(o, x, y)                       -- 몬스터 o의 막대·피해 숫자에 부하가 얼마나 덮이는가(0~1)
     local w = R.NUM_HALF + R.PAL_HALF - abs(x - o.x)

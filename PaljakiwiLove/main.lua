@@ -546,6 +546,17 @@ local function shots()
         V.update(game, 2); print(V.levelFx.on() and "레벨 업 이펙트 확인 실패" or "레벨 업 이펙트 확인 통과")
       end
       up("levelup")
+      do                                            -- 동물 레벨 업: 대장은 크게, 소환 동물은 그 자리에서 조그맣게(2027-01-03)
+        game.hp, game.x = game.stats.hp, game.x - 300; R.pals(game); run(1.2); V.noticeTime, V.flash = 0, 0
+        local lead = game[R.AXP[R.heroTier(game)]]; lead[game.animal + 1] = R.expNeed(R.slotLevel(game, 1)) * .4      -- 막대가 40% 찬 모습
+        for k = 1, R.TEAM do if game.team[k] and game.team[k] >= 0 then game.events[#game.events + 1] = { kind = "animalLevel", x = game.x, y = game.y, a = k, b = 10, c = 9 } end end
+        V.consume(game, quiet)
+        for k, wait in ipairs({ .36, .4, .5, 1.3 }) do V.update(game, wait); shoot("animalup" .. k) end
+        V.update(game, 2); V.noticeTime = 0
+        game.events[#game.events + 1] = { kind = "animalLevel", x = game.x, y = game.y, a = 2, b = 12, c = 11 }; V.consume(game, quiet); V.update(game, .9); shoot("animalup-pal")
+        local on = V.levelFx.on(2) and not V.levelFx.on(); V.update(game, 3)
+        print(on and not V.levelFx.on(2) and "소환 동물 레벨 업 확인 통과" or "소환 동물 레벨 업 확인 실패")
+      end
       local tier = R.heroTier; R.heroTier = function() return 1 end; up("levelup-cub"); R.heroTier = tier; V.update(game, .01)
     end
     for _, pre in ipairs({ "", "power" }) do P.clear(); for e = 1, 5 do local k = pre == "" and e or pre .. e; P.push(k, 8, V.popIcon[k]) end; for _ = 1, 45 do V.update(game, .02) end; shoot("gain-size" .. pre) end; P.clear()   -- 오행 아이콘 크기 비교
@@ -1065,7 +1076,7 @@ function act(id, arg)
   elseif id == "autoTeam" then
     V.say(R.autoTeam(game) and "가장 센 배치" or "이미 가장 셈"); save()
   elseif id == "unslot" then ok = R.place(game, V.slot, -1); save()
-  elseif id == "upgrade" then ok = R.upgrade(game, arg, V.grade or 1); save()
+  elseif id == "obtain" then ok = R.obtain(game, arg, V.grade or 1); save()
   elseif id == "trade" then ok = R.trade(game, arg); if not ok then V.say("왕 조각 부족") end; save()      -- 신수 창 합치기
   elseif id == "tradeAll" then ok = R.trade(game, arg, 1e9); if not ok then V.say("왕 조각 부족") end; save()
   elseif id == "holyUp" then ok = R.holyUp(game, arg); save()

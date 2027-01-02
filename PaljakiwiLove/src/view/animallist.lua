@@ -68,6 +68,7 @@ local function tiny(s, x, y, w, align, size, c)
   K.outlined(s, 0, 0, w * 22 / size, align, 22, c)
   lg.pop()
 end
+function L.percent(v) return -1 - v .. "%" end       -- 기억 열쇠(-1 - 비율) → 글자
 local function spot(i) return X + (i - 1) % N * PX, floor((i - 1) / N) * PY + 8 end      -- i번째 카드 자리(목록 위에서부터)
 -- 초상화는 그림 칸의 아래 가운데(영수 머리가 안 잘리게 넉넉히 내림), 레벨은 그림 왼쪽 아래에 작게, 이름에는 등급을 안 붙인다(등급은 바탕색. 2027-01-02 사용자 결정). 강화 화살표와 금빛 +는 레벨을 가리지 않게 조각 막대 오른쪽 끝에
 local function card(g, i, c, x, y, swap)
@@ -82,7 +83,7 @@ local function card(g, i, c, x, y, swap)
   if not K.portrait.draw(c.a, t, x + CW / 2, y + 114) then Art.center(K.face(c.a, t), x + CW / 2, y + 66, 92) end
   if c.own then tiny(K.memo(KEY[i][1], c.lv, K.level), x + 9, y + FOOT - 22, CW, "left", 17, K.CREAM) end
   tiny(R.nameOf(c.a), x, y + FOOT + 5, CW, "center", 19, c.own and K.CREAM or K.PALE)
-  -- 모은 조각
+  -- 경험치(교환 때와 신수는 모은 조각)
   if swap then
     local can = not h and R.canExchange(g, c.a, t)
     K.bar(x + 12, y + 148, CW - 24, 20, can and 1 or 0, K.GOLD)
@@ -90,12 +91,14 @@ local function card(g, i, c, x, y, swap)
   elseif not c.own then
     tiny("미보유", x, y + 148, CW, "center", 18, K.CREAM)
   else
-    K.bar(x + 12, y + 148, CW - 24, 20, n / need, K.GOLD)
-    tiny(K.memo(KEY[i][3], n * 1000 + need, function() return n .. "/" .. need end), x, y + 149, CW, "center", 16, K.CREAM)
+    -- 십이지는 사냥 경험치로 큰다(2027-01-03 사용자 결정). 신수는 조각
+    local exp, gate = R.expRatio(g, c.a, t), not h and R.rankBlocked(g, c.a, t)
+    K.bar(x + 12, y + 148, CW - 24, 20, h and n / need or exp or 1, K.GOLD)
+    tiny(h and K.memo(KEY[i][3], n * 1000 + need, function() return n .. "/" .. need end) or gate and "승급" or exp and K.memo(KEY[i][3], -1 - floor(exp * 100), L.percent) or "최고", x, y + 149, CW, "center", 16, K.CREAM)
   end
   if R.usedAt(g, c.a, t) then lg.setColor(.95, .6, .05); K.pframe(x - 2, y - 2, CW + 4, CH - 4, 12, 4) end      -- 팀에 있음
   if K.glow(c.a, t) > 0 then color(K.GOLD, .5 * K.glow(c.a, t)); K.prect(x, y, CW, CH - 8, 10) end
-  local up = h and R.canHolyUp(g, h) or not h and (R.canUpgrade(g, c.a, t) or c.own and R.canPromote(g, c.a, t))
+  local up = h and R.canHolyUp(g, h) or not h and (R.canObtain(g, c.a, t) or c.own and R.canPromote(g, c.a, t))
   if up then K.arrow(x + CW - 17, y + 154 + floor(sin(K.time() * 5) * 2 + .5) * 2, 12)
   elseif h and R.tradeMax(g, h) > 0 then           -- 왕 조각 셋이 다 있다: 금빛 +
     lg.setColor(.25, .12, .05); K.prect(x + CW - 33, y + 145, 26, 26, 6); color(K.GOLD); K.prect(x + CW - 29, y + 155, 18, 6, 0); K.prect(x + CW - 23, y + 149, 6, 18, 0)

@@ -80,7 +80,7 @@ end
 -- 속성 색은 AGENTS 오행 색 규칙(토 회색·금 금색). 음양은 전통대로 지지 차례의 홀짝: 子寅辰午申戌 양, 丑卯巳未酉亥 음
 local FIVE = { { .36, .72, .43 }, { .91, .39, .3 }, { .61, .61, .64 }, { .89, .71, .29 }, { .32, .56, .9 } }
 local YANG, YIN = { .97, .93, .83 }, { .3, .28, .42 }
-local TABS = { { "레벨업", "icons/q-level" }, { "승급", "icons/q-rank" }, { "스킬", "icons/q-skill" } }
+local TABS = { { "레벨", "icons/q-level" }, { "승급", "icons/q-rank" }, { "스킬", "icons/q-skill" } }
 local HOLY_TABS = { TABS[1], { "합치기", "icons/q-rank" }, TABS[3] }      -- 신수는 승급이 없고, 그 자리에서 왕 조각을 합친다
 AV.tab = 1
 local function row(x, y, w, h, on)
@@ -160,6 +160,18 @@ local function levelTab(g, a, t, e, lv, own)
   end
   if lv >= R.MAX_ALV then K.text("최고 레벨", 36, 1046, 648, "center", 36, K.GOLD); return end
   local h = R.holyOf(a)
+  if own and not h then                            -- 십이지는 사냥 경험치로 저절로 오른다(2027-01-03 사용자 결정). 조각은 얻기와 승급에만
+    local gate, need = R.rankBlocked(g, a, t), R.expNeed(lv)
+    local have, w = min(need, floor(g[R.AXP[t]][a + 1])), gate and 348 or 648
+    K.bar(36, 1022, w, 44, have / need, K.GOLD)
+    K.outlined(K.memo("avxp", have * 1e7 + need, function() return "경험치 " .. K.number(have) .. " / " .. K.number(need) end), 36, 1031, w, "center", 24, K.CREAM)
+    K.text(gate and "승급하면 올라요" or "칸에 넣고 사냥하면 올라요", 36, 1080, w, "center", 24, K.DIM)
+    if gate then                                   -- 관문: 승급 탭으로 보낸다
+      local dy = K.button("animalTab", 2, 404, 1012, 280, 108) and 4 or 0
+      K.box(404, 1016 + dy, 280, 92, K.CARD, 12); K.text("승급 먼저", 404, 1046 + dy, 280, "center", 36, GREEN)
+    end
+    return
+  end
   cost("avcs", 36, 1016, 150, h and g.holy[h] or g[R.SH[t]][a + 1], R.shardNeed(lv), drawShard)
   if h then
     local can = R.canHolyUp(g, h)
@@ -171,13 +183,7 @@ local function levelTab(g, a, t, e, lv, own)
     big("holyUp", h, 404, 1012, 280, 108, can, own and "레벨업" or "얻기")
     return
   end
-  if R.rankBlocked(g, a, t) then                  -- 관문: 승급 탭으로 보낸다
-    local dy = K.button("animalTab", 2, 404, 1012, 280, 108) and 4 or 0
-    K.box(404, 1016 + dy, 280, 92, K.CARD, 12); K.text("승급 먼저", 404, 1046 + dy, 280, "center", 36, GREEN)
-    return
-  end
-  local can = R.canUpgrade(g, a, t)
-  big("upgrade", a, 404, 1012, 280, 108, can, own and "레벨업" or "얻기")
+  big("obtain", a, 404, 1012, 280, 108, R.canObtain(g, a, t), "얻기")
 end
 local function gain(v) return v > 0 and "+" .. K.number(v) or "" end   -- 다음 레벨에 오를 만큼(아직 없으면 비움)
 -- 승급은 별로 보여 준다(2027-01-02 사용자 결정): 다섯까지 한 줄, 여섯~열은 두 줄, 열하나부터는 "★ × 숫자". (x, y) = 왼쪽, 세로 가운데
@@ -318,7 +324,7 @@ function AV.draw(g, a)
     K.box(tx, 34 + dy, 136, 56, on and GRADE_COLOR[k] or K.LINE, 10)
     K.text(R.TIER_NAMES[k], tx, 46 + dy, 136, "center", 36, on and K.INK or K.CREAM)
     if R.isFar(a, k) then lg.setColor(1, 1, 1); Art.center(AV.bow, tx + 18, 62 + dy, 24, true) end      -- 활 = 이 단계는 원거리
-    if R.canUpgrade(g, a, k) or R.canPromote(g, a, k) then AV.arrow(tx + 124, 38 + dy, 10)
+    if R.canObtain(g, a, k) or R.canPromote(g, a, k) then AV.arrow(tx + 124, 38 + dy, 10)
     elseif g[R.LV[k]][i] < 1 then lg.setColor(1, .97, .9, .55); K.prect(tx, 34 + dy, 136, 56, 10) end      -- 아직 없는 등급은 흐리게
   end
   K.close("animal")
@@ -373,7 +379,7 @@ function AV.draw(g, a)
     K.box(x, 1130 + dy, 208, 92, on and K.GOLD or K.CARD, 12)
     lg.setColor(1, 1, 1); Art.icon(Art.get((h and HOLY_TABS or TABS)[k][2]), x + 104, 1162 + dy, 52)
     K.text((h and HOLY_TABS or TABS)[k][1], x, 1188 + dy, 208, "center", 24, on and K.INK or K.CREAM)
-    if h and (k == 1 and R.canHolyUp(g, h) or k == 2 and R.tradeMax(g, h) > 0) or not h and (k == 1 and R.canUpgrade(g, a, t) or k == 2 and R.canPromote(g, a, t)) then AV.arrow(x + 190, 1142 + dy, 12) end
+    if h and (k == 1 and R.canHolyUp(g, h) or k == 2 and R.tradeMax(g, h) > 0) or not h and (k == 1 and R.canObtain(g, a, t) or k == 2 and R.canPromote(g, a, t)) then AV.arrow(x + 190, 1142 + dy, 12) end
   end
   shift(0)
 end

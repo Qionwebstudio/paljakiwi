@@ -103,7 +103,7 @@ function R.teamBonus(g)
   g.synergy = s
   return s
 end
--- 레벨을 올리는 데 드는 조각(2026-12-30 사용자 결정): 0 → 1(얻기)은 2개. 그다음은 5개 단위로, 초반 5·10·15 → 35레벨 90 → 65레벨 350쯤.
+-- 드는 조각: 0 → 1(얻기)은 2개. 십이지는 얻을 때만 쓰고(2027-01-03, 레벨은 사냥 경험치로), 신수는 아래 표대로 레벨도 조각으로 올린다. 그다음은 5개 단위로, 초반 5·10·15 → 35레벨 90 → 65레벨 350쯤.
 -- 초반은 로그로 빨리 오르다 느려지고, 뒤로 갈수록 거듭제곱으로 점점 크게 는다(100레벨 1035)
 function R.shardNeed(lv)
   if lv < 1 then return 2 end
@@ -233,6 +233,7 @@ end
 -- g.shards·g.alv = 새끼, shards2·alv2 = 성체, shards3·alv3 = 왕, shards4·alv4 = 영수(동물 12칸씩)
 R.SH = { "shards", "shards2", "shards3", "shards4" }
 R.LV = { "alv", "alv2", "alv3", "alv4" }
+R.AXP = { "axp", "axp2", "axp3", "axp4" }          -- 그 레벨에서 모은 경험치(2027-01-03)
 -- ── 승급(2026-12-31 사용자 결정): 등급마다 따로. 35레벨부터 10레벨마다 세 번씩 — 35에서 1·2·3, 45에서 4·5·6, 55에서 7·8·9 … 95에서 19·20·21 ──
 -- 그 세 번을 다 해야 다음 레벨로 오른다. 동물 레벨은 100까지. 드는 것(그 등급 조각 + 승급석)과 오르는 힘은 임시 수치
 R.RANK = { "rank1", "rank2", "rank3", "rank4" }
@@ -248,6 +249,7 @@ function R.rankNeed(lv)               -- lv에서 다음 레벨로 오르려면 
   if lv < R.RANK_FROM then return 0 end
   return min(#R.RANK_STEPS, (floor((lv - R.RANK_FROM) / R.RANK_EVERY) + 1) * R.RANK_EACH)
 end
+-- 레벨업이 승급을 기다리고 있나
 function R.rankBlocked(g, a, t) return g[R.RANK[t]][a + 1] < R.rankNeed(g[R.LV[t]][a + 1]) end
 function R.canPromote(g, a, t)
   local s = R.RANK_STEPS[g[R.RANK[t]][a + 1] + 1]
@@ -520,6 +522,7 @@ function R.start(g, draw)
     g[k], g[s] = g[k] or {}, g[s] or {}
     for a = 1, 12 do g[k][a], g[s][a] = g[k][a] or 0, g[s][a] or 0 end
   end
+  for t = 1, 4 do local k = R.AXP[t]; g[k] = g[k] or {}; for a = 1, 12 do g[k][a] = g[k][a] or 0 end end
   if (g.gradeV or 0) < 1 then             -- 옛 저장: 동물 레벨 하나(레벨로 진화) → 등급마다 따로. 지난 등급은 다 채운 레벨, 지금 등급은 남은 레벨
     for a = 1, 12 do
       local old = g.alv[a]
@@ -987,6 +990,38 @@ function R.gainExp(g, amount)
     if R.teamOpen(g) > open then emit(g, "open", g.x, g.y, R.teamOpen(g)) end
   end
 end
+-- ── 동물 레벨(2027-01-03 사용자 결정): 사냥 경험치로 오른다. 48마리 저마다 따로. 조각은 얻기와 승급에만 쓴다(전에는 조각으로 올렸다) ──
+-- 칸에 있는 동물만 받는다: 대장은 내가 받는 경험치 그대로, 부하는 R.PAL_EXP배. 다음 레벨까지 드는 경험치는 플레이어와 같은 표(R.expNeed)라
+-- 늦게 얻은 동물도 낮은 레벨은 금방 지나 저절로 따라온다. 플레이어 레벨을 넘어도 된다. 승급 관문에서는 막대가 가득 찬 채 기다린다. 신수는 전처럼 조각으로 올린다
+R.PAL_EXP = .5
+local function climb(g, a, t)                      -- 모은 만큼 레벨을 올린다 → 올랐나
+  local x, l, up = g[R.AXP[t]], g[R.LV[t]], false
+  a = a + 1
+  while l[a] < R.MAX_ALV and x[a] >= R.expNeed(l[a]) do
+    if R.rankBlocked(g, a - 1, t) then x[a] = R.expNeed(l[a]); return up end
+    x[a], l[a], up = x[a] - R.expNeed(l[a]), l[a] + 1, true
+  end
+  if l[a] >= R.MAX_ALV then x[a] = 0 end
+  return up
+end
+function R.feedAnimals(g, amount)
+  local any = false
+  for k = 1, R.TEAM do
+    local a, t = g.team[k], R.slotGrade(g, k)
+    if a and a >= 0 and a < 12 and t > 0 then
+      local x, from = g[R.AXP[t]], R.levelOf(g, a, t)
+      x[a + 1] = x[a + 1] + amount * (k == 1 and 1 or R.PAL_EXP)
+      if climb(g, a, t) then any = true; emit(g, "animalLevel", g.x, g.y, k, R.levelOf(g, a, t), from) end
+    end
+  end
+  if any then R.refresh(g) end
+end
+function R.expRatio(g, a, t)                       -- 다음 레벨까지 찬 만큼(0~1). 신수와 최고 레벨은 nil
+  if a > 11 or t < 1 then return nil end
+  local lv = R.levelOf(g, a, t)
+  if lv < 1 or lv >= R.MAX_ALV then return nil end
+  return min(1, g[R.AXP[t]][a + 1] / R.expNeed(lv))
+end
 local function eat(g, e)
   if e.rock then                                    -- 바위 깨기: 보상을 주고 다음 바위로
     e.dead = R.HOLD
@@ -1059,6 +1094,7 @@ local function eat(g, e)
     if e.kind == "box" and g.draw(1000) < R.BOX_STONE * 1000 then g.stones = (g.stones or 0) + 1; emit(g, "stone", e.x, e.y, 1) end   -- 승급석
   end
   R.gainExp(g, grow)
+  R.feedAnimals(g, grow)
 end
 
 local SHARDS = { "shards", "shards2", "shards3", "shards4" }
@@ -1716,7 +1752,7 @@ function R.claimAttend(g)
     last = day
     if kind == "animal" then
       R.addShards(g, A.ANIMAL, A.TIER, n)
-      if R.levelOf(g, A.ANIMAL, A.TIER) < 1 then R.upgrade(g, A.ANIMAL, A.TIER) end
+      if R.levelOf(g, A.ANIMAL, A.TIER) < 1 then R.obtain(g, A.ANIMAL, A.TIER) end
     end
   end
   return last
@@ -2035,19 +2071,15 @@ function R.flip(g, i)                  -- 음양 전환: 비용 없음
 end
 
 -- ── 동물 강화·칸 바꾸기 ──
--- t: 등급(1 새끼 ~ 4 영수). 그 등급 조각으로 그 등급 레벨을 올린다(0 → 1이 얻기)
-function R.canUpgrade(g, a, t)
-  local s, l = g[R.SH[t or 1]], g[R.LV[t or 1]]
-  if l[a + 1] >= R.MAX_ALV or R.rankBlocked(g, a, t or 1) then return false end      -- 승급 관문을 먼저 넘어야 한다
-  return s[a + 1] >= R.shardNeed(l[a + 1])
-end
-function R.upgrade(g, a, t)
+-- t: 등급(1 새끼 ~ 4 영수). 그 등급 조각 둘(R.shardNeed(0))로 얻는다. 얻은 뒤의 레벨은 사냥으로 오른다(R.feedAnimals)
+function R.canObtain(g, a, t) return g[R.LV[t or 1]][a + 1] < 1 and g[R.SH[t or 1]][a + 1] >= R.shardNeed(0) end
+function R.obtain(g, a, t)
   t = t or 1
-  if not R.canUpgrade(g, a, t) then return false end
-  local i, s, l = a + 1, g[R.SH[t]], g[R.LV[t]]
-  s[i], l[i] = s[i] - R.shardNeed(l[i]), l[i] + 1
+  if not R.canObtain(g, a, t) then return false end
+  local i, s = a + 1, g[R.SH[t]]
+  s[i], g[R.LV[t]][i], g[R.AXP[t]][i] = s[i] - R.shardNeed(0), 1, 0
   R.refresh(g)
-  emit(g, "upgrade", g.x, g.y, a, l[i], t)                   -- 새 등급을 얻어도 칸 등급은 그대로(칸에 넣을 때 고른다)
+  emit(g, "obtain", g.x, g.y, a, 1, t)                     -- 새 등급을 얻어도 칸 등급은 그대로(칸에 넣을 때 고른다)
   return true
 end
 function R.promote(g, a, t)            -- 승급: 조각 + 승급석
@@ -2055,12 +2087,13 @@ function R.promote(g, a, t)            -- 승급: 조각 + 승급석
   local i, r = a + 1, g[R.RANK[t]]
   local s = R.RANK_STEPS[r[i] + 1]
   g[R.SH[t]][i], g.stones, r[i] = g[R.SH[t]][i] - s.shards, g.stones - s.stones, r[i] + 1
+  climb(g, a, t)                                    -- 관문에서 기다리던 경험치로 바로 오른다
   R.refresh(g)
   emit(g, "rank", g.x, g.y, a, r[i], t)
   return true
 end
-function R.canUpgradeAny(g, a)         -- 어느 등급이든 올리거나 승급할 수 있으면(십이지 칸 초록 화살표)
-  for t = 1, 4 do if R.canUpgrade(g, a, t) or R.canPromote(g, a, t) then return true end end
+function R.canGrowAny(g, a)            -- 어느 등급이든 얻거나 승급할 수 있으면(십이지 단추의 금빛 점)
+  for t = 1, 4 do if R.canObtain(g, a, t) or R.canPromote(g, a, t) then return true end end
   return false
 end
 -- ── 신수·계절 동물(2026-12-29 시작, 2027-01-01 사용자 결정으로 다시 짬) ──
@@ -2179,7 +2212,7 @@ function R.roster(g, element, out)
       local h = R.holyOf(c.a)
       c.lv = R.levelOf(g, c.a, c.t)
       c.own = c.lv > 0
-      c.can = not c.own and (h and (R.canHolyUp(g, h) or R.tradeMax(g, h) > 0) or not h and R.canUpgrade(g, c.a, c.t)) or false
+      c.can = not c.own and (h and (R.canHolyUp(g, h) or R.tradeMax(g, h) > 0) or not h and R.canObtain(g, c.a, c.t)) or false
       local _, _, power = R.animalPower(g, c.a, c.t, max(1, c.lv), R.rankOf(g, c.a, c.t))
       c.power = power
       n = n + 1; out[n] = c

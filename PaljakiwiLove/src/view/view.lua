@@ -345,7 +345,7 @@ function V.consume(g, play)
     elseif k == "trade" then V.say(R.HOLY[e.a].name .. " 조각 +" .. e.b); V.cardGlow, V.cardAnimal = 1, 511 + e.a; play("level"); V.list.stale()
     elseif k == "exchange" then V.say(G.animalNames[e.a + 1] .. " " .. R.TIER_NAMES[e.b] .. " 조각 +1"); V.cardGlow, V.cardAnimal = 1, e.b * 100 + e.a; play("level"); V.list.stale()
     elseif k == "holyUp" then V.say(R.HOLY[e.a].name .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, 511 + e.a; play("evolve"); V.list.stale()
-    elseif k == "upgrade" then V.say(R.TIER_NAMES[V.grade or 1] .. " " .. G.animalNames[e.a + 1] .. " LV " .. e.b); V.cardGlow, V.cardAnimal = 1, (V.grade or 1) * 100 + e.a; play("evolve"); V.list.stale()
+    elseif k == "obtain" then V.say(R.TIER_NAMES[e.c] .. " " .. G.animalNames[e.a + 1] .. " 얻음!"); V.cardGlow, V.cardAnimal = 1, e.c * 100 + e.a; play("evolve"); V.list.stale()
     elseif k == "open" then V.say("새 칸"); V.slotGlow = 1; play("evolve")
     elseif k == "swap" then V.flash = .5; play("level")
     elseif k == "hurt" then V.pushDmg(g, "-" .. V.number(e.a), RED); V.heroFlash = 1; V.shake = max(V.shake, 4)
@@ -386,7 +386,8 @@ function V.consume(g, play)
       for _ = 1, e.a.kind == "boss" and 7 or e.a.kind == "elite" and 5 or e.a.kind == "lone" and 3 or 1 do V.drop.add(g, e.x, e.y, 1, V.dropArt.gold, nil, nil, true) end      -- 정기(돈)
       V.gulp = 1; play("eat")
     elseif k == "slam" then ring(e.x, e.y, e.a, RED, .4); V.shake = 10; play("chomp")
-    elseif k == "level" then float("LV " .. e.a, e.x, e.y - V.barBase(g) - 128, ELEMENT[1], 36); V.levelFx.start(); play("level")
+    elseif k == "level" then float("플레이어 LV " .. e.a, e.x, e.y - V.barBase(g) - 172, ELEMENT[1], 36); V.levelFx.start(); play("level")
+    elseif k == "animalLevel" then V.animalUp(g, e, play)      -- 사냥 경험치로 동물 레벨이 올랐다
     elseif k == "evolve" then V.flash = 1; V.shake = 12; V.say(R.TIER_NAMES[R.heroTier(g)] .. " 진화"); play("evolve")
     elseif k == "boss" then V.say(M.REGIONS[e.a].name .. " 신수 포식"); V.shake = 14; play("evolve")
     elseif k == "portal" then V.portal, V.stick = true, nil; play("tap")
@@ -412,6 +413,22 @@ function V.consume(g, play)
     elseif k == "down" then V.say("호리병 깨짐"); V.shake = 14; play("down") end
   end
   for i = #g.events, 1, -1 do g.events[i] = nil end
+end
+
+-- 동물 레벨 업(2027-01-03 사용자 요청): 대장은 큰 이펙트, 소환 동물은 그 동물 자리에서 조그맣게. 스킬이 새로 열리면 알려 준다
+function V.animalUp(g, e, play)
+  local a, t = g.team[e.a], R.slotGrade(g, e.a)
+  if e.a == 1 then float("LV " .. e.b, g.x, g.y - V.barBase(g) - 128, GOLD, 36); V.levelFx.start(); play("level")
+  else
+    for i = 1, #g.pals do
+      local p = g.pals[i]
+      if p.slot == e.a then local x, y = V.pv.at(p); float("LV " .. e.b, x, y - 92, GOLD); V.levelFx.startPal(p.slot); play("bank") end
+    end
+  end
+  for lv = e.c + 1, e.b do
+    if R.milestone(t, lv) == "open" then V.say(G.animalNames[a + 1] .. " 새 스킬!") end
+  end
+  V.list.stale()
 end
 
 local TIMERS = { "lunge", "heroFlash", "gulp", "gourd" }
@@ -905,11 +922,11 @@ local function drawHero(g)
   Art.stand(bare and not act and bare or art, x, y, Art.fixed(art, size), g.face > 0 and not turned, puff, puff, tilt)
   if bugs then lg.setColor(1, 1, 1); V.bugs.draw(g.face > 0 and not turned, V.time) end
 end
--- 내 레벨(2027-01-02 사용자 결정): 체력 막대 왼쪽 위에 작은 하얀 글씨 "LV 45"(같은 날 막대 밑에서 옮김). 배경 판 없이 얇은 검은 테두리만(밝은 땅에서도 보이게).
+-- 대장 동물의 레벨(2027-01-03 사용자 결정으로 플레이어 레벨 대신): 막대 왼쪽 위에 작은 하얀 글씨 "LV 45". 배경 판 없이 얇은 검은 테두리만(밝은 땅에서도 보이게).
 -- 막대 왼쪽 끝에 맞춰 왼쪽 정렬하고 그 밖으로 나가지 않는다. 힘 모으기 막대가 있는 동물(용·뱀·말·원숭이·개)은 체력 막대 밑에 그 막대가 붙는다
 V.GAUGED = { [4] = true, [5] = true, [6] = true, [8] = true, [10] = true }
 function V.heroLevel(g, x, y)                       -- x·y: 체력 막대 테두리의 왼쪽 위 모서리
-  local s = memo("heroLv", g.level, level)
+  local s = memo("heroLv", R.slotLevel(g, 1), level)
   V.boldOutlined(s, x + 2, y - 17, 200, "left", WHITE, V.lvFont)      -- + 2: 테두리까지 막대 끝에 맞게
 end
 -- 체력 막대를 머리에 붙인다(2027-01-02 사용자 요청): 크기 값(R.heroSize)이 아니라 실제 그림의 머리 높이에 맞춘다. 막대와 머리 사이에는 힘 모으기 막대만 들어간다(레벨 글씨는 막대 위로 옮겨 더 바짝 붙였다).
@@ -930,7 +947,14 @@ local function heroTop(g)
   local y = g.y - V.barBase(g)
   hpBar(g.x - w / 2, y - 33, w, 24, ratio, V.heroColor(ratio), hpText(g), true)
   V.sx.gauge(g, g.x - w / 2, y - 7, w)
-  V.heroLevel(g, g.x - w / 2 - 4, y - 37)
+  -- 대장 동물의 경험치: 체력 막대 바로 위에 아주 얇은 금색 막대(2027-01-03 사용자 요청). 신수·최고 레벨은 없다
+  local exp = R.expRatio(g, g.animal, R.heroTier(g))
+  if exp then
+    lg.setColor(0, 0, 0); lg.rectangle("fill", g.x - w / 2 - 4, y - R.BAR_TOP, w + 8, 8)
+    lg.setColor(.2, .18, .22); lg.rectangle("fill", g.x - w / 2, y - 41, w, 4)
+    lg.setColor(1, .8, .2); lg.rectangle("fill", g.x - w / 2, y - 41, floor(w * exp / 2 + .5) * 2, 4)
+  end
+  V.heroLevel(g, g.x - w / 2 - 4, y - (exp and R.BAR_TOP or 37))
 end
 
 -- 다시 나오기까지: 다시 나올 자리 땅에 둥근 시계(찬 만큼 다 됨)와 남은 시간(분:초)
@@ -990,7 +1014,7 @@ function V.dmgUpdate(dt)
 end
 -- 피해 숫자의 바닥 = 대상의 체력 막대 바로 위(월드 좌표. 몬스터도 2027-01-02 사용자 결정으로 막대에 붙임)
 function V.dmgBase(g, o)
-  if o == g then return g.y - V.barBase(g) - 40, heroZ end
+  if o == g then return g.y - V.barBase(g) - R.BAR_TOP - 3, heroZ end
   local z = floor((o.riseZ or 0) / 2 + .5) * 2
   return o.y - o.size - 52 - 17, z
 end
@@ -1222,6 +1246,7 @@ local function world(g)
   -- 글자·체력 막대: 원래 해상도
   lg.push(); lg.translate(camX, camY)
   for i = 1, #g.waiting do local e = g.waiting[i]; lg.push(); lg.translate(0, -(e.markZ or 0)); waitTop(g, e); lg.pop() end
+  if g.down <= 0 then for i = 1, #g.pals do local p = g.pals[i]; if V.levelFx.on(p.slot) then V.levelFx.drawPal(p.slot, V.pv.at(p)) end end end
   for i = 1, #order do
     local o = order[i]
     if o == g or o.kind then
@@ -1624,7 +1649,7 @@ local function slot(g, k, x, y, size, picked)
   if picked then color(WHITE, .7 + .3 * sin(V.time * 6)); lg.setLineWidth(5); lg.rectangle("line", x - 5, y - 5, size + 10, size + 10, 15) end
 end
 local function news(g)          -- 강화할 수 있으면 십이지 단추에 금빛 점
-  for a = 0, 11 do if R.canUpgradeAny(g, a) then return true end end
+  for a = 0, 11 do if R.canGrowAny(g, a) then return true end end
   return R.canHolyAny(g)
 end
 local SET_KEYS, SET_FMT = {}, {}
@@ -2131,7 +2156,7 @@ function V.load()
     local dy = button(id, nil, 612, 22, 90, 86) and 4 or 0
     Skin.close(624, 32 + dy)
   end
-  V.av.init({ stamp = Board.stamp, skin = Skin, tagFont = V.tagFont, motion = V.motion, bugs = V.bugs, hero = function(t, a) return lookArt(t, a, "side") end, width = function(size, s) return Skin.width(font[size], s) end, close = close, stoneArt = V.stoneArt, RED = RED, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
+  V.av.init({ stamp = Board.stamp, skin = Skin, tagFont = V.tagFont, motion = V.motion, bugs = V.bugs, hero = function(t, a) return lookArt(t, a, "side") end, width = function(size, s) return Skin.width(font[size], s) end, close = close, stoneArt = V.stoneArt, RED = RED, bar = bar, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
     grade = function() return V.animal and V.animal > 11 and R.HOLY_GRADE or V.grade or 1 end, face = V.face, slot = function() return V.slot end, crown = V.crown, time = function() return V.time end, mouse = function() return V.mx, V.my end,
     ART = ART, ELEMENT = ELEMENT, EDGE = EDGE, PANEL = PANEL, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD })
   V.portrait = require("src.view.portrait"); V.portrait.load()                 -- 십이지 창 초상화(고화질)
