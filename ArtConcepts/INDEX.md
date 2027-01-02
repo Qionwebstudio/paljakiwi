@@ -88,3 +88,4 @@
 - `2027-01-02_공격이펙트/` · VfxSmith(MIT, 사용자가 받음) + Claude(`vfx_sheet.py`) · 공격 이펙트 26개 원본 PNG·JSON(`원본/`), 오행 색 픽셀로 바꾼 모습, 게임 속 기본 공격·스킬 스크린샷 · 최종본 `PaljakiwiLove/assets/art/fx/vfx-1.png`
 - `2027-01-02_십이지창초상화/` · Claude(`portraits.py`) · 십이지 창 고화질 초상화(등급마다 크기 다름) 스크린샷. 원본은 `2027-01-01_12동물새디자인/최종/`과 `2026-12-29_픽셀풍-임시변환/원본-손그림/divine/` · 최종본 `PaljakiwiLove/assets/art/ui/portraits.png`
 - `2027-01-02_체력바레벨/` · Claude · 내 동물 체력 막대 왼쪽 아래에 레벨을 단 전장 스크린샷 · 코드 그림(`view.lua` `V.heroLevel`)
+- `2027-01-02_능력치알림아이콘/` · Claude · 몬스터를 잡았을 때 뜨는 오행 아이콘 10개를 초록 하트 크기로 맞춘 스크린샷 · 코드 그림(`PaljakiwiLove/src/view/gainart.lua`)

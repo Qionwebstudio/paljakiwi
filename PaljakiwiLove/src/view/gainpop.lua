@@ -9,6 +9,7 @@ P.RISE, P.HOLD, P.OUT = .2, .8, .35                -- 나타남 · 머묾 · 사
 P.GAP, P.ROW, P.MAX = .14, 42, 5                   -- 잇달아 뜰 때 사이 시간, 한 줄 높이, 한꺼번에 보이는 줄
 local FROM, AWAY, ICON = 40, 46, 38                -- 올라오는 거리, 사라지며 올라가는 거리, 아이콘 크기
 local GREEN, DIM = { .5, .95, .42 }, { .68, .66, .72 }
+local INK, RIM = { 0, 0, 0 }, 3                    -- 숫자 테두리: 검정 3px(2027-01-02 사용자 요청으로 1px 두껍게). 획이 2px라 2px씩 옮겨 빈틈없이 채운다
 local wait, list, free = {}, {}, {}
 local gap, K = 0, nil
 P.list, P.wait = list, wait
@@ -67,7 +68,11 @@ function P.draw(x, y)
     local w = K.font[36]:getWidth(p.s)
     lg.push(); lg.translate(floor(x / 2 + .5) * 2, floor((y - p.at + dy) / 2 + .5) * 2)
     p.draw(-w - ICON / 2 - 8, 0, ICON, a)
-    lg.scale(s, s); K.outlined(p.s, -w - 2, -18, w + 4, "left", 36, p.locked and DIM or GREEN, a)
+    lg.scale(s, s)
+    lg.setFont(K.font[36]); lg.setColor(INK[1], INK[2], INK[3], a)
+    for ox = -RIM, RIM, 2 do for oy = -RIM, RIM, 2 do lg.print(p.s, -w - 2 + ox, -18 + oy) end end
+    local c = p.locked and DIM or GREEN
+    lg.setColor(c[1], c[2], c[3], a); lg.print(p.s, -w - 2, -18)
     lg.pop()
   end
   lg.setColor(1, 1, 1)

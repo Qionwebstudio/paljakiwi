@@ -374,9 +374,9 @@ function V.consume(g, play)
       local stat = e.a.gift ~= "power"                       -- 둘 중 하나만 준다
       if stat then V.glow[a] = 1 end
       local over = stat and g.absorb[a] > g.stats.eat.cap            -- 넘쳐서 잠긴 오행: 어느 오행을 먼저 먹을지 알려 준다
-      if stat then V.gain.push(a, e.a.gain, V.gainIcon[a], over) end          -- 캐릭터 왼쪽에 아이콘 + 초록 숫자
+      if stat then V.gain.push(a, e.a.gain, V.popIcon[a], over) end          -- 캐릭터 왼쪽에 아이콘 + 초록 숫자
       local w = R.winner(e.a.element) + 1                    -- 속성 공격력: 오행 색 칼
-      if not stat then V.gain.push(V.POWER_KEY[w], e.a.gain, V.gainIcon[V.POWER_KEY[w]]) end
+      if not stat then V.gain.push(V.POWER_KEY[w], e.a.gain, V.popIcon[V.POWER_KEY[w]]) end
       if over and (V.noticeTime or 0) <= 0 then V.say(G.elementHanja[g.stats.eat.low] .. " 먼저 먹기") end
       for _ = 1, e.a.kind == "boss" and 7 or e.a.kind == "elite" and 5 or e.a.kind == "lone" and 3 or 1 do V.drop.add(g, e.x, e.y, 1, V.dropArt.gold, nil, nil, true) end      -- 정기(돈)
       V.gulp = 1; play("eat")
@@ -2175,13 +2175,22 @@ function V.load()
   V.gain = require("src.view.gainpop")              -- 얻은 능력치: 캐릭터 왼쪽 아이콘 + 초록 숫자
   V.gain.init({ outlined = outlined, number = V.number, font = font, time = function() return V.time end })
   V.gainIcon = {}                                   -- 1~5 오행 능력치, 이름 = 퀘스트 보상 종류(tasks.lua)
-  for e = 1, 5 do V.gainIcon[e] = function(x, y, size, a) Art.icon(Art.get(V.GAIN_ICON[e]), x, y, size, a) end; Art.get(V.GAIN_ICON[e]) end
+  local gainArt = require("src.view.gainart")
+  V.popIcon = {}                                    -- 몬스터를 잡았을 때 알림에만 쓰는 오행 아이콘: 모두 초록 하트와 같은 크기(18칸 × 2)
+  for e = 1, 5 do
+    local d = gainArt.STAT[e]
+    local art = d and Art.glyph(d[1], d[2])
+    V.gainIcon[e] = function(x, y, size, a) Art.icon(Art.get(V.GAIN_ICON[e]), x, y, size, a) end
+    V.popIcon[e] = function(x, y, size, a) Art.icon(art or Art.get(V.GAIN_ICON[e]), x, y, size, a) end; Art.get(V.GAIN_ICON[e])
+  end
   V.powerArt = {}                                   -- 속성 공격력 아이콘: 날이 그 오행 색인 칼(코드 그림)
   for e = 1, 5 do
     local c = ELEMENT[e]
-    V.powerArt[e] = Art.glyph({ "...........kkkk", "..........kwwck", ".........kwwcck", "........kwwcck.", ".......kwwcck..", "......kwwcck...", ".kk..kwwcck....", ".kykkwccck.....", ".kyykwcck......", "..kyyyck.......", "...kyyyk.......", "..kbkkyyk......", ".kbk..kkk......", "kbk............", "kk............." },
-      { k = INK, w = { .5 + c[1] * .5, .5 + c[2] * .5, .5 + c[3] * .5 }, c = c, y = GOLD, b = { .6, .38, .22 } })
+    local paint = { k = INK, w = { .5 + c[1] * .5, .5 + c[2] * .5, .5 + c[3] * .5 }, c = c, y = GOLD, b = { .6, .38, .22 } }
+    V.powerArt[e] = Art.glyph({ "...........kkkk", "..........kwwck", ".........kwwcck", "........kwwcck.", ".......kwwcck..", "......kwwcck...", ".kk..kwwcck....", ".kykkwccck.....", ".kyykwcck......", "..kyyyck.......", "...kyyyk.......", "..kbkkyyk......", ".kbk..kkk......", "kbk............", "kk............." }, paint)
+    local blade = Art.glyph(gainArt.BLADE, paint)
     V.gainIcon[V.POWER_KEY[e]] = function(x, y, size, a) Art.icon(V.powerArt[e], x, y, size, a) end
+    V.popIcon[V.POWER_KEY[e]] = function(x, y, size, a) Art.icon(blade, x, y, size, a) end
   end
   for _, kind in ipairs({ "gold", "luck", "stones", "scrolls", "incense", "swift" }) do V.gainIcon[kind] = function(x, y, size, a) V.tv.gift(kind, x, y, size, a) end end
   V.drop = require("src.view.dropview")            -- 떨어지는 아이템과 등급 빛

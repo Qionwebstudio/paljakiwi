@@ -452,8 +452,9 @@ local function shots()
       up("levelup")
       local tier = R.heroTier; R.heroTier = function() return 1 end; up("levelup-cub"); R.heroTier = tier; V.update(game, .01)
     end
-    P.push(1, 3, V.gainIcon[1]); P.push("power4", 3, V.gainIcon.power4); V.update(game, .01); V.update(game, .06); shoot("gain1")
-    for _ = 1, 20 do V.update(game, .02) end; P.push(2, 12, V.gainIcon[2]); P.push("power5", 12, V.gainIcon.power5); P.push(1, 3, V.gainIcon[1]); for _ = 1, 15 do V.update(game, .02) end; shoot("gain2")
+    for _, pre in ipairs({ "", "power" }) do P.clear(); for e = 1, 5 do local k = pre == "" and e or pre .. e; P.push(k, 8, V.popIcon[k]) end; for _ = 1, 45 do V.update(game, .02) end; shoot("gain-size" .. pre) end; P.clear()   -- 오행 아이콘 크기 비교
+    P.push(1, 3, V.popIcon[1]); P.push("power4", 3, V.popIcon.power4); V.update(game, .01); V.update(game, .06); shoot("gain1")
+    for _ = 1, 20 do V.update(game, .02) end; P.push(2, 12, V.popIcon[2]); P.push("power5", 12, V.popIcon.power5); P.push(1, 3, V.popIcon[1]); for _ = 1, 15 do V.update(game, .02) end; shoot("gain2")
     for _ = 1, 40 do V.update(game, .02) end; shoot("gain3")
     for _ = 1, 60 do V.update(game, .02) end
     V.tasks = true; P.push("luck", 2, V.gainIcon.luck); P.push("stones", 3, V.gainIcon.stones); for _ = 1, 60 do V.update(game, .02) end
