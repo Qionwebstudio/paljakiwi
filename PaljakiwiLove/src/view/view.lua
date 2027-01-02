@@ -1642,7 +1642,7 @@ local function slot(g, k, x, y, size, picked)
     color(ELEMENT[R.element(a) + 1]); lg.setLineWidth(4); lg.rectangle("line", x + 2, y + 2, size - 4, size - 4, 10)
     local away = V.strip.lifted(k)                  -- 끌려 나간 동물은 흐리게
     lg.setColor(1, 1, 1, away and .3 or 1); V.strip.face(a, max(1, R.slotGrade(g, k)), x, y, size)
-    if not away then outlined(memo(SLOT_KEYS[k], R.slotLevel(g, k), level), x - 10, y + size - 28, size + 20, "center", 24, CREAM) end
+    if not away then outlined(memo(SLOT_KEYS[k], R.slotLevel(g, k), V.strip.levelText), x - 10, y + size - 28, size + 20, "center", 24, CREAM) end
   end
   if k == 1 then V.crown(x + 22, y + 16, 40) end
   if open and a >= 0 then V.sky.mark(g, a, x + size - 16, y + 18, V.time) end   -- 해 = 양, 달 = 음. 지금 세진 때면 밝다

@@ -6,6 +6,7 @@
 local R = require("src.game.rules")
 local Art = require("src.view.art")
 local S = { slot = nil, list = {}, saving = false }     -- slot: 후보 줄을 연 칸, saving: 저장할 번호를 고르는 중
+function S.levelText(v) return (v < 100 and "LV " or "LV") .. v end      -- 세 자리는 붙여 써서 옆 칸 글씨와 닿지 않게
 local K
 local W = 720
 local floor, min, max, abs, sin = math.floor, math.min, math.max, math.abs, math.sin
@@ -79,7 +80,7 @@ function S.draw(g)
       K.button("bench", i, l, TOP - 4, r - l, H + 8)
       tile(c.a, c.t, cx, TOP + 8, CARD, 1)
       if T.on and T.id == "bench" and T.arg == i and T.far <= DRAG then color(K.GOLD); K.pframe(cx - 2, TOP + 6, CARD + 4, CARD + 4, 12, 4) end
-      K.outlined(K.memo(KL[i], c.lv, K.level), cx - 10, TOP + CARD - 20, CARD + 20, "center", 24, K.CREAM)
+      K.outlined(K.memo(KL[i], c.lv, S.levelText), cx - 10, TOP + CARD - 20, CARD + 20, "center", 24, K.CREAM)
       K.outlined(K.memo(KP[i], floor(c.power), K.number), cx - 4, TOP + CARD + 12, CARD + 8, "center", 22, K.GOLD)
     end
   end

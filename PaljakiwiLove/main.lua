@@ -572,6 +572,18 @@ local function shots()
       print(open == 6 and stay and pals == 5 and low and game.level == 1 and "연습 모드 레벨 확인 통과" or ("연습 모드 레벨 오류: LV %d 칸 %d 부하 %d"):format(up, open, pals))
       game, V.practice, V.practiceK, V.practiceLv = keep, false, nil, nil
     end
+    do                                              -- 연습 모드에서는 모든 동물(48마리 + 신수·계절 8)이 레벨 100이고 어느 칸에나 들어간다
+      practice(); local bad, n = R.teamOpen(game) < R.TEAM and 1 or 0, 0
+      for a = 0, 19 do for t = a > 11 and R.HOLY_GRADE or 1, a > 11 and R.HOLY_GRADE or 4 do
+        for k = R.TEAM, 1, 1 - R.TEAM do R.place(game, k, a, t); n = n + 1; if game.team[k] ~= a or R.slotGrade(game, k) ~= t or R.slotLevel(game, k) ~= 100 then bad = bad + 1 end end
+        if a > 11 then run(.05); V.practice = true; paint(); act("pTier", 1); bad = bad + (game.animal < 12 and 0 or 1) end
+      end end
+      for k = 1, 6 do R.place(game, k, ({ 2, 9, 12, 5, 16, 11 })[k], ({ 4, 4, 5, 4, 5, 4 })[k]) end
+      run(.6); V.flash, V.noticeTime = 0, 0; shoot("practice-all")
+      V.team = true; run(.1); shoot("practice-team"); V.team = false
+      print(bad == 0 and "연습 모드 모든 동물 레벨 100 확인 통과: " .. n or "연습 모드 모든 동물 오류: " .. bad)
+      game, V.practice, V.practiceK, V.practiceLv = keep, false, nil, nil
+    end
     -- 설정 창 단추로 들어갔다 나오기: 내 저장 글이 한 자도 안 바뀌고, 나오면 그 저장의 대장·레벨로 돌아오는지(진짜 저장은 건드리지 않게 이름을 잠깐 바꿔 시험한다)
     local file, can, lv = SAVE_FILE, V.canPractice, game.level
     SAVE_FILE, V.canPractice, readOnly = "practice-check.txt", true, false
@@ -654,9 +666,13 @@ end
 
 local G = require("src.saju.ganji")
 -- ── 연습 모드(--practice): 저장하지 않고, 동물·단계를 바로 바꿔 그림·움직임을 본다 ──
+-- 모든 동물을 레벨 100으로(2027-01-02 사용자 요청): 십이지 48마리와 신수·계절 동물 여덟. 100까지 가는 데 드는 승급도 다 한 것으로
+local function practiceOwn()
+  for t = 1, 4 do for a = 1, 12 do game[R.LV[t]][a], game[R.RANK[t]][a] = R.MAX_ALV, #R.RANK_STEPS end end
+  for h = 1, #R.HOLY do game.hlv[h] = R.MAX_ALV end
+end
 function practiceSet(animal, tier)
-  game.alv[animal + 1] = math.max(1, game.alv[animal + 1])
-  for t = 1, 4 do game[R.LV[t]][animal + 1] = t <= tier and 30 or t == 1 and 1 or 0 end      -- 스킬이 모두 열린 30레벨
+  for t = 1, tier do local own = game[R.LV[t]]; own[animal + 1] = math.max(30, own[animal + 1]) end      -- 안 가진 등급도 볼 수 있게(연습 모드에서는 이미 100)
   R.place(game, 1, animal, tier); V.practiceK = nil
   practiceLevel(V.practiceLv or ({ 1, 10, 22, 36 })[tier])      -- 레벨을 손으로 바꿨으면 동물·등급을 바꿔도 그 레벨 그대로
   V.say(G.animalNames[animal + 1] .. " " .. R.TIER_NAMES[tier])
@@ -689,11 +705,12 @@ function practiceStep()                     -- 매 걸음 앞: 고른 것만 나
   for _, e in ipairs(game.near) do if e.dummy then e.hp, e.dead = e.maxHp, 0 end end
 end
 function practice()
-  readOnly, V.practice, V.practiceLv = true, true, nil
+  readOnly, V.practice, V.practiceLv = true, true, R.TEAM_OPEN[R.TEAM]      -- 소환 칸 여섯이 모두 열린 레벨에서 시작
   local b = V.birth                                 -- 사주가 있어야 첫 화면(생일 고르기)을 건너뛴다(2027-01-02 연습 모드가 첫 화면에 막혔던 까닭)
   game = R.new(R.birth(V.birthPillars(), { b.year, b.month, b.day, b.hour }, 1), draw)
   for i = 1, 5 do game.absorb[i] = 2000 end         -- 넉넉한 힘: 어디든 다니며 볼 수 있게
   game.gold, game.luck = PLENTY, PLENTY
+  practiceOwn()
   practiceSet(11, 1)
   game.island = 1; game.x, game.y = M.along(1, .3)
 end
@@ -925,7 +942,7 @@ function act(id, arg)
   elseif id == "practiceOff" then practiceOff()
   elseif id == "sound" then V.sound = not V.sound; Sfx.on = V.sound
   elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, math.min(4, R.heroTier(game)))
-  elseif id == "pTier" then practiceSet(game.animal, arg)
+  elseif id == "pTier" then practiceSet(game.animal % 12, arg)      -- 신수가 대장이면 쥐부터
   elseif id == "pSkill" then practiceSkill(arg)
   elseif id == "pLevel" then practiceLevel(game.level + arg); V.practiceLv = game.level
   else return end
