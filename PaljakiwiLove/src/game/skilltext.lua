@@ -153,6 +153,6 @@ function T.text(a, t, k, step)
   step = math.max(0, step or 0)
   local h = R.holyOf(a)
   if h then return holy(h, k, step) end
-  return M[a][R.KIT[t][k]](R.skillPower(k, step) * T.rate(a, t) * 100, t)
+  return M[a][R.KIT[t][k]](R.skillPower(k, step, a, t) * T.rate(a, t) * 100, t)
 end
 return T

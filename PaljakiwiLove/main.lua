@@ -457,6 +457,31 @@ local function shots()
       end
       for k = 1, 3 do stage(a, k + 1, k); till(k, a == 3 and k == 3 and .9 or a == 11 and k > 1 and .26 or a == 8 and k == 1 and .2 or a == 0 and k == 3 and .25 or a == 1 and k == 2 and .22 or a == 4 and .2 or a == 7 and k == 2 and .25 or a == 9 and k == 3 and .25 or .12); shoot("style-" .. a .. "-k" .. k) end
     end
+    if part == 1 then                                 -- 스킬 일흔둘이 완전히 끝날 때까지 걸리는 시간(이펙트·남은 불·방패·가둔 시간까지)이 규칙(R.skillTime)과 맞나
+      local off = {}
+      for a = 0, 11 do
+        for t = 2, 4 do for i, m in ipairs(R.KIT[t]) do
+          stage(a, t, i)
+          for _ = 1, 600 do
+            local hit; R.step(game, STEP, 0, 0)
+            for _, ev in ipairs(game.events) do if ev.kind == "bite" and ev.b == m then hit = true end end
+            V.consume(game, quiet); V.update(game, STEP)
+            if hit then break end
+          end
+          local seen, held = 0, 0
+          for f = 1, 480 do
+            game.bite = 9; R.step(game, STEP, 0, 0); V.consume(game, quiet); V.update(game, STEP)
+            if V.sx.count() > 0 then seen = f / 60 end
+            local on = #game.bombs + #game.fields + #game.pecks > 0 or game.cheer or game.rock or m == 3 and game.iron or game.door or (game.sun or 0) > 0
+            for _, e in ipairs(foes) do on = on or e.cage or e.bubble or e.root or e.sleep or e.wound or e.venom end
+            if on then held = f / 60 end
+            if f > 60 and seen < f / 60 - .5 and held < f / 60 - .5 then break end
+          end
+          if R.skillTime and math.max(seen, held) > R.skillTime(a, m) + .05 then off[#off + 1] = R.MOVES[a][m][1] .. (" %.2f초"):format(math.max(seen, held)) end
+        end end
+      end
+      print(#off == 0 and "스킬이 끝나는 시간 확인 통과" or "스킬이 끝나는 시간 오류: " .. table.concat(off, " · "))
+    end
     for _, q in ipairs({ { 4, 2 }, { 4, 3 }, { 4, 4 }, { 8, 4 }, { 9, 2 }, { 9, 4 }, { 0, 4 } }) do      -- 쏜 것이 날아가는(떨어지는) 중
       stage(q[1], q[2]); foes[1].hx = game.x + 210; foes[1].x = foes[1].hx
       for _ = 1, 400 do run(STEP); if #game.arrows > 0 then break end end
@@ -816,7 +841,7 @@ function practiceStep()                     -- 매 걸음 앞: 고른 것만 나
   else for i = 1, #game.pals do R.skillCue(game, 0, game.pals[i], game.pals[i].slot) end end
   if not on then return end
   local cools, ready = R.skillCools(game, game, 1), on[0]                        -- 스킬은 켜 두어도 쿨타임마다 나간다(2027-01-02 사용자 요청. 전에는 켜 두면 매번 나갔다)
-  for k = 1, 3 do if not on[k] then cools[k] = math.max(cools[k], 1) elseif cools[k] <= 0 and #game.arrows == 0 then ready = true end end
+  for k = 1, 3 do if not on[k] then cools[k] = math.max(cools[k], 1) elseif cools[k] <= 0 and game.busyT <= 0 and #game.arrows == 0 then ready = true end end
   if not ready then game.bite = math.max(game.bite, .05) end                      -- 평타를 껐으면 쿨타임이 돌 때까지 가만히 기다린다
   for _, e in ipairs(game.near) do if e.dummy then e.hp, e.dead = e.maxHp, 0 end end
 end

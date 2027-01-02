@@ -423,6 +423,7 @@ function X.vineShot(g, u, e) local x, y = hub(g, u); local f = add("shot", .14, 
 function X.leap(x, y, e) local f = add("ball", .2, x, y - 30); f.to, f.n = e, 1 end
 function X.ring(x, y, r) VF.play("firering", x, y + 4, false, r > 110 and 2 or 1, 0, 1, true) end
 
+function X.count() return #list + #VF.list end            -- 지금 그리고 있는 이펙트 수(--shot이 스킬이 끝나는 때를 잰다)
 function X.clear() VF.clear(); while #list > 0 do free[#free + 1] = table.remove(list) end end      -- 그리던 것을 모두 거둔다
 function X.update(g, dt)
   time = time + dt; VF.update(dt)

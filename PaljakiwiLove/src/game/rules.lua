@@ -172,7 +172,13 @@ R.SKILL_UP, R.SKILL_EVERY, R.SKILL_MAX = 40, 10, 5
 -- 스킬은 쿨타임이 다 돌면 평타 대신 나간다(2027-01-02 사용자 결정, 전에는 5대마다 차례로). 쿨타임은 skillcool.lua
 -- 피해 = 그 자리의 평타 × 배율(첫째·둘째·셋째) + 강화 한 단계마다 +.3. 모양은 오행으로: 목·금 한 상대, 화·토·수 둘레까지(임시)
 R.SKILL_POWER, R.SKILL_STEP, R.SKILL_WIDE = { 2.5, 3, 3.5 }, .3, 100
-function R.skillPower(k, step) return R.SKILL_POWER[k] + R.SKILL_STEP * step end
+-- 왕·영수의 스킬 한 방에 곱하는 값(2027-01-02 사용자 결정 "스킬 한방 피해를 낮춰줘"): 쿨타임으로 바꾸며 스킬을 더 자주 써서 세진 만큼 낮춰, 동물마다 쿨타임 전의 초당 피해로 되돌린다. 쿨타임은 그대로
+-- 오래 남는 스킬 때문에 다음 스킬을 늦게 쓰는 동물은 깎지 않는다(1). 쥐 왕만 올린다: 응원(4초)이 끝날 때까지 기다리느라 왕 가운데 혼자 약해져서
+R.SKILL_CUT = {
+  [3] = { [0] = 1.6, .83, .78, .8, .87, 1, .95, .83, .8, .76, .83, .79 },
+  [4] = { [0] = .84, 1, .63, .96, .76, 1, 1, .73, .85, .6, 1, 1 },
+}
+function R.skillPower(k, step, a, t) return (R.SKILL_POWER[k] + R.SKILL_STEP * step) * (R.SKILL_CUT[t] and R.SKILL_CUT[t][a] or 1) end
 -- out[k] = -1 잠김(그 등급에 없거나 아직), 0~5 강화 단계
 function R.skills(t, lv, out)
   out = out or {}

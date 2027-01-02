@@ -1613,6 +1613,29 @@ return function(check)
           for t = 2, 4 do for _, m in ipairs(R.KIT[t]) do if seen[m] then twice = twice + 1 end; seen[m] = true end end
           for a = 0, 11 do for m = 1, 6 do local v = R.MOVES[a][m]; if not v or not v[1] or not v[2] then blank = blank + 1 elseif names[v[1]] then twice = twice + 1 else names[v[1]] = true end end end
           check("성체 1·왕 2·영수 3, 등급끼리 겹치지 않고 이름 일흔둘이 모두 다름", #R.KIT[2] .. #R.KIT[3] .. #R.KIT[4] .. "/" .. twice .. "/" .. blank, "123/0/0")
+          do                                            -- 한 동물은 앞의 스킬이 완전히 끝나야 다음 스킬(2027-01-02 사용자 결정). 대장·소환 동물 모두, 끝난 뒤에는 세 스킬을 골고루 쓴다
+            local early, casts, lazy = 0, 0, {}
+            for a = 0, 11 do for t = 3, 4 do
+              local b, o = ready(a, t == 3 and 4 or 5, true); b.cdOf = nil
+              for s = 2, 6 do local p = (a + s * 2 - 3) % 12; b[R.LV[4]][p + 1] = 30; R.place(b, s, p, 4) end
+              R.pals(b); R.refresh(b)
+              local free, used = {}, {}
+              for f = 1, 60 * 30 do
+                b.hp, b.runT, o.x, o.y, o.slow, o.daze = b.stats.hp, 0, b.x - 90, b.y, 0, 0
+                R.step(b, 1 / 60, 0, 0)
+                for _, ev in ipairs(b.events) do if (ev.kind == "bite" or ev.kind == "palCast") and ev.b > 0 then
+                  local u = ev.a; local who = u == b and a or u.animal
+                  if free[u] and f / 60 < free[u] - .03 then early = early + 1 end
+                  free[u], casts = f / 60 + R.skillTime(who, ev.b), casts + 1
+                  if u == b then used[ev.b] = true end
+                end end
+                clear(b)
+              end
+              for _, m in ipairs(R.KIT[t]) do if not used[m] then lazy[#lazy + 1] = R.MOVES[a][m][1] end end
+            end end
+            check("앞의 스킬이 끝나기 전에 다음 스킬이 나간 횟수", casts > 1000 and early, 0)
+            check("기다리느라 한 번도 못 쓰는 스킬 없음", table.concat(lazy, " "), "")
+          end
           for t = 3, 4 do                               -- 서서 한 마리를 때릴 때 초당 피해(30레벨, 치명타 없음)
             local lo, hi, out = 9, 0, {}
             for a = 0, 11 do
