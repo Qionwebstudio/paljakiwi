@@ -97,3 +97,5 @@
 - `2027-01-02_소환오각형과어그로/` · Claude · 소환 동물 정오각형(대장 네 단계), 원거리 소환 동물이 쏘는 자리, 몬스터 어그로 게이지 세 상태, 동물 칸 밖으로 끌어 빼기, 연습 모드 레벨 100, 피해 숫자 위치, 굴 표지판 권장 레벨 확인 스크린샷 8장 · 게임 그림 아님
 - `2027-01-02_동물굴과연못/` · Codex(gpt-6-sol) → `den_art.py` · 열두 동물 굴의 입구·표지판·바닥·벽·장식 시트와 연못·연꽃, 호랑이 새끼 걷기 시트(`원본/`, 안 쓴 안은 `-버림`), 사용자가 준 연꽃 그림(`기준/`), 프롬프트, 확인 스크린샷 · 최종본 `PaljakiwiLove/assets/art/den/`·`field/water-lotus1~5.png`·`ground/pond.png`·`motion/cubs/tiger.png`
 - `2027-01-02_맵픽셀줄이기/` · Claude(`tile_fine.py`·`mid_pixel.py`) · 맵 한 칸 4·3px → 2px. 16칸 원본 타일, 전의 굵은 픽셀 그림, 앞뒤 스크린샷 · 최종본 `PaljakiwiLove/assets/art/tiles/`·`town/`·`rocks/`·`ground/`
+- `2027-01-02_굴바닥과호랑이걷기/` · Codex(gpt-6-sol) → `den_art.py` · 열두 굴의 그림 없는 안쪽 바닥(`원본/바닥1·2.png`), 프롬프트, 확인 스크린샷(굴 바닥·호랑이 새끼 걷기·소환 동물 자리·연습 모드 빠르게) · 최종본 `PaljakiwiLove/assets/art/den/*/floor.png`·`motion/cubs/tiger.png`(`tiger_cub_walk.py`)
+- `2027-01-02_계단길/` · Claude(`road_step.py`) · 여섯 섬의 계단 길: 전의 타일(`전타일/`), 길 모양 앞뒤 지도, 확인 스크린샷 · 최종본 `PaljakiwiLove/assets/art/tiles/`·`ground/road-edge.png`

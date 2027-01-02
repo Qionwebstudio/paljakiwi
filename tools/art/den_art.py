@@ -1,6 +1,6 @@
 # 열두 동물 굴 그림(2027-01-02): 코덱스 합본(ArtConcepts/2027-01-02_동물굴과연못/원본)을 게임용 픽셀 그림(한 칸 = 화면 2px)으로 바꾼다.
 #   python tools/art/den_art.py [연못]      (저장소 루트에서. 연못을 붙이면 수 섬 연못 물과 연꽃만)
-# 결과: PaljakiwiLove/assets/art/den/<동물>/cave · sign · gate · lamp · d1~d3(장식) · floor(256×256칸, 이어 붙는 바닥) · wall(가로로 이어지는 벽 앞면 FACE칸).png
+# 결과: PaljakiwiLove/assets/art/den/<동물>/cave · sign · gate · lamp · d1~d3(장식) · floor(이어 붙는 바닥, 크기는 저마다) · wall(가로로 이어지는 벽 앞면 FACE칸).png
 #       PaljakiwiLove/src/view/dendata.lua (동물마다 바닥·벽 평균색, 표지판 빈 판 자리)
 #       PaljakiwiLove/assets/art/field/water-lotus1~5.png, ground/pond.png의 1px 원본(연못)
 import os, sys
@@ -76,15 +76,8 @@ def main():
     for s in range(4):
         for i, (a, m) in enumerate(pieces(f"굴장식{s + 1}", 4, 3)):
             n = i % 4; k = (46 if n == 0 else 62) / max(a.shape[0], a.shape[1] * .85); save(small(a, m, k, 26), f"{ART}den/{EN[s * 3 + i // 4]}/{'lamp' if n == 0 else 'd%d' % n}.png")
+    for i in range(12): data.setdefault(i, {})["floor"] = ground(i)
     for s in range(2):
-        a = read(("굴바닥1", "굴바닥2-버림")[s]); b = (0, 4)[s]      # 둘째 장은 칸이 또렷이 나뉜 첫 그림을 쓴다(다시 그린 것은 돌이 옆 칸으로 넘어갔다)
-        for i in range(6):
-            t = a[i // 3 * 512 + b:i // 3 * 512 + 512 - b, i % 3 * 512 + b:i % 3 * 512 + 512 - b]
-            t = np.pad(t, ((8, 8), (8, 8), (0, 0)), mode="wrap"); t = cv2.GaussianBlur(t, (0, 0), 1.2)[8:-8, 8:-8]
-            mean = t.reshape(-1, 3).mean(0); t = mean + (t - mean) * CALM[s * 6 + i]                     # 차분하게: 그 위의 동물이 잘 보이게
-            if s: t = loop(loop(t, 14, 0), 14, 1)
-            t = cv2.resize(t.astype(np.float32), (256, 256), interpolation=cv2.INTER_AREA)
-            t = nearest(t, palette(t.reshape(-1, 3), 14)).astype(np.uint8); save(t, f"{ART}den/{EN[s * 6 + i]}/floor.png"); data.setdefault(s * 6 + i, {})["floor"] = t.reshape(-1, 3).mean(0)
         a = read(f"굴벽{s + 1}"); cut = strips(a)
         for i in range(6):
             t = a[cut[i] + 3:cut[i + 1] - 3, 512:1024]; k = FACE / len(t); w = int(round(512 * k / 8)) * 8      # 코덱스가 512px 무늬를 세 번 되풀이해 그렸다: 가운데 한 번만
@@ -96,7 +89,35 @@ def main():
         h.write("-- 열두 동물 굴 그림의 값(tools/art/den_art.py가 만듦. 손으로 고치지 않는다)\n-- floor·wall = 바닥·벽의 평균색, signUp = 표지판 맨 아래에서 빈 판 가운데까지(칸), signBox = 빈 판 한 변(칸)\nreturn {\n")
         for i in range(12): d = data[i]; h.write("  { floor = %s, wall = %s, signUp = %s, signBox = %s },   -- %s\n" % (f(d["floor"]), f(d["wall"]), *d["sign"], KO[i]))
         h.write("}\n")
-CALM = (.7, .6, .6, .6, .6, .8, .55, .55, .5, .6, .55, .7)      # 바닥 무늬의 대비를 줄이는 배수(쥐~돼지)
+# 바닥(2027-01-02 사용자 요청 "바닥에 그림 같은 건 넣지 말고 특색 있게"): 잎·꽃·발자국 같은 그림 없이 재질만. 소·닭은 전의 석판·마루 그대로
+# 동물: (시트, 칸 번호, 대비 배수, 바닥 평균색)
+NEW = "../../2027-01-02_굴바닥과호랑이걷기/원본/"
+FLOOR = [(NEW + "바닥1", 0, .50, (118, 194, 233)), ("굴바닥1", 1, .6, None), (NEW + "바닥2", 4, .42, (74, 112, 50)), (NEW + "바닥1", 2, .55, (138, 184, 92)),
+         (NEW + "바닥1", 3, .50, (126, 125, 134)), (NEW + "바닥1", 4, .72, (48, 44, 54)), (NEW + "바닥1", 5, .60, (174, 74, 50)), (NEW + "바닥2", 0, .55, (84, 84, 90)),
+         (NEW + "바닥2", 1, .50, (212, 156, 44)), ("굴바닥2-버림", 3, .6, None), (NEW + "바닥2", 2, .60, (116, 111, 110)), (NEW + "바닥2", 3, .75, (126, 184, 228))]
+def seam(t, axis, e=44):
+    """한 축을 이어 붙게: 가장 비슷하게 되풀이되는 길이로 자르고, 겹친 e줄에서 가장 티 안 나는 구불길을 따라 갈아탄다"""
+    t = np.moveaxis(t, axis, 0); n = len(t)
+    if np.abs(t[0] - t[-1]).mean() < np.abs(t[8:] - t[:-8]).mean(): return np.moveaxis(t, 0, axis)      # 코덱스가 이미 이어 붙게 그렸다
+    err = {L: np.abs(t[:e] - t[L:L + e]).mean() for L in range(300, n - e + 1)}
+    L = min(err, key=err.get)
+    if err[L] > .6 * np.median(list(err.values())): L = n - e                                # 되풀이가 없는 돌바닥: 가장 길게
+    head, tail = t[:e], t[L:L + e]; cost = ((head - tail) ** 2).sum(-1) + 1; w = cost.shape[1]; best = None
+    for s in range(2, e - 2, 2):                                                             # 길의 처음과 끝이 같아야 다른 축으로도 이어진다
+        d = np.full(e, 1e12); d[s] = cost[s, 0]; back = np.zeros((e, w), np.int8)
+        for x in range(1, w):
+            p = np.stack([np.r_[1e12, d[:-1]], d, np.r_[d[1:], 1e12]]); k = p.argmin(0); d = p[k, np.arange(e)] + cost[:, x]; back[:, x] = k - 1
+        if best is None or d[s] < best[0]: best = (d[s], s, back)
+    _, y, back = best; path = np.zeros(w, int)
+    for x in range(w - 1, -1, -1): path[x] = y; y = y + back[y, x]
+    out = t[:L].copy(); out[:e] = np.where((np.arange(e)[:, None] < path[None])[..., None], tail, head); return np.moveaxis(out, 0, axis)
+def ground(i):
+    name, cell, calm, want = FLOOR[i]; a = read(name); b = 5
+    t = a[cell // 3 * 512 + b:cell // 3 * 512 + 512 - b, cell % 3 * 512 + b:cell % 3 * 512 + 512 - b]
+    t = seam(seam(t, 0), 1); t = np.pad(t, ((8, 8), (8, 8), (0, 0)), mode="wrap"); t = cv2.GaussianBlur(t, (0, 0), 1.2)[8:-8, 8:-8]
+    mean = t.reshape(-1, 3).mean(0); t = np.clip((want or mean) + (t - mean) * calm, 0, 255)      # 차분하게: 그 위의 동물이 잘 보이게
+    t = cv2.resize(t.astype(np.float32), (t.shape[1] // 2, t.shape[0] // 2), interpolation=cv2.INTER_AREA)
+    t = nearest(t, palette(t.reshape(-1, 3), 14)).astype(np.uint8); save(t, f"{ART}den/{EN[i]}/floor.png"); print(KO[i], "바닥", t.shape[1], t.shape[0]); return t.reshape(-1, 3).mean(0)
 def pond():
     S = "연못-버림"                                   # 두 장 가운데 물결과 연꽃이 더 고운 첫 장을 쓴다
     a = read(S)[6:506, 6:506]; base = np.median(a.reshape(-1, 3), 0); v = (cv2.GaussianBlur(a, (0, 0), 1.5) - base).mean(-1)      # 물결의 밝기만 가져와 사용자 그림의 하늘색에 입힌다

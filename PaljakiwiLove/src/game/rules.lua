@@ -1118,18 +1118,28 @@ function R.pals(g)
   g.pals = list
   R.teamBonus(g)
 end
--- 소환 동물 자리(2027-01-02 사용자 결정): 대장 머리 위 하늘의 정오각형. 돌지 않고 제자리에서 살랑살랑 흔들린다(흔들림은 palview.lua).
--- 하늘에서 내려다보면 정오각형이고, 대장 밑 하얀 고리와 같은 기울기(PAL_TILT = 고리의 세로 ÷ 가로)로 비스듬히 보여 준다.
--- 칸 2 = 뒤 가운데(체력 막대 위), 3·6 = 오른쪽·왼쪽, 4·5 = 앞 오른쪽·앞 왼쪽. 앞의 둘은 대장 머리 양옆에 떠서 막대와 대장을 가리지 않는다(그래서 반지름이 막대보다 넓다).
+-- 소환 동물 자리(2027-01-02 사용자 결정): 체력 막대를 둘러싼 다섯 자리. 돌지 않고 제자리에서 살랑살랑 흔들린다(흔들림은 palview.lua).
+-- 소환 칸 차례(팀 칸 2~6) = 막대 왼쪽 · 오른쪽 · 위 · 왼쪽 아래 · 오른쪽 아래. 아래 둘은 대장 머리 양옆에 떠서 막대와 대장을 가리지 않는다.
+-- { 가로, 세로 }: 대장 자리에서 얼마나(px, 세로는 위가 -). 막대 밑 높이만큼 더 떠 있다
+R.PAL_AT = { [2] = { -109, -20 }, [3] = { 109, -20 }, [4] = { 0, -58 }, [5] = { -78, 36 }, [6] = { 78, 36 } }
+-- 싸우는 동안(2027-01-02 사용자 결정): 막대 위의 동물은 옆 위로 비켜서, 막대 위에 쌓이는 내가 받은 피해 숫자를 가리지 않는다. 비키는 쪽은 상대의 반대쪽
+R.PAL_ASIDE, R.PAL_ASIDE_SPEED, R.PAL_BUSY = { 104, -76 }, 10, 1.5      -- 비켜선 자리, 비키는 빠르기, 맞은 뒤에도 비켜 있는 시간(초)
 -- 돌려주는 값: 땅 자리(그림자), 떠 있는 높이
-R.PAL_R, R.PAL_TILT, R.PAL_UP = 132, .34, 0      -- 반지름, 기울기, 오각형 가운데의 높이(체력 막대 밑에서 위로. 더 낮추면 뒤 가운데 한 마리가 막대를 가린다)
 function R.palSpot(g, slot)
-  local a = (slot - 2) * math.pi * .4 - math.pi / 2
-  return (g.palX or g.x) + math.cos(a) * R.PAL_R, (g.palY or g.y) + math.sin(a) * R.PAL_R * R.PAL_TILT,
-    R.heroSize(g) - (g.barDrop or 0) + R.PAL_UP      -- barDrop: 체력 막대를 머리 쪽으로 내린 만큼(V.barDrop)
+  local s = R.PAL_AT[slot]
+  local x, y = s[1], s[2]
+  if slot == 4 and (g.aside or 0) > 0 then x, y = x + (R.PAL_ASIDE[1] * (g.asideTo or 1) - x) * g.aside, y + (R.PAL_ASIDE[2] - y) * g.aside end
+  return (g.palX or g.x) + x, (g.palY or g.y) + y, R.heroSize(g) - (g.barDrop or 0)      -- barDrop: 체력 막대를 머리 쪽으로 내린 만큼(V.barDrop)
+end
+local function palAside(g, dt, fight)
+  local e = fight and R.palFoe(g)
+  if e or fight and g.calm < R.PAL_BUSY then
+    if (g.aside or 0) == 0 then g.asideTo = (e and e.x < g.x or not e and g.face < 0) and 1 or -1 end      -- 싸움이 시작될 때 한 번만 정한다(왔다 갔다 하지 않게)
+    g.aside = min(1, (g.aside or 0) + (1.05 - (g.aside or 0)) * min(1, dt * R.PAL_ASIDE_SPEED))
+  elseif (g.aside or 0) > 0 then g.aside = g.aside > .01 and g.aside * (1 - min(1, dt * R.PAL_ASIDE_SPEED * .6)) or 0 end
 end
 -- 따라가기(2027-01-01 사용자 결정: 한 템포 살짝 늦게 출발해 빠르게 따라붙는다). 오각형 가운데(g.palX·palY)가 따라오므로 달리는 동안에도 오각형이 일그러지지 않는다.
--- 내가 움직이면 PAL_LATE초 가만히 있다가, 남은 거리 × PAL_CHASE의 빠르기로 쫓아온다. 자리는 보이기만 할 뿐 피해와 상관없다
+-- 내가 움직이면 PAL_LATE초 가만히 있다가, 남은 거리 × PAL_CHASE의 빠르기로 쫓아온다. 자리는 보이기만 할 뿐 피해와 상관없다(g.rush: 연습 모드의 빠른 걸음에도 떨어지지 않게 그만큼 빨리 쫓는다)
 -- 칸을 옮기거나 새로 나온 부하는 지금 선 자리에서 제 꼭짓점으로 날아간다(PAL_SEAT)
 R.PAL_LATE, R.PAL_CHASE, R.PAL_WARP, R.PAL_SEAT = .14, 18, 460, 7
 local function palCenter(g, dt)
@@ -1146,7 +1156,7 @@ local function palCenter(g, dt)
     g.palX, g.palY = x, y
     g.palLate = (g.palLate or R.PAL_LATE) - dt
     if g.palLate <= 0 then
-      local f = min(1, dt * R.PAL_CHASE * min(1, .3 - g.palLate * 7))      -- .1초 동안 빨라진다
+      local f = min(1, dt * R.PAL_CHASE * (g.rush or 1) * min(1, .3 - g.palLate * 7))      -- .1초 동안 빨라진다
       g.palX, g.palY = x + dx * f, y + dy * f
     end
   end
@@ -1273,16 +1283,21 @@ function R.palNext(g, p, e)
   return t
 end
 -- 원거리 부하가 쏘는 자리: 싸움이 붙으면 대장 쪽에서 부채꼴로 벌려 서서, 몬스터와 거리를 두고 쏜다(2027-01-02 사용자 결정: 몸 밖 105 → 165px).
--- 대장 몸·체력 막대 앞은 비워 둔다(R.palCovers): 가리는 자리면 부채꼴을 더 벌려 빈 곳을 찾는다. 대장에게서는 R.FAR_LEASH를 넘지 않는다.
+-- 대장 몸·체력 막대 앞과 막대 위(받은 피해 숫자가 쌓이는 곳)는 비워 둔다(R.palCovers·palHides): 가리는 자리면 부채꼴을 더 벌려 빈 곳을 찾는다. 대장에게서는 R.FAR_LEASH를 넘지 않는다.
 -- 때릴 수 있는지는 여전히 대장 자리에서 잰 거리로 정한다(R.palReach)
 R.FAR_GAP, R.FAR_LEASH = 165, 230
 R.PAL_HALF, R.PAL_TALL, R.BAR_HALF = 22, 44, 68     -- 부하 그림의 반 너비·키, 대장 체력 막대의 반 너비
+R.HURT_HALF, R.HURT_TALL = 44, 120                  -- 내가 받은 피해 숫자가 쌓이는 곳: 막대 위 반 너비·높이(네 줄쯤)
 -- 발끝이 (x, y)인 부하가 대장 그림이나 체력 막대를 가리는가. bodyHalf·barDrop은 화면(V.barDrop)이 실제 그림에서 재어 준다
 function R.palCovers(g, x, y, pad, body)              -- body: 대장 그림만 본다(막대는 늘 맨 위에 그려져 가려지지 않는다)
   local top = R.heroSize(g) - (g.barDrop or 0)
   local dx, up = math.abs(x - g.x) - R.PAL_HALF - pad, g.y - y            -- up: 대장 발끝보다 얼마나 위인가
   if up + R.PAL_TALL + pad < 0 or up > top + 37 + pad then return false end      -- 발밑보다 아래, 막대보다 위
   return dx < (g.bodyHalf or top * .5) and up < top - 20 + pad or not body and dx < R.BAR_HALF and up + R.PAL_TALL + pad > top - 12      -- 머리는 막대보다 20쯤 아래
+end
+function R.palHides(g, x, y)                          -- 막대 위에 쌓이는 내가 받은 피해 숫자를 가리는가
+  local up = g.y - y - (R.heroSize(g) - (g.barDrop or 0))
+  return math.abs(x - g.x) < R.HURT_HALF + R.PAL_HALF and up > 37 - R.PAL_TALL and up < 37 + R.HURT_TALL
 end
 local FAN = { [2] = -32, [3] = 32, [4] = -64, [5] = 64, [6] = 95 }
 local spotX, spotY = {}, {}
@@ -1294,8 +1309,8 @@ local function farSpot(g, e, a, more)
   if d > R.FAR_LEASH then x, y = g.x + dx / d * R.FAR_LEASH, g.y - 30 + dy / d * R.FAR_LEASH end
   return x, y
 end
-local function farFree(g, e, k, x, y)
-  if R.palCovers(g, x, y, 6) then return false end
+local function farFree(g, e, k, x, y, any)          -- any: 빈 곳이 정말 없으면 피해 숫자 자리까지는 봐준다
+  if R.palCovers(g, x, y, 6) or not any and R.palHides(g, x, y) then return false end
   local ex, ey = x - e.x, (y - e.y + e.size * .35 - 14) / .6
   if ex * ex + ey * ey < (e.size * .5 + R.FAR_GAP * .75) ^ 2 then return false end      -- 대장 곁으로 당겨져 몬스터에 너무 붙는 자리도 안 된다
   for j = 2, k - 1 do if math.abs(x - spotX[j]) < 50 and math.abs(y - spotY[j]) < 40 then return false end end
@@ -1308,12 +1323,13 @@ function R.palFarSpot(g, slot, e)                     -- 떠 있는 발끝 자�
     local want, side = math.abs(FAN[k]) * narrow, FAN[k] < 0 and -1 or 1
     local x, y = farSpot(g, e, base + side * want * math.pi / 180, 0)
     if not farFree(g, e, k, x, y) then
-      for n = 1, 50 do                                -- 7도씩: 제 쪽 바깥 → 안쪽 → 반대쪽 순서로 가까운 곳부터
-        local off = want + math.ceil(n / 2) * (n % 2 == 1 and 7 or -7)
+      for n = 1, 100 do                               -- 7도씩: 제 쪽 바깥 → 안쪽 → 반대쪽 순서로 가까운 곳부터
+        local any, q = n > 50, (n - 1) % 50 + 1
+        local off = want + math.ceil(q / 2) * (q % 2 == 1 and 7 or -7)
         if off < 176 and off > -176 then
           local u, v = farSpot(g, e, base + side * off * math.pi / 180, 0)
-          if not farFree(g, e, k, u, v) then u, v = farSpot(g, e, base + side * off * math.pi / 180, 45) end      -- 한 줄 뒤
-          if farFree(g, e, k, u, v) then x, y = u, v; break end
+          if not farFree(g, e, k, u, v, any) then u, v = farSpot(g, e, base + side * off * math.pi / 180, 45) end      -- 한 줄 뒤
+          if farFree(g, e, k, u, v, any) then x, y = u, v; break end
         end
       end
     end
@@ -1326,6 +1342,7 @@ local function pals(g, dt, home)
   forget(g)
   local fight = not home and g.down <= 0
   local warp = palCenter(g, dt)
+  palAside(g, dt, fight)
   for k = 1, #g.pals do
     local p = g.pals[k]
     local tx, ty, lift = R.palSpot(g, p.slot)
@@ -1719,7 +1736,8 @@ function R.step(g, dt, mx, my)
   if g.moving then
     g.road = road
     local v = s.speed * (1 + (R.ROAD - 1) * g.roadT) * (1 + R.BOOST * g.boost) * (g.swiftT > 0 and 1 + R.SWIFT or 1) * dt       -- 길 위에서는 빠르다
-    g.x, g.y = R.move(g.island, g.x, g.y, mx * v, my * v)
+    local n = g.rush or 1                            -- 연습 모드의 "빠르게": 같은 걸음을 여러 번 나눠 걷는다(벽·문을 뚫고 지나가지 않게)
+    for _ = 1, n do g.x, g.y = R.move(g.island, g.x, g.y, mx * v, my * v) end
     if g.dun then                                                  -- 던전에서는 결투장 밖으로 못 나간다
       local A = M.ARENA
       g.x, g.y = max(A.x - A.w / 2 + 40, min(A.x + A.w / 2 - 40, g.x)), max(g.dun.rock and A.y + 30 or A.y - A.h / 2 + 40, min(A.y + A.h / 2 - 40, g.y))      -- 바위 뒤로는 못 간다

@@ -114,9 +114,9 @@ local function build(i)
   -- 칠하기: 아래에서 위로 올라가며 바닥까지 몇 칸인지 센다(벽 앞면 = 바닥 바로 위 FACE칸)
   local data = love.image.newImageData(w, h)
   local floorData, wallData = love.image.newImageData(DIR .. id .. "/floor.png"), love.image.newImageData(DIR .. id .. "/wall.png")
-  local out, ground, wall, FW, WW = pixels(data), pixels(floorData), pixels(wallData), floorData:getWidth(), wallData:getWidth()
-  local dim, dark = ffi.new("uint32_t[?]", FW * FW), ffi.new("uint32_t[?]", FW * FW)      -- 벽 밑 그늘에 쓰는 어두운 바닥
-  for k = 0, FW * FW - 1 do
+  local out, ground, wall, FW, FH, WW = pixels(data), pixels(floorData), pixels(wallData), floorData:getWidth(), floorData:getHeight(), wallData:getWidth()
+  local dim, dark = ffi.new("uint32_t[?]", FW * FH), ffi.new("uint32_t[?]", FW * FH)      -- 벽 밑 그늘에 쓰는 어두운 바닥
+  for k = 0, FW * FH - 1 do
     local v = ground[k]
     local r, g, b = v % 256, floor(v / 256) % 256, floor(v / 65536) % 256
     dim[k] = floor(r * .78) + floor(g * .78) * 256 + floor(b * .8) * 65536 + 255 * 16777216
@@ -141,7 +141,7 @@ local function build(i)
         end
       else
         up[x] = 0
-        local q = y % FW * FW + x % FW
+        local q = y % FH * FW + x % FW
         local c = ground[q]
         for s = 1, 11 do if y >= s and solid[k - s * w] == 1 then c = s < 5 and dark[q] or dim[q]; break end end      -- 벽 밑 그늘
         if x > 3 and (solid[k - 1] == 1 or solid[k - 4] == 1) then c = dim[q] end

@@ -83,13 +83,11 @@ return function(M, cells, CELL)
   -- 권장 레벨(표지판, 2027-01-02 사용자 결정: 5단위로 10레벨 구간). 2굴 고리 → 시작 레벨. 자동 사냥으로 키운 캐릭터를 굴 몬스터와 하나씩 싸우게 해 잰 값:
   -- 시작 = 2굴의 보통 몬스터를 혼자 이기는 레벨, 끝(+10) = 2굴의 왕을 잡는 무렵. 몬스터나 성장 수치를 바꾸면 다시 잰다
   M.DEN_LEVEL, M.DEN_SPAN = { [3] = 10, [5] = 20, [6] = 25 }, 10
-  local SPOTS = { .2, .62 }                         -- 큰길의 어디쯤에 굴이 있나(굴이 둘인 섬)
-  local SQUARE = { { 10, 544, 416 }, { 1, 1180, -1700 }, { 7, 1890, 224 }, { 4, 3168, -1700 } }      -- 토 섬: 동물과 놓고 싶은 자리
+  local WANT = M.DEN_AT                             -- 동물 번호 → 놓고 싶은 자리(map.lua)
   local function orderOf(home)                      -- 쉬운 굴부터 동물 번호
     if home == 1 then return { 3, 2 } end             -- 토끼 · 호랑이
     if home ~= 3 then return M.REGIONS[home].animals end
-    local t = {}; for k = 1, 4 do t[k] = SQUARE[k][1] end
-    return t
+    return { 10, 1, 7, 4 }                            -- 개 · 소 · 양 · 용
   end
   local NEXT = { "1굴", "2굴" }
 
@@ -161,6 +159,16 @@ return function(M, cells, CELL)
     end
     return true
   end
+  local function apart(i, x1, y1, x2, y2)            -- (x1,y1)에서 길 위의 (x2,y2)로 가는 곧은 샛길이 다른 길에 나란히 붙지 않나(갈라지는 곳 둘레는 빼고)
+    local d = max(abs(x2 - x1), abs(y2 - y1))
+    local ux, uy = (x2 - x1) / d, (y2 - y1) / d
+    local touch = 0
+    for s = 0, d - 230, 32 do
+      if M.onRoad(i, x1 + ux * s, y1 + uy * s) then return false end
+      for k = -1, 1, 2 do if M.onRoad(i, x1 + ux * s - uy * 170 * k, y1 + uy * s + ux * 170 * k) then touch = touch + 1 end end
+    end
+    return touch <= 3
+  end
   local function pave(i, p)                          -- 길 하나를 더한다(땅 그림·길 빠르기·지도에 함께 쓰인다)
     M.paths[i][#M.paths[i] + 1] = p
     for k = 1, #p - 3, 2 do
@@ -176,45 +184,38 @@ return function(M, cells, CELL)
       end
     end
   end
+  -- 굴마다 놓고 싶은 자리에서 가장 가까운 빈 곳을 길 전체에서 찾는다. 가로 길이면 바로 위로, 세로 길이면 옆으로 나갔다 위로 가는 샛길을 낸다
   for home = 1, 5 do
-    local list, main = orderOf(home), M.paths[home][1]
-    local n = #main / 2
+    local list, count = orderOf(home), #M.paths[home]        -- 굴 샛길을 더하기 전의 길만 본다
     for q, animal in ipairs(list) do
-      local mid, found, want, best = floor((SPOTS[q] or 0) * (n - 1)) + 1, nil, home == 3 and SQUARE[q], nil
-      if want then mid = 1 end
-      local near = not want and M.doors[home][q - 1]    -- 어려운 굴은 앞 굴보다 포탈에서 멀어야 한다
-      local function fit(px, py) return (not near or px * px + py * py > near.x ^ 2 + near.y ^ 2) and free(home, px, py, true) end
-      for off = 0, n do
-        for s = -1, 1, 2 do
-          local k = mid + off * s
-          if not found and k >= 2 and k < n then
-            local x, y, flat = main[k * 2 - 1], main[k * 2], main[k * 2] == main[k * 2 - 2] and main[k * 2] == main[k * 2 + 2]
-            if flat then
-              local px = floor(x / 64) * 64 + 32
-              for D = 352, 736, 64 do if not found and fit(px, y - D) and lane(home, px, y - D, y) then found = { px, y - D, px, y } end end
-            elseif main[k * 2 - 1] == main[k * 2 - 3] and main[k * 2 - 1] == main[k * 2 + 1] then      -- 세로 길: 옆으로 낸 샛길 끝에서 위로
-              local turn = floor(y / 64) * 64 + 32
-              for D = 416, 736, 64 do
-                for side = -1, 1, 2 do
-                  local px = floor((x + side * D) / 64) * 64 + 32
-                  if not found and fit(px, turn - 128) and lane(home, (px + x) / 2, turn - 60, turn + 60) and lane(home, px, turn - 128, turn) then found = { px, turn - 128, x, turn } end
-                end
-              end
+      local want, prev, best, far = WANT[animal], home ~= 3 and M.doors[home][q - 1], nil, 1e18
+      local function try(px, py, rx, ry, turn)               -- 문 자리 px, py · 길에서 갈라지는 자리 rx, ry
+        local d = (px - want[1]) ^ 2 + (py - want[2]) ^ 2
+        if d >= far or prev and px * px + py * py <= prev.x ^ 2 + prev.y ^ 2 then return end      -- 어려운 굴은 앞 굴보다 포탈에서 멀어야 한다
+        if not lane(home, px, py, ry) or turn and not lane(home, (px + rx) / 2, ry - 60, ry + 60) or not free(home, px, py, true) then return end
+        if turn then if not apart(home, px, ry, rx, ry) or not apart(home, px, py, px, ry + 230) then return end
+        elseif not apart(home, px, py, rx, ry) then return end
+        best, far = { px, py, rx, ry }, d
+      end
+      for n = 1, count do
+        local p = M.paths[home][n]
+        for k = 3, #p - 3, 2 do
+          local x, y = p[k], p[k + 1]
+          if y == p[k - 1] and y == p[k + 3] then
+            local px = floor(x / 64) * 64 + 32
+            for D = 352, 992, 64 do try(px, floor((y - D) / 32) * 32, px, y) end
+          elseif x == p[k - 2] and x == p[k + 2] then
+            local turn = floor(y / 64) * 64 + 32
+            for D = 416, 864, 64 do
+              for up = 128, 448, 64 do for side = -1, 1, 2 do try(floor((x + side * D) / 64) * 64 + 32, turn - up, x, turn, true) end end
             end
           end
         end
-        if found and want then                      -- 네모 꼴: 길을 다 훑어 바라는 자리에서 가장 가까운 곳
-          local d = (found[1] - want[2]) ^ 2 + (found[2] - want[3]) ^ 2
-          if not best or d < best.d then best = found; best.d = d end
-          found = nil
-        end
-        if found then break end
       end
-      found = found or best
-      if found then
-        local x, y = found[1], found[2]
-        if found[3] == x then pave(home, { half = M.PATH, x, y + 10, x, (y + found[4]) / 2, x, found[4] })
-        else pave(home, { half = M.PATH, x, y + 10, x, found[4], found[3], found[4] }) end
+      if best then
+        local x, y = best[1], best[2]
+        if best[3] == x then pave(home, { half = M.PATH, x, y + 10, x, (y + best[4]) / 2, x, best[4] })
+        else pave(home, { half = M.PATH, x, y + 10, x, best[4], best[3], best[4] }) end
         M.doors[home][#M.doors[home] + 1] = { x = x, y = y, to = M.denId(animal, 1), animal = animal, floor = 1, inX = x, inY = y + 120, up = true, cave = true }
       else M.noDen = (M.noDen or "") .. G.animalNames[animal + 1] end
     end

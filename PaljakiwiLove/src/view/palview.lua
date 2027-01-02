@@ -1,15 +1,15 @@
 -- 소환 동물(부하) 그리기: 대장을 따라다니는 요정(2027-01-01 사용자 결정).
 --   · 크기는 모두 같다(2027-01-01 사용자 결정): 새끼 부하보다 살짝 크게, 성체·왕·영수·신수가 되어도 그대로(몸 넓이 P.AREA칸, 한 칸 = 화면 1px, Art.sized).
 --   · 정령처럼(2027-01-01 사용자 요청): 제자리에서 위아래로 둥실거리고, 제 오행 색 빛가루가 뒤를 따라온다(서 있으면 밑으로 흩날린다).
---   · 대장 머리 위 하늘에 정오각형으로 떠서 제자리에서 살랑살랑 흔들린다(2027-01-02 사용자 결정. 대장 밑 하얀 고리와 같은 기울기). 대장이 움직이면 오각형째로 한 박자 늦게 따라붙는다(rules.lua R.palSpot·pals).
+--   · 대장의 체력 막대 둘레 다섯 자리(왼쪽·오른쪽·위·왼쪽 아래·오른쪽 아래)에 떠서 제자리에서 살랑살랑 흔들린다(2027-01-02 사용자 결정). 대장이 움직이면 다섯이 함께 한 박자 늦게 따라붙는다(rules.lua R.palSpot·pals).
 --   · 싸울 때: 근거리 부하는 몬스터 앞으로 나서서, 저마다 자기 공격속도(R.PAL_COOL)에 맞춰 달려들어 부딪치고 살짝 물러났다가 또 달려든다.
 --     원거리 부하는 대장 곁에서 부채꼴로 벌려 몬스터와 거리를 두고 서서(R.palFarSpot, 대장 몸과 체력 막대 앞은 비운다), 몸을 뒤로 젖혀 기운을 모았다가 앞으로 내지르며 쏜다.
---     싸움이 끝나면 제자리로 돌아온다. 때리는 순간과 피해는 규칙(palCast)이 정하고 여기서는 그때에 맞춰 보이기만 한다(R.palNext).
+--     막대 위의 부하는 싸우는 동안 옆 위로 비켜, 내가 받은 피해 숫자를 가리지 않는다. 싸움이 끝나면 제자리로 돌아온다. 때리는 순간과 피해는 규칙(palCast)이 정하고 여기서는 그때에 맞춰 보이기만 한다(R.palNext).
 local R = require("src.game.rules")
 local Art = require("src.view.art")
 local Mo = require("src.view.motion")
 local lg = love.graphics
-local floor, min, max, sin, sqrt, pi = math.floor, math.min, math.max, math.sin, math.sqrt, math.pi
+local floor, min, max, abs, sin, sqrt, pi = math.floor, math.min, math.max, math.abs, math.sin, math.sqrt, math.pi
 local P = {}
 P.LUNGE, P.STEP = .11, .17             -- 달려드는 시간, 부딪친 뒤 물러나는 시간(초)
 P.HOP = 12                             -- 튕겨 오르는 높이
@@ -111,6 +111,9 @@ function P.update(g, dt)
         ox, oy, p.back = cx + (ox - cx) * f, cy + (oy - cy) * f, nil
       else                                         -- 몬스터 바로 앞으로 살짝 물러난 자리
         local cx, cy = around(p, e.x, e.y, e.size, e.size * .5 + 30)
+        local dx, up = p.x + cx - g.x, g.y - (p.y - p.lift + cy) - (R.heroSize(g) - (g.barDrop or 0))      -- 물러난 자리가 내 막대·피해 숫자 앞이면 옆으로 비킨다
+        local room = up > -R.PAL_TALL and up < 37 + R.HURT_TALL and (up > 37 and R.HURT_HALF or R.BAR_HALF) + R.PAL_HALF or 0
+        if abs(dx) < room then cx = cx + (dx < 0 and -room or room) - dx end
         local f = p.back and (p.back / (p.back + dt)) ^ 2 or 1 - min(1, dt * 12)
         ox, oy = cx + (ox - cx) * f, cy + (oy - cy) * f
       end

@@ -257,16 +257,17 @@ return function(check)
     local s = R.start(Save.decode("version=5\nanimal=11\nlevel=45\ngradeV=1\nalv=3,1,1,1,2,0,0,0,0,0,0,5\nteam=11,0,1,2,3,4\ntgrade=1,1,1,1,1,1\n"), rng(3))
     local function run(t, mx) for _ = 1, t * 60 do R.step(s, 1 / 60, mx or 0, 0); s.events = {} end end
     run(2)
-    local five = 2 * R.PAL_R * math.sin(math.pi / 5)                    -- 정오각형 한 변
-    local function regular()                                            -- 하늘에서 내려다본 모습(기울기를 펴서)이 정오각형인가
-      local worst = 0
-      for i = 1, 5 do
-        local p, q = s.pals[i], s.pals[i % 5 + 1]
-        worst = math.max(worst, math.abs((((p.x - q.x)) ^ 2 + ((p.y - q.y) / R.PAL_TILT) ^ 2) ^ .5 - five), math.abs(((p.x - s.palX) ^ 2 + ((p.y - s.palY) / R.PAL_TILT) ^ 2) ^ .5 - R.PAL_R))
-      end
-      return worst < .5
+    local function seat(i) local p = s.pals[i]; return p.x - s.palX, p.lift - (p.y - s.palY) - (R.heroSize(s) - (s.barDrop or 0)) end      -- 막대 밑 가운데에서 본 발끝(오른쪽 +, 위 +)
+    local function regular()                                            -- 다섯이 제 칸 자리(R.PAL_AT)에 있나
+      for i = 1, 5 do local x, up = seat(i); local at = R.PAL_AT[s.pals[i].slot]; if math.abs(x - at[1]) > .5 or math.abs(up + at[2]) > .5 then return false end end
+      return true
     end
-    check("소환 동물: 하늘에서 보면 정오각형", regular() and #s.pals, 5)
+    check("소환 동물 다섯이 제자리에", regular() and #s.pals, 5)
+    check("소환 칸 차례 = 막대 왼쪽·오른쪽·위·왼쪽 아래·오른쪽 아래", (function()      -- 2027-01-02 사용자 결정. 막대: 반 너비 R.BAR_HALF, 밑에서 5~41
+      local x, up = {}, {}; for i = 1, 5 do x[i], up[i] = seat(i) end
+      local side = up[1] < 41 and up[1] + R.PAL_TALL > 5 and up[1] == up[2] and x[1] < -R.BAR_HALF and x[2] == -x[1]
+      return side and x[3] == 0 and up[3] >= 41 + 12 and up[4] < 0 and up[4] == up[5] and x[4] < 0 and x[5] == -x[4] and x[4] > x[1]
+    end)(), true)
     local px, cover = {}, 0
     for i = 1, 5 do px[i] = s.pals[i].x end
     run(3); local still = true
@@ -287,7 +288,26 @@ return function(check)
     run(.8); check("소환 동물: 멈추면 대장 머리 위", s.palX == s.x and regular(), true)
     local a, b = s.pals[1], s.pals[3]; local ax, bx = a.x, b.x          -- 칸을 바꾸면 서로의 꼭짓점으로 날아간다
     R.swapSlots(s, a.slot, b.slot); run(1 / 60); check("소환 동물: 칸을 바꾸면 선 자리에서 출발", math.abs(a.x - ax) < 30 and math.abs(b.x - bx) < 30, true)
-    run(1.5); local sx = R.palSpot(s, a.slot); check("소환 동물: 새 꼭짓점에 도착", math.abs(a.x - sx) < 1, true)
+    run(1.5); local sx = R.palSpot(s, a.slot); check("소환 동물: 새 자리에 도착", math.abs(a.x - sx) < 1, true)
+    check("싸우는 동안 막대 위 동물이 비켜서 받은 피해 숫자가 다 보임, 끝나면 돌아옴", (function()
+      local foe; for _, e in ipairs(s.enemies) do if e.town and e.kind == "wild" then foe = e; break end end
+      s.island, s.x, s.y, s.scan = M.TOWN, foe.x + 70, foe.y, 0; s.hp = s.stats.hp; run(.5)
+      local hid = 0
+      for _ = 1, 60 do
+        s.hp, foe.hp, foe.dead = s.stats.hp, foe.maxHp, 0; run(1 / 60)
+        local x, y, lift = R.palSpot(s, 4); if math.abs(x - s.palX) - R.PAL_HALF < R.HURT_HALF then hid = hid + 1 end
+      end
+      local busy = s.aside
+      s.x, s.y, s.scan = 0, 90, 0; for _, e in ipairs(s.enemies) do if e.town then e.dead = 999 end end; run(4)
+      return hid .. "/" .. busy .. "/" .. s.aside .. "/" .. tostring(regular())
+    end)(), "0/1/0/true")
+  end
+  do                                                                  -- 연습 모드 이동 "빠르게": 같은 걸음을 여러 번 나눠 걷는다. 벽은 못 뚫는다
+    local a, b = R.new(0, rng(3)), R.new(0, rng(3)); b.rush = 8
+    for _, g2 in ipairs({ a, b }) do g2.x, g2.y = 300, 64; for _ = 1, 12 do g2.hp = g2.stats.hp; R.step(g2, 1 / 60, 1, 0); g2.events = {} end end
+    check("빠르게 = 8배로 걸음", math.floor((b.x - 300) / (a.x - 300) + .5), 8)
+    for _ = 1, 600 do b.hp = b.stats.hp; R.step(b, 1 / 60, 0, -1); b.events = {} end
+    check("빠르게 걸어도 막힌 곳은 못 뚫음", M.walk(M.TOWN, b.x, b.y), true)
   end
   -- 전장 아래 동물 칸(2026-12-31): 끌어서 자리 바꾸기 · 후보 줄 · 프리셋
   do
@@ -812,7 +832,7 @@ return function(check)
     for _, to in ipairs(way) do
       for _ = 1, 200 do local dx, dy = to[1] - x, to[2] - y; local d = (dx * dx + dy * dy) ^ .5; if d < 12 then break end; x, y = R.move(M.TOWN, x, y, dx / d * 10, dy / d * 10) end
     end
-    return math.abs(x - p[#p - 1]) < 20 and math.abs(y - p[#p]) < 20 and M.nearArena(x, y, 0) and M.onRoad(M.TOWN, 1200, 1313)
+    return math.abs(x - p[#p - 1]) < 20 and math.abs(y - p[#p]) < 20 and M.nearArena(x, y, 0) and M.onRoad(M.TOWN, 800, 1248)
   end)(), true)
   check("광장 북쪽은 막힘(주막·돌담)", (function() for x = -700, 700, 20 do local open = true; for y = -860, -600, 10 do if not M.walk(M.TOWN, x, y) then open = false end end; if open then return x end end return "막힘" end)(), "막힘")
   check("마을 터 한가운데에는 돌담 조각이 없음", (function()      -- 2027-01-02: 주막 앞마당에 담이 하나 끼어든 적이 있다
@@ -820,15 +840,26 @@ return function(check)
     for k = 1, #M.townWall, 2 do if M.inRoom(M.townWall[k], M.townWall[k + 1], -10) then return M.townWall[k] .. "," .. M.townWall[k + 1] end end
     return "없음"
   end)(), "없음")
-  check("길은 곧은 길 위주에 살짝 옆으로 비킴", (function()      -- 2027-01-02 사용자 결정: 점 간격은 고르고, 대부분 가로·세로로 곧되 비스듬한 데도 있다
-    local p, flat, slope, even = M.townRoute, 0, 0, true
-    for k = 3, #p - 1, 2 do
-      local dx, dy = math.abs(p[k] - p[k - 2]), math.abs(p[k + 1] - p[k - 1])
-      if (dx * dx + dy * dy) ^ .5 > 75 then even = false end
-      if math.min(dx, dy) < 6 then flat = flat + 1 else slope = slope + 1 end
+  check("길은 칸에 맞춰 계단으로 오르내림(섬 여섯 모두)", (function()      -- 2027-01-02 사용자 결정: 비스듬한 길·손으로 그린 듯한 길은 없다. 꺾이는 점은 모두 칸 위, 한두 칸 오르고 두 칸 넘게 곧게
+    local bad, steps = "", 0
+    for i = 1, 6 do
+      for n, p in ipairs(M.paths[i]) do
+        local base, turns = p.half == M.PATH and 32 or 0, {}
+        for k = 3, #p - 1, 2 do
+          local dx, dy = math.abs(p[k] - p[k - 2]), math.abs(p[k + 1] - p[k - 1])
+          if math.min(dx, dy) > .01 or dx + dy > 125 then if not (i < 6 and n > 7) then bad = bad .. i .. ":" .. n .. " " end end
+          local way = dx > dy and "h" or "v"
+          if #turns == 0 or turns[#turns][1] ~= way then turns[#turns + 1] = { way, 0, p[k - 2], p[k - 1] } end
+          turns[#turns][2] = turns[#turns][2] + dx + dy
+        end
+        for k = 1, #turns do
+          if n <= 7 and ((turns[k][3] - base) % 64 > .01 or (turns[k][4] - base) % 64 > .01) then bad = bad .. i .. ":" .. n .. "칸 " end
+          if k > 1 and k < #turns and turns[k][2] <= 128 then steps = steps + 1 end
+        end
+      end
     end
-    return even and flat > slope and slope > 20
-  end)(), true)
+    return bad .. (steps > 100 and "계단" or "평평 " .. steps)
+  end)(), "계단")
   check("막힌 자리에 선 옛 저장은 광장으로", (function() local o = R.new(0, rng(3)); o.island, o.x, o.y = M.TOWN, 0, -500; o = R.start(Save.decode(Save.encode(o, 1)), rng(3)); return o.x .. "/" .. o.y end)(), "0/90")
   local tg = R.new(0, rng(8)); tg.gold = 1e12; R.refresh(tg)
   check("새 게임은 가운데 마을 광장에서", tg.island == M.TOWN and M.safeAt(M.TOWN, tg.x, tg.y).heal, true)
@@ -1195,7 +1226,7 @@ return function(check)
       u.x, u.y, u.bite, u.scan, u.target = e.hx - 80, e.hy, 0, 0, nil
     end
     do                                                -- 원거리 부하가 쏘는 자리: 대장 곁(최대 R.FAR_LEASH), 몬스터와 거리를 두고, 대장과 체력 막대를 가리지 않고, 서로 겹치지 않게
-      local foe, wide, inside, close, near, cover = {}, 0, 0, 0, 0, 0
+      local foe, wide, inside, close, near, cover, hide = {}, 0, 0, 0, 0, 0, 0
       for _, size in ipairs({ 60, 100, 150 }) do for _, far in ipairs({ 90, 140, 245 }) do
         for deg = 0, 359, 3 do
           local a = deg * math.pi / 180
@@ -1206,6 +1237,7 @@ return function(check)
             at[k] = { x, y }
             if ((x - u.x) ^ 2 + (y - u.y + 30) ^ 2) ^ .5 > R.FAR_LEASH + 1 then wide = wide + 1 end
             if R.palCovers(u, x, y, 0) then cover = cover + 1 end
+            if R.palHides(u, x, y) then hide = hide + 1 end
             if ((x - foe.x) ^ 2 + ((y - foe.y + size * .35 - 14) / .6) ^ 2) ^ .5 < size * .5 + 110 then near = near + 1 end
             if math.abs(x - foe.x) < size * .3 and y > foe.y - size * .6 and y < foe.y then inside = inside + 1 end
             for j = 2, k - 1 do if math.abs(at[j][1] - x) < 20 and math.abs(at[j][2] - y) < 16 then close = close + 1 end end
@@ -1213,6 +1245,7 @@ return function(check)
         end
       end end
       check("원거리 부하 자리: 대장 곁", wide, 0); check("원거리 부하 자리: 몬스터 몸 밖", inside, 0); check("원거리 부하 자리: 안 겹침", close, 0)
+      check("원거리 부하 자리: 받은 피해 숫자를 거의 안 가림(1% 아래)", hide < 54 and "1% 아래" or hide, "1% 아래")
       check("원거리 부하 자리: 대장·체력 막대를 안 가림", cover, 0); check("원거리 부하 자리: 몬스터와 거리를 둠", near, 0)
     end
     do                                                -- 원거리 부하는 대장이 가만히 서 있어야 쏜다(대장이 근거리여도)

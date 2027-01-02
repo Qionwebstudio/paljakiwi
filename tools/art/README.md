@@ -56,7 +56,15 @@ GPT 픽셀아트 그림에서 실제 픽셀 간격(색이 바뀌는 자리의 �
 가로 돌담 `field/town-wall.png`과 Codex 세로 벽 원본으로 대각선·세로 조각(d1·d2·d3·v)을 만든다. 출력하는 "위로 n칸"을 `view.lua` `PROPS.WALL`에 적는다.
 - `python -I tools/art/wall_dirs.py [확인용.png]` (저장소 루트에서)
 
-## road_depth.py (Python, Pillow·numpy)
+## road_step.py (Python, Pillow·numpy)
+계단 길의 경계 타일(2027-01-02 사용자 요청): 칸에 맞춘 반듯한 가장자리 + 살짝 둥근 모서리 + 풀잎 + 파인 흙벽. `assets/art/tiles/<섬>.png` 여섯 장의 2~3줄을 1줄의 민바닥·민길로 다시 그리고, 배꽃 마을용 `assets/art/ground/road-edge.png`을 만든다. 여러 번 돌려도 같다. `tile_fine.py` 뒤에는 꼭 다시 돌린다.
+- `python tools/art/road_step.py` (저장소 루트에서)
+
+## tiger_cub_walk.py (Python, Pillow·numpy)
+호랑이 새끼의 걷기 여덟 장면을 서 있는 그림에서 만들어 `assets/art/motion/cubs/tiger.png`(걷기 8 + 공격 4)에 쓴다. 다리 길이·보폭·드는 높이는 맨 위 숫자.
+- `python tools/art/tiger_cub_walk.py [확인용.png]` (저장소 루트에서)
+
+## road_depth.py (Python, Pillow·numpy. 2027-01-02부터 안 씀 → road_step.py)
 섬 땅 타일(`assets/art/tiles/<섬>.png`)의 바닥↔길 경계 16칸에 살짝 파인 입체감(위·왼쪽 흙벽과 그늘, 땅 가장자리 밝은 선)을 입힌다. 가장자리 모양은 그대로. 두 번 입히지 않게 늘 원본(`ArtConcepts/2027-01-01_길픽셀입체/원본타일-<섬>.png`)에서 만든다.
 - `python tools/art/road_depth.py 원본타일-wood.png PaljakiwiLove/assets/art/tiles/wood.png`
 
@@ -69,11 +77,11 @@ Codex 원본(`ArtConcepts/2027-01-01_중세배꽃마을/`·`2027-01-01_수섬연
 - `python tools/art/mid_pixel.py` (저장소 루트에서)
 
 ## tile_fine.py (Python, Pillow·numpy)
-16칸짜리 섬 땅 타일(`ArtConcepts/2027-01-02_맵픽셀줄이기/원본타일-16칸/`)을 32칸(한 칸 2px)으로 다듬어 `assets/art/tiles/`에 둔다. `road_depth.py`로 타일을 새로 만들었으면 그 결과를 원본타일-16칸에 옮긴 뒤 돌린다.
+16칸짜리 섬 땅 타일(`ArtConcepts/2027-01-02_맵픽셀줄이기/원본타일-16칸/`)을 32칸(한 칸 2px)으로 다듬어 `assets/art/tiles/`에 둔다. `road_depth.py`로 타일을 새로 만들었으면 그 결과를 원본타일-16칸에 옮긴 뒤 돌린다. 그다음 `road_step.py`를 돌린다(길 경계).
 - `python tools/art/tile_fine.py` (저장소 루트에서)
 
 ## den_art.py (Python, Pillow·numpy)
-Codex 시트(`ArtConcepts/2027-01-02_동물굴과연못/원본/`)에서 열두 동물 굴의 그림(`assets/art/den/<동물>/`)과 자리표(`src/view/dendata.lua`), 수 섬의 연못 물과 연꽃(`ground/pond.png`의 원본, `field/water-lotus1~5.png`)을 만든다.
+Codex 시트(`ArtConcepts/2027-01-02_동물굴과연못/원본/`)에서 열두 동물 굴의 그림(`assets/art/den/<동물>/`)과 자리표(`src/view/dendata.lua`), 수 섬의 연못 물과 연꽃(`ground/pond.png`의 원본, `field/water-lotus1~5.png`)을 만든다. 안쪽 바닥은 그림 없이 재질만(2027-01-02 사용자 결정, `ArtConcepts/2027-01-02_굴바닥과호랑이걷기/원본/바닥1·2.png`, 표 `FLOOR`).
 - `python tools/art/den_art.py` (굴) · `python tools/art/den_art.py 연못` 뒤 `mid_pixel.py` (연못)
 
 ## level_up.py (Python, Pillow·numpy)

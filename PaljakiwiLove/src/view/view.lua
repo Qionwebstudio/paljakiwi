@@ -1041,7 +1041,7 @@ function V.run(g, dt)
   local dx, dy = g.x - (V.lastX or g.x), g.y - (V.lastY or g.y)
   V.lastX, V.lastY = g.x, g.y
   local d = sqrt(dx * dx + dy * dy)
-  if d < .5 or d > 60 or g.down > 0 then return end
+  if d < .5 or d > 60 * (g.rush or 1) or g.down > 0 then return end
   V.dirX, V.dirY = dx / d, dy / d
   local boost = g.boost or 0
   ghostTime, dustTime = ghostTime + dt, dustTime + dt
@@ -1306,7 +1306,7 @@ end
 -- 모양은 규칙(M.walk)과 같다: 길 둘레 M.TOWN_WALK · 마을 터 M.TOWN_ROOM · 결투장 둘레 120
 V.BLOCKED, V.STONE = { .2, .34, .2 }, { .74, .74, .7 }
 function V.townWalk(e)                             -- e: 바깥으로 더 넓히기
-  local A, r, list = M.ARENA, M.TOWN_WALK + e, M.paths[M.TOWN]
+  local A, r, list = M.ARENA, M.TOWN_WALK + e, M.townLines
   lg.setLineWidth(r * 2)
   for n = 1, #list do
     local p = list[n]
@@ -2033,7 +2033,14 @@ local function practicePanel(g)
   end
   text(memo("practiceLv", g.level, level), 254, y + 8, 144, "center", 24, CREAM)
   y = y + 58
-  button("practiceOff", nil, 96 + 16, y - 6, 460, 46); panel(96, y - 6, 460, 46, .85); text("연습 끝내기", 96, y + 4, 460, "center", 24, GOLD)
+  panel(96, y - 6, 460, 56, .85); text("이동", 100, y + 8, 64, "center", 24, CREAM)      -- 이동 속도(2027-01-02 사용자 요청)
+  for k = 1, 2 do
+    local x = k == 1 and 166 or 250
+    local w = k == 1 and 78 or 96
+    button("pSpeed", k, x + 16, y, w, 44); box(x, y, w, 44, k == (V.practiceFast and 2 or 1) and GOLD or DIM, 10)
+    text(k == 1 and "정상" or "빠르게", x, y + 8, w, "center", 24, INK)
+  end
+  button("practiceOff", nil, 356 + 16, y, 194, 44); box(356, y, 194, 44, CREAM, 10); text("연습 끝내기", 356, y + 8, 194, "center", 24, INK)
   lg.pop()
 end
 

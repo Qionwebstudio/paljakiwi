@@ -57,6 +57,7 @@ local function loadSave()
 end
 
 -- 확인용: 장면별 그림을 720×1280으로 저장 폴더에 남긴다(저장 파일은 건드리지 않는다)
+local RUSH = 8                                                    -- 연습 모드 이동 "빠르게": 걸음의 몇 배(2027-01-02 사용자 요청 "미친듯이 빠르게")
 local PLENTY = 999999999                                           -- 연습 모드의 금전·다이아
 local practice, practiceSet, practiceSkill, practiceStep, practiceLevel, act       -- 연습 모드 · 단추 처리(아래)
 local function shots()
@@ -156,6 +157,9 @@ local function shots()
   visit("earth", 20, 3, .27, 0, .8)
   visit("metal", 26, 4, .62, -350, .45)
   visit("water", 34, 5, 1, 170, .2)
+  for i = 1, 6 do visit("stair" .. i, 34, i, ({ .12, .3, .2, .5, .72, .2 })[i], 0, 1) end      -- 계단 길: 섬마다 큰길의 비스듬한 곳
+  for n, t in ipairs({ .15, .45, .6, .8, .9 }) do visit("bridge" .. n, 34, 5, t, 0, 1) end
+  do local gaps = V.fine.gaps(); print(gaps == 0 and "수 섬 다리 이어짐 확인 통과" or "수 섬 다리 이어짐 확인 실패 " .. gaps) end
   for n, at in ipairs({ { 0, 220 }, { 1100, -60 }, { 0, 1450 }, { 60, -210 }, { 0, -60 }, { -400, 300 }, { 400, 420 }, { 0, 480 }, { 700, 1250 }, { 1504, 1250 }, { 600, 110 } }) do   -- 배꽃 마을: 마당 · 순례길 들머리 · 결투장 · 집·우물 · 결투장 가는 샛길 · 마을 들머리 장승
     game.island, game.x, game.y, game.hp, game.scan = M.TOWN, at[1], at[2], game.stats.hp, 0; run(.3); V.portal, V.shop, V.noticeTime = false, false, 0; shoot("town" .. n)
   end
@@ -591,6 +595,12 @@ local function shots()
     SAVE_FILE, V.canPractice, readOnly = "practice-check" .. part .. ".txt", true, false      -- 나눠 찍는 셋이 서로 지우지 않게 파일을 따로
     act("practiceOn"); local wrote, inside = love.filesystem.read(SAVE_FILE), V.practice and not choosing() and not V.settings
     run(.3); V.settings = true; shoot("settings-practice"); V.settings = false; save()
+    do                                               -- 이동 정상·빠르게 단추를 실제로 눌러 같은 시간에 간 거리를 견준다
+      local function press(n) shoot("touch"); for y = 600, 1100, 10 do for x = 10, 710, 20 do local id, a = V.hit(x, y); if id == "pSpeed" and a == n then love.mousepressed(x * scale + offsetX, y * scale + offsetY, 1); love.mousereleased(0, 0, 1); return true end end end end
+      local function dash() game.x, game.y = 0, 300; local x = game.x; run(.3, 1); return game.x - x end
+      local slow = dash(); local hit = press(2); local quick = dash(); shoot("practice-fast"); press(1)
+      print(hit and quick > slow * 6 and not game.rush and "연습 모드 이동 빠르게 확인 통과: " .. math.floor(quick / slow * 10 + .5) / 10 .. "배" or "연습 모드 이동 빠르게 확인 실패: " .. slow .. " " .. quick)
+    end
     local same = love.filesystem.read(SAVE_FILE) == wrote
     act("practiceOff"); local back = not V.practice and game and game.level == lv
     love.filesystem.remove(SAVE_FILE); love.filesystem.remove(SAVE_FILE .. ".bak")
@@ -637,6 +647,8 @@ local function shots()
       for n = 1, 5 do V.flash, V.noticeTime = 0, 0; shoot("act-" .. q[1] .. "-" .. n); go(n == 5 and .4 or .09) end
       V.practiceK = nil; go(.35, -1); shoot("act-" .. q[1] .. "-walk"); go(.11, -1); shoot("act-" .. q[1] .. "-walk2")
     end
+    practiceSet(2, 1); game.foe, game.x, game.y = nil, 0, 400                                    -- 호랑이 새끼의 걷기 여덟 장면(tools/art/tiger_cub_walk.py)
+    for n = 1, 64 do R.step(game, STEP, -1, 0); game.hp = game.stats.hp; V.consume(game, quiet); V.update(game, STEP); if n % 8 == 0 then V.flash, V.noticeTime = 0, 0; shoot("cubwalk" .. n / 8) end end
     practiceSet(1, 4); practiceSkill(0); R.place(game, 2, 2, 2); R.place(game, 3, 3, 3); R.place(game, 4, 6, 3); game.hp = game.stats.hp      -- 부하의 동작: 호랑이(근)·토끼(원)·말(근)
     for n = 1, 66 do practiceStep(); R.step(game, STEP, 0, 0); game.hp = game.stats.hp; V.consume(game, quiet); V.update(game, STEP); if n > 36 and n % 6 == 0 then V.flash, V.noticeTime = 0, 0; shoot("act-pal-" .. (n - 36) / 6) end end
     for k = 1, 6 do game.team[k], game.tgrade[k] = team[k], grade[k] end
@@ -710,6 +722,7 @@ function practice()
   readOnly, V.practice, V.practiceLv = true, true, R.TEAM_OPEN[R.TEAM]      -- 소환 칸 여섯이 모두 열린 레벨에서 시작
   local b = V.birth                                 -- 사주가 있어야 첫 화면(생일 고르기)을 건너뛴다(2027-01-02 연습 모드가 첫 화면에 막혔던 까닭)
   game = R.new(R.birth(V.birthPillars(), { b.year, b.month, b.day, b.hour }, 1), draw)
+  game.rush = V.practiceFast and RUSH or nil
   for i = 1, 5 do game.absorb[i] = 2000 end         -- 넉넉한 힘: 어디든 다니며 볼 수 있게
   game.gold, game.luck = PLENTY, PLENTY
   practiceOwn()
@@ -946,6 +959,7 @@ function act(id, arg)
   elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, math.min(4, R.heroTier(game)))
   elseif id == "pTier" then practiceSet(game.animal % 12, arg)      -- 신수가 대장이면 쥐부터
   elseif id == "pSkill" then practiceSkill(arg)
+  elseif id == "pSpeed" then V.practiceFast = arg == 2; game.rush = V.practiceFast and RUSH or nil
   elseif id == "pLevel" then practiceLevel(game.level + arg); V.practiceLv = game.level
   else return end
   if ok then Sfx.play("tap") end

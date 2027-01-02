@@ -51,9 +51,9 @@ local PLANS = {
   { main = { 0,0, 1000,0, 2000,-1400, 3700,-2300, 5000,-1000, 4400,900, 3300,2400, 4600,4100, 6700,4000, 7500,2200, 7100,300, 8000,-1500, 9700,-1700, 10700,-900, 11200,0 }, rest = { 7, 11 },
     side = { { 4400,900, 3800,0 }, { 5000,-1000, 5700,-2300, 6600,-3800 }, { 7500,2200, 8900,2100, 10300,3000 },
       { 5700,-2300, 6900,-2500, 8000,-1500 }, { 1000,0, 1900,1300, 3300,2400 }, { 3300,2400, GD,GL }, { 3700,-2300, GD,-GL } } },
-  { main = { 0,0, 1000,-200, 2500,800, 3100,2700, 4900,3700, 6300,2400, 5700,500, 4300,-700, 4100,-2700, 5900,-4000, 7900,-3500, 8500,-1600, 8100,400, 9200,1900, 10600,1400, 11200,200 }, rest = { 5, 10 },
+  { main = { 0,0, 1000,-200, 1500,900, 2400,2800, 4900,3700, 6300,2400, 5700,500, 4300,-700, 4100,-2700, 5900,-4000, 7900,-3500, 8500,-1600, 8100,400, 9200,1900, 10600,1400, 11200,200 }, rest = { 5, 10 },
     side = { { 4300,-700, 3400,-1700 }, { 6300,2400, 6900,2900, 7150,3800 }, { 8500,-1600, 9500,-2000, 10700,-2900 },
-      { 5700,500, 6900,900, 8100,400 }, { 1000,-200, GD,-GL }, { 3100,2700, GD,GL } } },
+      { 5700,500, 6900,900, 8100,400 }, { 1000,-200, GD,-GL }, { 2400,2800, GD,GL } } },
 }
 for _, plan in ipairs(PLANS) do                 -- 설계도 숫자를 M.K배로(포탈 자리 GD·GL은 이미 줄인 값)
   local function shrink(list) for k = 1, #list do local v = list[k]; if v ~= GD and v ~= GL and v ~= -GL then list[k] = v * M.K end end end
@@ -101,11 +101,18 @@ end
 -- 마을에서 멀수록 센 고리 1..6
 function M.ring(x, y) return max(1, min(M.RINGS, floor((sqrt(x * x + y * y) - M.START) / M.RING) + 1)) end
 
--- ── 길: 칸에 맞춘 곧은 길(2027-01-01 사용자 요청: 휘지 않게, 너비 일정하게, 픽셀 그림체로) ──
--- 설계도의 점을 차례로 가로·세로 직선으로만 잇는다(점과 점 사이는 한 번만 꺾는다). 큰길 가운데는 64의 배수, 샛길 가운데는 64의 배수 + 32라서 너비가 늘 같다
+-- ── 길: 칸에 맞춰 계단으로 오르내리는 길(2027-01-02 사용자 결정. 참고 그림처럼 반듯한 칸 몇 개를 가다가 한 칸씩 올라서거나 내려선다. 손으로 그린 듯한 구불길은 쓰지 않는다) ──
+-- 설계도의 점을 차례로 잇는다. 두 점이 비스듬하면 긴 쪽으로 몇 칸, 짧은 쪽으로 한두 칸을 번갈아 간다. 큰길 가운데는 64의 배수, 샛길 가운데는 64의 배수 + 32라서 너비가 늘 같다
 -- M.paths[i][n] = { half = 반폭, x1, y1, x2, y2, … }(간격 약 STEP). 1번이 큰길
-local STEP, JOG = 60, 160                          -- 점 간격, 이만큼도 안 되는 어긋남은 꺾지 않고 곧게 편다
-local function straight(pts, half, hold)           -- pts: 월드 좌표 점들. hold: 마지막 점은 옮기지 않는다. 돌려주는 값: 길, 실제로 지나간 점들
+local STEP = 60                                    -- 점 간격
+local function share(total, parts, seed)           -- total칸을 parts토막으로: 거의 고르되 조금씩 길이가 다르다(늘 같은 모습)
+  local out, one = {}, floor(total / parts)
+  for k = 1, parts do out[k] = one end
+  for k = 1, total - one * parts do local at = (k * parts + seed) % parts + 1; while out[at] > one do at = at % parts + 1 end; out[at] = one + 1 end
+  for k = 1, parts - 1, 2 do if (seed + k) % 3 == 0 and out[k] > 3 then out[k], out[k + 1] = out[k] - 1, out[k + 1] + 1 end end
+  return out
+end
+local function stairs(pts, half, hold)             -- pts: 월드 좌표 점들. hold: 마지막 점은 옮기지 않는다. 돌려주는 값: 길, 실제로 지나간 점들
   local base, n, T = half == M.PATH and 32 or 0, #pts / 2, M.TILE
   local function snap(v) return floor((v - base) / T + .5) * T + base end
   local x, y = snap(pts[1]), snap(pts[2])
@@ -118,16 +125,24 @@ local function straight(pts, half, hold)           -- pts: 월드 좌표 점들.
     for k = 1, parts do out[#out + 1] = x + (nx - x) * k / parts; out[#out + 1] = y + (ny - y) * k / parts end
     x, y = nx, ny
   end
+  local function move(way, cells) if way == "h" then go(x + cells * T, y) else go(x, y + cells * T) end end
   for k = 2, n do
     local tx, ty = snap(pts[k * 2 - 1]), snap(pts[k * 2])
-    local jog = k == n and hold and 1 or JOG
-    if abs(tx - x) < jog then tx = x end
-    if abs(ty - y) < jog then ty = y end
-    local dx, dy = tx - x, ty - y
-    local first                                      -- 가던 쪽으로 먼저 간다. 되돌아가야 하면 먼저 꺾는다
-    if dir == "h" then first = dx * sign > 0 and "h" or "v" elseif dir == "v" then first = dy * sign > 0 and "v" or "h"
-    else first = abs(dx) >= abs(dy) and "h" or "v" end
-    if first == "h" then go(tx, y); go(tx, ty) else go(x, ty); go(tx, ty) end
+    local dx, dy = (tx - x) / T, (ty - y) / T
+    local long = abs(dx) >= abs(dy) and "h" or "v"
+    local L, S = long == "h" and dx or dy, long == "h" and dy or dx                 -- 긴 쪽·짧은 쪽으로 갈 칸 수(부호 있음)
+    local short = long == "h" and "v" or "h"
+    if S ~= 0 and dir == long and L * sign < 0 then                                  -- 되돌아가야 하면 먼저 옆으로 비켜서(길끼리 붙지 않게)
+      local first = min(abs(S), 5); move(short, S > 0 and first or -first); S = S - (S > 0 and first or -first)
+    end
+    if S == 0 then move(long, L)
+    else
+      local l, s, ls, ss = abs(L), abs(S), L > 0 and 1 or -1, S > 0 and 1 or -1
+      local rises = max(1, min(s, floor(l / 2) - 1))                                 -- 한 번에 적어도 두 칸은 곧게 간다
+      local a, c = share(l, rises + 1, k * 7 + l), share(s, rises, k * 5 + s)
+      for q = 1, rises do move(long, a[q] * ls); move(short, c[q] * ss) end
+      move(long, a[rises + 1] * ls)
+    end
     met[k * 2 - 1], met[k * 2] = tx, ty
   end
   return out, met
@@ -190,7 +205,7 @@ for i = 1, 5 do
       if at then pts[k * 2 - 1], pts[k * 2] = at[1], at[2] else pts[k * 2 - 1], pts[k * 2] = M.world(i, d, l * flip) end
     end
     local gate = list[last * 2 - 1] == GD
-    local p, met = straight(pts, half, gate or seen[key[last]])
+    local p, met = stairs(pts, half, gate or seen[key[last]])
     for k = 1, last do seen[key[k]] = seen[key[k]] or { met[k * 2 - 1], met[k * 2] } end
     paths[#paths + 1] = p
   end
@@ -221,54 +236,32 @@ end
 -- 그 밖은 배나무·돌담 숲으로 막힌다(M.walk). 샛길 둘에는 상자가 있다(M.TOWN_BOX)
 M.ARENA = { x = 0, y = 1450, w = 1000, h = 640 }  -- 결투장 흙 마당(가운데·너비·높이)
 M.TOWN_WALK = 300                                   -- 길 가운데에서 이만큼까지 걸을 수 있다(몬스터는 길 옆에 선다)
--- 2027-01-02 사용자 결정: 곧은 길 위주지만, 어느 만큼 가면 살짝 옆으로 올라섰다가 다시 곧게 간다. 모퉁이는 둥글다(trail)
+-- 2027-01-02 사용자 결정: 손으로 그린 듯한 구불길 대신, 반듯한 칸으로 계단처럼 오르내리는 길(stairs). 점과 점 사이가 비스듬하면 계단이 된다
 M.TOWN_ROUTE = {                                    -- 순례길 꺾는 점(마당 동쪽 → 결투장 서쪽)
-  300, 88, 840, 78, 990, -22, 1470, -28, 1610, 54, 1862, 60,                                -- 1구간 동쪽 들머리
-  1856, -330, 1768, -460, 1776, -842, 1350, -836,
-  1344, -1090, 1266, -1216, 1272, -1534, 770, -1528, 630, -1618, 130, -1610, -10, -1530,     -- 2구간 북쪽 고갯길
-  -480, -1538, -615, -1452, -1212, -1458, -1218, -1130, -1290, -1010, -1284, -836,
-  -1852, -828, -1860, -430, -1774, -300, -1780, 150, -1862, 280, -1854, 840, -1224, 832,     -- 3구간 서쪽 골짜기
-  -1218, 1110, -1140, 1225, -1146, 1478, -800, 1472, -690, 1428, -440, 1434 }                -- 결투장 앞
+  256, 64, 832, 64, 1856, -384,                                                              -- 1구간 동쪽 들머리: 오른쪽 위로 오르는 계단
+  1856, -704, 1216, -1280, 1216, -1472, 768, -1600,                                          -- 2구간 북쪽 고갯길
+  -192, -1600, -640, -1408, -1152, -1408, -1792, -704,                                       -- 3구간 서쪽 골짜기: 왼쪽 아래로 내려가는 계단
+  -1792, 320, -1216, 960, -1216, 1216, -832, 1408, -448, 1408 }                              -- 결투장 앞
 M.TOWN_SIDES = {                                    -- 샛길
-  { 1502, -20, 1508, 430, 1434, 550, 1442, 1316, 1010, 1310, 880, 1236, 430, 1242 },      -- 동쪽 들머리 → 결투장 오른쪽 위(2027-01-02 사용자 요청)
-  { -40, -1530, -34, -1390, -92, -1290, -86, -1125 } }                                      -- 북쪽 고갯길에서 내려오는 막다른 길
-M.TOWN_BOX = { { 1610, 1430 }, { -86, -1125 } }     -- 샛길 상자 둘: 결투장 가는 샛길의 꺾이는 모퉁이 · 막다른 길 끝
--- 손으로 낸 듯한 길: 점들을 곧게 잇고 꺾이는 곳은 둥글게 깎아, 약 STEP 간격의 점으로 나눈다
-local function trail(pts, half)
-  local n, line = #pts / 2, { pts[1], pts[2] }
-  for k = 2, n - 1 do
-    local ax, ay, x, y, bx, by = pts[k * 2 - 3], pts[k * 2 - 2], pts[k * 2 - 1], pts[k * 2], pts[k * 2 + 1], pts[k * 2 + 2]
-    local la, lb = sqrt((x - ax) ^ 2 + (y - ay) ^ 2), sqrt((bx - x) ^ 2 + (by - y) ^ 2)
-    local c = min(half * 1.7, la * .45, lb * .45)
-    local sx, sy, ex, ey = x + (ax - x) / la * c, y + (ay - y) / la * c, x + (bx - x) / lb * c, y + (by - y) / lb * c
-    for q = 0, 8 do
-      local t = q / 8
-      line[#line + 1] = (1 - t) ^ 2 * sx + 2 * t * (1 - t) * x + t * t * ex
-      line[#line + 1] = (1 - t) ^ 2 * sy + 2 * t * (1 - t) * y + t * t * ey
-    end
-  end
-  line[#line + 1], line[#line + 2] = pts[n * 2 - 1], pts[n * 2]
-  local long = 0
-  for k = 3, #line - 1, 2 do long = long + sqrt((line[k] - line[k - 2]) ^ 2 + (line[k + 1] - line[k - 1]) ^ 2) end
-  local parts = max(1, floor(long / STEP))
-  local out, gone, want = { half = half, line[1], line[2] }, 0, long / parts
-  for k = 3, #line - 1, 2 do
-    local x1, y1, x2, y2 = line[k - 2], line[k - 1], line[k], line[k + 1]
-    local d = sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
-    while #out / 2 < parts and d > 0 and gone + d >= want * (#out / 2) do
-      local t = (want * (#out / 2) - gone) / d
-      out[#out + 1] = x1 + (x2 - x1) * t; out[#out + 1] = y1 + (y2 - y1) * t
-    end
-    gone = gone + d
-  end
-  out[#out + 1], out[#out + 2] = line[#line - 1], line[#line]
-  return out
-end
+  { 1376, -96, 1376, 352, 1632, 736, 1632, 992, 1184, 1248, 416, 1248 },                    -- 동쪽 들머리 → 결투장 오른쪽 위(2027-01-02 사용자 요청)
+  { -32, -1568, -32, -1376, 160, -1120 } }                                                   -- 북쪽 고갯길에서 내려오는 막다른 길
+M.TOWN_BOX = { { 1610, 1230 }, { 160, -1080 } }     -- 샛길 상자 둘: 결투장 가는 샛길의 꺾이는 모퉁이 · 막다른 길 끝
 local function polar(a, r) return cos(math.rad(a)) * r, sin(math.rad(a)) * r end
 do
-  local paths = { trail(M.TOWN_ROUTE, M.ROAD) }
+  local paths = { (stairs(M.TOWN_ROUTE, M.ROAD)) }
   M.townRoute = paths[1]                            -- 순례길 점들(앞에서 뒤로): 몬스터 순서·걸을 수 있는 곳에 쓴다
-  for k = 1, #M.TOWN_SIDES do paths[#paths + 1] = trail(M.TOWN_SIDES[k], M.PATH) end
+  for k = 1, #M.TOWN_SIDES do paths[#paths + 1] = (stairs(M.TOWN_SIDES[k], M.PATH)) end
+  -- 걸을 수 있는 둘레와 돌담은 계단을 펴서 이은 부드러운 선을 따른다(돌담이 계단마다 들쭉날쭉하지 않게)
+  M.townLines = {}
+  for n, p in ipairs(paths) do
+    local line, count, W = {}, #p / 2, 5
+    for k = 1, count do
+      local w, sx, sy = min(W, k - 1, count - k), 0, 0
+      for q = k - w, k + w do sx, sy = sx + p[q * 2 - 1], sy + p[q * 2] end
+      line[k * 2 - 1], line[k * 2] = sx / (2 * w + 1), sy / (2 * w + 1)
+    end
+    M.townLines[n] = line
+  end
   M.paths[M.TOWN], cells[M.TOWN], M.elites[M.TOWN] = paths, {}, {}
   for _, p in ipairs(paths) do
     for k = 1, #p - 3, 2 do
@@ -314,7 +307,7 @@ function M.walk(i, x, y)
 end
 -- 마을 길(순례길·샛길) 가운데에서 d 안인가
 function M.roadNear(x, y, d)
-  local list = M.paths[M.TOWN]
+  local list = M.townLines
   for n = 1, #list do
     local p = list[n]
     for k = 1, #p - 3, 2 do
@@ -345,8 +338,8 @@ function M.buildWalls()
     for k = 1, #list, 2 do if (list[k] - x) ^ 2 + (list[k + 1] - y) ^ 2 < (D * .75) ^ 2 then return end end
     list[#list + 1] = floor(x); list[#list + 1] = floor(y); dirs[#dirs + 1] = M.wallDir(nx, ny)
   end
-  for n = 1, #M.paths[M.TOWN] do                 -- 길 양옆
-    local p = M.paths[M.TOWN][n]
+  for n = 1, #M.townLines do                     -- 길 양옆
+    local p = M.townLines[n]
     for k = 1, #p - 3, 2 do
       local x1, y1, x2, y2 = p[k], p[k + 1], p[k + 2], p[k + 3]
       local dx, dy = x2 - x1, y2 - y1
@@ -534,6 +527,11 @@ local function within(f, x, y, room)
   if d2 > (f.r * 1.3 + (room or 0)) ^ 2 then return 9 end
   return sqrt(d2) / M.blob(f, atan2(dy, dx))
 end
+-- 동물 굴을 놓고 싶은 자리(동물 번호 → 섬 번호, x, y. 포탈이 0,0). 언덕·못은 여기를 비워 두고, 굴은 여기서 가장 가까운 빈 곳에 선다(den.lua). 가까운 쪽이 쉬운 굴
+M.DEN_AT = {
+  [3] = { -928, -1824, 1 }, [2] = { -2848, -1824, 1 }, [5] = { -352, -864, 2 }, [6] = { 1376, -2976, 2 },
+  [10] = { 1504, 288, 3 }, [1] = { 1184, -2080, 3 }, [7] = { 2208, -672, 3 }, [4] = { 2560, -2208, 3 },
+  [8] = { 928, -96, 4 }, [9] = { 1056, 2656, 4 }, [11] = { -1888, 672, 5 }, [0] = { -480, 2016, 5 } }
 M.hills, M.lakes, M.patches = {}, {}, {}
 for i = 1, 5 do
   local t, seed = THEMES[i], 4000 + i * 977
@@ -551,6 +549,7 @@ for i = 1, 5 do
           for k = 1, 2 do local e = M.gates[i][k]; if (x - e.x) ^ 2 + (y - e.y) ^ 2 < (r * 1.3 + 400 * M.S) ^ 2 then ok = false end end
           for k = 1, 3 do local e = M.elites[i][k]; if (x - e.x) ^ 2 + (y - e.y) ^ 2 < (r * 1.3 + 380 * M.S) ^ 2 then ok = false end end
           for k = 1, #solid do local o = solid[k]; if (x - o.x) ^ 2 + (y - o.y) ^ 2 < ((r + o.r) * 1.15 + 130 * M.S) ^ 2 then ok = false; break end end
+          for a = 0, 11 do local w = M.DEN_AT[a]; if w[3] == i and (x - w[1]) ^ 2 + (y - w[2] + 130) ^ 2 < (r * 1.3 + 420) ^ 2 then ok = false end end
           ok = ok and M.roadGap(i, x, y) > r * 1.22 + 130 * M.S
         else
           for k = 1, #patches do local o = patches[k]; if (x - o.x) ^ 2 + (y - o.y) ^ 2 < ((r + o.r) * .75) ^ 2 then ok = false; break end end
