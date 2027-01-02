@@ -7,6 +7,9 @@ local F = {}
 local img, quads = {}, {}
 local list, free = {}, {}
 F.list = list
+-- 상대에게 맞아 터지는 것은 조금 더 크게(2027-01-02 사용자 요청)
+F.GROW = 1.25
+local HITS = {}; for name in ("clawG clawS arrowhit rockhit slashF slashY dash comboY missilehit lancehit meteorhit smite thorns wave"):gmatch("%w+") do HITS[name] = true end
 function F.load()
   for k = 1, DATA.pages do img[k] = lg.newImage("assets/art/fx/vfx-" .. k .. ".png"); img[k]:setFilter("nearest", "nearest") end
   for name, d in pairs(DATA) do
@@ -28,7 +31,7 @@ function F.loop(name, t, x, y, angle, sx, sy) local d = DATA[name]; F.cell(name,
 -- 한 번 재생. left = 왼쪽을 보게, s = 배율, wait = 기다릴 초, rate = 빠르기, under = 캐릭터 아래에
 function F.play(name, x, y, left, s, wait, rate, under)
   local f = table.remove(free) or {}
-  f.name, f.x, f.y, f.left, f.s, f.t, f.rate, f.under, f.to, f.life, f.dx, f.dy, f.on, f.hold = name, x, y, left, s or 2, -(wait or 0), rate or 1, under, nil, nil, nil, nil, nil, nil
+  f.name, f.x, f.y, f.left, f.s, f.t, f.rate, f.under, f.to, f.life, f.dx, f.dy, f.on, f.hold = name, x, y, left, (s or 2) * (HITS[name] and F.GROW or 1), -(wait or 0), rate or 1, under, nil, nil, nil, nil, nil, nil
   if #list > 70 then free[#free + 1] = table.remove(list, 1) end
   list[#list + 1] = f
   return f

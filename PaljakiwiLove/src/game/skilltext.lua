@@ -9,9 +9,16 @@ local function q(v) return floor(v * 1000 + .5) / 10 .. "%" end      -- 비율 �
 -- 대장 한 대의 배율(R.leadPower와 같다): 느리게 때리는 만큼 세고, 원거리는 10% 약하다
 function T.rate(a, t)
   local far = R.isFar(a, t)
-  return (far and R.FAR_COOL * R.FAR_POWER or R.BITE_COOL) / R.BITE_COOL * (R.PACE[a] or 1)
+  return (far and R.FAR_COOL * R.FAR_POWER or R.BITE_COOL) / R.BITE_COOL * (R.PACE[a] or 1) * R.tempo(a, t)
 end
 local ONE = "앞의 적 1마리"
+-- 평타 한 줄: 몇 마리에게 몇 %를, 몇 초마다(2027-01-02 사용자 결정: 한 마리만 때리는 것이 원칙이고 영수 셋만 둘레까지)
+function T.basic(a, t)
+  local p, k = T.rate(a, t) * 100, a == 8 and R.SURE or 1
+  local gap = (R.isFar(a, t) and R.FAR_COOL or R.BITE_COOL) * (R.PACE[a] or 1) * R.tempo(a, t)
+  local hit = a == 5 and floor(p * R.HEAT[1] + .5) .. "~" .. n(p * R.HEAT[2]) or n(p * k * (R.splashes(a, t) and R.SPLASH[1] or 1))
+  return "적 1마리 " .. hit .. (R.splashes(a, t) and " + 둘레 " .. R.SPLASH_N .. "마리 " .. n(p * k * R.SPLASH[2]) or "") .. " · " .. ("%.2f"):format(gap) .. "초마다"
+end
 local HIT, HURT = "의 피해를 입힌다.", "의 피해를 입히고 "
 -- 앞의 적 하나에게 main, 나머지(who)에게 side
 local function two(p, main, who, side, tail) return ONE .. "에게 공격력의 " .. n(p * main) .. ", " .. who .. "에게 " .. n(p * side) .. (tail or HIT) end

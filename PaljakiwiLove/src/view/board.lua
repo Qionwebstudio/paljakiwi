@@ -197,6 +197,19 @@ local function glyph(q, face, slot, item, k, c, a)
   lg.setFont(f.font); lg.setColor(c[1], c[2], c[3], a or 1)
   for i = -1, 1, 2 do for j = -1, 1, 2 do lg.print(q[1], x + i * d * k, y + j * d, 0, s * k, s) end end
 end
+-- 명식판의 지지 한자(v 0~11)를 다른 창에도 똑같은 붓글씨로(동물 창 왼쪽 위·십이지 카드, 2027-01-02 사용자 요청). 가운데 (cx, cy), 긴 변 size
+local SPOT, MARK = { 0, 0, 0, 0 }, { x = 0, y = 0, size = 0 }
+function B.branch(v, cx, cy, size, c)
+  MARK.size, SPOT[1], SPOT[2] = size, cx, cy
+  glyph(Glyphs.hanja.branch[v + 1], HANJA, SPOT, MARK, 1, c)
+end
+-- 명식판의 칸 하나(오행 색 바탕)에 그 한자만 크게
+function B.stamp(v, x, y, w)
+  local e = G.branchElements[v + 1]
+  lg.setColor(.16, .09, .06); lg.rectangle("fill", x - 3, y - 3, w + 6, w + 6, 15, 15, 24)
+  fill(TILE[e + 1][v % 2 + 1], x, y, w, w, 1)
+  B.branch(v, x + w / 2, y + w / 2, w * .76, C.ink[e + 1])
+end
 -- TileSlot: 원본 칸(orig) 기준 자리(slot)를 지금 칸(x, y, w, h)으로 옮긴다. 결과는 재사용 표에
 local PLACE = { 0, 0, 0, 0 }
 local function place(slot, orig, x, y, w, h)

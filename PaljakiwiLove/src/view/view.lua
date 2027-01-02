@@ -315,11 +315,11 @@ function V.consume(g, play)
     local e = g.events[i]
     local k = e.kind
     if k == "hit" then                            -- 색 = 강약(강함 청록 · 약함 빨강 · 관련 없음 하양), 크기 = 대장 크게·부하 작게, 치명타 한 단계 크게 + "!"
-      -- 2027-01-02 사용자 결정: 강한 속성으로 때리면 숫자와 그 왼쪽 한자가 모두 체력 막대 옆 강한 속성 한자와 같은 색(청록). 강·약과 관련 없는 속성이면 한자는 색 없이 속이 빈 글자.
+      -- 2027-01-02 사용자 결정: 강한 속성으로 때리면 숫자와 그 왼쪽 한자가 모두 체력 막대 옆 강한 속성 한자와 같은 색(청록). 약한 속성(상극 당함)이면 둘 다 빨강. 강·약과 관련 없는 속성이면 한자는 하양.
       -- 치명타는 색을 바꾸지 않고(전에는 노랑) 느낌표와 큰 글자로만 알린다
       local rel = e.rel or 0
       local strong = rel > 0
-      V.pushDmg(e.c or g, V.number(e.a) .. (e.b and "!" or ""), strong and V.STRONG or rel < 0 and V.WEAK or WHITE, e.b, e.small, e.el, strong and V.STRONG or rel == 0 and WHITE or nil)
+      V.pushDmg(e.c or g, V.number(e.a) .. (e.b and "!" or ""), strong and V.STRONG or rel < 0 and V.WEAK or WHITE, e.b, e.small, e.el, strong and V.STRONG or rel < 0 and V.WEAK or WHITE)
       if not e.small then play("hit") end
     elseif k == "bite" then
       if not R.leadFar(g) or g.animal == 5 then V.motion.struck(g) end      -- 원거리의 bite는 쏜 것이 닿은 때라 몸은 움직이지 않는다
@@ -881,6 +881,7 @@ local function drawHero(g)
   local size = V.heroSize(g)
   local x, y, tilt = g.x, g.y, 0
   local art, turned = lookArt(R.heroTier(g), g.animal + 1, lookOf(V.heroLook, g.x, g.y))
+  local stand = art
   local act, set = V.motion.hero(g, R.heroTier(g))      -- 걷기·공격 장면(2027-01-02). 서 있을 때와 신수는 원래 그림
   if act then art, turned = act, false
   elseif set then                                  -- 동작 그림이 있는 동물이 가만히 있다
@@ -900,7 +901,8 @@ local function drawHero(g)
   lg.setColor(1, 1 - red, 1 - red)
   V.heroArt = act or nil
   local bugs = g.animal == 3 and R.heroTier(g) == 4      -- 토끼 영수: 나비는 몸과 따로 날며 따라온다
-  Art.stand(bugs and not act and V.bugs.body(art) or art, x, y, Art.fixed(art, size), g.face > 0 and not turned, puff, puff, tilt)
+  local bare = bugs and V.bugs.body(stand)              -- 걷는 중에 처음 그려도 나비를 먼저 불러 둔다(전에는 여기서 멈췄다, 2027-01-02)
+  Art.stand(bare and not act and bare or art, x, y, Art.fixed(art, size), g.face > 0 and not turned, puff, puff, tilt)
   if bugs then lg.setColor(1, 1, 1); V.bugs.draw(g.face > 0 and not turned, V.time) end
 end
 -- 내 레벨(2027-01-02 사용자 결정): 체력 막대 왼쪽 위에 작은 하얀 글씨 "LV 45"(같은 날 막대 밑에서 옮김). 배경 판 없이 얇은 검은 테두리만(밝은 땅에서도 보이게).
@@ -1187,7 +1189,7 @@ local function world(g)
     table.sort(palOrder, V.byY)
     for i = 1, n do if not palOrder[i].under then V.pv.draw(g, palOrder[i]) end end
   end
-  for i = 1, #g.arrows do local a = g.arrows[i]; if a.animal == 3 or a.animal == 4 then V.sx.shot(a, g) else V.fx.shot(a.animal, a.x, a.y, a.e.x > a.x, nil, g.tgrade[a.slot]) end end
+  for i = 1, #g.arrows do local a = g.arrows[i]; if not V.sx.shot(a, g) then V.fx.shot(a.animal, a.x, a.y, a.e.x > a.x, nil, g.tgrade[a.slot]) end end
   for i = 1, #rings do
     local r = rings[i]
     local p = max(0, r.t / r.life)
@@ -1510,12 +1512,12 @@ function header(g)
   color(EDGE); lg.circle("fill", 62, py, 54); color(INK); lg.circle("fill", 62, py, 50)
   color(EDGE); lg.circle("fill", 62, py, 48); color(PANEL); lg.circle("fill", 62, py, 42)
   -- 돈 · 다이아 / 호리병(찬 만큼 금빛)
-  pill(372, 10, 162); coin(378, 28, 17); outlined(num("gold", g.gold), 404, 13, 122, "right", 24, GOLD)
-  pill(562, 10, 150); diamond(568, 28); outlined(num("luck", g.luck), 594, 13, 110, "right", 24, CREAM)
+  pill(372, 10, 162); coin(378, 28, 14); outlined(num("gold", g.gold), 404, 13, 122, "right", 24, GOLD)
+  pill(562, 10, 150); Art.menuGem(568, 28); outlined(num("luck", g.luck), 594, 13, 110, "right", 24, CREAM)
   local fill = min(1, g.pouch / g.stats.pouch)
   pill(372, 56, 340)
   if fill > 0 then color(GOLD, .55); prect(376, 60, max(4, 332 * fill), 28, 0) end
-  gourd(378, 74, .62 + .15 * (V.gourd or 0), fill)
+  gourd(378, 74, .54 + .15 * (V.gourd or 0), fill)
   outlined(memo("pouch", floor(g.pouch) * 1e6 + floor(g.stats.pouch), pouchText), 404, 59, 300, "right", 24, CREAM)
   minimap(g)
   outlined(M.REGIONS[g.island].name, 520, 318, 184, "center", 24, CREAM)
@@ -1713,8 +1715,8 @@ end
 
 -- ── 메뉴: 배경 없이 그림만, 아래에 검은 테두리 흰 글자. 왼쪽 위(설정·우편·VIP·장신구·축지부·운세)와 오른쪽 세로(상점·명식·십이지) ──
 local MENU = {                                    -- {단추, 그림, 글자, 가운데 x, 위 y}
-  { "settings", "icons/settings", "설정", 56, 124 }, { "mail", "icons/mail", "우편", 160, 124 }, { "vip", nil, "VIP", 264, 124 }, { "gear", "items/norigae", "장신구", 56, 226 }, { "swift", "items/swift", "축지부", 160, 226 }, { "fate", nil, "운세", 264, 226 },   -- 프로필은 맨 왼쪽 위 둥근 칸을 누른다(2027-01-01 사용자 요청)
-  { "shop", "icons/shop", "상점", 666, 376 }, { "pillars", "icons/pillars", "명식", 666, 482 }, { "book", "icons/book", "십이지", 666, 588 }, { "tasks", "icons/q-quest", "퀘스트", 666, 694 }, { "week", "icons/week", "던전", 666, 800 },
+  { "settings", "menu/settings", "설정", 56, 124 }, { "mail", "menu/mail", "우편", 160, 124 }, { "vip", "menu/vip", "VIP", 264, 124 }, { "gear", "menu/gear", "장신구", 56, 226 }, { "swift", "menu/swift", "축지부", 160, 226 }, { "fate", "menu/fate", "운세", 264, 226 },   -- 프로필은 맨 왼쪽 위 둥근 칸을 누른다(2027-01-01 사용자 요청)
+  { "shop", "menu/shop", "상점", 666, 376 }, { "pillars", "menu/pillars", "명식", 666, 482 }, { "book", "menu/book", "십이지", 666, 588 }, { "tasks", "menu/tasks", "퀘스트", 666, 694 }, { "week", "menu/week", "던전", 666, 800 },
 }
 local function menu(g)
   for k = 1, #MENU do
@@ -1722,18 +1724,14 @@ local function menu(g)
     local id, x, y = m[1], m[4], m[5]
     local dy = button(id, nil, x - 48, y - 2, 96, 102) and 4 or 0
     lg.setColor(1, 1, 1)
-    if m[2] then Art.menuIcon(Art.get(m[2]), x, y + 34 + dy, 60)
-    elseif id == "fate" then Art.menuIcon(V.sv.orb, x, y + 34 + dy, 60)      -- 오늘의 운세 구슬
-    else                                          -- VIP: 귀인(貴人) 금패. 그림이 오면 바꾼다
-      lg.setColor(1, 1, 1); lg.circle("fill", x, y + 34 + dy, 36); color(INK); lg.circle("fill", x, y + 34 + dy, 32); color(GOLD); lg.circle("fill", x, y + 34 + dy, 28)
-      color(RED); lg.circle("fill", x, y + 34 + dy, 22); text("貴", x - 30, y + 15 + dy, 60, "center", 36, CREAM)
-    end
+    Art.menuIcon(Art.menu(m[2]), x, y + 34 + dy)
+    if id == "vip" then text("貴", x - 30, y + 21 + dy, 60, "center", 24, CREAM) end      -- 귀인(貴人) 금패
     if id == "swift" and g.swiftT > 0 then         -- 축지부: 쓰는 중이면 이름 대신 남은 시간
-      outlined(memo("swiftT", math.ceil(g.swiftT), function(v) return ("%d:%02d"):format(floor(v / 60), v % 60) end), x - 60, y + 68 + dy, 120, "center", 24, GOLD)
-    else outlined(m[3], x - 60, y + 68 + dy, 120, "center", 24, WHITE) end
-    if id == "swift" then outlined(memo("swiftN", g.swift, tostring), x, y + 34 + dy, 46, "right", 24, g.swift > 0 and CREAM or DIM) end
+      outlined(memo("swiftT", math.ceil(g.swiftT), function(v) return ("%d:%02d"):format(floor(v / 60), v % 60) end), x - 60, y + 64 + dy, 120, "center", 24, GOLD)
+    else outlined(m[3], x - 60, y + 64 + dy, 120, "center", 24, WHITE) end
+    if id == "swift" then outlined(memo("swiftN", g.swift, tostring), x - 4, y + 32 + dy, 46, "right", 24, g.swift > 0 and CREAM or DIM) end
     if id == "pillars" and g.gold >= R.DRAW_COST or id == "book" and news(g) or id == "fate" and V.sv.news(g) or id == "tasks" and V.tv.news(g) or id == "week" and V.wv.news(g) then
-      color(INK); lg.circle("fill", x + 36, y + 6, 12); color(GOLD); lg.circle("fill", x + 36, y + 6, 8 + sin(V.time * 6) * 2)
+      color(INK); lg.circle("fill", x + 31, y + 9, 10); color(GOLD); lg.circle("fill", x + 31, y + 9, 7 + sin(V.time * 6) * 1.5)
     end
   end
 end
@@ -1975,7 +1973,7 @@ end
 -- 연습 모드 단추: ◀ 동물 ▶ · 새끼·성체·왕·영수 / 평타·그 등급의 스킬들 / 내 레벨 -10 -1 +1 +10
 V.STEPS, V.STEP_TEXT = { -10, -1, 1, 10 }, { "-10", "-1", "+1", "+10" }
 local function practicePanel(g)
-  local y, t = 748, R.heroTier(g)          -- 캐릭터 아래 빈 곳(이펙트를 가리지 않게). 아래 관계 표시(y 1015)를 덮지 않는 높이까지
+  local y, t = 704, R.heroTier(g)          -- 캐릭터 아래 빈 곳(이펙트를 가리지 않게. 2027-01-02 사용자 요청으로 44 올림). 아래 관계 표시(y 1015)를 덮지 않는 높이까지
   lg.push(); lg.translate(16, 0)
   panel(96, y - 6, 460, 62, .85)
   for k = -1, 1, 2 do
@@ -1991,14 +1989,14 @@ local function practicePanel(g)
     button("pTier", k, x + 16, y, 56, 50); box(x, y, 56, 50, k == t and GOLD or DIM, 10)
     text(R.TIER_NAMES[k], x - 10, y + 13, 76, "center", 24, INK)
   end
-  y = y + 64                                 -- 아래 줄: 평타·스킬 하나만 골라 보기(한 번 더 누르면 섞어 나감)
+  y = y + 64                                 -- 아래 줄: 평타·스킬. 켠 것만 나간다(처음에는 모두 꺼짐)
   local kit, moves = R.KIT[t], R.MOVES[g.animal]
   if moves then
     local rows = #kit > 1 and 2 or 1                 -- 두 칸씩
     panel(96, y - 6, 460, rows * 50 + 6, .85)
     for k = 0, #kit do
       local x, by = 102 + k % 2 * 226, y + floor(k / 2) * 50
-      button("pSkill", k, x + 16, by, 222, 44); box(x, by, 222, 44, k == V.practiceK and GOLD or DIM, 10)
+      button("pSkill", k, x + 16, by, 222, 44); box(x, by, 222, 44, V.practiceK and V.practiceK[k] and GOLD or DIM, 10)
       text(k == 0 and "평타" or moves[kit[k]][1], x, by + 8, 222, "center", 24, INK)
     end
     y = y + rows * 50 + 8
@@ -2112,7 +2110,7 @@ function V.load()
     for k = 1, 6 do Art.get(DETAILS[i][k]) end
     Art.get(PROPS[i].marks[1]); Art.get(PROPS[i].marks[2]); Art.get(DETAILS[i].flat)
   end
-  for k = 1, #MENU do if MENU[k][2] then Art.get(MENU[k][2]) end end
+  for k = 1, #MENU do Art.menu(MENU[k][2]) end; Art.menu("menu/gem")
   Art.get("field/portal"); Art.get("field/jangseung"); Art.get("icons/sound")
   require("src.view.season").load(Art)              -- 계절 신수 임시 그림
   V.levelFx = require("src.view.levelfx"); V.levelFx.load()      -- 레벨 업 이펙트
@@ -2132,12 +2130,12 @@ function V.load()
     local dy = button(id, nil, 612, 22, 90, 86) and 4 or 0
     Skin.close(624, 32 + dy)
   end
-  V.av.init({ skin = Skin, tagFont = V.tagFont, motion = V.motion, bugs = V.bugs, hero = function(t, a) return lookArt(t, a, "side") end, width = function(size, s) return Skin.width(font[size], s) end, close = close, stoneArt = V.stoneArt, RED = RED, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
+  V.av.init({ stamp = Board.stamp, skin = Skin, tagFont = V.tagFont, motion = V.motion, bugs = V.bugs, hero = function(t, a) return lookArt(t, a, "side") end, width = function(size, s) return Skin.width(font[size], s) end, close = close, stoneArt = V.stoneArt, RED = RED, button = button, text = text, outlined = outlined, panel = panel, box = box, memo = memo, veil = veil, number = V.number, prect = prect, pframe = pframe, bar = bar, lock = lock, level = level,
     grade = function() return V.animal and V.animal > 11 and R.HOLY_GRADE or V.grade or 1 end, face = V.face, slot = function() return V.slot end, crown = V.crown, time = function() return V.time end, mouse = function() return V.mx, V.my end,
     ART = ART, ELEMENT = ELEMENT, EDGE = EDGE, PANEL = PANEL, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD })
   V.portrait = require("src.view.portrait"); V.portrait.load()                 -- 십이지 창 초상화(고화질)
   V.list = require("src.view.animallist")          -- 십이지 창 목록
-  V.list.init({ portrait = V.portrait, skin = Skin, strip = function() return V.strip end, small = V.tagFont, button = button, text = text, outlined = outlined, box = box, bar = bar, memo = memo, prect = prect, pframe = pframe, level = level, face = V.face, arrow = V.av.arrow,
+  V.list.init({ branch = Board.branch, portrait = V.portrait, skin = Skin, strip = function() return V.strip end, small = V.tagFont, button = button, text = text, outlined = outlined, box = box, bar = bar, memo = memo, prect = prect, pframe = pframe, level = level, face = V.face, arrow = V.av.arrow,
     time = function() return V.time end, glow = function(a, t) return V.cardGlow > 0 and V.cardAnimal == t * 100 + a and V.cardGlow or 0 end,
     ELEMENT = ELEMENT, EDGE = EDGE, INK = INK, CARD = CARD, LINE = LINE, CREAM = CREAM, DIM = DIM, GOLD = GOLD, PALE = { .87, .79, .66 } })
   V.strip = require("src.view.teamstrip")          -- 전장 아래 동물 칸: 끌기·후보 줄·프리셋

@@ -14,6 +14,7 @@ local GOLD = { k = INK, d = { .62, .42, .14 }, g = { .93, .7, .24 }, y = { 1, .8
 local DIRT = { k = INK, d = { .36, .29, .24 }, b = { .55, .46, .38 }, l = { .72, .64, .54 }, w = { .88, .83, .74 }, g = { .5, .6, .4 } }
 local STONE = { k = INK, d = { .34, .33, .34 }, b = { .52, .51, .5 }, l = { .71, .7, .67 }, w = { .9, .89, .85 } }
 local GLOW = { k = INK, d = STONE.d, b = STONE.b, l = STONE.l, w = STONE.w, a = { 1, .72, .24 } }      -- 빛이 새어 나오는 바위(양·개 영수)
+local SKY = { k = { 0, .03, .07 }, d = { 0, .6, .85 }, b = { .02, .78, .96 }, l = { .1, .94, 1 }, w = { .85, 1, 1 } }      -- 돼지 왕의 우물물(그림에서 잰 하늘색)
 local WATER = { k = { .08, .15, .32 }, d = { .17, .38, .74 }, b = { .33, .6, .95 }, l = { .62, .84, 1 }, w = { .96, 1, 1 }, j = { .58, .4, .3 }, i = { .76, .56, .42 }, n = { .38, .25, .2 } }
 local G = {}                                        -- 글리프
 local list, free, time = {}, {}, 0
@@ -131,9 +132,14 @@ function X.init2(Art)                               -- 개·원숭이·돼지
     if dx * dx + (y - 19) ^ 2 < 5 then return "w" end
     return dx < -half * .45 and "y" or dx > half * .55 and "d" or "g"
   end, GOLD, Art)
-  G.drop = Art.glyph({ "..k..", "..k..", ".klk.", ".kbk.", "klbbk", "kwbdk", "kbbdk", ".kkk." }, WATER)
-  G.drop2 = Art.glyph({ "....k....", "...klk...", "...kbk...", "..klbbk..", "..kbbbk..", ".klbbbbk.", "klwbbbdbk", "klwbbbddk", "kblbbbddk", ".kbbbddk.", "..kkkkk.." }, WATER)
-  G.splash = { Art.glyph({ "..k.......k..", ".klk..k..klk.", ".kbk.klk.kbk.", "..k..kbk..k..", ".....kbk.....", ".kk.klbbk.kk.", "klbkkbbbkkblk", ".kbbbbwbbbbk.", "..kkkkkkkkk.." }, WATER), Art.glyph({ ".k..........k", "klk....k...lk", ".k....klk..k.", ".......k.....", "..k.......k..", ".klk.....klk.", "kbbbkkkkkbbbk", ".kkkbbbbbkkk.", "....kkkkk...." }, WATER) }
+  local drop = { "..k..", "..k..", ".klk.", ".kbk.", "klbbk", "kwbdk", "kbbdk", ".kkk." }
+  G.drop = Art.glyph(drop, WATER)
+  local drop2 = { "....k....", "...klk...", "...kbk...", "..klbbk..", "..kbbbk..", ".klbbbbk.", "klwbbbdbk", "klwbbbddk", "kblbbbddk", ".kbbbddk.", "..kkkkk.." }
+  G.drop2 = Art.glyph(drop2, WATER)
+  local splash = { { "..k.......k..", ".klk..k..klk.", ".kbk.klk.kbk.", "..k..kbk..k..", ".....kbk.....", ".kk.klbbk.kk.", "klbkkbbbkkblk", ".kbbbbwbbbbk.", "..kkkkkkkkk.." }, { ".k..........k", "klk....k...lk", ".k....klk..k.", ".......k.....", "..k.......k..", ".klk.....klk.", "kbbbkkkkkbbbk", ".kkkbbbbbkkk.", "....kkkkk...." } }
+  G.splash = { Art.glyph(splash[1], WATER), Art.glyph(splash[2], WATER) }
+  G.sky = { drop = Art.glyph(drop, SKY), drop2 = Art.glyph(drop2, SKY), splash = { Art.glyph(splash[1], SKY), Art.glyph(splash[2], SKY) } }      -- 돼지 왕과 쥐 영수의 물
+  G.moonDrop = Art.crisp(lg.newImage("assets/art/fx/moondrop.png", { mipmaps = true }), true); G.dropQ = { lg.newQuad(0, 0, 28, 34, 41, 34), lg.newQuad(30, 0, 11, 13, 41, 34) }      -- 쥐 영수가 들고 있는 달 물방울(tools/art/moon_drop.py)
   local bricks = brick(0, 0, 9, 6)
   G.well = shape(34, 27, function(x, y)             -- 돌우물(돼지 왕의 등에 진 것): 둥근 돌테 안에 물이 찼다
     local dx = (x - 17.5) / 15.5
@@ -144,7 +150,7 @@ function X.init2(Art)                               -- 개·원숭이·돼지
     if r < .52 then return (x + y * 2) % 9 < 2 and "W" or y < 7 and "B" or "L" end
     if r < 1 then return (x * 2 + y) % 11 == 0 and "d" or y < 7 and "l" or "w" end
     return dx > .62 and "d" or bricks(x, y)
-  end, { k = INK, d = STONE.d, b = STONE.b, l = STONE.l, w = STONE.w, B = WATER.b, L = WATER.l, W = WATER.w }, Art)
+  end, { k = INK, d = STONE.d, b = STONE.b, l = STONE.l, w = STONE.w, B = SKY.b, L = SKY.l, W = SKY.w }, Art)
   G.whale, G.whale1 = Art.get("spirits/pig"), Art.sized("spirits/pig", Art.PAL_AREA)      -- 물고래가 된 제 모습(대장, 부하)
 end
 function X.init3(Art)                               -- 쥐·소·용·양·닭
@@ -239,7 +245,7 @@ local function fire(size, x, y, s, seed, foot)
 end
 local function add(kind, life, x, y)
   local f = table.remove(free) or {}
-  f.kind, f.t, f.life, f.x, f.y, f.to, f.big, f.n, f.a, f.small, f.gold, f.gray = kind, 0, life, x, y, nil, nil, nil, nil, nil, nil, nil
+  f.kind, f.t, f.life, f.x, f.y, f.to, f.big, f.n, f.a, f.small, f.gold, f.gray, f.sky = kind, 0, life, x, y, nil, nil, nil, nil, nil, nil, nil, nil
   if #list > 120 then free[#free + 1] = table.remove(list, 1) end
   list[#list + 1] = f
   return f
@@ -252,7 +258,7 @@ end
 local function body(e) return e.x, e.y - e.size * .38 end
 
 require("src.view.skillfx2")(X, { G = G, put = put, add = add, fire = fire, hub = hub, body = body, shape = shape, time = function() return time end, pal = function(p) return pv.at(p) end,
-  colors = { INK = INK, GOLD = GOLD, DIRT = DIRT, WATER = WATER, FIRE = FIRE, STONE = STONE }, bump = function(...) Hit.bump(...) end })
+  colors = { INK = INK, GOLD = GOLD, DIRT = DIRT, WATER = WATER, SKY = SKY, FIRE = FIRE, STONE = STONE }, bump = function(...) Hit.bump(...) end })
 X.SLAM = .33                                        -- 불칼 베기가 땅을 내려치는 때(blaze 열한 번째 장면)
 -- 한 대가 들어간 순간(bite·palCast). k = 스킬 번호(0 평타, 4~6은 skillfx2.lua). 돌려주는 값: 이 동물의 모습을 여기서 그렸나
 function X.hit(g, u, animal, e, k, tier)
@@ -311,8 +317,10 @@ function X.hit(g, u, animal, e, k, tier)
     local c = add("clods", .3, x, e.y - 8); c.n = lead and 6 or 3
   elseif animal == 10 and k == 0 and tier > 1 then     -- 성체: 돌 갈기로 밀치기 · 왕: 돌뼈다귀 방망이로 내려치기
     if tier == 3 then VF.play("rockhit", x, e.y + 4, left, z) end
-    Hit.bump(x, y, DIRT.l, way, tier == 3 and lead)
-    local c = add("clods", .32, x, e.y - 8); c.n, c.big = lead and 4 + tier or 3, tier == 3
+    Hit.bump(x, y, tier == 2 and STONE.l or DIRT.l, way, tier == 3 and lead)
+    if tier == 3 then local c = add("clods", .32, x, e.y - 8); c.n, c.big = lead and 7 or 3, true end
+  elseif animal == 10 and tier == 2 then                -- 성체의 스킬: 세게 들이받는다(입에서 흙이 나오는 것처럼 보여 흙을 뺐다, 2027-01-02)
+    Hit.bump(x, y, STONE.l, way, lead)
   elseif animal == 10 then                          -- 발로 파낸 흙이 상대에게 쏟아진다
     local f = add("dig", .3, fx, fy + 24); f.to, f.n, f.small = e, lead and (k > 0 and 12 or 5 + tier) or 4, not lead
     if k == 2 then local m = add("bury", .5, e.x, e.y); m.to = e end
@@ -327,10 +335,12 @@ function X.hit(g, u, animal, e, k, tier)
     local sure = (u.count or 0) % R.SURE_EVERY == 0
     for i = 1, lead and (sure and 7 or 3) or 2 do local f = add("glint", sure and .42 or .26, x + cos(i * 2.2) * (sure and 34 or 20), y + sin(i * 2.2) * (sure and 30 or 16)); f.n = i end
   elseif animal == 11 then
-    if (tier < 4 or k > 0) and k ~= 1 then local f = add("pour", .26, fx, fy); f.to, f.n, f.small = e, lead and 6 + tier * 2 or 4, not lead end
-    if k == 1 then VF.play("icicle", e.x, e.y + 8, left, big) else local s = add("splash", .28, x, e.y); s.small = not lead end
+    local wet = tier > 2 and k ~= 1                     -- 새끼·성체는 물 없이 몸으로 들이받기만(2027-01-02 사용자 요청)
+    if wet and (tier < 4 or k > 0) then local f = add("pour", .26, fx, fy); f.to, f.n, f.small, f.sky = e, lead and 6 + tier * 2 or 4, not lead, tier == 3 end
+    if wet then local s = add("splash", .28, x, e.y); s.small, s.sky = not lead, tier == 3
+    else if k == 1 then VF.play("icicle", e.x, e.y + 8, left, big) end; Hit.bump(x, y, WATER.b, way, lead and tier == 2) end
     if k == 1 then
-    elseif k == 2 then local f = add("well", .6, g.x, g.y - R.heroSize(g) - 74); f.a = x < fx and -1 or 1; local r = add("ring4", .55, g.x, g.y); r.n, r.t = 210, -.12
+    elseif k == 2 then local f = add("well", .6, g.x, g.y - R.heroSize(g) - 74); f.a = x < fx and -1 or 1; local r = add("ring4", .55, g.x, g.y); r.n, r.t, r.sky = 210, -.12, tier == 3
     elseif k == 3 then                              -- 고래가 지나간 자리마다 얼음 기둥
       local f = add("whale", .55, fx, fy); f.a, f.small = a, not lead
       for i = 1, 5 do local d = 24 + i * 62; VF.play("icespike", fx + cos(a) * d, fy + sin(a) * d + R.heroSize(g) * .32, left, z, i * .07, 1.2) end
@@ -344,7 +354,7 @@ function X.hit(g, u, animal, e, k, tier)
     for i = 1, k == 0 and tier > 1 and not lead and 2 or 0 do      -- 새끼는 꼬리 물방울로 직접 친다(날리지 않는다)
       local f = add("dart", .12, fx, fy); f.to, f.n, f.small, f.t = e, 1, not lead, -(i - 1) * .07; f.a = i % 2 * 2 - 1
     end
-    if k == 0 then local s = add("splash", .18, x, y + 12); s.small = true end
+    if k == 0 then local s = add("splash", tier == 4 and .24 or .18, x, y + (tier == 4 and lead and 24 or 12)); s.small, s.sky = tier < 4 or not lead, tier == 4 end      -- 영수는 달 물방울이 터진다
   elseif animal == 1 then
     if k == 1 then                                    -- 땅 울림: 둘레에 돌기둥이 물결처럼
       for i = 1, lead and 16 or 8 do local q = i * (lead and pi / 4 or pi / 4) + (i > 8 and pi / 8 or 0); local r = i > 8 and 170 or 96; local f = add("pillar", .5, g.x + cos(q) * r, g.y + sin(q) * r * .6 + 6); f.t, f.small, f.n = i > 8 and -.09 or 0, not lead, .7 end
@@ -483,8 +493,14 @@ local function stream(g, u)
     for i = 1, n do fire(lead and (i % 2 == 0 and 3 or 2) or 1, e.x + (i - (n + 1) / 2) * e.size * .62 / n, e.y - e.size * (i % 2 == 0 and .12 or .02), lead and 2 or 1, i * 1.7, true) end
   end
 end
-function X.shot(a, g)                               -- 날아가는 새순 화살 · 하늘에서 떨어지는 용의 바위
+function X.shot(a, g)                               -- 날아가는 새순 화살 · 하늘에서 떨어지는 용의 바위 · 쥐 영수의 달 물방울. 돌려주는 값: 여기서 그렸나
   local e = a.e
+  if a.animal == 0 and g.tgrade[a.slot] == 4 then
+    local big, flip = a.slot == 1, e.x > a.x
+    lg.setColor(1, 1, 1); lg.draw(G.moonDrop, G.dropQ[big and 1 or 2], floor(a.x + .5), floor(a.y + .5), 0, flip and -1 or 1, 1, big and 14 or 5.5, big and 17 or 6.5)
+    return true
+  end
+  if a.animal ~= 3 and a.animal ~= 4 then return end
   if a.animal == 4 then                              -- 머리 위에서 떠올라 크게 호를 그리고 상대에게 내리꽂힌다
     local lead, x, y = a.slot == 1, body(e)
     local tier = g.tgrade[a.slot] or 2
@@ -495,10 +511,11 @@ function X.shot(a, g)                               -- 날아가는 새순 화�
     local qx, qy = a.fx + (x - a.fx) * p, a.fy + (y - a.fy) * p * p - sin(p * pi) * (40 + a.full * .22)
     put(G.boulder[lead and tier or 1], qx, qy, 2, turn)
     if lead and tier > 2 then for k = -1, 1, 2 do put(G.boulder[1], qx + k * (30 + tier * 7), qy - 10 + k * 12, 2, turn * k) end end
-    return
+    return true
   end
   lg.setColor(1, 1, 1)
   VF.loop("arrow", time, a.x, a.y, atan2(e.y - e.size * .35 - a.y, e.x - a.x), a.slot == 1 and 2 or 1)
+  return true
 end
 
 -- 개의 방패: 상대 쪽으로 쑥 내밀었다가 사라진다. 막은 것이면 부르르 떨고 금이 간다
@@ -554,7 +571,7 @@ function X.over(g)
       local x, y = hub(g, f.to)
       put(G.leaf, f.x + (x - f.x) * p * p, f.y + (y - f.y) * p * p - sin(p * pi) * (24 + f.n * 5), 2, floor(f.t * 14 + f.n) * pi / 2)
     elseif kind == "pop" then
-      for k = 1, 5 do local a = k * 1.26 + .3; put(G.leaf, f.x + cos(a) * (8 + p * 34) * s / 2, f.y + sin(a) * (8 + p * 28) * s / 2, 2, k * pi / 2) end
+      for k = 1, 5 do local a = k * 1.26 + .3; put(G.leaf, f.x + cos(a) * (10 + p * 42) * s / 2, f.y + sin(a) * (10 + p * 35) * s / 2, 2, k * pi / 2) end
     elseif kind == "ball" or kind == "shot" then
       local x, y = body(f.to)
       local qx, qy = f.x + (x - f.x) * p, f.y + (y - f.y) * p - (f.n and sin(p * pi) * 40 or 0)
@@ -564,7 +581,7 @@ function X.over(g)
     elseif f.t < 0 then                               -- 아직 차례가 아니다
     elseif kind == "burst" then
       for k = 1, f.n do
-        local a, q = k * 2 * pi / f.n + .5, (10 + p * (f.big and 64 or 40)) * s / 2
+        local a, q = k * 2 * pi / f.n + .5, (12 + p * (f.big and 80 or 50)) * s / 2
         fire((p < .5 and 3 or p < .8 and 2 or 1) - (f.big and 0 or 1), f.x + cos(a) * q, f.y + sin(a) * q * .6 - p * 12, s, k)
       end
     elseif kind == "ring" then
@@ -628,7 +645,7 @@ function X.over(g)
         local a = k * pi / 9 + (kind == "ring3" and p or 0)
         local x, y = f.x + cos(a) * q, f.y + sin(a) * q * .6
         if kind == "ring5" then put(G.leaf, x, y - sin(p * pi) * 26, 2, floor(p * 8 + k) * pi / 2)
-        elseif kind == "ring3" then put(G.spark, x, y - 10, p < .7 and 2 or 1) elseif kind == "ring2" then put(G.clod[k % 2 + 1], x, y - sin(p * pi) * 24, 2) else put(G.splash[floor(time * 9 + k) % 2 + 1], x, y, 2, 0, k % 2 == 0, true) end
+        elseif kind == "ring3" then put(G.spark, x, y - 10, p < .7 and 2 or 1) elseif kind == "ring2" then put(G.clod[k % 2 + 1], x, y - sin(p * pi) * 24, 2) else put((f.sky and G.sky or G).splash[floor(time * 9 + k) % 2 + 1], x, y, 2, 0, k % 2 == 0, true) end
       end
     elseif kind == "dig" then                         -- 흙덩이가 포물선으로
       local x, y = body(f.to)
@@ -644,18 +661,18 @@ function X.over(g)
       local x, y = body(f.to)
       for k = 1, f.n do
         local q = p * 1.5 - k / f.n * .5
-        if q > 0 and q < 1 then put((f.small or k % 2 == 0) and G.drop or G.drop2, f.x + (x - f.x) * q, f.y + (y - f.y) * q + sin(k * 2.1) * (6 + q * 16) - sin(q * pi) * 30, 2, atan2(y - f.y, x - f.x) + pi / 2) end
+        if q > 0 and q < 1 then local w = f.sky and G.sky or G; put((f.small or k % 2 == 0) and w.drop or w.drop2, f.x + (x - f.x) * q, f.y + (y - f.y) * q + sin(k * 2.1) * (6 + q * 16) - sin(q * pi) * 30, 2, atan2(y - f.y, x - f.x) + pi / 2) end
       end
-    elseif kind == "splash" then put(G.splash[p < .5 and 1 or 2], f.x, f.y + 6, f.small and 2 or 4, 0, false, true)
+    elseif kind == "splash" then put((f.sky and G.sky or G).splash[p < .5 and 1 or 2], f.x, f.y + 6, f.small and 2.5 or 5, 0, false, true)
     elseif kind == "well" then
       local tip = min(1, p * 2.6) * 2.1 * f.a
       put(G.well, f.x, f.y, 2, tip)
-      if p > .25 then for k = 1, 9 do local q = (p * 3 + k / 9) % 1; put(k % 2 == 0 and G.drop or G.drop2, f.x + f.a * (26 + q * 34) + (k % 3 - 1) * 9, f.y + 6 + q * q * 150, 2) end end
+      if p > .25 then for k = 1, 9 do local q = (p * 3 + k / 9) % 1; put(k % 2 == 0 and G.sky.drop or G.sky.drop2, f.x + f.a * (26 + q * 34) + (k % 3 - 1) * 9, f.y + 6 + q * q * 150, 2) end end
     elseif kind == "whale" then                       -- 물결을 탄 고래가 한 줄로
       local c, n = cos(f.a), sin(f.a)
       local d = 20 + 330 * p
       for k = 1, 8 do local q = d - k * 26; if q > 0 then put(G.splash[(k + floor(time * 10)) % 2 + 1], f.x + c * q, f.y + n * q + 34, k > 5 and 1 or 2, 0, k % 2 == 0, true) end end
-      lg.setColor(1, 1, 1); local w = f.small and G.whale1 or G.whale; lg.draw(w.img, floor((f.x + c * d) / 2) * 2, floor((f.y + n * d - sin(p * pi * 2) * 12) / 2) * 2 + R.heroSize(g) * .4, 0, c < 0 and s or -s, s, w.cx, w.foot)
+      lg.setColor(1, 1, 1); local w = f.small and G.whale1 or G.whale; if w.fine then s = s / 2 end; lg.draw(w.img, floor((f.x + c * d) / 2) * 2, floor((f.y + n * d - sin(p * pi * 2) * 12) / 2) * 2 + R.heroSize(g) * .4, 0, c < 0 and s or -s, s, w.cx, w.foot)
     end
   end
   lg.setColor(1, 1, 1)

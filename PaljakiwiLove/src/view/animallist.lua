@@ -18,6 +18,7 @@ local list, seen, seenAt = {}, nil, -9
 local tall = 0
 local T = { on = false }
 local KEY = {}
+local INK = { 0, 0, 0 }                            -- 카드 왼쪽 위 한자의 색(매번 새 표를 만들지 않게)
 for i = 1, 100 do KEY[i] = { "alLv" .. i, "alNm" .. i, "alSh" .. i } end
 
 -- 카드 바탕 그림(처음에 한 번만 만든다): 등급 다섯 × 가짐·없음. 짙은 테두리 · 밝은 안테두리 · 등급 색과 열두 갈래 빛살 · 아래 이름 칸
@@ -80,7 +81,9 @@ local function card(g, i, c, x, y, swap)
   if not K.portrait.draw(c.a, t, x + CW / 2, y + 103) then Art.center(K.face(c.a, t), x + CW / 2, y + 56, 92) end
   local pen, dim = K.skin.pen(el), c.own and 1 or .6                              -- 왼쪽 위: 한지 동그라미에 오행 색 글자
   lg.setColor(.16, .09, .06); lg.circle("fill", x + 21, y + 21, 16, 32); lg.setColor(1 * dim, .96 * dim, .87 * dim); lg.circle("fill", x + 21, y + 21, 13.5, 32)
-  K.skin.setFont(K.small); lg.setColor(pen[1] * dim, pen[2] * dim, pen[3] * dim); K.skin.printf(h and G.elementHanja[R.element(c.a) + 1] or G.branches[c.a + 1], x + 1, y + 9, 40, "center")
+  INK[1], INK[2], INK[3] = pen[1] * dim, pen[2] * dim, pen[3] * dim
+  if h then K.skin.setFont(K.small); lg.setColor(INK); K.skin.printf(G.elementHanja[R.element(c.a) + 1], x + 1, y + 9, 40, "center")
+  else K.branch(c.a, x + 21, y + 21, 21, INK) end                                -- 명식판과 같은 붓글씨
   if c.own then K.outlined(K.memo(KEY[i][1], c.lv, K.level), x, y + 11, CW - 13, "right", 22, K.CREAM) end
   K.skin.setFont(K.small); if c.own then lg.setColor(1, .98, .92) else lg.setColor(.72, .69, .72) end
   K.skin.printf(K.memo(KEY[i][2], t * 100 + c.a, function() return nameOf(c) end), x - 10, y + 115, CW + 20, "center")

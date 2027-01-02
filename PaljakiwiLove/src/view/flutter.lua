@@ -2,7 +2,7 @@
 -- 전장에서는 몸 위에서 날갯짓하며 한 박자 늦게 따라온다. 보이기만 할 뿐 규칙과 상관없다. 창·초상화·부하는 그림 그대로(나비도 함께) 그린다
 local B = {}
 local floor, sin, min, abs = math.floor, math.sin, math.min, math.abs
-local PATH, CELL, FAR = "assets/art/spirits/rabbit.png", 2, 260
+local PATH, CELL, FAR = "assets/art/spirits/rabbit.png", 1, 260
 local set                                            -- { bare = 나비 없는 몸 그림, 나비 }
 
 -- 붙어 있는 덩어리마다 칸 번호를 모은다(가장 큰 것이 몸)
@@ -28,7 +28,7 @@ local function blobs(data, w, h)
   table.sort(list, function(a, b) return #a > #b end)
   return list
 end
-local function image(data) local img = love.graphics.newImage(data); img:setFilter("nearest", "nearest"); return img end
+local function image(data) return require("src.view.art").crisp(love.graphics.newImage(data)) end
 local function build()
   local data = love.image.newImageData(PATH)
   local w, h = data:getDimensions()
@@ -53,7 +53,7 @@ end
 local bare
 function B.body(a)
   if not set then build() end
-  bare = bare or { img = set.bare, pixel = true, cx = a.cx, cy = a.cy, foot = a.foot, w = a.w, h = a.h }
+  bare = bare or { img = set.bare, pixel = true, fine = true, cell = 1, cx = a.cx, cy = a.cy, foot = a.foot, w = a.w, h = a.h }
   return bare
 end
 -- 시간만큼 따라간다: (x, y)는 내 동물 발끝, flip이면 오른쪽을 본다
@@ -84,7 +84,7 @@ function B.near(a, x, y, flip, time, cell)
   for i = 1, #set do
     local b = set[i]
     local shut = (time * 5 + i * .37) % 1 > .6
-    local px, py = x + (b.mx - a.cx) * cell * (flip and -1 or 1) + sin(time * 1.5) * 4 * cell, y + (b.my - a.foot + sin(time * 2.7) * 3 + (shut and 1 or 0)) * cell
+    local px, py = x + (b.mx - a.cx) * cell * (flip and -1 or 1) + sin(time * 1.5) * 8 * cell, y + (b.my - a.foot + sin(time * 2.7) * 6 + (shut and 2 or 0)) * cell
     love.graphics.draw(shut and b.shut or b.open, floor(px + .5), floor(py + .5), 0, flip and -cell or cell, cell, floor(b.w / 2), floor(b.h / 2))
   end
 end

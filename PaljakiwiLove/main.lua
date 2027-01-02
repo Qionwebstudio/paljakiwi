@@ -789,10 +789,14 @@ function practiceLevel(lv)
   for k = R.teamOpen(game) + 1, R.TEAM do game.team[k], game.tgrade[k] = -1, 0 end
   R.pals(game); R.refresh(game); game.hp = game.stats.hp
 end
--- 스킬 골라 보기: 0 평타만 · 1~3 그 등급의 스킬만(한 번 더 누르면 처음처럼 섞어 나감). 앞에 안 쓰러지는 몬스터 셋을 불러 세운다
+-- 공격 골라 보기(2027-01-02 사용자 결정): 처음에는 모두 꺼져 있고, 켠 것만 나간다(0 평타 · 1~3 그 등급의 스킬). 한 번 더 누르면 꺼진다. 여럿을 켜면 차례로.
+-- V.practiceK = 켠 것의 표(없으면 nil). 켜면 앞에 안 쓰러지는 몬스터 셋을 불러 세운다
+local chosen = {}
 function practiceSkill(k)
-  V.practiceK = V.practiceK ~= k and k or nil
-  if not V.practiceK or game.dun then return end
+  local s = V.practiceK or {}
+  s[k] = not s[k] or nil
+  V.practiceK = next(s) and s or nil
+  if not s[k] or game.dun then return end
   if game.island ~= 1 or M.safeAt(1, game.x, game.y) then game.island = 1; game.x, game.y = M.along(1, .3) end
   local n, f = 0, game.face or 1
   for _, e in ipairs(game.enemies) do
@@ -805,9 +809,14 @@ function practiceSkill(k)
   game.scan, game.hits, game.turn = 0, 0, 0
 end
 function practiceStep()                     -- 매 걸음 앞: 고른 것만 나가게 하고 몬스터를 채워 준다
-  local k = V.practiceK
-  if not k then return end
-  if k == 0 then game.hits = 0 else game.turn, game.hits = k - 1, math.max(game.hits or 0, 2) end
+  local on, n = V.practiceK, 0
+  if not on then game.bite = math.max(game.bite, 1) end                                     -- 다 꺼져 있으면 때리지 않는다
+  if not on or not on[0] then for i = 1, #game.pals do game.pals[i].cool = math.max(game.pals[i].cool, 1) end      -- 소환 동물은 평타를 켰을 때만, 평타만
+  else for i = 1, #game.pals do game.pals[i].hits = 0 end end
+  if not on then return end
+  for k = 0, 3 do if on[k] then n = n + 1; chosen[n] = k end end
+  local k = chosen[(game.count or 0) % n + 1]
+  if k == 0 then game.hits = 0 else game.turn, game.hits = k - 1, math.max(game.hits or 0, R.SKILL_HITS - 1) end
   for _, e in ipairs(game.near) do if e.dummy then e.hp, e.dead = e.maxHp, 0 end end
 end
 function practice()

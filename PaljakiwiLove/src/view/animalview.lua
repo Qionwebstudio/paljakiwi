@@ -240,29 +240,35 @@ local function skillTab(t, lv, h, a)
   local moves, kit = R.MOVES[a], R.KIT[t]           -- 십이지: 등급마다 다른 스킬의 이름(style.lua·style2.lua). 설명은 skilltext.lua
   R.skills(t, lv, skill)
   local n = R.SKILL_COUNT[t]
+  -- 맨 위 한 줄: 평타가 몇 마리를 얼마나(한 마리가 원칙, 영수 셋만 둘레까지. 2027-01-02 사용자 결정)
+  row(36, 714, 648, 42, true)
+  K.skin.setFont(K.tagFont)
+  local c = K.skin.pen(K.GOLD); love.graphics.setColor(c[1], c[2], c[3]); K.skin.printf("평타", 54, 722, 80, "left")
+  c = K.skin.pen(K.CREAM); love.graphics.setColor(c[1], c[2], c[3])
+  K.skin.printf(K.memo("avbasic", a * 10 + t, function() return Tell.basic(a, t) end), 150, 722, AV.SKILL_W, "left")
   for k = 1, n do                                   -- 스킬이 없는 자리는 그냥 빈칸(2027-01-02 사용자 결정)
-    local y, st = 716 + (k - 1) * 136, skill[k]
+    local y, st = 762 + (k - 1) * 121, skill[k]
     local move = moves and moves[kit[k]]
     local on = st >= 0
-    row(36, y, 648, 130, on)
-    color(on and GRADE_COLOR[t] or K.LINE); K.prect(50, y + 23, 84, 84, 8); color(K.PANEL); K.prect(54, y + 27, 76, 76, 6)
-    love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-skill"), 92, y + 65, 64, on and 1 or .3)
+    row(36, y, 648, 116, on)
+    color(on and GRADE_COLOR[t] or K.LINE); K.prect(50, y + 16, 84, 84, 8); color(K.PANEL); K.prect(54, y + 20, 76, 76, 6)
+    love.graphics.setColor(1, 1, 1); Art.icon(Art.get("icons/q-skill"), 92, y + 58, 64, on and 1 or .3)
     -- 윗줄: 이름 · 강화 점(아직이면 열리는 레벨), 아래 세 줄까지: 앞의 적 몇 마리에게 공격력의 몇 %를 어떻게(2027-01-02 사용자 결정)
-    K.text(h and R.HOLY[h].skills[k].name or move[1], 150, y + 6, 300, "left", 36, on and K.CREAM or K.DIM)
+    K.text(h and R.HOLY[h].skills[k].name or move[1], 150, y + 4, 300, "left", 36, on and K.CREAM or K.DIM)
     K.skin.setFont(K.tagFont)
-    if on then for p = 1, R.SKILL_MAX do color(p <= st and K.GOLD or K.LINE); K.prect(562 + (p - 1) * 22, y + 16, 16, 16, 0) end
+    if on then for p = 1, R.SKILL_MAX do color(p <= st and K.GOLD or K.LINE); K.prect(562 + (p - 1) * 22, y + 11, 16, 16, 0) end
     else
       local c = K.skin.pen(K.DIM); love.graphics.setColor(c[1], c[2], c[3])
-      K.skin.printf(K.memo(key("avso", k), R.SKILL_OPEN[k], function(v) return "LV " .. v .. " 열림" end), 522, y + 12, 150, "right")
+      K.skin.printf(K.memo(key("avso", k), R.SKILL_OPEN[k], function(v) return "LV " .. v .. " 열림" end), 522, y + 8, 150, "right")
     end
     local c = K.skin.pen(on and K.CREAM or K.DIM); love.graphics.setColor(c[1], c[2], c[3])
-    K.skin.printf(K.memo(key("avst", k), a * 1e4 + t * 1e3 + k * 10 + max(0, st), function() return Tell.text(a, t, k, st) end), 150, y + 43, 528, "left")
+    K.skin.printf(K.memo(key("avst", k), a * 1e4 + t * 1e3 + k * 10 + max(0, st), function() return Tell.text(a, t, k, st) end), 150, y + 38, AV.SKILL_W, "left")
   end
 end
 AV.SKILL_W, AV.SKILL_LINES = 528, 3                 -- 설명 칸의 너비와 들어가는 줄 수(main.lua의 --shot이 잰다)
 
--- 걸어 다니는 그림(2027-01-02 사용자 결정): 전장의 캐릭터 그림 그대로 좌우로 계속 걷는다. 한 칸 = 화면 4px(새끼·성체)·3px(왕·영수). 등급이 높을수록 크다
-local CELLS, FLOOR, LEFT, RIGHT, WALK = { 4, 4, 3, 3 }, 460, 128, 592, 80      -- 바닥 높이, 걷는 곳의 양 끝, 걷는 빠르기(초당 px)
+-- 걸어 다니는 그림(2027-01-02 사용자 결정): 전장의 캐릭터 그림 그대로 좌우로 계속 걷는다. 한 칸 = 화면 2px(새끼·성체)·1.5px(왕·영수). 등급이 높을수록 크다
+local CELLS, FLOOR, LEFT, RIGHT, WALK = { 2, 2, 1.5, 1.5 }, 460, 128, 592, 80      -- 바닥 높이, 걷는 곳의 양 끝, 걷는 빠르기(초당 px)
 local walk = {}                                    -- of: 지금 걷는 동물, at: 걷기 시작한 때
 local function walker(a, t, own)
   local lg, now = love.graphics, K.time()
@@ -315,10 +321,12 @@ function AV.draw(g, a)
   K.close("animal")
   walker(a, t, own)
   -- 이름 크게, 그 오른쪽에 승급 별, 아래에 등급 작게(2027-01-02 사용자 결정)
-  local name = K.memo("avname", a, function() return h and R.HOLY[h].name or G.branches[i] .. " " .. G.animalNames[i] end)
-  K.outlined(name, 40, 112, 460, "left", 72, K.CREAM)
-  AV.stars("avrk", rank, 40 + K.width(72, name) + 14, 150, 13)
-  K.outlined(h and (R.HOLY[h].season and "계절 신수" or "신수") or R.TIER_NAMES[t], 40, 186, 260, "left", 36, GRADE_COLOR[t])
+  local name = h and R.HOLY[h].name or G.animalNames[i]
+  local nx = h and 40 or 126                       -- 왼쪽 위 한자는 명식판의 칸과 붓글씨 그대로(2027-01-02 사용자 요청)
+  if not h then K.stamp(a, 42, 108, 70) end
+  K.outlined(name, nx, 112, 460, "left", 72, K.CREAM)
+  AV.stars("avrk", rank, nx + K.width(72, name) + 14, 150, 13)
+  K.outlined(h and (R.HOLY[h].season and "계절 신수" or "신수") or R.TIER_NAMES[t], 40, 190, 260, "left", 36, GRADE_COLOR[t])
   if h then costArt = K.face(a) end                 -- 조각 칸에는 작은 그림
   -- 앞·뒤 동물
   for way = -1, 1, 2 do

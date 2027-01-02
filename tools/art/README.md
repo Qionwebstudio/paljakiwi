@@ -110,6 +110,10 @@ VfxSmith "Level up" 시트(`ArtConcepts/2027-01-01_레벨업이펙트/`)에서 �
 - `python tools/art/zodiac_sheet.py 최종폴더 결과.png`
 - `python tools/art/snake_spirit_black.py 원본.png 결과.png`: 뱀 영수의 흰 피부만 검게 바꾼다.
 
+## menu_icons.py · moon_drop.py (Python, Pillow·numpy·opencv)
+- `python tools/art/menu_icons.py`: 보관해 둔 원본에서 전장 메뉴 아이콘 11개와 머리판 다이아를 긴 변 50칸(한 칸 1px)으로 → `assets/art/menu/`.
+- `python tools/art/moon_drop.py`: 쥐 영수가 던지는 달 물방울(대장·소환 동물 두 크기) → `assets/art/fx/moondrop.png`.
+
 ## zodiac_pixel.py (Python, Pillow·numpy·opencv)
 `최종/`의 12동물 그림을 게임용 픽셀로 줄인다. 칸마다 가장 많은 색을 고르고 짙은 외곽선을 살리며, 성체·왕·영수는 몸 면적(1685·3094·3274칸), 새끼는 가로·세로 길이(√(가로×세로) 34칸)를 맞춘다.
 - `python tools/art/zodiac_pixel.py ArtConcepts/2027-01-01_12동물새디자인/최종 PaljakiwiLove/assets/art [닭4 용4 …]` (저장소 루트에서, 이름을 적으면 그 그림만)

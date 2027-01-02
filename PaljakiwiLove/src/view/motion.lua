@@ -5,10 +5,11 @@
 -- 규칙(때리는 때·피해)은 그대로 두고, 다음에 때릴 때까지 남은 시간(R.leadNext)에 맞춰 준비 장면을 먼저 보여 준다.
 local R = require("src.game.rules")
 local G = require("src.saju.ganji")
+local Art = require("src.view.art")
 local lg = love.graphics
 local floor, min, max = math.floor, math.min, math.max
 local Mo = {}
-Mo.UNDER, Mo.PAL_UNDER = 6, 10                       -- 발끝 아래 남긴 줄(도구와 같은 값)
+Mo.UNDER, Mo.PAL_UNDER = 12, 10                       -- 발끝 아래 남긴 줄(도구와 같은 값)
 Mo.WIND, Mo.HIT, Mo.BACK = .26, .16, .14             -- 준비(5·6) · 때리는 순간(7) · 돌아옴(8)의 가장 긴 시간(초). 빨리 때리는 동물은 간격에 맞춰 짧아진다
 Mo.PACE = 6                                          -- 걷기: 초당 장면 수(네 장면 = 두 걸음). 2027-01-02 사용자 요청으로 9에서 늦춤. 부스터를 켜도 발 박자는 그대로(빨라졌다 느려졌다 하지 않게)
 Mo.WALKS = { [103] = 8 }                             -- 걷기 장면이 넷이 아닌 대장 그림: 단계 × 100 + 동물 번호 + 1 → 장면 수. 아기 호랑이(tools/art/tiger_cub_walk.py)
@@ -22,12 +23,12 @@ local function load(dir, a, under, walks, second)
   local path = "assets/art/motion/" .. dir .. "/" .. G.animalIds[a] .. (second and "-2" or "") .. ".png"
   if not love.filesystem.getInfo(path) then return false end
   local data = love.image.newImageData(path)
-  local img = lg.newImage(data); img:setFilter("nearest", "nearest")
+  local img = Art.crisp(lg.newImage(data))
   walks = second and 0 or walks or 4
   local w, h = img:getWidth() / (walks + 4), img:getHeight()
   local set = { walk = {} }                          -- walk[1..] 걷기, [5]~[8] 공격
   for k = 1, walks + 4 do
-    local one = { img = img, quad = lg.newQuad((k - 1) * w, 0, w, h, img:getWidth(), h), pixel = true, cx = w / 2, cy = floor((h - under) / 2), foot = h - under, w = w, h = h }
+    local one = { img = img, fine = true, cell = 1, quad = lg.newQuad((k - 1) * w, 0, w, h, img:getWidth(), h), pixel = true, cx = w / 2, cy = floor((h - under) / 2), foot = h - under, w = w, h = h }
     if k <= walks then set.walk[k] = one; if k <= 4 then set[k] = one end else set[k - walks + 4] = one end
   end
   if not second then set.two = load(dir, a, under, walks, true) end      -- two[5]~[8] 둘째 공격

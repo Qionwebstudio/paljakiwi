@@ -1318,10 +1318,10 @@ return function(check)
     do                                                -- 싸울 때 설 자리(palspot.lua): 숫자·막대에 안 가리고, 대장과 서로를 안 가리게
       local team, near0 = { u.team[2], u.team[3], u.team[4], u.team[5], u.team[6] }, u.near
       local foe = { dead = 0, kind = "wild" }
-      local function look(far, crowd)                  -- 상대 크기·거리·방향을 바꿔 가며 다섯의 자리를 잰다
+      local function look(crowd)                       -- 상대 크기·거리·방향을 바꿔 가며 다섯의 자리를 잰다
         local r = { n = 0, wide = 0, cover = 0, hide = 0, near = 0, close = 0, bury = 0, out = 0 }
-        local was = R.slotFar; R.slotFar = function() return far end
-        for _, size in ipairs({ 60, 100, 150 }) do for _, d in ipairs(far and { 90, 140, 245, 330 } or { 80, 130 }) do for deg = 0, 359, 10 do
+        local was = R.slotFar; R.slotFar = function() return true end
+        for _, size in ipairs({ 60, 100, 150 }) do for _, d in ipairs({ 90, 140, 245, 330 }) do for deg = 0, 359, 10 do
           local a = deg * math.pi / 180
           foe.x, foe.y, foe.size = u.x + math.cos(a) * d, u.y + math.sin(a) * d, size
           u.near, u.seats, u.palT = { foe }, nil, 0
@@ -1330,33 +1330,29 @@ return function(check)
           for k = 2, 6 do
             local x, y = R.palSeat(u, k, foe)
             at[k], r.n = { x, y }, r.n + 1
-            if far and ((x - u.x) ^ 2 + (y - u.y + 30) ^ 2) ^ .5 > R.FAR_LEASH + 1 then r.wide = r.wide + 1 end
+            if ((x - u.x) ^ 2 + (y - u.y + 30) ^ 2) ^ .5 > R.FAR_LEASH + 1 then r.wide = r.wide + 1 end
             if R.palCovers(u, x, y, 0) then r.cover = r.cover + 1 end
             if R.palHides(u, x, y) then r.hide = r.hide + 1 end
             if R.palBuried(u, x, y, foe) > .3 then r.bury = r.bury + 1 end
             if math.abs(x - u.x) > 330 then r.out = r.out + 1 end
             local gap = ((x - foe.x) ^ 2 + ((y - foe.y + size * .35 - 14) / .6) ^ 2) ^ .5
-            if far and gap < size * .5 + 110 or not far and math.abs(x - foe.x) > size * .42 + 100 then r.near = r.near + 1 end
+            if gap < size * .5 + 110 then r.near = r.near + 1 end
             for j = 2, k - 1 do if math.abs(at[j][1] - x) < 20 and math.abs(at[j][2] - y) < 16 then r.close = r.close + 1 end end
-            if not far then                            -- 들이받기: 선 자리에서 조금만, 몬스터 쪽으로
-              local bx, by = R.palButt(u, k, foe); local go = ((bx - x) ^ 2 + (by - y) ^ 2) ^ .5
-              if go > R.BUTT + 50 or (bx - foe.x) ^ 2 + (by - foe.y + size * .3 - 14) ^ 2 > (x - foe.x) ^ 2 + (y - foe.y + size * .3 - 14) ^ 2 then r.out = r.out + 1 end
-            end
           end
         end end end
         R.slotFar = was
         return r
       end
-      for _, far in ipairs({ true, false }) do
-        local name, one, many = far and "원거리" or "근거리", look(far, 0), look(far, 5)
+      do
+        local name, one, many = "원거리", look(0), look(5)
         check(name .. " 부하 자리: 대장·막대를 안 가림(한 마리/여섯 마리)", one.cover .. "/" .. (many.cover < many.n * .01 and "1% 아래" or many.cover), "0/1% 아래")
         check(name .. " 부하 자리: 내가 받은 피해 숫자를 안 가림", one.hide < one.n * .01 and many.hide < many.n * .03 and "거의 없음" or one.hide .. "/" .. many.hide .. "/" .. many.n, "거의 없음")
-        check(name .. " 부하 자리: 몬스터의 피해 숫자에 안 덮임", one.bury == 0 and many.bury < many.n * (far and .03 or .1) and "거의 없음" or one.bury .. "/" .. many.bury .. "/" .. many.n, "거의 없음")
+        check(name .. " 부하 자리: 몬스터의 피해 숫자에 안 덮임", one.bury == 0 and many.bury < many.n * .03 and "거의 없음" or one.bury .. "/" .. many.bury .. "/" .. many.n, "거의 없음")
         check(name .. " 부하 자리: 서로 안 겹침, 화면 안, 대장 곁", one.close + many.close + one.out + many.out + one.wide + many.wide, 0)
-        check(name .. (far and " 부하 자리: 몬스터와 거리를 둠" or " 부하 자리: 몬스터 바로 곁"), one.near < one.n * .01 and many.near < many.n * (far and .05 or .1) and "좋음" or one.near .. "/" .. many.near .. "/" .. many.n, "좋음")
+        check(name .. " 부하 자리: 몬스터와 거리를 둠", one.near < one.n * .01 and many.near < many.n * .05 and "좋음" or one.near .. "/" .. many.near .. "/" .. many.n, "좋음")
       end
       do                                              -- 몬스터가 조금씩 움직여도 자리를 자꾸 바꾸지 않는다
-        local was = R.slotFar; R.slotFar = function(_, k) return k % 2 == 0 end
+        local was = R.slotFar; R.slotFar = function() return true end
         foe.size, u.seats, u.near = 90, nil, { foe }
         local last, jump = {}, 0
         for f = 1, 300 do
@@ -1370,7 +1366,40 @@ return function(check)
         R.slotFar = was
         check("부하 자리: 몬스터가 조금 움직여도 자리를 지킴(5초에 옮김 두 번 아래)", jump < 2 and "지킴" or jump, "지킴")
       end
+      do                                              -- 근거리 부하는 자리를 잡지 않고 제자리에서 바로 달려든다: 닿는 곳은 몬스터 몸 앞이고 다섯이 서로 다른 곳
+        local bad, same = 0, 0
+        for _, size in ipairs({ 60, 100, 150 }) do for _, d in ipairs({ 120, 250, 330 }) do for deg = 0, 359, 10 do
+          local a, at = deg * math.pi / 180, {}
+          foe.x, foe.y, foe.size = u.x + math.cos(a) * d, u.y + math.sin(a) * d, size
+          for _, p in ipairs(u.pals) do
+            local hx, hy = p.x, p.y - p.lift
+            local bx, by = R.palButt(u, p, foe); local cy = foe.y - size * .3 + 14
+            local far, near = ((hx - foe.x) ^ 2 + (hy - cy) ^ 2) ^ .5, ((bx - foe.x) ^ 2 + (by - cy) ^ 2) ^ .5
+            if near > math.max(size * .42 + R.BUTT_GAP + 1, far) then bad = bad + 1 end
+            for _, q in ipairs(far > size and at or {}) do if math.abs(q[1] - bx) + math.abs(q[2] - by) < 4 then same = same + 1 end end
+            if far > size then at[#at + 1] = { bx, by } end
+          end
+        end end end
+        check("근거리 부하: 제자리에서 몬스터 몸 앞까지 달려듦", bad, 0)
+        check("근거리 부하: 다섯이 한 점에 겹치지 않음", same, 0)
+      end
       u.near, u.seats = near0, nil
+    end
+    do                                                -- 대장이 원거리면 근거리 부하도 대장의 사거리 안까지 바로 나선다. 그 밖이면 노리지 않아 곧장 제자리로
+      local a, t = u.animal, u.tgrade[1]
+      for _, q in ipairs({ { 9, 4 }, { 3, 2 }, { 0, 4 }, { 2, 4 } }) do
+        u[R.LV[q[2]]][q[1] + 1] = math.max(1, u[R.LV[q[2]]][q[1] + 1]); R.place(u, 1, q[1], q[2]); R.pals(u)
+        local p; for _, v in ipairs(u.pals) do if not R.slotFar(u, v.slot) then p = v end end
+        local reach = R.isFar(q[1], q[2]) and R.leadReach(u) or R.REACH
+        local out = {}
+        for _, d in ipairs({ reach - 4, reach + 4 }) do
+          u.x, u.y, u.target, u.scan, u.bite, u.aim, u.hp, e.x, e.y, p.cool = e.hx - d, e.hy, e, 0, 99, 0, u.stats.hp, e.hx, e.hy, 0
+          out[#out + 1] = tostring(R.palFoe(u, p.slot) == e) .. (R.palFoe(u, p.slot) and R.palNext(u, p, e) or "-")
+          R.step(u, 1 / 240, 0, 0); clear(u); out[#out + 1] = p.cool > .2 and "때림" or "안 때림"
+        end
+        check("근거리 부하의 사거리 = " .. (R.isFar(q[1], q[2]) and "원거리 대장" or "근거리") .. " " .. math.floor(reach), table.concat(out, " "), "true0 때림 false- 안 때림")
+      end
+      R.place(u, 1, a, t); R.pals(u); u.x, u.y, u.bite, u.scan, u.target = e.hx - 80, e.hy, 0, 0, nil
     end
     do                                                -- 원거리 부하는 대장이 가만히 서 있어야 쏜다(대장이 근거리여도)
       local shot, hit, far = 0, 0, nil
@@ -1410,6 +1439,21 @@ return function(check)
       go(1201, 1320, true); first, lead1 = {}, nil; go(1321, 1400)
       local lo, hi = 1e9, 0; for _, a in ipairs({ 1, 6, 8, 10, 11 }) do lo, hi = math.min(lo, first[a]), math.max(hi, first[a]) end
       check("쉬었다 싸우면 부하가 다 같이 때림(.12초 안), 대장 " .. lead[1], hi - lo <= 7, true)
+    end
+    do                                                -- 등급이 오를수록 공격이 빨라진다(소·용·양은 일부러 느리고 묵직하게). 빨라진 만큼 한 대가 가벼워 초당 피해는 같다. 평타는 한 마리, 영수 셋만 둘레까지
+      local Tell, slow, wrong, wide, uneven = require("src.game.skilltext"), {}, 0, {}, 0
+      for a = 0, 11 do
+        for t = 2, 4 do if (R.tempo(a, t) > R.tempo(a, t - 1)) ~= (R.SLOWER[a] ~= nil) then wrong = wrong + 1 end end
+        if R.SLOWER[a] then slow[#slow + 1] = G.animalNames[a + 1] end
+        for t = 1, 4 do
+          if R.splashes(a, t) then wide[#wide + 1] = G.animalNames[a + 1] .. t end
+          if (Tell.basic(a, t):find("둘레") ~= nil) ~= R.splashes(a, t) then wrong = wrong + 1 end
+          if R.isFar(a, t) == R.isFar(a, 1) and math.abs(Tell.rate(a, t) / R.tempo(a, t) - Tell.rate(a, 1)) > .001 then uneven = uneven + 1 end
+        end
+      end
+      check("공격 속도: 등급이 오르면 빨라지고 셋만 느려짐", table.concat(slow, "·") .. " " .. wrong, "소·용·양 0")
+      check("평타가 둘레까지 닿는 것은 영수 셋뿐", table.concat(wide, " "), "용4 원숭이4 돼지4")
+      check("빨라지거나 느려져도 초당 피해는 같음", uneven, 0)
     end
     do local lag, same = {}, 0; for a = 0, 11 do local v = R.PAL_LAG[a]; if lag[v] or v > .12 then same = same + 1 end; lag[v] = true end; check("부하 열둘의 때리는 때: 모두 .12초 안, 서로 다름", same, 0) end
     check("스킬은 꼭 5대마다", skill == math.floor(bites / 5) and early == 0, true)

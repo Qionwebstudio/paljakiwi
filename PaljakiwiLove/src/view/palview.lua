@@ -2,8 +2,7 @@
 --   · 크기는 모두 같다(2027-01-01 사용자 결정): 새끼 부하보다 살짝 크게, 성체·왕·영수·신수가 되어도 그대로(몸 넓이 P.AREA칸, 한 칸 = 화면 1px, Art.sized).
 --   · 정령처럼(2027-01-01 사용자 요청): 제자리에서 위아래로 둥실거리고, 제 오행 색 빛가루가 뒤를 따라온다(서 있으면 밑으로 흩날린다).
 --   · 대장의 체력 막대 둘레 다섯 자리(왼쪽·오른쪽·위·왼쪽 아래·오른쪽 아래)에 떠서 제자리에서 살랑살랑 흔들린다(2027-01-02 사용자 결정). 대장이 움직이면 다섯이 함께 한 박자 늦게 따라붙는다(rules.lua R.palSpot·pals).
---   · 싸울 때(2027-01-02 사용자 결정): 몬스터들의 체력 막대와 피해 숫자에 가리지 않는 잘 보이는 자리(R.palSeat, palspot.lua)에 선다.
---     근거리 부하는 몬스터 몸 바로 곁에서 저마다 자기 공격속도(R.PAL_COOL)에 맞춰 살짝 들이받고 튕겨 나온다(멀리서 오가지 않는다).
+--   · 싸울 때(2027-01-02 사용자 결정): 근거리 부하는 대장 곁 제자리에 있다가, 저마다 자기 공격속도에 맞춰 바로 달려들어 들이받고(R.palButt) 바로 제자리로 돌아온다.
 --     원거리 부하는 대장 곁에서 몬스터와 거리를 두고, 몸을 뒤로 젖혀 기운을 모았다가 앞으로 내지르며 쏜다.
 --     막대 위의 부하는 싸우는 동안 옆 위로 비켜, 내가 받은 피해 숫자를 가리지 않는다. 싸움이 끝나면 제자리로 돌아온다. 때리는 순간과 피해는 규칙(palCast)이 정하고 여기서는 그때에 맞춰 보이기만 한다(R.palNext).
 local R = require("src.game.rules")
@@ -13,8 +12,8 @@ local lg = love.graphics
 local floor, min, max, abs, sin, sqrt, pi = math.floor, math.min, math.max, math.abs, math.sin, math.sqrt, math.pi
 local P = {}
 P.LUNGE, P.STEP = .11, .17             -- 달려드는 시간, 부딪친 뒤 물러나는 시간(초)
-P.HOP, P.BACK = 7, 7                   -- 튕겨 오르는 높이, 들이받기 바로 전에 몸을 빼는 거리(px)
-P.REST = .5                            -- 근거리 부하: 상대를 쓰러뜨린 뒤 그 자리에서 다음 상대를 기다리는 시간(초). 몬스터마다 제자리까지 다녀오지 않게
+P.HOP = 7                              -- 튕겨 오르는 높이(px)
+P.HOME = 17                            -- 상대가 쓰러지거나 대장이 멀어지면 바로 제자리로 돌아오는 빠르기(2027-01-02 사용자 결정. 전에는 .5초 머물렀다)
 P.KICK = .2                            -- 원거리 부하: 쏘며 앞으로 내지른 몸이 돌아오는 시간
 P.WIND, P.HOLD = .26, .3                -- 원거리 부하: 쏘기 전 몸을 젖혀 기운을 모으는 시간 · 대장이 잠깐 움직여도 자리를 지키는 시간(초)
 P.AREA = Art.PAL_AREA                  -- 몸 넓이(px²). 전에는 새끼 748, 성체 1685, 왕 3094, 영수 3274였다
@@ -63,7 +62,7 @@ end
 -- 부하 한 대가 들어간 순간(palCast): 몸을 상대에 붙이고, 여기서부터 물러난다
 function P.hit(g, p, x, y, size, big, e)
   if R.slotFar(g, p.slot) then return end
-  local bx, by, dx, dy = R.palButt(g, p.slot, e)
+  local bx, by, dx, dy = R.palButt(g, p, e)
   p.ox, p.oy = bx - p.x, by - (p.y - p.lift)
   p.back = P.STEP
   fx.bump(bx + dx * 16, by - 16 + dy * 12, ELEMENT[p.element + 1], dx > 0 and -1 or 1, big)      -- 튀는 쪽은 서 있던 쪽
@@ -85,7 +84,7 @@ function P.update(g, dt)
       if wound and wound > .5 and p.cool > (p.was or p.cool) + .1 then p.recoil = 1 end      -- 방금 쏘았다(뱀의 불길처럼 날아가지 않는 것도)
       p.was = p.cool
     end
-    p.hold = t and (shooter and P.HOLD or P.REST) or max(0, (p.hold or 0) - dt)
+    p.hold = shooter and e and (t and P.HOLD or max(0, (p.hold or 0) - dt)) or 0      -- 상대가 쓰러지면(e 없음) 기다리지 않는다
     if p.back then p.back = p.back > dt and p.back - dt or nil end
     p.look = nil
     if shooter and e and (t or p.hold > 0) then      -- 쏘는 자리로: 쏘는 순간(t = 0)에는 꼭 가 있게
@@ -97,30 +96,21 @@ function P.update(g, dt)
       ox, oy = cx + (ox - cx) * f, cy + (oy - cy) * f
       p.look = e.x > p.x + ox and 1 or -1
       if t and t < P.WIND then p.wind = 1 - t / P.WIND end
-    elseif t and not shooter then
+    elseif t and not shooter and t <= P.LUNGE then  -- 제자리에서 바로 달려든다: 때리는 순간에 꼭 닿게
       p.look = e.x > p.x + ox and 1 or -1
-      if t <= P.LUNGE then                         -- 때리는 순간에 꼭 닿게
-        local cx, cy = R.palButt(g, p.slot, e)
-        cx, cy = cx - p.x, cy - (p.y - p.lift)
-        local f = left(t) / left(t + dt)
-        ox, oy, p.back = cx + (ox - cx) * f, cy + (oy - cy) * f, nil
-      else                                         -- 잘 보이는 자리에 서서 기다린다. 들이받기 바로 전에는 몸을 살짝 뺀다
-        local cx, cy = R.palSeat(g, p.slot, e)
-        if t < P.LUNGE + .1 and not p.back then local _, _, dx, dy = R.palButt(g, p.slot, e); cx, cy = cx - dx * P.BACK, cy - dy * P.BACK end
-        cx, cy = cx - p.x, cy - (p.y - p.lift)
-        local f = p.back and (p.back / (p.back + dt)) ^ 2 or 1 - min(1, dt * 12)
-        ox, oy = cx + (ox - cx) * f, cy + (oy - cy) * f
-      end
-    elseif not shooter and p.hold > 0 then         -- 방금 쓰러뜨렸다: 그 자리에 잠깐 머문다
-      ox, oy = ox + (p.hx or p.x) - p.x, oy + (p.hy or p.y - p.lift) - (p.y - p.lift)
-    else                                           -- 싸움이 끝났다: 제자리로
-      local f = 1 - min(1, dt * 11)
+      local cx, cy = R.palButt(g, p, e)
+      cx, cy = cx - p.x, cy - (p.y - p.lift)
+      local f = left(t) / left(t + dt)
+      ox, oy, p.back = cx + (ox - cx) * f, cy + (oy - cy) * f, nil
+    else                                           -- 들이받았거나 싸움이 끝났다: 바로 제자리로
+      if t and not shooter then p.look = e.x > p.x and 1 or -1 end
+      local f = p.back and (p.back / (p.back + dt)) ^ 2 or 1 - min(1, dt * P.HOME)
       ox, oy = ox * f, oy * f
       if ox * ox + oy * oy < 1 then ox, oy = 0, 0 end
     end
     p.vx, p.vy = (ox - (p.ox or 0)) / dt, (oy - (p.oy or 0)) / dt
     p.ox, p.oy, p.hx, p.hy = ox, oy, p.x, p.y - p.lift
-    p.float = (p.float or 1) + ((t and not shooter and 0 or p.look and .4 or 1) - (p.float or 1)) * min(1, dt * 7)
+    p.float = (p.float or 1) + ((t and not shooter and (t <= P.LUNGE or p.back) and 0 or p.look and .4 or 1) - (p.float or 1)) * min(1, dt * 7)
     dust(p, dt)
   end
 end

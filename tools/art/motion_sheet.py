@@ -1,20 +1,21 @@
 # 걷기·공격 동작 시트(코덱스, 가로 4 × 세로 2: 걷기 1~4 · 공격 1~4)를 게임용 픽셀 띠로 바꾼다.
 #   python tools/art/motion_sheet.py [--show 확인용폴더] [동물단계 …]      (저장소 루트에서)
 #   python tools/art/motion_sheet.py 둘째 [동물단계 …]      둘째 공격 네 장면(2027-01-02): ArtConcepts/2027-01-02_공격동작둘/원본/<윗줄>-<아랫줄>.png(한 장에 두 마리) → motion/<단계>/<이름>-2.png
-#   토끼 영수의 걷기는 그 폴더의 점잖은 걸음(토끼4걷기-토끼4걷기둘.png)을 쓴다
+#   호랑이·토끼·소 영수의 걷기는 다시 받은 시트(WALK, ArtConcepts/2027-01-02_걷기다시/)를 쓴다
 # 원본: ArtConcepts/2027-01-02_걷기공격동작/원본/<동물><단계>.png   기준: 게임의 지금 그림(assets/art/<단계>/<이름>.png)과 그 고화질(최종/)
-# 결과: PaljakiwiLove/assets/art/motion/<단계>/<이름>.png      8장면 한 줄(대장·몬스터, 한 칸 = 화면 2px). 칸 너비 = 그림 너비 / 8, 기준점 = 칸 가로 가운데 · 아래에서 UNDER칸 위가 발끝
+# 결과: PaljakiwiLove/assets/art/motion/<단계>/<이름>.png      8장면 한 줄(대장·몬스터, 한 칸 = 화면 1px. 2027-01-02부터 FINE = 2배로 촘촘하게). 칸 너비 = 그림 너비 / 8, 기준점 = 칸 가로 가운데 · 아래에서 UNDER칸 위가 발끝
 #       PaljakiwiLove/assets/art/motion/pal-<단계>/<이름>.png  부하용(몸 넓이 1500칸, art.lua Art.sized와 같은 방법. 발끝은 아래에서 PAL_UNDER칸 위)
-# 지키는 것: 서 있는 그림과 같은 색표·같은 몸 크기·같은 외곽선. 얼굴이 덜 깜빡이게 칸을 나누는 자리(1/4칸)를 서 있는 그림과 가장 닮게 고른다.
+# 지키는 것: 서 있는 그림과 같은 색표·같은 몸 크기·같은 외곽선. 얼굴이 덜 깜빡이게 칸을 나누는 자리(반 칸)를 서 있는 그림과 가장 닮게 고른다.
 import os, sys
 import numpy as np, cv2
 from PIL import Image
 from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from zodiac_pixel import NAMES, DIRS
-TWO, CALM = "ArtConcepts/2027-01-02_공격동작둘/원본/", {"토끼4": ("토끼4걷기-토끼4걷기둘", 0)}      # 둘째 공격 시트 · 걷기를 바꾼 동물(시트, 줄)
+from zodiac_pixel import NAMES, DIRS, FINE
+TWO, AGAIN_WALK = "ArtConcepts/2027-01-02_공격동작둘/원본/", "ArtConcepts/2027-01-02_걷기다시/원본/"      # 둘째 공격 시트 · 다시 받은 걷기 시트
+WALK = {"호랑이4": ("호랑이4-토끼4", 0), "토끼4": ("호랑이4-토끼4", 1), "소4": ("소4-소4둘", 0)}              # 걷기를 바꾼 동물(시트, 줄)
 SRC, HI, ART = "ArtConcepts/2027-01-02_걷기공격동작/원본/", "ArtConcepts/2027-01-01_12동물새디자인/최종/", "PaljakiwiLove/assets/art/"
-UNDER, PAL_UNDER, PAL_AREA, LEG = 6, 10, 1500, 13
+UNDER, PAL_UNDER, PAL_AREA = 6 * FINE, 10, 1500
 FLY = {"소4", "용4", "원숭이4", "돼지4"}          # 공중에 뜬 영수: 발끝이 아니라 몸통 높이를 맞춘다
 GROW = {"뱀4": .93, "양3": 1.07}                                          # 둘째 공격의 크기를 눈으로 보고 고친 배율(이름: 배)
 ALONE = {"닭2"}                                     # 둘째 공격 시트에 날아가는 것까지 그려진 동물: 몸에서 떨어진 조각을 버린다
@@ -54,6 +55,26 @@ def frames(name, folder=SRC, alone=-1):
         im, mm = rgb[y0:y1, x0:x1], m[y0:y1, x0:x1]
         res.append([im, mm, x0, y0])
     return res
+def swirl(fr):
+    """토끼 영수: 다시 받은 걷기 시트에 빠진 허벅지의 소용돌이 무늬를 기준 그림에서 옮겨 그린다. 팔이 몸 옆에 내려온 장면(2·4)은 손에 가려 안 보인다"""
+    b = Image.open(HI + "토끼4.png").convert("RGBA"); b = b.crop(b.getbbox())
+    for k, top in ((0, .75), (2, .668)):
+        im, m = fr[k][0], fr[k][1]; h, w = m.shape; q = np.asarray(b.resize((round(b.width * h / b.height), h), Image.LANCZOS)).astype(int)[:, :w, :3]; q = np.pad(q, ((0, 0), (0, w - q.shape[1]), (0, 0)))
+        box = np.zeros((h, w), bool); box[int(h * .668):int(h * .825), int(h * .467):int(h * .605)] = True
+        n, lab, st, _ = cv2.connectedComponentsWithStats((box & (q[..., 2] > 120) & (q[..., 0] > 195)).astype(np.uint8), connectivity=8); cream = (lab == 1 + st[1:, 4].argmax()) & m & (np.arange(h)[:, None] > h * top)
+        c = im.astype(int); hand = (c.min(-1) > 150) & (np.arange(h)[:, None] < h * .78) if k == 0 else np.zeros((h, w), bool); hand = cv2.dilate(hand.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+        if k == 2: clean = cv2.dilate(cream.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0; clean &= box & m & (c.min(-1) > 60); im[clean] = np.median(c[box & m & (c[..., 2] < 90) & (c[..., 1] > 150)], 0)      # 시트에 있던 밝은 얼룩을 몸 색으로 메운 뒤 그린다
+        im[cream & ~hand] = q[cream & ~hand].clip(0, 255)
+# 쥐 영수가 물방울을 놓는 순간(때림 장면): 손에 남은 작은 물방울을 지운다. 물방울은 게임이 앞으로 날린다(2027-01-02 사용자 요청). 상자 = 장면 안의 가로·세로 자리(0~1)
+LOOSE = {("쥐4", False): (6, (0, .45, .12, .63)), ("쥐4", True): (6, (0, .66, .16, .9))}
+def let_go(f, box):
+    im, m = f[0], f[1]; h, w = m.shape; x0, y0, x1, y1 = int(w * box[0]), int(h * box[1]), int(w * box[2]), int(h * box[3]); where = np.zeros((h, w), bool); where[y0:y1, x0:x1] = True; c = im.astype(int)
+    def big(a): n, lab, st, _ = cv2.connectedComponentsWithStats(a.astype(np.uint8), connectivity=8); return lab == 1 + st[1:, 4].argmax()
+    wide = np.zeros((h, w), bool); wide[y0:y1, x0:x1 + 30] = True
+    hand = big(wide & m & (c.min(-1) > 205) & (c[..., 0] >= c[..., 2] + 4)); keep = cv2.dilate(hand.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))) > 0
+    drop = big(where & m & ((c[..., 2] > 120) & (c[..., 1] > 100) & (c[..., 0] < 130) | (c[..., 0] > 190) & (c[..., 1] > 180) & (c[..., 2] < 130)))
+    drop = cv2.morphologyEx(np.pad(drop, 20).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))[20:-20, 20:-20]; drop = cv2.dilate(drop, np.ones((11, 11), np.uint8)) > 0
+    im[drop & keep & ~hand] = (8, 14, 26); m[drop & ~keep & (np.arange(w) < x1 + 6)] = False
 def core(m):
     """몸의 가운데: 두꺼운 곳일수록 무겁게(꼬리·무기는 거의 안 친다)"""
     d = cv2.distanceTransform(np.pad(m, 1).astype(np.uint8), cv2.DIST_L2, 5)[1:-1, 1:-1] ** 2
@@ -71,18 +92,18 @@ def shrink(idx, m, k, fx, fy, pal, dark, ink):
     on = cover > .5
     inkv = vote[dark].sum(0) / np.maximum(cover, 1e-6)
     p = np.pad(on, 1); rim = on & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])
-    line = on & ((inkv > .5) | rim & (inkv > .22)); light = vote.copy(); light[dark] = 0
+    deep = np.pad(on & ~rim, 1); near = on & ~rim & ~(deep[:-2, 1:-1] & deep[2:, 1:-1] & deep[1:-1, :-2] & deep[1:-1, 2:])
+    line = on & ((inkv > .5) | rim & (inkv > .22) | near & (inkv > .3)); light = vote.copy(); light[dark] = 0
     up = np.pad(inkv, 1); ridge = (inkv >= np.maximum(up[:-2, 1:-1], up[2:, 1:-1])) | (inkv >= np.maximum(up[1:-1, :-2], up[1:-1, 2:]))
     line |= on & ~line & (inkv > .34) & ridge
     pick = light.argmax(0); pick[line | (light.max(0) < 1e-4)] = ink; pick[~on] = -1
     return pick
 def match(a, b, reach=3):
-    """a를 b에 겹칠 때 같은 색 칸이 가장 많은 자리와 그 수. a·b = 같은 크기의 색 번호 판(-1 = 빈 곳)"""
-    best = (-1, 0, 0)
-    for dy in range(-reach, reach + 1):
-        for dx in range(-reach, reach + 1):
-            q = np.roll(np.roll(a, dy, 0), dx, 1); best = max(best, (int(((q == b) & (b >= 0)).sum()), dx, dy), key=lambda t: t[0])
-    return best
+    """a를 b에 겹칠 때 같은 색 칸이 가장 많은 자리와 그 수. a·b = 같은 크기의 색 번호 판(-1 = 빈 곳). 두 칸씩 훑고 한 칸씩 다듬는다"""
+    R = reach * FINE; ys, xs = np.nonzero(b >= 0); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; part = b[y0:y1, x0:x1]; on = part >= 0
+    def at(dx, dy): return int(((a[y0 - dy:y1 - dy, x0 - dx:x1 - dx] == part) & on).sum()), dx, dy
+    best = max((at(dx, dy) for dy in range(-R, R + 1, FINE) for dx in range(-R, R + 1, FINE)), key=lambda t: t[0])
+    return max((at(best[1] + dx, best[2] + dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1)), key=lambda t: t[0])
 def pal_strip(strip, cw, foot, base):
     """부하용으로 줄이기: art.lua Art.sized와 같다(키울 때는 Scale2x 먼저, 그다음 평균에 가장 가까운 원래 색)"""
     bh, bw = base.shape[:2]; on = base[..., 3] > 128; ys, xs = np.nonzero(on); cx, fy = (xs.min() + xs.max() + 1) // 2, ys.max() + 1; s = (PAL_AREA / on.sum()) ** .5
@@ -126,8 +147,10 @@ def convert(job):
     if second:                                       # 둘째 공격: 첫째 공격의 몸 넓이에 맞춘다(같은 동물이 커졌다 작아지지 않게)
         was = size(fr[4:]) * k * k; pair, row = AGAIN[name] if name in AGAIN and os.path.exists(TWO + AGAIN[name][0] + ".png") else (pair, pair.split("-").index(name)); new = frames(pair, TWO, row if name in ALONE else -1)[row * 4:row * 4 + 4]
         fr = [None] * 4 + new; scale[1] = (was / size(new)) ** .5 * GROW.get(name, 1)
-    elif name in CALM and os.path.exists(TWO + CALM[name][0] + ".png"):
-        new = frames(CALM[name][0], TWO)[CALM[name][1] * 4:][:4]; scale[0] = (on.sum() / size(new)) ** .5; fr[:4] = new
+    elif name in WALK:
+        new = frames(WALK[name][0], AGAIN_WALK)[WALK[name][1] * 4:][:4]; scale[0] = (on.sum() / size(new)) ** .5; fr[:4] = new
+    if name == "토끼4" and not second: swirl(fr[:4])
+    if (name, second) in LOOSE: let_go(fr[LOOSE[name, second][0]], LOOSE[name, second][1])
     bx, by = core(on); got, info = [], []
     for row in ((1,) if second else (0, 1)):
         k = scale[row]
@@ -139,26 +162,20 @@ def convert(job):
             idx = idx.reshape(m.shape); mx, my = core(m)
             if name in FLY: top = by + (cy[i] - np.mean(cy)) * .8 - my * k          # 몸통 높이 + 시트에서 오르내린 만큼
             else:
-                off = low[i] - base_y; off = 0 if abs(off) < max(2.2, on.shape[0] * .035) else off; top = bfoot + min(off, UNDER - 2) - m.shape[0] * k      # 뛰어오른 장면만 띄운다
+                off = low[i] - base_y; off = 0 if abs(off) < max(2.2 * FINE, on.shape[0] * .035) else off; top = bfoot + min(off, UNDER - 2) - m.shape[0] * k      # 뛰어오른 장면만 띄운다
             left = bx - mx * k
             best = None
-            for fy in (0, .25, .5, .75):
-                for fx in (0, .25, .5, .75):
-                    if name not in FLY and fy not in (0, .5): continue
+            for fy in (0, .5):
+                for fx in (0, .5):
                     p = shrink(idx, m, k, fx, fy, pal, dark, ink); X, Y = int(round(left - fx)), int(round(top - fy)) 
                     if name not in FLY:                       # 발끝 줄을 정확히
                         r = np.nonzero((p >= 0).any(1))[0]; Y = int(round(top + m.shape[0] * k)) - r.max() - 1
                     else: Y = min(Y, bfoot + UNDER - 2 - np.nonzero((p >= 0).any(1))[0].max())      # 길게 몸을 편 장면이 칸 아래로 잘리지 않게
-                    board = np.full((on.shape[0] + 80, on.shape[1] + 80), -1); ya, xa = Y + 40, X + 40
+                    board = np.full((on.shape[0] + 160, on.shape[1] + 160), -1); ya, xa = Y + 80, X + 80
                     sub = p[max(0, -ya):, max(0, -xa):]; ya, xa = max(0, ya), max(0, xa); sub = sub[:board.shape[0] - ya, :board.shape[1] - xa]; board[ya:ya + sub.shape[0], xa:xa + sub.shape[1]] = sub
-                    ref = np.pad(bidx, 40, constant_values=-1); score, dx, dy = match(board, ref, 3 if row == 0 else 4)
+                    ref = np.pad(bidx, 80, constant_values=-1); score, dx, dy = match(board, ref, 3 if row == 0 else 4)
                     if best is None or score > best[0]: best = (score, p, X + (dx if row == 0 else 0), Y, dx)
             got.append(best[1:4]); info.append((best[0] / on.sum(), best[4]))
-            if row == 0 and name in CALM:                # 점잖은 걸음: 윗몸은 서 있는 그림 그대로 두고 다리(맨 아래 LEG줄)만 바꾼다
-                p, X, Y = got[-1]; whole = np.where(np.arange(on.shape[0])[:, None] < bfoot - LEG, bidx, -1)
-                for yy, xx in zip(*np.nonzero(p >= 0)):
-                    if bfoot - LEG <= yy + Y < on.shape[0] and 0 <= xx + X < on.shape[1]: whole[yy + Y, xx + X] = p[yy, xx]
-                got[-1] = (whole, 0, 0)
     # 모두 같은 칸에: 기준점 = 서 있는 그림의 기준점(가로 가운데·발끝)
     half = max(max(bcx - X, X + p.shape[1] - bcx) for p, X, Y in got) + 1; up = max(bfoot - Y for p, X, Y in got) + 1; cw = half * 2
     strip = np.zeros((up + UNDER, cw * len(got), 4), np.uint8)
@@ -174,6 +191,6 @@ def convert(job):
 def main(*args):
     args = list(args); second = "둘째" in args; only = [a for a in args if a != "둘째"]
     jobs = [(ko, t, second) for t in range(4) for ko in NAMES if not only or f"{ko}{t + 1}" in only]
-    with ProcessPoolExecutor(4) as ex:
+    with ProcessPoolExecutor(8) as ex:
         for r in ex.map(convert, jobs): print(r, flush=True)
 if __name__ == "__main__": main(*sys.argv[1:])

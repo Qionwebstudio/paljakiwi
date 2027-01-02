@@ -6,11 +6,16 @@ local floor, abs, min, max = math.floor, math.abs, math.min, math.max
 -- stand(들판)은 가까운 정수로, center(칸 아이콘)는 넘치지 않게 내림
 local function scale(a, size, free, fit)
   local s = size / math.max(a.w, a.h)
-  if a.pixel and not free then s = math.max(1, fit and floor(s) or floor(s + .5)) end
+  if a.fine and not free then s = math.max(1, fit and floor(s * 2) or floor(s * 2 + .5)) / 2      -- 십이지: 한 칸 1px 그림이라 예전 2px 칸으로 센 크기의 반
+  elseif a.pixel and not free then s = math.max(1, fit and floor(s) or floor(s + .5)) end
   return s
 end
 -- 들판의 픽셀아트는 모든 그림을 같은 배율로 그린다(화면의 픽셀 크기가 같게). 그 배율이 되는 size
 Art.PIXEL = 2
+-- 십이지 48마리는 한 칸 = 화면 1px(2027-01-02 사용자 결정 "동물 픽셀풍 조금만 덜", 소환 동물과 같은 촘촘함). 크기는 그대로이고 칸만 반으로 잘다.
+-- 작은 창이나 아이콘으로 줄여 그릴 때는 칸이 빠지지 않게 부드럽게 줄인다(linear), 키울 때는 칸을 살린다(nearest)
+local TIERS = { cubs = true, adults = true, kings = true, spirits = true }
+function Art.crisp(img, mip) img:setFilter("linear", "nearest"); if mip then img:setMipmapFilter("linear", .6) end return img end
 Art.PROP = 2                                       -- 들판 장식(나무·바위·집)의 한 칸. 땅도 장식도 동물과 같은 2px(2027-01-02 사용자 결정 "맵 전체를 좀만 덜 픽셀스럽게")
 function Art.fixed(a, size) if a.pixel then return math.max(a.w, a.h) * (a.cell or Art.PIXEL) end return size end
 -- 픽셀아트는 1~5% 숨쉬기 같은 작은 늘림을 무시한다(격자가 일렁이지 않게)
@@ -110,9 +115,10 @@ function Art.get(path)
   if x1 < x0 then x0, y0, x1, y1 = 0, 0, w, h end
   -- 손그림 임시본은 부드럽게 줄이고, 픽셀아트는 nearest + 정수 배율로 그린다
   local img, foot = nil, y1
+  local fine = TIERS[path:match("^(%a+)/") or ""]
   if pixel then
-    img = love.graphics.newImage(data)
-    img:setFilter("nearest", "nearest")
+    img = love.graphics.newImage(data, fine and { mipmaps = true } or nil)
+    if fine then Art.crisp(img, true) else img:setFilter("nearest", "nearest") end
     x1, y1 = x1 + 1, y1 + 1
     foot = y1                                    -- 마지막 픽셀 줄의 아래 끝
   else
@@ -120,9 +126,9 @@ function Art.get(path)
     img:setFilter("linear", "linear")
     x1, y1 = x1 + 4, y1 + 4
   end
-  a = { img = img, pixel = pixel, cx = floor((x0 + x1) / 2), cy = floor((y0 + y1) / 2), foot = foot, w = x1 - x0, h = y1 - y0 }
+  a = { img = img, pixel = pixel, fine = fine, cell = fine and 1 or nil, cx = floor((x0 + x1) / 2), cy = floor((y0 + y1) / 2), foot = foot, w = x1 - x0, h = y1 - y0 }
   -- 걷기 프레임(떠 있는 영수는 빼고): a.walk = { 앞, 뒤 } 같은 자리·크기의 그림
-  if pixel and path:sub(1, 8) ~= "spirits/" and path:sub(1, 6) ~= "field/" and path:sub(1, 6) ~= "icons/" then
+  if pixel and not fine and path:sub(1, 6) ~= "field/" and path:sub(1, 6) ~= "icons/" then
     local f = walkFrames(data, w, h, y1 - 1)
     if f then
       a.walk = {}
@@ -353,15 +359,27 @@ function Art.icon(a, x, y, size, alpha)
   love.graphics.setColor(1, 1, 1, alpha or 1)
   Art.center(a, x, y, size)
 end
--- 전장 메뉴 아이콘(왼쪽 위 6개·오른쪽 세로 4개): 그림 모양 그대로 4px 하얀 테두리
+-- 전장 메뉴 아이콘(왼쪽 위 6개·오른쪽 세로 5개): 그림 모양 그대로 하얀 테두리 3px.
+-- 긴 변 50칸, 동물과 같은 한 칸 = 화면 1px(2027-01-02 사용자 요청: 조금 작게, 조금 덜 픽셀스럽게. 전에는 30칸 × 2px). 그림은 tools/art/menu_icons.py가 원본에서 줄인다
+local menus = {}
+function Art.menu(path)
+  local a = menus[path]
+  if not a then
+    local img = Art.crisp(love.graphics.newImage("assets/art/" .. path .. ".png"))
+    a = { img = img, cx = floor(img:getWidth() / 2), cy = floor(img:getHeight() / 2) }; menus[path] = a
+  end
+  return a
+end
+local function stamp(a, x, y) love.graphics.draw(a.img, floor(x + .5), floor(y + .5), 0, 1, 1, a.cx, a.cy) end
+function Art.menuGem(x, y) love.graphics.setColor(1, 1, 1); stamp(Art.menu("menu/gem"), x, y) end      -- 머리판의 다이아
 local white
 local AROUND = { -1, 0, 1, 0, 0, -1, 0, 1, -.7, -.7, .7, -.7, -.7, .7, .7, .7 }
-function Art.menuIcon(a, x, y, size)
+function Art.menuIcon(a, x, y)
   white = white or love.graphics.newShader("vec4 effect(vec4 c, Image i, vec2 t, vec2 s) { return vec4(c.rgb, c.a * step(.5, Texel(i, t).a)); }")
   love.graphics.setShader(white); love.graphics.setColor(1, 1, 1)
-  for k = 1, #AROUND, 2 do Art.center(a, x + floor(AROUND[k] * 2 + .5) * 2, y + floor(AROUND[k + 1] * 2 + .5) * 2, size) end
+  for k = 1, #AROUND, 2 do stamp(a, x + AROUND[k] * 3, y + AROUND[k + 1] * 3) end
   love.graphics.setShader()
-  Art.center(a, x, y, size)
+  stamp(a, x, y)
 end
 -- 글자 줄로 만든 작은 픽셀 그림(그림 파일이 없는 아이콘). colors: 글자 → 색
 function Art.glyph(rows, colors)

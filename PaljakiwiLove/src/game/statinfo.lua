@@ -70,7 +70,7 @@ function I.make(g, k)
   elseif k == 5 then
     eaten(o, s, 4, R.METAL_ARMOR); times(o, "명식", 1 + .06 * L[4]); times(o, "레벨 보너스", hl[4])
   elseif k == 6 then
-    plus(o, "기본", R.WALK); times(o, "대운", 1 + .06 * min(f[6], 5)); times(o, "꽃신", 1 + gear(g, 3)); times(o, "축지부", g.swiftT > 0 and 1 + R.SWIFT or 1)
+    plus(o, "기본", R.WALK); times(o, "대운", 1 + .06 * min(f[6], 5)); times(o, "동물", R.stride(g.animal, R.heroTier(g))); times(o, "꽃신", 1 + gear(g, 3)); times(o, "축지부", g.swiftT > 0 and 1 + R.SWIFT or 1)
   elseif k == 7 then
     plus(o, "기본", .15); plus(o, "충", R.SYNERGY.clash * (c.clash or 0)); plus(o, "가락지", gear(g, 1)); plus(o, "계절 신수", B.crit)
   elseif k == 8 then

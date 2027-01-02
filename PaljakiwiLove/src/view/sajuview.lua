@@ -18,32 +18,8 @@ local WEEK = { "일", "월", "화", "수", "목", "금", "토" }
 local AREA_ART = { "money", "love", "health" }
 local HOURS = { "자", "축", "인", "묘", "진", "사", "오", "미", "신", "유", "술", "해" }
 
--- 운세 구슬 아이콘(20×20, 글자 줄 대신 계산으로): 보랏빛 구슬 + 별 + 금 받침
-local function orb()
-  local rows = {}
-  for y = 0, 19 do
-    local row = {}
-    for x = 0, 19 do
-      local dx, dy = x - 9.5, y - 8
-      local d, c = math.sqrt(dx * dx + dy * dy), "."
-      if d <= 7.2 then c = (dx + dy > 5) and "d" or "p" elseif d <= 8.3 then c = "k" end
-      local sx, sy = abs(dx) - .5, abs(y - 8)
-      if sx + sy <= 1 or sx == 0 and sy <= 4 or sy == 0 and sx <= 3 then c = "y" end
-      if (x == 5 and (y == 4 or y == 5)) or (x == 6 and y == 3) then c = "w" end
-      if y >= 15 then
-        local half = y == 15 and 5 or y == 16 and 5 or y == 17 and 6 or 7
-        local a = abs(dx)
-        c = a < half - .5 and (y == 19 and "k" or y == 15 and "o" or "g") or a < half + .5 and "k" or "."
-      end
-      row[#row + 1] = c
-    end
-    rows[#rows + 1] = table.concat(row)
-  end
-  return Art.glyph(rows, { k = K.INK, p = { .55, .36, .82 }, d = { .39, .24, .63 }, y = { 1, .9, .45 }, w = { 1, 1, 1 }, g = K.GOLD, o = { .8, .55, .2 } })
-end
 function SV.init(kit)
   K = kit
-  SV.orb = orb()
   P.load(); DP.init(kit)
 end
 local function color(c, a) c = K.skin.fill(c); lg.setColor(c[1], c[2], c[3], a or 1) end

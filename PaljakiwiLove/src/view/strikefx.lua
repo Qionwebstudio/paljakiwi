@@ -70,18 +70,18 @@ function F.bump(x, y, c, dir, big)
 end
 local CHIPS = { { .2, -1 }, { .75, -.7 }, { 1, -.1 }, { .8, .5 }, { .1, .8 }, { -.5, -.8 } }
 local function bump(f, p)
-  local s = f.big and 1.6 or 1
+  local s = f.big and 2 or 1.3                       -- 2027-01-02 조금 더 크게(전에는 1.6·1)
   if p < .45 then
     local r = 16 * s * (1 - p)
     for pass = 1, 2 do                                -- 네 갈래 별: 먹 테두리, 하양
-      local w = pass == 1 and 5 or 2
+      local w = pass == 1 and 6 or 3
       if pass == 1 then lg.setColor(INK) else lg.setColor(1, 1, 1) end
       lg.rectangle("fill", f.x - r - (w - 2), f.y - w, (r + w - 2) * 2, w * 2); lg.rectangle("fill", f.x - w, f.y - r - (w - 2), w * 2, (r + w - 2) * 2)
     end
   end
   for k = 1, #CHIPS do
     local d, q = CHIPS[k], (8 + 30 * p) * s
-    local x, y, w = math.floor((f.x + d[1] * f.face * q) / 2) * 2, math.floor((f.y + d[2] * q + 26 * p * p) / 2) * 2, p < .6 and 6 or 4
+    local x, y, w = math.floor((f.x + d[1] * f.face * q) / 2) * 2, math.floor((f.y + d[2] * q + 26 * p * p) / 2) * 2, p < .6 and (f.big and 8 or 6) or 4
     lg.setColor(INK); lg.rectangle("fill", x - 2, y - 2, w + 4, w + 4)
     lg.setColor(f.c[1], f.c[2], f.c[3]); lg.rectangle("fill", x, y, w, w)
   end

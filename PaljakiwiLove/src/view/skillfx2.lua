@@ -77,7 +77,7 @@ return function(X, T)
       if r > 10.6 then return end
       if (dx + 4) ^ 2 + (dy + 4) ^ 2 < 7 then return "w" end
       return dx + dy < -5 and "l" or dx + dy > 8 and "d" or "b"
-    end, C.WATER, Art)
+    end, C.SKY, Art)                                  -- 돼지 왕만 던진다: 우물물과 같은 하늘색
     G.cheer = Art.glyph({ "....k....", "...klk...", "..klwlk..", ".klwbwlk.", "klwbbbwlk", "kkkbbbkkk", "..kbbbk..", "..kkkkk.." }, C.WATER)
     G.scale = Art.glyph({ "..kkkk...", ".krrook..", "kroyyook.", "krowwwyyk", "kroyyook.", ".krrook..", "..kkkk..." }, C.FIRE)
     G.rat = Art.get("cubs/rat")
@@ -85,7 +85,8 @@ return function(X, T)
   end
   local function mini(a, x, y, right, angle)          -- 작은 동물(부하와 같은 크기). 그림은 왼쪽을 본다
     lg.setColor(1, 1, 1)
-    lg.draw(a.img, floor(x / 2) * 2, floor(y / 2) * 2, angle or 0, right and -1 or 1, 1, a.cx, a.foot)
+    local s = a.fine and .5 or 1
+    lg.draw(a.img, floor(x / 2) * 2, floor(y / 2) * 2, angle or 0, right and -s or s, s, a.cx, a.foot)
   end
   local function grow(art, x, y, s, h)                -- 땅에서 솟는 것: 윗부분부터 h만큼
     local rows = max(1, floor(art.h * max(0, min(1, h))))
@@ -213,7 +214,7 @@ return function(X, T)
   function X.boom(g, x, y, b)
     local k = b.kind
     local function chunks(n, far, big) local f = add("clods", .5, x, y - 16); f.n, f.a, f.big = n, far, big end
-    local function wave(kind, r) local f = add(kind, .42, x, y); f.n = r end
+    local function wave(kind, r) local f = add(kind, .42, x, y); f.n = r; return f end
     if k == "rock" then VF.play("rockhit", x, y + 6, false, b.small and 1 or 3); chunks(10, 120, true)
     elseif k == "quake" then wave("ring2", b.r)
     elseif k == "mountain" then chunks(28, 190, true); wave("ring2", 185); local f = add("peak", .5, x, y + 16); f.small = b.small
@@ -225,7 +226,7 @@ return function(X, T)
     elseif k == "meteor" then VF.play("meteorhit", x, y + 6, false, b.small and 1 or 2)
     elseif k == "cloud" then wave("ring3", 150); for i = 1, 6 do local f = add("glint", .4, x + cos(i) * 40, y - 20 + sin(i) * 30); f.n = i end
     elseif k == "egg" then wave("ring3", 175); wave("ring3", 90); for i = 1, 12 do local f = add("fan", .34, x, y - 20); f.a, f.n = i * pi / 6, i end
-    elseif k == "balloon" then wave("ring4", 135); add("splash", .34, x, y)
+    elseif k == "balloon" then wave("ring4", 135).sky = true; add("splash", .34, x, y).sky = true
     elseif k == "burrow" then chunks(14, 80, true); local f = add("digger", .4, x, y + 6) end
     return k ~= "bone" and k ~= "carrot" and k ~= "shard"
   end

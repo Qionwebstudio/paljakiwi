@@ -48,6 +48,9 @@ return function(R, strike, emit)
     if v > 0 then g.hp, g.mend = g.hp + v, (g.mend or 0) + v end
   end
   S.heal = heal
+  -- 지금 이 동물의 등급(u = 대장이면 g, 부하면 그 부하)과 등급에 따른 공격 간격 배율
+  local function tier(g, u, palAtk) return palAtk and R.slotGrade(g, u.slot) or R.heroTier(g) end
+  local function tempo(g, u, palAtk) return R.tempo(palAtk and u.animal or g.animal, tier(g, u, palAtk)) end
   local function share(palAtk) return palAtk and 2 or 1 end
   -- 땅에 남는 것: kind "fire"(몬스터가 아픔) · "bloom"(내가 회복). 오래된 것부터 지운다
   local function field(g, kind, x, y, r, life, power)
@@ -62,6 +65,13 @@ return function(R, strike, emit)
       if o ~= e and o.dead <= 0 and o.kind ~= "box" and test(o) then fn(o) end
     end
   end
+  -- 평타: 한 마리만. 영수 셋(R.splashes)만 둘레 둘까지 번진다
+  local function plain(g, u, e, rate, el, palAtk, sure)
+    if not R.splashes(palAtk and u.animal or g.animal, tier(g, u, palAtk)) then strike(g, e, rate, el, palAtk, sure); return end
+    local x, y, left = e.x, e.y, R.SPLASH_N
+    strike(g, e, rate * R.SPLASH[1], el, palAtk, sure)
+    others(g, e, function(o) return (o.x - x) ^ 2 + (o.y - y) ^ 2 < R.SKILL_WIDE ^ 2 end, function(o) if left > 0 then left = left - 1; strike(g, o, rate * R.SPLASH[2], el, palAtk) end end)
+  end
   local function within(x, y, r) return function(o) return (o.x - x) ^ 2 + (o.y - y) ^ 2 < (r + o.size * .25) ^ 2 end end
   S.fireMult = function(g, u, palAtk)                   -- 뱀의 지금 배율
     local n, h = share(palAtk), palAtk and R.HEAT_PAL or R.HEAT
@@ -73,11 +83,11 @@ return function(R, strike, emit)
     if k == 3 then mult = mult * (1 + .8 * (1 - g.hp / g.stats.hp)) end
     local dealt = strike(g, e, mult, el, palAtk)
     if k == 2 and e.dead <= 0 then e.wound = R.WOUND_TIME end
-    if dealt then heal(g, min(dealt * R.LEECH, g.stats.hp * R.LEECH_MAX[share(palAtk)]) * (k == 1 and 2 or 1)) end
+    if dealt then heal(g, min(dealt * R.LEECH, g.stats.hp * R.LEECH_MAX[share(palAtk)] * tempo(g, u, palAtk)) * (k == 1 and 2 or 1)) end
   end
   S[3] = function(g, u, e, k, power, rate, el, palAtk)
     local n = share(palAtk)
-    heal(g, g.stats.hp * R.MEND[n] * (k == 1 and 3 or 1))
+    heal(g, g.stats.hp * R.MEND[n] * (k == 1 and 3 or 1) * tempo(g, u, palAtk))      -- 빨리 쏠수록 한 번에 조금씩: 초당 회복은 그대로
     if k == 2 then                                      -- 세 발: 셋에게 하나씩, 모자라면 같은 상대에게
       local x, y, left = e.x, e.y, 2
       e.slow = max(e.slow or 0, 1)
@@ -157,7 +167,8 @@ return function(R, strike, emit)
     end
     local x, y = e.x, e.y
     local fx, fy, dx, dy = aim(g, u, e, palAtk)
-    strike(g, e, k and power * rate or rate, el, palAtk, sure)
+    if not k then plain(g, u, e, rate, el, palAtk, sure); return end
+    strike(g, e, power * rate, el, palAtk, sure)
     if k == 1 then                                      -- 튕기는 금구슬: 맞은 상대에게서 다음 상대로
       local left, px, py = 3, x, y
       others(g, e, within(x, y, 190), function(o)
@@ -187,7 +198,8 @@ return function(R, strike, emit)
     local fx, fy, dx, dy = aim(g, u, e, palAtk)
     wet(e)
     if k == 1 then e.slow = max(e.slow or 0, 1.5) end
-    strike(g, e, k and power * (k == 1 and 1.2 or 1) * rate or rate, el, palAtk)
+    if not k then plain(g, u, e, rate, el, palAtk); return end
+    strike(g, e, power * (k == 1 and 1.2 or 1) * rate, el, palAtk)
     if k == 2 then others(g, e, within(g.x, g.y, 210), function(o) wet(o); strike(g, o, power * .5 * rate, el, palAtk) end)
     elseif k == 3 then others(g, e, ahead(fx, fy, dx, dy, 360, 64), function(o) wet(o); strike(g, o, power * .7 * rate, el, palAtk) end) end
   end
@@ -226,14 +238,9 @@ return function(R, strike, emit)
     elseif k == 2 then others(g, e, ahead(fx, fy, dx, dy, 340, 44), function(o) strike(g, o, power * .6 * rate, el, palAtk) end)
     elseif k == 3 then g.rock, g.rockT = max(g.rock or 0, R.ROCK[share(palAtk)]), R.ROCK_TIME end
   end
-  S[4] = function(g, u, e, k, power, rate, el, palAtk)  -- 용: 평타도 둘레까지
+  S[4] = function(g, u, e, k, power, rate, el, palAtk)  -- 용: 클수록 느리고 묵직하다(R.HEAVY)
+    if not k then plain(g, u, e, rate, el, palAtk); return end
     local x, y = e.x, e.y
-    if not k then
-      local left = R.SPLASH_N
-      strike(g, e, rate * R.SPLASH[1], el, palAtk)
-      others(g, e, function(o) return (o.x - x) ^ 2 + (o.y - y) ^ 2 < R.SKILL_WIDE ^ 2 end, function(o) if left > 0 then left = left - 1; strike(g, o, rate * R.SPLASH[2], el, palAtk) end end)
-      return
-    end
     strike(g, e, power * rate, el, palAtk)
     if k == 1 then others(g, e, within(x, y, 170), function(o) strike(g, o, power * .6 * rate, el, palAtk) end)
     elseif k == 2 then                                  -- 흙바람: 때린 상대 곁으로 끌어모은다
