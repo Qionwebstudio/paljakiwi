@@ -1,7 +1,7 @@
 # 걷기·공격 동작 시트(코덱스, 가로 4 × 세로 2: 걷기 1~4 · 공격 1~4)를 게임용 픽셀 띠로 바꾼다.
 #   python tools/art/motion_sheet.py [--show 확인용폴더] [동물단계 …]      (저장소 루트에서)
 #   python tools/art/motion_sheet.py 둘째 [동물단계 …]      둘째 공격 네 장면(2027-01-02): ArtConcepts/2027-01-02_공격동작둘/원본/<윗줄>-<아랫줄>.png(한 장에 두 마리) → motion/<단계>/<이름>-2.png
-#   호랑이·토끼·소 영수의 걷기는 다시 받은 시트(WALK, ArtConcepts/2027-01-02_걷기다시/)를 쓴다
+#   호랑이·토끼·소 영수와 용 왕의 걷기는 다시 받은 시트(WALK, ArtConcepts/2027-01-02_걷기다시/)를 쓴다
 # 원본: ArtConcepts/2027-01-02_걷기공격동작/원본/<동물><단계>.png   기준: 게임의 지금 그림(assets/art/<단계>/<이름>.png)과 그 고화질(최종/)
 # 결과: PaljakiwiLove/assets/art/motion/<단계>/<이름>.png      8장면 한 줄(대장·몬스터, 한 칸 = 화면 1px. 2027-01-02부터 FINE = 2배로 촘촘하게). 칸 너비 = 그림 너비 / 8, 기준점 = 칸 가로 가운데 · 아래에서 UNDER칸 위가 발끝
 #       PaljakiwiLove/assets/art/motion/pal-<단계>/<이름>.png  부하용(몸 넓이 1500칸, art.lua Art.sized와 같은 방법. 발끝은 아래에서 PAL_UNDER칸 위)
@@ -13,10 +13,12 @@ from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zodiac_pixel import NAMES, DIRS, FINE
 TWO, AGAIN_WALK = "ArtConcepts/2027-01-02_공격동작둘/원본/", "ArtConcepts/2027-01-02_걷기다시/원본/"      # 둘째 공격 시트 · 다시 받은 걷기 시트
-WALK = {"호랑이4": ("호랑이4-토끼4", 0), "토끼4": ("호랑이4-토끼4", 1), "소4": ("소4-소4둘", 0)}              # 걷기를 바꾼 동물(시트, 줄)
+WALK = {"호랑이4": ("호랑이4-토끼4", 0), "토끼4": ("호랑이4-토끼4", 1), "소4": ("소4-소4둘", 0), "용3": ("용3-용3둘", 1)}              # 걷기를 바꾼 동물(시트, 줄)
 SRC, HI, ART = "ArtConcepts/2027-01-02_걷기공격동작/원본/", "ArtConcepts/2027-01-01_12동물새디자인/최종/", "PaljakiwiLove/assets/art/"
 UNDER, PAL_UNDER, PAL_AREA = 6 * FINE, 10, 1500
 FLY = {"소4", "용4", "원숭이4", "돼지4"}          # 공중에 뜬 영수: 발끝이 아니라 몸통 높이를 맞춘다
+ORDER = {"용3": (0, 1, 2, 1)}                       # 다시 받은 걷기 시트에서 쓸 장면의 차례. 용 왕은 꼬리가 위 → 뒤 → 아래 → 뒤로 오간다(넷째 그림은 뒷다리 자세가 달라 안 쓴다)
+LIFT = {"용3": 26}                                 # 서거나 때릴 때는 땅에 앉고 움직일 때만 떠서 나는 동물: 걷기 네 장면을 몸통 높이로 맞추고 이만큼(칸) 띄운다
 GROW = {"뱀4": .93, "양3": 1.07}                                          # 둘째 공격의 크기를 눈으로 보고 고친 배율(이름: 배)
 ALONE = {"닭2"}                                     # 둘째 공격 시트에 날아가는 것까지 그려진 동물: 몸에서 떨어진 조각을 버린다
 AGAIN = {"쥐2": ("쥐2다시-쥐2다시둘", 0)}            # 다시 받은 둘째 공격(시트, 줄)
@@ -129,6 +131,14 @@ def pal_strip(strip, cw, foot, base):
         mean = np.stack([c / np.maximum(full, 1e-6) for c in q[:3]], -1)[on]; near = ((mean[:, None] - pal[None]) ** 2).sum(-1).argmin(1)
         cell = out[:, f * half * 2:(f + 1) * half * 2]; cell[on, :3] = pal[near]; cell[on, 3] = 255
     return out
+def speck(part):
+    """초록 바탕이 갈기 틈에 남아 노랗게 바뀐 점(여섯 칸까지)을 둘레에서 가장 많은 색으로 메운다."""
+    n, lab = cv2.connectedComponents(((part[..., 3] > 0) & (part[..., 0] > 200) & (part[..., 1] > 150) & (part[..., 2] < 60)).astype(np.uint8), connectivity=8)
+    for i in range(1, n):
+        on = lab == i
+        if on.sum() > 6: continue
+        ring = (cv2.dilate(on.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & ~on & (part[..., 3] > 0) & (part[..., :3].sum(-1) > 120)
+        if ring.any(): c, k = np.unique(part[ring], axis=0, return_counts=True); part[on] = c[k.argmax()]
 def convert(job):
     ko, t, second = job; name, en = f"{ko}{t + 1}", NAMES[ko]
     pair = next((f[:-4] for f in sorted(os.listdir(TWO)) if f.endswith(".png") and not f.endswith("버림.png") and name in f[:-4].split("-")), None) if second else None
@@ -148,7 +158,7 @@ def convert(job):
         was = size(fr[4:]) * k * k; pair, row = AGAIN[name] if name in AGAIN and os.path.exists(TWO + AGAIN[name][0] + ".png") else (pair, pair.split("-").index(name)); new = frames(pair, TWO, row if name in ALONE else -1)[row * 4:row * 4 + 4]
         fr = [None] * 4 + new; scale[1] = (was / size(new)) ** .5 * GROW.get(name, 1)
     elif name in WALK:
-        new = frames(WALK[name][0], AGAIN_WALK)[WALK[name][1] * 4:][:4]; scale[0] = (on.sum() / size(new)) ** .5; fr[:4] = new
+        new = frames(WALK[name][0], AGAIN_WALK)[WALK[name][1] * 4:][:4]; scale[0] = (on.sum() / size(new)) ** .5; fr[:4] = [list(new[i]) for i in ORDER.get(name, range(4))]
     if name == "토끼4" and not second: swirl(fr[:4])
     if (name, second) in LOOSE: let_go(fr[LOOSE[name, second][0]], LOOSE[name, second][1])
     bx, by = core(on); got, info = [], []
@@ -160,7 +170,8 @@ def convert(job):
             px = lab_of(im.reshape(-1, 3)); idx = np.empty(len(px), int)
             for q in range(0, len(px), 60000): idx[q:q + 60000] = ((px[q:q + 60000, None] - pal[None]) ** 2).sum(-1).argmin(1)
             idx = idx.reshape(m.shape); mx, my = core(m)
-            if name in FLY: top = by + (cy[i] - np.mean(cy)) * .8 - my * k          # 몸통 높이 + 시트에서 오르내린 만큼
+            fly = name in FLY or row == 0 and name in LIFT
+            if fly: top = by - LIFT.get(name, 0) + (cy[i] - np.mean(cy)) * .8 - my * k          # 몸통 높이 + 시트에서 오르내린 만큼
             else:
                 off = low[i] - base_y; off = 0 if abs(off) < max(2.2 * FINE, on.shape[0] * .035) else off; top = bfoot + min(off, UNDER - 2) - m.shape[0] * k      # 뛰어오른 장면만 띄운다
             left = bx - mx * k
@@ -168,7 +179,7 @@ def convert(job):
             for fy in (0, .5):
                 for fx in (0, .5):
                     p = shrink(idx, m, k, fx, fy, pal, dark, ink); X, Y = int(round(left - fx)), int(round(top - fy)) 
-                    if name not in FLY:                       # 발끝 줄을 정확히
+                    if not fly:                       # 발끝 줄을 정확히
                         r = np.nonzero((p >= 0).any(1))[0]; Y = int(round(top + m.shape[0] * k)) - r.max() - 1
                     else: Y = min(Y, bfoot + UNDER - 2 - np.nonzero((p >= 0).any(1))[0].max())      # 길게 몸을 편 장면이 칸 아래로 잘리지 않게
                     board = np.full((on.shape[0] + 160, on.shape[1] + 160), -1); ya, xa = Y + 80, X + 80
@@ -182,6 +193,7 @@ def convert(job):
     for f, (p, X, Y) in enumerate(got):
         yy, xx = np.nonzero(p >= 0); dy, dx = yy + Y - bfoot + up, xx + X - bcx + half; keep = dy < strip.shape[0]
         strip[dy[keep], f * cw + dx[keep], :3] = cols[p[yy[keep], xx[keep]]]; strip[dy[keep], f * cw + dx[keep], 3] = 255
+    if name in LIFT and not second: speck(strip[:, :cw * 4])
     a = strip[..., 3] > 0                                                                                # 위쪽 빈 줄을 줄인다
     cut = np.nonzero(a.any(1))[0].min() - 1; strip = strip[max(0, cut):]; foot = strip.shape[0] - UNDER
     pal_ = pal_strip(strip, cw, foot, base)
