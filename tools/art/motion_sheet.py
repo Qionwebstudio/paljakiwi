@@ -1,0 +1,158 @@
+# 걷기·공격 동작 시트(코덱스, 가로 4 × 세로 2: 걷기 1~4 · 공격 1~4)를 게임용 픽셀 띠로 바꾼다.
+#   python tools/art/motion_sheet.py [--show 확인용폴더] [동물단계 …]      (저장소 루트에서)
+# 원본: ArtConcepts/2027-01-02_걷기공격동작/원본/<동물><단계>.png   기준: 게임의 지금 그림(assets/art/<단계>/<이름>.png)과 그 고화질(최종/)
+# 결과: PaljakiwiLove/assets/art/motion/<단계>/<이름>.png      8장면 한 줄(대장·몬스터, 한 칸 = 화면 2px). 칸 너비 = 그림 너비 / 8, 기준점 = 칸 가로 가운데 · 아래에서 UNDER칸 위가 발끝
+#       PaljakiwiLove/assets/art/motion/pal-<단계>/<이름>.png  부하용(몸 넓이 1120칸, art.lua Art.sized와 같은 방법. 발끝은 아래에서 PAL_UNDER칸 위)
+# 지키는 것: 서 있는 그림과 같은 색표·같은 몸 크기·같은 외곽선. 얼굴이 덜 깜빡이게 칸을 나누는 자리(1/4칸)를 서 있는 그림과 가장 닮게 고른다.
+import os, sys
+import numpy as np, cv2
+from PIL import Image
+from concurrent.futures import ProcessPoolExecutor
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from zodiac_pixel import NAMES, DIRS
+SRC, HI, ART = "ArtConcepts/2027-01-02_걷기공격동작/원본/", "ArtConcepts/2027-01-01_12동물새디자인/최종/", "PaljakiwiLove/assets/art/"
+UNDER, PAL_UNDER, PAL_AREA = 6, 10, 1120
+FLY = {"소4", "용4", "원숭이4", "돼지4"}          # 공중에 뜬 영수: 발끝이 아니라 몸통 높이를 맞춘다
+MIRROR = {}                                        # 이름: 뒤집을 장면(오른쪽을 보게 그려진 것)
+def read(p): return np.asarray(Image.open(p).convert("RGBA")).copy()
+def key(a):
+    """한 가지 색 배경(초록·자홍)을 지운다. 진한 배경에서 번진 가장자리까지만 먹어 들어가 분홍 꽃 같은 몸 색은 남긴다"""
+    r, g, b = (a[..., i].astype(int) for i in range(3)); c = a[4, 4, :3].astype(int)
+    m = g - np.maximum(r, b) if c[1] > c[0] else np.minimum(r, b) - g
+    bg, soft = (m > 120).astype(np.uint8), m > 36
+    for _ in range(5): bg = (cv2.dilate(bg, np.ones((3, 3), np.uint8)) > 0) & (soft | (bg > 0)); bg = bg.astype(np.uint8)
+    solid = bg == 0
+    out = a[..., :3].astype(int)                    # 남은 가장자리의 물든 빛을 뺀다
+    edge = solid & (cv2.dilate(bg, np.ones((5, 5), np.uint8)) > 0) & (m > 8)
+    if c[1] > c[0]: out[..., 1][edge] = np.maximum(r, b)[edge]
+    else: out[..., 0][edge] = np.minimum(r, g)[edge]; out[..., 2][edge] = np.minimum(b, g)[edge]
+    return out.astype(np.uint8), solid
+def frames(name):
+    """시트를 여덟 장면으로: 가장 큰 덩어리 여덟이 몸, 떨어진 조각(잎·구슬·물방울)은 가장 가까운 몸에 붙인다"""
+    rgb, solid = key(read(SRC + name + ".png"))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(solid.astype(np.uint8), connectivity=8)
+    big = sorted(range(1, n), key=lambda i: -st[i, 4])[:8]
+    assert len(big) == 8 and st[big[7], 4] > st[big[0], 4] * .3, f"{name}: 몸이 여덟이 아니다 {[int(st[i, 4]) for i in big]}"
+    mid = lambda i: (st[i, 0] + st[i, 2] / 2, st[i, 1] + st[i, 3] / 2)
+    big.sort(key=lambda i: mid(i)[1]); big = sorted(big[:4], key=lambda i: mid(i)[0]) + sorted(big[4:], key=lambda i: mid(i)[0])
+    own = {i: k for k, i in enumerate(big)}
+    for i in range(1, n):
+        if i in own or st[i, 4] < 30: continue
+        x, y = mid(i)
+        own[i] = min(range(8), key=lambda k: np.hypot(max(st[big[k], 0] - x, 0, x - st[big[k], 0] - st[big[k], 2]), max(st[big[k], 1] - y, 0, y - st[big[k], 1] - st[big[k], 3])))
+    table = np.full(n, -1); table[list(own)] = list(own.values()); who = table[lab]
+    res = []
+    for k in range(8):
+        m = who == k; ys, xs = np.nonzero(m); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+        im, mm = rgb[y0:y1, x0:x1], m[y0:y1, x0:x1]
+        res.append([im, mm, x0, y0])
+    return res
+def core(m):
+    """몸의 가운데: 두꺼운 곳일수록 무겁게(꼬리·무기는 거의 안 친다)"""
+    d = cv2.distanceTransform(np.pad(m, 1).astype(np.uint8), cv2.DIST_L2, 5)[1:-1, 1:-1] ** 2
+    return (d.sum(0) * (np.arange(m.shape[1]) + .5)).sum() / d.sum(), (d.sum(1) * (np.arange(m.shape[0]) + .5)).sum() / d.sum()
+def lab_of(c): return cv2.cvtColor(np.asarray(c, np.float32).reshape(1, -1, 3) / 255, cv2.COLOR_RGB2LAB)[0]
+def shrink(idx, m, k, fx, fy, pal, dark, ink):
+    """k배로 줄여 칸마다 가장 넓은 색을 고른다(zodiac_pixel과 같은 방법). fx·fy = 칸을 나누는 자리(0~1칸)"""
+    h, w = m.shape; W, H = int(np.ceil(w * k + 1)) + 1, int(np.ceil(h * k + 1)) + 1
+    T = np.float32([[k, 0, fx + .5 * k - .5], [0, k, fy + .5 * k - .5]])
+    s = 4                                            # 4배로 옮겨 그린 뒤 평균: 넓이 비율이 정확하다
+    def area(x): return cv2.resize(cv2.warpAffine(x, np.float32([[k * s, 0, fx * s + .5 * k * s - .5], [0, k * s, fy * s + .5 * k * s - .5]]), (W * s, H * s), flags=cv2.INTER_AREA if k * s < .5 else cv2.INTER_LINEAR), (W, H), interpolation=cv2.INTER_AREA)
+    if k * s < .8: b = max(1, int(round(.5 / (k * s)))) * 2 + 1; blur = lambda x: cv2.blur(x, (b, b))
+    else: blur = lambda x: x
+    cover = area(blur(m.astype(np.float32))); vote = np.stack([area(blur(((idx == i) & m).astype(np.float32))) for i in range(len(pal))])
+    on = cover > .5
+    inkv = vote[dark].sum(0) / np.maximum(cover, 1e-6)
+    p = np.pad(on, 1); rim = on & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])
+    line = on & ((inkv > .5) | rim & (inkv > .22)); light = vote.copy(); light[dark] = 0
+    up = np.pad(inkv, 1); ridge = (inkv >= np.maximum(up[:-2, 1:-1], up[2:, 1:-1])) | (inkv >= np.maximum(up[1:-1, :-2], up[1:-1, 2:]))
+    line |= on & ~line & (inkv > .34) & ridge
+    pick = light.argmax(0); pick[line | (light.max(0) < 1e-4)] = ink; pick[~on] = -1
+    return pick
+def match(a, b, reach=3):
+    """a를 b에 겹칠 때 같은 색 칸이 가장 많은 자리와 그 수. a·b = 같은 크기의 색 번호 판(-1 = 빈 곳)"""
+    best = (-1, 0, 0)
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            q = np.roll(np.roll(a, dy, 0), dx, 1); best = max(best, (int(((q == b) & (b >= 0)).sum()), dx, dy), key=lambda t: t[0])
+    return best
+def pal_strip(strip, cw, foot, base):
+    """부하용으로 줄이기: art.lua Art.sized와 같다(키울 때는 Scale2x 먼저, 그다음 평균에 가장 가까운 원래 색)"""
+    bh, bw = base.shape[:2]; on = base[..., 3] > 128; ys, xs = np.nonzero(on); cx, fy = (xs.min() + xs.max() + 1) // 2, ys.max() + 1; s = (PAL_AREA / on.sum()) ** .5
+    def twice(a):
+        p = np.pad(a.astype(int), ((1, 1), (1, 1), (0, 0))); v = np.where(p[..., 3] > 128, p[..., 0] * 65536 + p[..., 1] * 256 + p[..., 2], -1); c, u, d, l, r = v[1:-1, 1:-1], v[:-2, 1:-1], v[2:, 1:-1], v[1:-1, :-2], v[1:-1, 2:]
+        o = np.empty((a.shape[0] * 2, a.shape[1] * 2), int)
+        o[::2, ::2] = np.where((l == u) & (l != d) & (u != r), u, c); o[::2, 1::2] = np.where((u == r) & (u != l) & (r != d), r, c)
+        o[1::2, ::2] = np.where((d == l) & (d != r) & (l != u), l, c); o[1::2, 1::2] = np.where((r == d) & (r != u) & (d != l), d, c); return o
+    def code(a): a = a.astype(int); return np.where(a[..., 3] > 128, a[..., 0] * 65536 + a[..., 1] * 256 + a[..., 2], -1)
+    sc = 2 if s > 1 else 1; v = twice(strip) if sc == 2 else code(strip); s /= sc; k = 1 / s
+    ax, ay = np.floor(cx * sc * s + .5), np.ceil(fy * sc * s); ox, oy = ax * k - cx * sc, ay * k - fy * sc      # 서 있는 부하 그림과 같은 칸 자리
+    half, up, dn = int(np.ceil(cw / 2 * sc * s)) + 1, int(np.ceil(foot * sc * s)) + 1, PAL_UNDER
+    out = np.zeros((up + dn, half * 2 * 8, 4), np.uint8); colors = np.unique(v[v >= 0]); pal = np.stack([colors >> 16, colors >> 8 & 255, colors & 255], 1).astype(float)
+    R = np.where(v >= 0, v >> 16, 0), np.where(v >= 0, v >> 8 & 255, 0), np.where(v >= 0, v & 255, 0), (v >= 0).astype(float)
+    S = [np.pad(c.astype(float), ((1, 0), (1, 0))).cumsum(0).cumsum(1) for c in R]
+    def integral(c, x0, x1, y0, y1):                 # 소수 자리까지 정확한 네모 합
+        def at(y, x): y, x = np.clip(y, 0, c.shape[0] - 1.0001), np.clip(x, 0, c.shape[1] - 1.0001); i, j = np.floor(y).astype(int), np.floor(x).astype(int); f, g = y - i, x - j; return (c[i, j] * (1 - f) + c[i + 1, j] * f) * (1 - g) + (c[i, j + 1] * (1 - f) + c[i + 1, j + 1] * f) * g
+        return at(y1, x1) - at(y0, x1) - at(y1, x0) + at(y0, x0)
+    for f in range(8):
+        X, Y = np.meshgrid(np.arange(half * 2), np.arange(up + dn)); L = f * cw * sc; cen = L + cw // 2 * sc
+        x0, y0 = cen + ox + (X - half) * k, foot * sc + oy + (Y - up) * k; x1, y1 = x0 + k, y0 + k; lo, hi = L, L + cw * sc
+        x0, x1 = np.clip(x0, lo, hi), np.clip(x1, lo, hi); q = [integral(c, x0, x1, y0, y1) for c in S]; full = q[3]; on = full >= k * k * .5
+        mean = np.stack([c / np.maximum(full, 1e-6) for c in q[:3]], -1)[on]; near = ((mean[:, None] - pal[None]) ** 2).sum(-1).argmin(1)
+        cell = out[:, f * half * 2:(f + 1) * half * 2]; cell[on, :3] = pal[near]; cell[on, 3] = 255
+    return out
+def convert(job):
+    ko, t = job; name, en = f"{ko}{t + 1}", NAMES[ko]
+    if not os.path.exists(SRC + name + ".png"): return name + " 없음"
+    base = read(f"{ART}{DIRS[t]}/{en}.png"); on = base[..., 3] > 128
+    n, lab, st, _ = cv2.connectedComponentsWithStats(on.astype(np.uint8), connectivity=8)
+    if name == "토끼4": on = lab == 1 + st[1:, 4].argmax()                                              # 따로 나는 나비는 몸이 아니다(flutter.lua)
+    ys, xs = np.nonzero(base[..., 3] > 128); bcx, bfoot = (xs.min() + xs.max() + 1) // 2, ys.max() + 1
+    cols, cnt = np.unique(base[on][:, :3], axis=0, return_counts=True); pal = lab_of(cols); dark = pal[:, 0] < min(22, pal[:, 0].min() + 7); ink = int(np.nonzero(dark)[0][cnt[dark].argmax()])
+    bidx = np.full(on.shape, -1); bidx[on] = ((base[on][:, None, :3].astype(int) - cols[None].astype(int)) ** 2).sum(-1).argmin(1)
+    fr = frames(name)
+    for k in MIRROR.get(name, ()): fr[k - 1][0], fr[k - 1][1] = fr[k - 1][0][:, ::-1], fr[k - 1][1][:, ::-1]
+    k = (on.sum() / np.median([f[1].sum() for f in fr[:4]])) ** .5      # 걷는 네 장면의 몸 넓이 = 서 있는 그림의 몸 넓이
+    bx, by = core(on); got, info = [], []
+    for row in range(2):
+        part = fr[row * 4:row * 4 + 4]; low = [(f[3] + f[1].shape[0]) * k for f in part]; base_y = np.sort(low)[1:].mean() if row == 0 else np.median(low)
+        cy = [(f[3] + core(f[1])[1]) * k for f in part]
+        for i, (im, m, x0, y0) in enumerate(part):
+            px = lab_of(im.reshape(-1, 3)); idx = np.empty(len(px), int)
+            for q in range(0, len(px), 60000): idx[q:q + 60000] = ((px[q:q + 60000, None] - pal[None]) ** 2).sum(-1).argmin(1)
+            idx = idx.reshape(m.shape); mx, my = core(m)
+            if name in FLY: top = by + (cy[i] - np.mean(cy)) * .8 - my * k          # 몸통 높이 + 시트에서 오르내린 만큼
+            else:
+                off = low[i] - base_y; off = 0 if abs(off) < max(2.2, on.shape[0] * .035) else off; top = bfoot + min(off, UNDER - 2) - m.shape[0] * k      # 뛰어오른 장면만 띄운다
+            left = bx - mx * k
+            best = None
+            for fy in (0, .25, .5, .75):
+                for fx in (0, .25, .5, .75):
+                    if name not in FLY and fy not in (0, .5): continue
+                    p = shrink(idx, m, k, fx, fy, pal, dark, ink); X, Y = int(round(left - fx)), int(round(top - fy)) 
+                    if name not in FLY:                       # 발끝 줄을 정확히
+                        r = np.nonzero((p >= 0).any(1))[0]; Y = int(round(top + m.shape[0] * k)) - r.max() - 1
+                    else: Y = min(Y, bfoot + UNDER - 2 - np.nonzero((p >= 0).any(1))[0].max())      # 길게 몸을 편 장면이 칸 아래로 잘리지 않게
+                    board = np.full((on.shape[0] + 80, on.shape[1] + 80), -1); ya, xa = Y + 40, X + 40
+                    sub = p[max(0, -ya):, max(0, -xa):]; ya, xa = max(0, ya), max(0, xa); sub = sub[:board.shape[0] - ya, :board.shape[1] - xa]; board[ya:ya + sub.shape[0], xa:xa + sub.shape[1]] = sub
+                    ref = np.pad(bidx, 40, constant_values=-1); score, dx, dy = match(board, ref, 3 if row == 0 else 4)
+                    if best is None or score > best[0]: best = (score, p, X + (dx if row == 0 else 0), Y, dx)
+            got.append(best[1:4]); info.append((best[0] / on.sum(), best[4]))
+    # 모두 같은 칸에: 기준점 = 서 있는 그림의 기준점(가로 가운데·발끝)
+    half = max(max(bcx - X, X + p.shape[1] - bcx) for p, X, Y in got) + 1; up = max(bfoot - Y for p, X, Y in got) + 1; cw = half * 2
+    strip = np.zeros((up + UNDER, cw * 8, 4), np.uint8)
+    for f, (p, X, Y) in enumerate(got):
+        yy, xx = np.nonzero(p >= 0); dy, dx = yy + Y - bfoot + up, xx + X - bcx + half; keep = dy < strip.shape[0]
+        strip[dy[keep], f * cw + dx[keep], :3] = cols[p[yy[keep], xx[keep]]]; strip[dy[keep], f * cw + dx[keep], 3] = 255
+    a = strip[..., 3] > 0                                                                                # 위쪽 빈 줄을 줄인다
+    cut = np.nonzero(a.any(1))[0].min() - 1; strip = strip[max(0, cut):]; foot = strip.shape[0] - UNDER
+    pal_ = pal_strip(strip, cw, foot, base)
+    for d, im in ((DIRS[t], strip), ("pal-" + DIRS[t], pal_)):
+        os.makedirs(f"{ART}motion/{d}", exist_ok=True); Image.fromarray(im).save(f"{ART}motion/{d}/{en}.png", optimize=True)
+    return f"{name} 칸 {cw}×{strip.shape[0]} 배율 {k:.3f} 닮음 {' '.join(f'{s:.2f}' for s, _ in info)}"
+def main(*args):
+    args = list(args); only = [a for a in args]
+    jobs = [(ko, t) for t in range(4) for ko in NAMES if not only or f"{ko}{t + 1}" in only]
+    with ProcessPoolExecutor(4) as ex:
+        for r in ex.map(convert, jobs): print(r, flush=True)
+if __name__ == "__main__": main(*sys.argv[1:])

@@ -98,6 +98,14 @@ VfxSmith "Level up" 시트(`ArtConcepts/2027-01-01_레벨업이펙트/`)에서 �
 `최종/`의 12동물 그림을 게임용 픽셀로 줄인다. 칸마다 가장 많은 색을 고르고 짙은 외곽선을 살리며, 성체·왕·영수는 몸 면적(1685·3094·3274칸), 새끼는 가로·세로 길이(√(가로×세로) 34칸)를 맞춘다.
 - `python tools/art/zodiac_pixel.py ArtConcepts/2027-01-01_12동물새디자인/최종 PaljakiwiLove/assets/art [닭4 용4 …]` (저장소 루트에서, 이름을 적으면 그 그림만)
 
+## motion_sheet.py (Python, Pillow·numpy·opencv)
+Codex가 그린 걷기·공격 동작 시트(`ArtConcepts/2027-01-02_걷기공격동작/원본/`, 가로 4 × 세로 2칸, 초록·자홍 배경)를 게임용 여덟 장면 띠로 바꾼다. 몸 크기·색표는 게임의 서 있는 그림에 맞추고, 장면마다 몸통 가운데와 발끝(떠 있는 영수 `FLY`는 몸통 높이)을 맞춘다. 몸이 여덟 개가 아니면 멈춘다. 오른쪽을 보는 장면은 `MIRROR`에 적어 뒤집는다.
+- `python tools/art/motion_sheet.py [닭4 용4 …]` (저장소 루트에서, 이름을 적으면 그 그림만)
+
+## whale_motion.py (Python, Pillow·numpy·opencv)
+돼지 영수(물고래)만 쓰는 도구. 새로 그리지 않고 원래 그림을 몸·꼬리·물기둥·앞지느러미·파도로 나눠 움직여 동작 시트(`원본/돼지4.png`)를 만든다(코덱스 사용 한도가 차서 2027-01-02에 이렇게 했다). 자세는 표 `FR`에서 고친다. 다음에 `motion_sheet.py 돼지4`.
+- `python tools/art/whale_motion.py` (저장소 루트에서)
+
 ## portraits.py (Python, Pillow·numpy·opencv)
 십이지 창 초상화. 줄이기 전의 큰 원본(12동물 `최종/` 48장, 신수 넷 손그림)에서 화질 좋은 초상화를 만들어 `assets/art/ui/portraits.png` 한 장과 `src/view/portraitdata.lua`(자리표)로 저장한다. 등급마다 크기가 다르고(`SIZE`: 새끼 44 · 성체 60 · 왕 76 · 영수 100), 픽셀 느낌은 `MIX`(0 = 매끈, 1 = 픽셀)로 조절한다. 동물 그림(`최종/`)을 바꾸면 `zodiac_pixel.py`와 함께 다시 돌린다.
 - `python tools/art/portraits.py` (저장소 루트에서)

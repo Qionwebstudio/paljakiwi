@@ -546,6 +546,53 @@ local function shots()
     SAVE_FILE, V.canPractice, readOnly, game = file, can, true, keep
     print((wrote and inside and same and back) and "연습 모드 드나들기 확인 통과" or "연습 모드 드나들기 확인 실패: " .. tostring(wrote ~= nil) .. tostring(inside) .. tostring(same) .. tostring(back))
   end
+  do                                                -- 걷기·공격 동작(motion.lua): 48마리의 여덟 장면 모음 + 때리는 순간에 맞는지
+    local Art, Mo = require("src.view.art"), V.motion
+    local missing = 0
+    for t = 1, 4 do
+      love.graphics.setCanvas({ canvas, stencil = true }); love.graphics.clear(.47, .6, .36, 1)
+      for a = 1, 12 do
+        local y, set, base = a * 106 - 6, Mo.get(t, a), Art.get(R.TIER_DIRS[t] .. "/" .. require("src.saju.ganji").animalIds[a])
+        love.graphics.setColor(1, 1, 1); love.graphics.draw(base.img, 40, y, 0, 1, 1, base.cx, base.foot)
+        if set then for k = 1, 8 do local f = set[k]; love.graphics.draw(f.img, f.quad, 40 + k * 80, y, 0, 1, 1, f.cx, f.foot) end else missing = missing + 1 end
+      end
+      love.graphics.setCanvas(); canvas:newImageData():encode("png", "shot-motion-t" .. t .. ".png")
+    end
+    print(missing == 0 and "동작 그림 48마리 확인 통과" or "동작 그림 없는 동물 " .. missing .. "마리 오류")
+    V.practice = true
+    local bad, seen = "", 0
+    for a = 0, 11 do for t = 1, 4 do                  -- 마리마다 2.6초 싸움: 때린 뒤 첫 그림이 7(때리는 순간)이고, 둘째 공격부터는 바로 앞 그림이 6(나감)이어야 한다
+      practiceSet(a, t); game.hp, game.bite = game.stats.hp, .3; practiceSkill(0)
+      local hits, was, ok, shown = 0, nil, true, {}
+      for n = 1, 156 do
+        practiceStep(); R.step(game, STEP, 0, 0); game.hp = game.stats.hp
+        local hit = false
+        for _, ev in ipairs(game.events) do if ev.kind == "shoot" and ev.a == game or ev.kind == "bite" and (not R.leadFar(game) or a == 5) then hit = true end end
+        V.consume(game, quiet); V.update(game, STEP)
+        local _, _, k = Mo.hero(game, t)
+        shown[k or 0] = true
+        if hit then hits = hits + 1; if k ~= 7 and not (a == 5 and t > 1 and k == 6) or hits > 1 and was ~= 6 and not (a == 5 and t > 1) then ok = false end end
+        was = k
+      end
+      if hits < 2 or not ok or not shown[7] then bad = bad .. " " .. a .. "-" .. t .. "(" .. hits .. ")" else seen = seen + 1 end
+    end end
+    local team, grade = {}, {}
+    for k = 1, 6 do team[k], grade[k] = game.team[k], game.tgrade[k] end
+    for k = 2, 6 do R.place(game, k, -1) end         -- 대장의 동작만 보이게 부하를 잠깐 비운다
+    for _, q in ipairs({ { 2, 2 }, { 6, 3 }, { 5, 3 }, { 3, 3 }, { 8, 2 }, { 7, 4 } }) do      -- 한 번 때리는 동안을 다섯 장으로(준비 → 나감 → 때림 → 돌아옴) + 걷는 모습
+      practiceSet(q[1], q[2]); practiceSkill(0); game.bite = .9
+      local function go(s, mx) for _ = 1, math.floor(s / STEP + .5) do practiceStep(); R.step(game, STEP, mx or 0, 0); game.hp = game.stats.hp; V.consume(game, quiet); V.update(game, STEP) end end
+      go(.6); for _ = 1, 200 do local t = R.leadNext(game); if t and t < .2 then break end; go(STEP) end
+      for n = 1, 5 do V.flash, V.noticeTime = 0, 0; shoot("act-" .. q[1] .. "-" .. n); go(n == 5 and .4 or .09) end
+      V.practiceK = nil; go(.35, -1); shoot("act-" .. q[1] .. "-walk"); go(.11, -1); shoot("act-" .. q[1] .. "-walk2")
+    end
+    practiceSet(1, 4); practiceSkill(0); R.place(game, 2, 2, 2); R.place(game, 3, 3, 3); R.place(game, 4, 6, 3); game.hp = game.stats.hp      -- 부하의 동작: 호랑이(근)·토끼(원)·말(근)
+    for n = 1, 66 do practiceStep(); R.step(game, STEP, 0, 0); game.hp = game.stats.hp; V.consume(game, quiet); V.update(game, STEP); if n > 36 and n % 6 == 0 then V.flash, V.noticeTime = 0, 0; shoot("act-pal-" .. (n - 36) / 6) end end
+    for k = 1, 6 do game.team[k], game.tgrade[k] = team[k], grade[k] end
+    R.pals(game); R.refresh(game); game.hp = game.stats.hp
+    V.practice, V.practiceK = false, nil
+    print(bad == "" and "동작이 때리는 순간에 맞음 확인 통과: " .. seen .. "마리" or "동작 때 맞추기 오류:" .. bad)
+  end
   -- 걷기 프레임 확인: 돼지·쥐 새끼·성체·왕의 서기·앞·뒤를 4배로
   local Art = require("src.view.art")
   love.graphics.setCanvas({ canvas, stencil = true }); love.graphics.clear(.31, .47, .35, 1)

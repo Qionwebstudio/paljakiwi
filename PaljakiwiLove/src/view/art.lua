@@ -137,7 +137,9 @@ end
 function Art.stand(a, x, y, size, flip, sx, sy, angle)
   local s = scale(a, size)
   if a.pixel then local c = a.cell or Art.PIXEL; x, y = floor(x / c + .5) * c, floor(y / c + .5) * c end   -- 픽셀 칸에 맞춘다
-  love.graphics.draw(a.img, x, y, angle or 0, s * tweak(a, sx) * (flip and -1 or 1), s * tweak(a, sy), a.cx, a.foot)
+  sx, sy = s * tweak(a, sx) * (flip and -1 or 1), s * tweak(a, sy)
+  if a.quad then love.graphics.draw(a.img, a.quad, x, y, angle or 0, sx, sy, a.cx, a.foot)      -- 동작 띠의 한 장면(motion.lua)
+  else love.graphics.draw(a.img, x, y, angle or 0, sx, sy, a.cx, a.foot) end
 end
 
 -- 배꽃 마을·바위 그림(2027-01-01): 1px 그림을 tools/art/mid_pixel.py로 줄인 한 칸 = 화면 3px(Art.PROP) 픽셀 그림. 여백을 재지 않고 그림 아래 끝이 발끝이다

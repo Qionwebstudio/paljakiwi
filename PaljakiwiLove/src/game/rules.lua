@@ -1083,6 +1083,17 @@ local function nearest(g, range)                     -- range 안의 가장 가�
   return best
 end
 
+-- 대장이 다음에 때릴 때까지 남은 초(닿는 상대가 없거나 걷는 원거리면 nil). 보여 주기용: 준비 동작을 때리는 순간에 맞춘다(motion.lua)
+function R.leadNext(g)
+  local far = R.leadFar(g)
+  if g.down > 0 or g.sheltered or far and g.moving then return nil end
+  local e = nearest(g, R.leadReach(g))
+  if not e then return nil end
+  local t = max(0, g.bite / g.stats.haste)
+  if far then return max(t, R.FAR_STOP - (g.aim or 0)) end
+  return e.kind ~= "box" and max(t, R.FIRST_GAP - (e.rangeT or 0)) or t
+end
+
 -- ── 소환 동물: 2~6번째 칸. 내 머리 둘레에 떠서 따라다니는 요정(2027-01-01 사용자 결정) ──
 -- 부하도 평타를 친다(2026-12-31). 대장과 같은 상대를 자기 공격속도(R.PAL_COOL)로 때리고, 5대마다 고유 스킬이 나간다
 -- 칸에 넣은 동물로 소환 목록을 다시 만든다. 같은 칸의 같은 동물은 자리를 이어 받는다

@@ -3,6 +3,7 @@
 local R = require("src.game.rules")
 local lg = love.graphics
 local floor, min, max, sin, cos, sqrt, pi, atan2 = math.floor, math.min, math.max, math.sin, math.cos, math.sqrt, math.pi, math.atan2
+local Mo = require("src.view.motion")
 local Hit = require("src.view.strikefx")             -- 몸으로 부딪친 자리의 하얀 별(Hit.bump)
 local VF = require("src.view.vfx")                    -- 내려받은 이펙트 시트(docs/EFFECTS.md에 어디에 쓰는지)
 local X = {}
@@ -437,13 +438,15 @@ local function stream(g, u)
   if not e or (u.flameT or 0) <= .15 or e.dead > 0 or e.dir ~= g.island or u == g and (g.moving or g.down > 0) then return end
   local lead = u == g
   local x0, y0 = hub(g, u)
-  if lead then y0 = g.y - R.heroSize(g) * .62 end     -- 뱀은 머리를 들고 있다: 입 높이에서
   local x1, y1 = body(e)
+  local set = lead and Mo.get(R.heroTier(g), 6)       -- 입을 벌린 장면의 입 자리에서(motion.lua)
+  if set and set.mouthX then x0, y0 = g.x + (g.face > 0 and 1 or -1) * (set.mouthX - 7) * 2, g.y - set.mouthY * 2
+  elseif lead then y0 = g.y - R.heroSize(g) * .62 end     -- 뱀은 머리를 들고 있다: 입 높이에서
   local dx, dy = x1 - x0, y1 - y0
   local d = max(1, sqrt(dx * dx + dy * dy))
   if d > 420 then return end
   local ux, uy = dx / d, dy / d
-  local near = lead and R.heroSize(g) * .32 or 12
+  local near = lead and (set and set.mouthX and 0 or R.heroSize(g) * .32) or 12
   x0, y0, d = x0 + ux * near, y0 + uy * near * .5, max(20, d - near)
   local heat, sun = u.heat or 0, (u.sun or 0) > 0
   -- 불줄기 그림 한 장을 상대까지 닿게 늘인다. 등급이 오르고 달궈질수록 굵다. 태양 숨결 동안은 하얗게 달아오른 곧은 불

@@ -7,6 +7,7 @@
 --     싸움이 끝나면 제자리로 돌아온다. 때리는 순간과 피해는 규칙(palCast)이 정하고 여기서는 그때에 맞춰 보이기만 한다(R.palNext).
 local R = require("src.game.rules")
 local Art = require("src.view.art")
+local Mo = require("src.view.motion")
 local lg = love.graphics
 local floor, min, max, sin, sqrt, pi = math.floor, math.min, math.max, math.sin, math.sqrt, math.pi
 local P = {}
@@ -84,7 +85,9 @@ function P.update(g, dt)
     local shooter = R.slotFar(g, p.slot)
     local t = e and R.palNext(g, p, e) or nil
     local wound = p.wind
-    p.wind, p.shooter = nil, shooter
+    p.wind, p.shooter, p.next = nil, shooter, not shooter and t or nil
+    local goX, goY = p.x - (p.goX or p.x), p.y - (p.goY or p.y)            -- 따라 걷는 중인가(발 놀리기)
+    p.goX, p.goY, p.goT = p.x, p.y, goX * goX + goY * goY > (40 * dt) ^ 2 and .15 or max(0, (p.goT or 0) - dt)
     if shooter then
       if wound and wound > .5 and p.cool > (p.was or p.cool) + .1 then p.recoil = 1 end      -- 방금 쏘았다(뱀의 불길처럼 날아가지 않는 것도)
       p.was, p.hold = p.cool, t and P.HOLD or max(0, (p.hold or 0) - dt)
@@ -156,7 +159,9 @@ function P.draw(g, p)
   local a = Art.sized(path, P.AREA)
   lg.setColor(1, 1, 1)
   local look = p.look or p.face
-  lg.draw(a.img, floor(x + .5), floor(y + .5), 0, look > 0 and -1 or 1, 1, a.cx, a.foot)
+  local act = Mo.pal(p, max(1, R.slotGrade(g, p.slot)), p.next)      -- 걷기·공격 장면(신수는 없다)
+  if act then lg.draw(act.img, act.quad, floor(x + .5), floor(y + .5), 0, look > 0 and -1 or 1, 1, act.cx, act.foot)
+  else lg.draw(a.img, floor(x + .5), floor(y + .5), 0, look > 0 and -1 or 1, 1, a.cx, a.foot) end
   if p.wind or p.recoil then                       -- 입 앞에 오행 색 기운: 사방에서 모여 커지다가, 쏘는 순간 앞으로 터진다
     local c, l = ELEMENT[p.element + 1], LIGHT[p.element + 1]
     local mx, my = x + look * 26, y - 15

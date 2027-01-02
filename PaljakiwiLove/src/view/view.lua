@@ -318,17 +318,18 @@ function V.consume(g, play)
       V.pushDmg(e.c or g, V.number(e.a) .. (e.b and "!" or ""), (e.rel or 0) > 0 and V.STRONG or (e.rel or 0) < 0 and V.WEAK or WHITE, e.b, e.small, e.el)
       if not e.small then play("hit") end
     elseif k == "bite" then
+      if not R.leadFar(g) or g.animal == 5 then V.motion.struck(g) end      -- 원거리의 bite는 쏜 것이 닿은 때라 몸은 움직이지 않는다
       if not R.leadFar(g) and g.animal ~= 5 then V.lunge, V.lungeX, V.lungeY = 1, (e.x - g.x) * (g.animal == 6 and g.charge and 2 or 1), (e.y - g.y) * (g.animal == 6 and g.charge and 2 or 1) end      -- 뱀은 서서 뿜고, 달려온 말은 크게 들이받는다
       if not V.sx.hit(g, g, g.animal, e.c, e.b, R.heroTier(g)) then V.fx.add(g.animal, e.x, e.y - e.c.size * .4, R.heroTier(g), ELEMENT[R.element(g.animal) + 1], e.x < g.x and -1 or 1, e.b > 0, false) end
       if e.b > 0 then V.shake = max(V.shake or 0, 4) end
     elseif k == "shoot" then                      -- 쏠 때: 쏜 동물이 살짝 뒤로 밀린다
-      if e.a == g then V.lunge, V.lungeX, V.lungeY = 1, e.c.x < g.x and 28 or -28, 0; play("hit") else V.pv.kick(e.a) end
+      if e.a == g then V.motion.struck(g); V.lunge, V.lungeX, V.lungeY = 1, e.c.x < g.x and 28 or -28, 0; play("hit") else V.pv.kick(e.a) end
     elseif k == "heal" then V.pushDmg(g, "+" .. V.number(max(1, e.a)), ELEMENT[1], false, true)      -- 돼지: 때리면 회복
     elseif k == "vineShot" then V.sx.vineShot(g, e.a, e.c) elseif k == "leap" then V.sx.leap(e.x, e.y, e.c) elseif k == "fireRing" then V.sx.ring(e.x, e.y, e.a)      -- 토끼·뱀 스킬
     elseif k == "boom" then if V.sx.boom(g, e.x, e.y, e.a) and not e.a.small then V.shake = max(V.shake or 0, e.a.kind == "mountain" and 10 or 5); play("hit") end      -- 떨어져 터지는 스킬
     elseif k == "orb" then V.sx.orb(e.x, e.y, e.c, e.a) elseif k == "iron" or k == "wallUp" or k == "block" or k == "doorBurst" then V.sx.guard(g, k, e.a); if k == "block" then play("hit") end      -- 원숭이·개
     elseif k == "push" then ring(e.x, e.y, 60, CREAM, .25)      -- 양: 밀어내기
-    elseif k == "swing" then e.a.lunge = 1
+    elseif k == "swing" then e.a.lunge = 1; V.motion.struck(e.a)
     elseif k == "palCast" then                    -- 부하 한 대: 근거리 평타는 몸으로 부딪치기만, 원거리와 스킬(b > 0)은 동물마다 다른 공격 모양(스킬은 크게)
       local p, c = e.a, ELEMENT[e.a.element + 1]
       V.pv.hit(g, p, e.x, e.y, e.c.size, e.b > 0)          -- 근거리 부하: 부딪치고 튕겨 돌아온다
@@ -410,6 +411,7 @@ end
 local TIMERS = { "lunge", "heroFlash", "gulp", "gourd" }
 function V.update(g, dt)
   V.time, V.dt = V.time + dt, dt
+  V.motion.update(dt)
   if g then Board.update(g, dt, V.panel); V.sky.update(g, dt) end
   fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt); V.dmgUpdate(dt); V.fx.update(dt); V.levelFx.update(dt); V.sx.update(g, dt); V.drop.update(g, dt); if g then V.dv.warm(g) end
   V.shake = max(0, V.shake - 30 * dt)
@@ -810,7 +812,9 @@ local function drawEnemy(g, e)
   if e.kind ~= "boss" and e.kind ~= "box" and not e.monster then art, turned = lookArt(e.tier, e.animal + 1, lookOf(e, e.x, e.y)) end
   local walks = e.moved or e.stroll
   local bob = walks and abs(sin(V.time * 9 + e.hx)) * 7 or 0
-  if walks and art.walk then                   -- 다리가 있는 픽셀 동물: 걷기 프레임 + 1칸 들썩임
+  local act = not e.monster and e.kind ~= "boss" and e.kind ~= "box" and V.motion.foe(e, e.tier)
+  if act then art, turned, bob = act, false, 0
+  elseif walks and art.walk then               -- 다리가 있는 픽셀 동물: 걷기 프레임 + 1칸 들썩임
     local t = V.time * (e.slow > 0 and .5 or 1) + e.hx % 7
     bob = floor(t * 10) % 2 == 1 and Art.PIXEL or 0
     art = Art.step(art, t)
@@ -885,7 +889,10 @@ local function drawHero(g)
   local size = V.heroSize(g)
   local x, y, tilt = g.x, g.y, 0
   local art, turned = lookArt(R.heroTier(g), g.animal + 1, lookOf(V.heroLook, g.x, g.y))
-  if g.moving and g.down <= 0 then
+  local act, set = V.motion.hero(g, R.heroTier(g))      -- 걷기·공격 장면(2027-01-02). 서 있을 때와 신수는 원래 그림
+  if act then art, turned = act, false
+  elseif set then                                  -- 동작 그림이 있는 동물이 가만히 있다
+  elseif g.moving and g.down <= 0 then
     if art.walk then                             -- 다리가 있는 픽셀 동물: 걷기 프레임 + 1칸 들썩임
       if floor(V.time * 10) % 2 == 1 then y = y - Art.PIXEL end
       art = Art.step(art, V.time)
@@ -899,8 +906,9 @@ local function drawHero(g)
   local puff = 1 + .16 * (V.gulp or 0)
   local red = (V.heroFlash or 0) * .6
   lg.setColor(1, 1 - red, 1 - red)
+  V.heroArt = act or nil
   local bugs = g.animal == 3 and R.heroTier(g) == 4      -- 토끼 영수: 나비는 몸과 따로 날며 따라온다
-  Art.stand(bugs and V.bugs.body(art) or art, x, y, Art.fixed(art, size), g.face > 0 and not turned, puff, puff, tilt)
+  Art.stand(bugs and not act and V.bugs.body(art) or art, x, y, Art.fixed(art, size), g.face > 0 and not turned, puff, puff, tilt)
   if bugs then lg.setColor(1, 1, 1); V.bugs.draw(g.face > 0 and not turned, V.time) end
 end
 -- 내 레벨(2027-01-02 사용자 결정): 체력 막대 밑에 작은 하얀 글씨 "LV 45". 배경 판 없이 얇은 검은 테두리만(밝은 땅에서도 보이게).
@@ -1015,7 +1023,7 @@ function V.run(g, dt)
   if boost > .5 and ghostTime > .05 then
     ghostTime = 0
     local art, turned = lookArt(R.heroTier(g), g.animal + 1, V.heroLook.look or "side")
-    if g.animal == 3 and R.heroTier(g) == 4 then art = V.bugs.body(art) end
+    if V.heroArt then art, turned = V.heroArt, false elseif g.animal == 3 and R.heroTier(g) == 4 then art = V.bugs.body(art) end
     ghosts[#ghosts + 1] = { art = art, flip = g.face > 0 and not turned, x = g.x, y = g.y, z = heroZ, t = 0 }
   end
   if (g.road or boost > .3) and dustTime > (boost > .5 and .035 or .09) then
@@ -2092,6 +2100,7 @@ function V.load()
   V.fx = require("src.view.strikefx")
   V.fx.load(Art)
   V.bugs = require("src.view.flutter")
+  V.motion = require("src.view.motion")              -- 십이지 48마리의 걷기·공격 장면
   V.pv = require("src.view.palview"); V.pv.init({ ART = ART, ELEMENT = ELEMENT, fx = V.fx })      -- 소환 동물(요정)
   V.sx = require("src.view.skillfx"); V.sx.init({ Art = Art, pv = V.pv })      -- 호랑이·토끼·뱀·말의 공격 모습
   V.sky = require("src.view.sky"); V.sky.load()
