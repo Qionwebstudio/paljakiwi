@@ -82,8 +82,7 @@ function Mo.pal(p, t, next)
   elseif p.wind then k = p.wind > .5 and 6 or 5
   elseif p.back then k = p.back > .07 and 7 or 8
   elseif p.animal == 5 and p.shooter and (p.flameT or 0) > .15 then k = 7
-  elseif next and next < .11 then k = 6 elseif next and next < .22 then k = 5
-  elseif (p.goT or 0) > 0 then k = step(clock + p.slot * .13) end
+  elseif next and next < .11 then k = 6 elseif next and next < .22 then k = 5 end      -- 걷기 장면은 쓰지 않는다: 떠서 미끄러지듯 따라온다(2027-01-02 사용자 결정)
   return k and set[k]
 end
 return Mo

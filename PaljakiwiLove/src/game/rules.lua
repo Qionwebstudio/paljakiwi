@@ -1120,7 +1120,7 @@ R.PAL_TURN = .12
 local SPOTS = { [2] = { -100, 0, 0, 1, 8 }, [3] = { 100, 0, 0, 1, 8 }, [4] = { -54, -.5, 6, .6, 0 }, [5] = { 54, .5, 6, .6, 0 }, [6] = { 0, 0, -6, 1, 46 } }   -- 가로 px, 가로 크기 배, 세로 px, 높이 크기 배, 높이 px
 function R.palSpot(g, slot)
   local s, size = SPOTS[slot], R.heroSize(g)
-  return g.x + (s[1] + s[2] * size) * (g.palSide or g.face or 1), g.y + s[3], s[4] * size + s[5]
+  return g.x + (s[1] + s[2] * size) * (g.palSide or g.face or 1), g.y + s[3], s[4] * size + s[5] - (g.barDrop or 0)      -- barDrop: 체력 막대를 머리 쪽으로 내린 만큼(V.barDrop) 모두 같이 내려온다
 end
 -- 따라가기(2027-01-01 사용자 결정: 한 템포 살짝 늦게 출발해 빠르게 따라붙는다). 내가 움직이면 PAL_LATE초(칸마다 PAL_LATE_EACH씩 더) 가만히 있다가,
 -- 남은 거리 × PAL_CHASE의 빠르기로 쫓아온다. 따라붙은 뒤에는 바로 뒤를 따르고, 내가 멈추면 제자리에 선다. 자리는 보이기만 할 뿐 피해와 상관없다

@@ -57,7 +57,7 @@ local function loadSave()
 end
 
 -- 확인용: 장면별 그림을 720×1280으로 저장 폴더에 남긴다(저장 파일은 건드리지 않는다)
-local practice, practiceSet, practiceSkill, practiceStep, act       -- 연습 모드 · 단추 처리(아래)
+local practice, practiceSet, practiceSkill, practiceStep, practiceLevel, act       -- 연습 모드 · 단추 처리(아래)
 local function shots()
   local canvas = love.graphics.newCanvas(VIEW_W, VIEW_H)
   local function quiet() end
@@ -535,6 +535,23 @@ local function shots()
     local keep = game                               -- practice.bat으로 켰을 때의 첫 화면: 생일 고르기가 아니라 바로 들판이어야 한다
     practice(); local bad = choosing(); run(.3); shoot("practice-start"); game, V.practice, V.practiceK = keep, false, nil
     print(bad and "연습 모드 첫 화면 확인 실패: 생일 고르기 화면이 뜬다" or "연습 모드 첫 화면 확인 통과")
+    do                                              -- 연습 모드 레벨: 올리면 칸이 열리고, 동물·등급을 바꿔도 그대로, 내리면 닫힌 칸은 빈다 + 체력 막대·소환 동물 자리(bar-등급)
+      practice()
+      local lead = { { 11, 1 }, { 5, 2 }, { 7, 3 }, { 2, 4 } }      -- 돼지 새끼 · 뱀 성체 · 양 왕 · 호랑이 영수
+      for a = 0, 11 do practiceSet(a, 4) end
+      for _ = 1, 5 do act("pLevel", 10) end; act("pLevel", -1)
+      local up, open = game.level, R.teamOpen(game)
+      for t = 1, 4 do
+        practiceSet(lead[t][1], lead[t][2]); for k = 2, 6 do R.place(game, k, ({ 0, 3, 4, 8, 9 })[k - 1], 1) end
+        run(.1, 1); run(.5); V.flash, V.noticeTime = 0, 0; shoot("bar-" .. t)
+      end
+      local stay, pals = game.level == up, #game.pals
+      for _ = 1, 4 do act("pLevel", -10) end
+      local low = #game.pals == R.teamOpen(game) - 1
+      for _ = 1, 9 do act("pLevel", -10) end
+      print(open == 6 and stay and pals == 5 and low and game.level == 1 and "연습 모드 레벨 확인 통과" or ("연습 모드 레벨 오류: LV %d 칸 %d 부하 %d"):format(up, open, pals))
+      game, V.practice, V.practiceK, V.practiceLv = keep, false, nil, nil
+    end
     -- 설정 창 단추로 들어갔다 나오기: 내 저장 글이 한 자도 안 바뀌고, 나오면 그 저장의 대장·레벨로 돌아오는지(진짜 저장은 건드리지 않게 이름을 잠깐 바꿔 시험한다)
     local file, can, lv = SAVE_FILE, V.canPractice, game.level
     SAVE_FILE, V.canPractice, readOnly = "practice-check.txt", true, false
@@ -621,9 +638,14 @@ function practiceSet(animal, tier)
   game.alv[animal + 1] = math.max(1, game.alv[animal + 1])
   for t = 1, 4 do game[R.LV[t]][animal + 1] = t <= tier and 30 or t == 1 and 1 or 0 end      -- 스킬이 모두 열린 30레벨
   R.place(game, 1, animal, tier); V.practiceK = nil
-  game.level, game.exp = ({ 1, 10, 22, 36 })[tier], 0
-  R.refresh(game); game.hp = game.stats.hp
+  practiceLevel(V.practiceLv or ({ 1, 10, 22, 36 })[tier])      -- 레벨을 손으로 바꿨으면 동물·등급을 바꿔도 그 레벨 그대로
   V.say(G.animalNames[animal + 1] .. " " .. R.TIER_NAMES[tier])
+end
+-- 내 레벨 바꾸기(1~99): 능력치와 열린 소환 칸이 그 레벨대로 된다. 닫힌 칸의 소환 동물은 뺀다
+function practiceLevel(lv)
+  game.level, game.exp = math.max(1, math.min(99, lv)), 0
+  for k = R.teamOpen(game) + 1, R.TEAM do game.team[k], game.tgrade[k] = -1, 0 end
+  R.pals(game); R.refresh(game); game.hp = game.stats.hp
 end
 -- 스킬 골라 보기: 0 평타만 · 1~3 그 등급의 스킬만(한 번 더 누르면 처음처럼 섞어 나감). 앞에 안 쓰러지는 몬스터 셋을 불러 세운다
 function practiceSkill(k)
@@ -647,7 +669,7 @@ function practiceStep()                     -- 매 걸음 앞: 고른 것만 나
   for _, e in ipairs(game.near) do if e.dummy then e.hp, e.dead = e.maxHp, 0 end end
 end
 function practice()
-  readOnly, V.practice = true, true
+  readOnly, V.practice, V.practiceLv = true, true, nil
   local b = V.birth                                 -- 사주가 있어야 첫 화면(생일 고르기)을 건너뛴다(2027-01-02 연습 모드가 첫 화면에 막혔던 까닭)
   game = R.new(R.birth(V.birthPillars(), { b.year, b.month, b.day, b.hour }, 1), draw)
   for i = 1, 5 do game.absorb[i] = 2000 end         -- 넉넉한 힘: 어디든 다니며 볼 수 있게
@@ -881,6 +903,7 @@ function act(id, arg)
   elseif id == "pAnimal" then practiceSet((game.animal + arg) % 12, math.min(4, R.heroTier(game)))
   elseif id == "pTier" then practiceSet(game.animal, arg)
   elseif id == "pSkill" then practiceSkill(arg)
+  elseif id == "pLevel" then practiceLevel(game.level + arg); V.practiceLv = game.level
   else return end
   if ok then Sfx.play("tap") end
 end
@@ -969,9 +992,10 @@ function love.mousereleased(_, _, b)
 end
 function love.keypressed(key)
   if key == "escape" then love.event.quit() end
-  if V and V.practice and game then                -- 연습: Q·E 동물, 1~4 단계
+  if V and V.practice and game then                -- 연습: Q·E 동물, 1~4 단계, -·= 레벨
     if key == "q" then act("pAnimal", -1) elseif key == "e" then act("pAnimal", 1)
     elseif key == "1" or key == "2" or key == "3" or key == "4" then act("pTier", tonumber(key))
+    elseif key == "-" then act("pLevel", -1) elseif key == "=" then act("pLevel", 1)
     elseif key == "0" then act("pSkill", 0) elseif key == "7" or key == "8" or key == "9" then local k = tonumber(key) - 6; if k < R.heroTier(game) then act("pSkill", k) end end
   end
 end

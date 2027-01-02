@@ -382,7 +382,7 @@ function V.consume(g, play)
       for _ = 1, e.a.kind == "boss" and 7 or e.a.kind == "elite" and 5 or e.a.kind == "lone" and 3 or 1 do V.drop.add(g, e.x, e.y, 1, V.dropArt.gold, nil, nil, true) end      -- 정기(돈)
       V.gulp = 1; play("eat")
     elseif k == "slam" then ring(e.x, e.y, e.a, RED, .4); V.shake = 10; play("chomp")
-    elseif k == "level" then float("LV " .. e.a, e.x, e.y - V.heroSize(g) - 128, ELEMENT[1], 36); V.levelFx.start(); play("level")
+    elseif k == "level" then float("LV " .. e.a, e.x, e.y - V.barBase(g) - 128, ELEMENT[1], 36); V.levelFx.start(); play("level")
     elseif k == "evolve" then V.flash = 1; V.shake = 12; V.say(R.TIER_NAMES[R.heroTier(g)] .. " 진화"); play("evolve")
     elseif k == "boss" then V.say(M.REGIONS[e.a].name .. " 신수 포식"); V.shake = 14; play("evolve")
     elseif k == "portal" then V.portal, V.stick = true, nil; play("tap")
@@ -412,7 +412,7 @@ local TIMERS = { "lunge", "heroFlash", "gulp", "gourd" }
 function V.update(g, dt)
   V.time, V.dt = V.time + dt, dt
   V.motion.update(dt)
-  if g then Board.update(g, dt, V.panel); V.sky.update(g, dt) end
+  if g then Board.update(g, dt, V.panel); V.sky.update(g, dt); g.barDrop = V.barDrop(g) end
   fade(floats, dt, .8); fade(sparks, dt); fade(rings, dt); V.dmgUpdate(dt); V.fx.update(dt); V.levelFx.update(dt); V.sx.update(g, dt); V.drop.update(g, dt); if g then V.dv.warm(g) end
   V.shake = max(0, V.shake - 30 * dt)
   V.noticeTime = max(0, V.noticeTime - dt)
@@ -918,13 +918,24 @@ function V.heroLevel(g, x, y)                       -- x·y: 체력 막대 테�
   local s = memo("heroLv", g.level, level)
   V.boldOutlined(s, x + 2, y + (V.GAUGED[g.animal] and 14 or 3), 200, "left", WHITE, V.lvFont)      -- + 2: 테두리까지 막대 끝에 맞게
 end
+-- 체력 막대를 머리에 붙인다(2027-01-02 사용자 요청): 크기 값(R.heroSize)이 아니라 실제 그림의 머리 높이에 맞춘다. 막대와 머리 사이에는 레벨 글씨(와 힘 모으기 막대)만 들어간다.
+-- 돌려주는 값 = 전보다 내린 px(올리지는 않는다). 소환 동물 다섯도 이만큼 같이 내려온다(R.palSpot)
+V.BAR_GAP, V.BAR_GAUGE = 18, 11
+function V.barDrop(g)
+  local a = lookArt(R.heroTier(g), g.animal + 1, "side")
+  local size = V.heroSize(g)
+  local head = a.h * Art.fixed(a, size) / max(a.w, a.h)
+  return max(0, floor(size - 5 - head - V.BAR_GAP - (V.GAUGED[g.animal] and V.BAR_GAUGE or 0)))
+end
+function V.barBase(g) return V.heroSize(g) - (g.barDrop or 0) end      -- 발끝에서 잰 막대 기준 높이
 local function heroTop(g)
   local ratio = g.hp / g.stats.hp
   -- 참고 그림(2026-12-30 사용자 첨부) 비율: 테두리까지 길이 = 발밑 표시 원 폭(크기)의 1.25배, 안쪽 높이 24, 숫자 높이 20
   local w = V.BAR_W
-  hpBar(g.x - w / 2, g.y - V.heroSize(g) - 33, w, 24, ratio, V.heroColor(ratio), hpText(g), true)
-  V.sx.gauge(g, g.x - w / 2, g.y - V.heroSize(g) - 7, w)
-  V.heroLevel(g, g.x - w / 2 - 4, g.y - V.heroSize(g) - 5)
+  local y = g.y - V.barBase(g)
+  hpBar(g.x - w / 2, y - 33, w, 24, ratio, V.heroColor(ratio), hpText(g), true)
+  V.sx.gauge(g, g.x - w / 2, y - 7, w)
+  V.heroLevel(g, g.x - w / 2 - 4, y - 5)
 end
 
 -- 다시 나오기까지: 다시 나올 자리 땅에 둥근 시계(찬 만큼 다 됨)와 남은 시간(분:초)
@@ -984,7 +995,7 @@ function V.dmgUpdate(dt)
 end
 -- 대상의 체력 막대 위쪽 가장자리(월드 좌표). 몬스터는 막대 위 능력치 표시 줄 위, 신수는 몸 위
 function V.dmgBase(g, o)
-  if o == g then return g.y - V.heroSize(g) - 40, heroZ end
+  if o == g then return g.y - V.barBase(g) - 40, heroZ end
   local z = floor((o.riseZ or 0) / 2 + .5) * 2
   return o.y - o.size - 52 - 50, z
 end
@@ -1973,35 +1984,46 @@ function V.drawBirth(keep)
   Skin.finish()
 end
 
--- 연습 모드 단추: ◀ 동물 ▶ · 새끼·성체·왕·영수 / 평타·그 등급의 스킬들
+-- 연습 모드 단추: ◀ 동물 ▶ · 새끼·성체·왕·영수 / 평타·그 등급의 스킬들 / 내 레벨 -10 -1 +1 +10
+V.STEPS, V.STEP_TEXT = { -10, -1, 1, 10 }, { "-10", "-1", "+1", "+10" }
 local function practicePanel(g)
-  local y, t = 752, R.heroTier(g)          -- 캐릭터 아래 빈 곳(이펙트를 가리지 않게)
+  local y, t = 748, R.heroTier(g)          -- 캐릭터 아래 빈 곳(이펙트를 가리지 않게). 아래 관계 표시(y 1015)를 덮지 않는 높이까지
   lg.push(); lg.translate(16, 0)
-  panel(96, y - 6, 460, 76, .85)
+  panel(96, y - 6, 460, 62, .85)
   for k = -1, 1, 2 do
     local x = k < 0 and 102 or 252
-    button("pAnimal", k, x + 16, y, 56, 64); box(x, y, 56, 64, CREAM, 10)
-    text(k < 0 and "◀" or "▶", x, y + 14, 56, "center", 36, INK)
+    button("pAnimal", k, x + 16, y, 56, 50); box(x, y, 56, 50, CREAM, 10)
+    text(k < 0 and "◀" or "▶", x, y + 7, 56, "center", 36, INK)
   end
-  text(R.nameOf(g.animal), 158, y + 14, 94, "center", 36, CREAM)
+  local name = R.nameOf(g.animal)
+  local long = #name > 6                     -- 세 글자(호랑이·원숭이)는 작은 글씨로 한 줄에
+  text(name, 150, y + (long and 13 or 7), 110, "center", long and 24 or 36, CREAM)
   for k = 1, 4 do
     local x = 314 + (k - 1) * 60
-    button("pTier", k, x + 16, y, 56, 64); box(x, y, 56, 64, k == t and GOLD or DIM, 10)
-    text(R.TIER_NAMES[k], x - 10, y + 20, 76, "center", 24, INK)
+    button("pTier", k, x + 16, y, 56, 50); box(x, y, 56, 50, k == t and GOLD or DIM, 10)
+    text(R.TIER_NAMES[k], x - 10, y + 13, 76, "center", 24, INK)
   end
-  y = y + 80                                 -- 아래 줄: 평타·스킬 하나만 골라 보기(한 번 더 누르면 섞어 나감)
+  y = y + 64                                 -- 아래 줄: 평타·스킬 하나만 골라 보기(한 번 더 누르면 섞어 나감)
   local kit, moves = R.KIT[t], R.MOVES[g.animal]
   if moves then
     local rows = #kit > 1 and 2 or 1                 -- 두 칸씩
-    panel(96, y - 6, 460, rows * 56 + 4, .85)
+    panel(96, y - 6, 460, rows * 50 + 6, .85)
     for k = 0, #kit do
-      local x, by = 102 + k % 2 * 226, y + floor(k / 2) * 56
-      button("pSkill", k, x + 16, by, 222, 48); box(x, by, 222, 48, k == V.practiceK and GOLD or DIM, 10)
-      text(k == 0 and "평타" or moves[kit[k]][1], x, by + 9, 222, "center", 24, INK)
+      local x, by = 102 + k % 2 * 226, y + floor(k / 2) * 50
+      button("pSkill", k, x + 16, by, 222, 44); box(x, by, 222, 44, k == V.practiceK and GOLD or DIM, 10)
+      text(k == 0 and "평타" or moves[kit[k]][1], x, by + 8, 222, "center", 24, INK)
     end
-    y = y + rows * 56 + 10
+    y = y + rows * 50 + 8
   end
-  button("practiceOff", nil, 96 + 16, y - 6, 460, 60); panel(96, y - 6, 460, 56, .85); text("연습 끝내기", 96, y + 9, 460, "center", 24, GOLD)
+  panel(96, y - 6, 460, 56, .85)               -- 내 레벨: 올리고 내리기(2027-01-02 사용자 요청)
+  for k = 1, 4 do
+    local x = k < 3 and 102 + (k - 1) * 76 or 402 + (k - 3) * 76
+    button("pLevel", V.STEPS[k], x + 16, y, 70, 44); box(x, y, 70, 44, CREAM, 10)
+    text(V.STEP_TEXT[k], x, y + 8, 70, "center", 24, INK)
+  end
+  text(memo("practiceLv", g.level, level), 254, y + 8, 144, "center", 24, CREAM)
+  y = y + 58
+  button("practiceOff", nil, 96 + 16, y - 6, 460, 46); panel(96, y - 6, 460, 46, .85); text("연습 끝내기", 96, y + 4, 460, "center", 24, GOLD)
   lg.pop()
 end
 
