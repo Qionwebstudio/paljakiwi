@@ -9,7 +9,7 @@ local floor, min, max = math.floor, math.min, math.max
 local Mo = {}
 Mo.UNDER, Mo.PAL_UNDER = 6, 10                       -- 발끝 아래 남긴 줄(도구와 같은 값)
 Mo.WIND, Mo.HIT, Mo.BACK = .26, .16, .14             -- 준비(5·6) · 때리는 순간(7) · 돌아옴(8)의 가장 긴 시간(초). 빨리 때리는 동물은 간격에 맞춰 짧아진다
-Mo.PACE = 9                                          -- 걷기: 초당 장면 수(네 장면 = 두 걸음)
+Mo.PACE = 6                                          -- 걷기: 초당 장면 수(네 장면 = 두 걸음). 2027-01-02 사용자 요청으로 9에서 늦춤. 부스터를 켜도 발 박자는 그대로(빨라졌다 느려졌다 하지 않게)
 local sets = {}
 -- 여덟 장면. Art.stand가 그리는 모양(img·quad·기준점)으로. 없으면 false
 local function load(dir, a, under, cell)
@@ -60,7 +60,7 @@ function Mo.hero(g, t)
   local k
   if g.animal == 5 and t > 1 and not g.moving and (g.flameT or 0) > .15 then k = floor(clock * 6) % 4 == 0 and 6 or 7      -- 뱀: 불을 뿜는 동안 입을 벌리고 있다
   else k = pose(clock - (last[g] or -9), R.leadNext(g), R.leadCool(g) / g.stats.haste) end
-  if not k and g.moving then k = step(clock * (1 + .4 * (g.boost or 0))) end
+  if not k and g.moving then k = step(clock) end
   return k and set[k], set, k
 end
 -- 몬스터로 나오는 십이지(굴의 임금 등). e.stepT = 마지막으로 발을 옮긴 때
@@ -70,10 +70,10 @@ function Mo.foe(e, t)
   if math.abs(e.x - (e.stepX or e.x)) + math.abs(e.y - (e.stepY or e.y)) > .2 then e.stepT = clock end
   e.stepX, e.stepY = e.x, e.y
   local k = pose(clock - (last[e] or -9), (e.rangeT or 0) > 0 and max(0, e.swing) or nil, R.foeCool(e))
-  if not k and clock - (e.stepT or -9) < .12 then k = step(clock * (e.slow > 0 and .5 or 1) + e.hx % 7) end
+  if not k and clock - (e.stepT or -9) < .12 then k = step(clock + e.hx % 7) end
   return k and set[k]
 end
--- 부하: 달려들기·기 모으기에 맞춘 장면(palview.lua가 알려 준다). 따라 걷는 동안은 발을 놀린다
+-- 부하: 달려들기·기 모으기에 맞춘 장면(palview.lua가 알려 준다)
 function Mo.pal(p, t, next)
   local set = get(t, p.animal + 1, true)
   if not set then return end

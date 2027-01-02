@@ -674,8 +674,13 @@ R.PECK = 3                                           -- 닭: 한 번에 세 번
 R.FAR_CHASE, R.FAR_CALM = 180, 2
 -- 쏜 직후 길을 벗어나면 길 빠르기와 부스터가 R.ROAD_FADE초에 걸쳐 천천히 준다: 길 끝에서 한 바퀴 돌아 길로 돌아올 틈(2026-12-31 사용자 결정)
 R.ROAD_FADE = 1
-R.LOSE = 420                           -- 이만큼 멀어지면 보통 몬스터는 포기하고 돌아가며 체력을 채운다
-R.LEASH, R.LEASH_DUN, R.LEASH_BACK, R.BACK_HEAL = 900, 620, 300, .4 -- (들판, 던전) 제자리에서 이만큼 끌려오면 포기, 이만큼 돌아갈 때까지 안 돌아봄, 돌아가며 초당 회복
+-- ── 어그로 게이지(2027-01-02 사용자 결정) ── e.aggro 0~1, e.mad = 나에게 맞서는 중, e.give = 포기하고 집으로 가는 중
+--   · 내가 어그로 범위(R.sight) 안에 들어오거나 때리면 맞선다. 범위 안에 있으면 게이지가 차고, 밖으로 나가면 AGGRO_TIME초에 걸쳐 닳는다(맞으면 다시 가득).
+--   · 다 닳으면 집으로 돌아간다. 돌아가며 AGGRO_HOME초에 걸쳐 다시 차고 체력도 낫는다. 그사이 내가 범위 안에 들어오면 다시 맞선다.
+--   · 집에서 LEASH 넘게 끌려오면 곁에 있어도 닳고 맞아도 안 찬다. 그렇게 포기하면(e.back) 집에서 LEASH_BACK 안으로 돌아올 때까지는 안 돌아본다(끝없이 끌고 다니지 못하게).
+--   · 던전 괴물은 게이지 없이 끝까지 쫓는다(LEASH_DUN).
+R.AGGRO_TIME, R.AGGRO_NEAR, R.AGGRO_HOME = 3, .5, 2
+R.LEASH, R.LEASH_DUN, R.LEASH_BACK, R.BACK_HEAL = 900, 620, 600, .4 -- (들판, 던전) 집에서 이만큼 끌려오면, 이만큼 안으로 돌아올 때까지, 끌려온 뒤 돌아가며 초당 회복
 R.RAGE, R.RAGE_MAX = 75, 165           -- 우두머리·신수만: 원거리에게 맞으며 못 때리는 동안 초당 빨라지는 걸음, 한도(한 대 때리면 처음으로)
 function R.isFar(a, t) return R.FAR[a] ~= nil and R.FAR[a][t] == 1 end      -- 동물 a의 등급 t(1~4)가 원거리인가
 function R.slotFar(g, k) return R.isFar(g.team[k], R.slotGrade(g, k)) end
@@ -1044,6 +1049,7 @@ local function strike(g, e, mult, element, palAtk, sure)      -- sure: 꼭 치�
      (crit and g.stats.critDamage or 1) * ((e.kind == "elite" or e.kind == "boss") and g.stats.bossDamage or 1)
   if palAtk and e.wet then damage = damage * e.wetBy end        -- 돼지가 적신 상대
   e.hp, e.angry = e.hp - damage, 4
+  if not e.back and not e.tied then e.aggro = 1 end          -- 맞으면 어그로 게이지가 다시 가득
   emit(g, "hit", e.x, e.y - e.size * .8, damage, crit, e)
   local ev = g.events[#g.events]
   ev.rel, ev.small, ev.el = rel, palAtk ~= nil, element + 1      -- 숫자 색 = 강약, 숫자 크기 = 대장·부하, 숫자 왼쪽 한자 = 때린 오행(1~5)
@@ -1112,30 +1118,38 @@ function R.pals(g)
   g.pals = list
   R.teamBonus(g)
 end
--- 소환 동물 자리(2027-01-01 사용자 결정: 돌지 않고 한 자리에 가만히. 전에는 내 둘레를 돌았다): 내 머리 둘레 반원.
--- 칸 2·3 = 체력 막대 왼쪽·오른쪽, 4·5 = 그 아래 바깥, 6 = 막대 위. 돌려주는 값: 땅 자리(그림자), 떠 있는 높이
--- 아래는 오른쪽을 볼 때의 자리다. 왼쪽을 보면 좌우를 뒤집는다(2027-01-01 사용자 결정: 대장이 돌면 반대편 대칭 자리로 날아간다).
--- 싸우며 잠깐씩 돌아볼 때마다 부산하게 오가지 않게, 돌아본 채 PAL_TURN초가 지나야 자리를 바꾼다(g.palSide)
-R.PAL_TURN = .12
-local SPOTS = { [2] = { -100, 0, 0, 1, 8 }, [3] = { 100, 0, 0, 1, 8 }, [4] = { -54, -.5, 6, .6, 0 }, [5] = { 54, .5, 6, .6, 0 }, [6] = { 0, 0, -6, 1, 46 } }   -- 가로 px, 가로 크기 배, 세로 px, 높이 크기 배, 높이 px
+-- 소환 동물 자리(2027-01-02 사용자 결정): 대장 머리 위 하늘에서 정오각형을 그리며 천천히 돈다(전에는 머리 둘레 정해진 자리에 가만히).
+-- 하늘에서 내려다보면 정오각형이고, 대장 밑 하얀 고리와 같은 기울기(PAL_TILT = 고리의 세로 ÷ 가로)로 비스듬히 보여 준다. 칸 2~6이 꼭짓점 하나씩이고, 빈 칸의 꼭짓점은 비워 둔다.
+-- 가장 앞(아래)으로 온 꼭짓점도 대장 체력 막대보다 위다: 막대와 대장을 가리지 않는다. 돌려주는 값: 땅 자리(그림자), 떠 있는 높이
+R.PAL_R, R.PAL_TILT, R.PAL_SPIN, R.PAL_OVER = 106, .34, .5, 48      -- 반지름, 기울기, 도는 빠르기(라디안/초), 크기 값 위로 막대(37) + 둥실거림(7) + 틈
 function R.palSpot(g, slot)
-  local s, size = SPOTS[slot], R.heroSize(g)
-  return g.x + (s[1] + s[2] * size) * (g.palSide or g.face or 1), g.y + s[3], s[4] * size + s[5] - (g.barDrop or 0)      -- barDrop: 체력 막대를 머리 쪽으로 내린 만큼(V.barDrop) 모두 같이 내려온다
+  local a = (g.palTurn or 0) + (slot - 2) * math.pi * .4 - math.pi / 2
+  local x, y = (g.palX or g.x) + math.cos(a) * R.PAL_R, (g.palY or g.y) + math.sin(a) * R.PAL_R * R.PAL_TILT
+  return x, y, R.heroSize(g) - (g.barDrop or 0) + R.PAL_OVER + R.PAL_R * R.PAL_TILT      -- barDrop: 체력 막대를 머리 쪽으로 내린 만큼(V.barDrop)
 end
--- 따라가기(2027-01-01 사용자 결정: 한 템포 살짝 늦게 출발해 빠르게 따라붙는다). 내가 움직이면 PAL_LATE초(칸마다 PAL_LATE_EACH씩 더) 가만히 있다가,
--- 남은 거리 × PAL_CHASE의 빠르기로 쫓아온다. 따라붙은 뒤에는 바로 뒤를 따르고, 내가 멈추면 제자리에 선다. 자리는 보이기만 할 뿐 피해와 상관없다
-R.PAL_LATE, R.PAL_LATE_EACH, R.PAL_CHASE, R.PAL_WARP = .14, .045, 11, 460
--- 대장이 돌아 반대편으로 건너갈 때(2027-01-02 사용자 요청): 한 박자 늦게 출발해, 머무를 자리를 살짝(건너간 거리의 8%쯤, 약 20px) 지나쳤다가 돌아온다.
--- 용수철처럼 끌려가는 셈: SWAY 빠르기, SWAY_EASE 1보다 작을수록 더 지나친다, SWAY_TIME초 뒤에는 보통 따라가기로
-R.PAL_SWAY, R.PAL_SWAY_EASE, R.PAL_SWAY_TIME = 12, .62, .95
-local function sway(p, tx, dt)
-  local w, n = R.PAL_SWAY, max(1, math.ceil(dt * 60))
-  local h = dt / n
-  for _ = 1, n do
-    p.pace = p.pace + ((p.late <= 0 and (tx - p.x) * w * w or 0) - 2 * R.PAL_SWAY_EASE * w * p.pace) * h      -- 기다리는 동안은 미끄러지다 멈춘다
-    p.x = p.x + p.pace * h
+-- 따라가기(2027-01-01 사용자 결정: 한 템포 살짝 늦게 출발해 빠르게 따라붙는다). 오각형 가운데(g.palX·palY)가 따라오므로 달리는 동안에도 오각형이 일그러지지 않는다.
+-- 내가 움직이면 PAL_LATE초 가만히 있다가, 남은 거리 × PAL_CHASE의 빠르기로 쫓아온다. 자리는 보이기만 할 뿐 피해와 상관없다
+-- 칸을 옮기거나 새로 나온 부하는 지금 선 자리에서 제 꼭짓점으로 날아간다(PAL_SEAT)
+R.PAL_LATE, R.PAL_CHASE, R.PAL_WARP, R.PAL_SEAT = .14, 11, 460, 7
+local function palCenter(g, dt)
+  g.palTurn = ((g.palTurn or 0) + dt * R.PAL_SPIN) % (math.pi * 2)
+  local x, y = g.palX or g.x, g.palY or g.y
+  local dx, dy = g.x - x, g.y - y
+  local far = dx * dx + dy * dy
+  g.palFar = far
+  if far > R.PAL_WARP ^ 2 then g.palX, g.palY, g.palLate = g.x, g.y, nil      -- 포탈·깨어남: 바로 제자리로
+    return true
+  elseif far < 1 then
+    g.palX, g.palY = g.x, g.y
+    if not g.moving then g.palLate = nil end                         -- 제자리에 섰다: 다음에 또 한 박자 늦게 출발
+  else
+    g.palX, g.palY = x, y
+    g.palLate = (g.palLate or R.PAL_LATE) - dt
+    if g.palLate <= 0 then
+      local f = min(1, dt * R.PAL_CHASE * min(1, .3 - g.palLate * 7))      -- .1초 동안 빨라진다
+      g.palX, g.palY = x + dx * f, y + dy * f
+    end
   end
-  if p.late <= 0 then p.sway = p.sway > dt and p.sway - dt or nil end
 end
 -- 한 대(대장·부하 공용): 차례가 되면 스킬, 아니면 평타. u = 세는 표(hits 때린 수, turn 스킬 차례), palAtk는 부하만
 local function attack(g, u, slot, animal, e, every, palAtk, rate)      -- rate: 느리게 때리는 만큼의 배율
@@ -1258,35 +1272,50 @@ function R.palNext(g, p, e)
   if (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 >= R.palReach(g, p.slot) ^ 2 then t = max(t, .5) end      -- 아직 안 닿는다: 앞에 나서서 기다린다
   return t
 end
--- 원거리 부하가 쏘는 자리(2027-01-01 사용자 결정): 싸움이 붙으면 다 함께 몬스터 가까이로 나가, 대장 쪽에서 부채꼴로 벌려 선다.
--- 몬스터 몸 밖 R.FAR_GAP만큼 떨어지고, 대장에게서는 R.FAR_LEASH를 넘지 않는다. 때릴 수 있는지는 여전히 대장 자리에서 잰 거리로 정한다(R.palReach)
-R.FAR_GAP, R.FAR_LEASH = 105, 190
+-- 원거리 부하가 쏘는 자리: 싸움이 붙으면 대장 쪽에서 부채꼴로 벌려 서서, 몬스터와 거리를 두고 쏜다(2027-01-02 사용자 결정: 몸 밖 105 → 165px).
+-- 대장 몸·체력 막대 앞은 비워 둔다(R.palCovers): 가리는 자리면 부채꼴을 더 벌려 빈 곳을 찾는다. 대장에게서는 R.FAR_LEASH를 넘지 않는다.
+-- 때릴 수 있는지는 여전히 대장 자리에서 잰 거리로 정한다(R.palReach)
+R.FAR_GAP, R.FAR_LEASH = 165, 230
+R.PAL_HALF, R.PAL_TALL, R.BAR_HALF = 22, 44, 68     -- 부하 그림의 반 너비·키, 대장 체력 막대의 반 너비
+-- 발끝이 (x, y)인 부하가 대장 그림이나 체력 막대를 가리는가. bodyHalf·barDrop은 화면(V.barDrop)이 실제 그림에서 재어 준다
+function R.palCovers(g, x, y, pad)
+  local top = R.heroSize(g) - (g.barDrop or 0)
+  local dx, up = math.abs(x - g.x) - R.PAL_HALF - pad, g.y - y            -- up: 대장 발끝보다 얼마나 위인가
+  if up + R.PAL_TALL + pad < 0 or up > top + 37 + pad then return false end      -- 발밑보다 아래, 막대보다 위
+  return dx < (g.bodyHalf or top * .5) or dx < R.BAR_HALF and up + R.PAL_TALL + pad > top - 12
+end
 local FAN = { [2] = -32, [3] = 32, [4] = -64, [5] = 64, [6] = 95 }
 local spotX, spotY = {}, {}
-local function farSpot(g, slot, e)
-  local bx, by = g.x - e.x, (g.y - e.y) / .6
-  local a = math.atan2(by, bx) + FAN[slot] * min(1, 165 / max(1, sqrt(bx * bx + by * by))) * math.pi / 180      -- 대장이 멀수록 좁게 벌려 곁을 지킨다
-  local far = e.size * .5 + R.FAR_GAP
+local function farSpot(g, e, a, more)
+  local far = e.size * .5 + R.FAR_GAP + more
   local x, y = e.x + math.cos(a) * far, e.y - e.size * .35 + 14 + math.sin(a) * far * .6
   local dx, dy = x - g.x, y - (g.y - 30)
   local d = sqrt(dx * dx + dy * dy)
   if d > R.FAR_LEASH then x, y = g.x + dx / d * R.FAR_LEASH, g.y - 30 + dy / d * R.FAR_LEASH end
-  if y < g.y - 50 and y > g.y - 190 and math.abs(x - g.x) < 96 then     -- 대장 체력 막대에 가리지 않게 옆으로(몬스터가 옆에 있으면 반대쪽, 위아래에 있으면 가까운 쪽)
-    local side = math.abs(bx) > 60 and bx or x - g.x
-    x = g.x + (side < 0 and -96 or 96)
-  end
   return x, y
 end
-function R.palFarSpot(g, slot, e)                     -- 떠 있는 발끝 자리. 앞 칸과 겹치면 바깥으로 비켜 선다
+local function farFree(g, e, k, x, y)
+  if R.palCovers(g, x, y, 6) then return false end
+  local ex, ey = x - e.x, (y - e.y + e.size * .35 - 14) / .6
+  if ex * ex + ey * ey < (e.size * .5 + R.FAR_GAP * .75) ^ 2 then return false end      -- 대장 곁으로 당겨져 몬스터에 너무 붙는 자리도 안 된다
+  for j = 2, k - 1 do if math.abs(x - spotX[j]) < 50 and math.abs(y - spotY[j]) < 40 then return false end end
+  return true
+end
+function R.palFarSpot(g, slot, e)                     -- 떠 있는 발끝 자리. 앞 칸부터 차례로 빈 곳을 고른다
+  local bx, by = g.x - e.x, (g.y - e.y) / .6
+  local base, narrow = math.atan2(by, bx), min(1, 165 / max(1, sqrt(bx * bx + by * by)))      -- 대장이 멀수록 좁게 벌려 곁을 지킨다
   for k = 2, slot do
-    local x, y = farSpot(g, k, e)
-    local out = x < g.x and -1 or 1
-    for _ = 1, 3 do
-      local free = true
-      for j = 2, k - 1 do
-        if math.abs(x - spotX[j]) < 34 and math.abs(y - spotY[j]) < 30 then x, free = spotX[j] + out * 36, false end
+    local want, side = math.abs(FAN[k]) * narrow, FAN[k] < 0 and -1 or 1
+    local x, y = farSpot(g, e, base + side * want * math.pi / 180, 0)
+    if not farFree(g, e, k, x, y) then
+      for n = 1, 50 do                                -- 7도씩: 제 쪽 바깥 → 안쪽 → 반대쪽 순서로 가까운 곳부터
+        local off = want + math.ceil(n / 2) * (n % 2 == 1 and 7 or -7)
+        if off < 176 and off > -176 then
+          local u, v = farSpot(g, e, base + side * off * math.pi / 180, 0)
+          if not farFree(g, e, k, u, v) then u, v = farSpot(g, e, base + side * off * math.pi / 180, 45) end      -- 한 줄 뒤
+          if farFree(g, e, k, u, v) then x, y = u, v; break end
+        end
       end
-      if free then break end
     end
     spotX[k], spotY[k] = x, y
   end
@@ -1296,43 +1325,18 @@ local function pals(g, dt, home)
   if home or g.down > 0 then g.target = nil end
   forget(g)
   local fight = not home and g.down <= 0
-  g.palSide = g.palSide or g.face
-  if g.palSide == g.face then g.palTurn = 0
-  else
-    g.palTurn = (g.palTurn or 0) + dt
-    if g.palTurn >= R.PAL_TURN then
-      g.palSide, g.palTurn = g.face, 0
-      for k = 1, #g.pals do                          -- 건너갈 부하만(머리 위 부하는 그대로)
-        local p = g.pals[k]
-        if SPOTS[p.slot][1] ~= 0 then p.sway, p.pace, p.late = R.PAL_SWAY_TIME, p.pace or 0, R.PAL_LATE + R.PAL_LATE_EACH * (p.slot - 2) end
-      end
-    end
-  end
+  local warp = palCenter(g, dt)
   for k = 1, #g.pals do
     local p = g.pals[k]
     local tx, ty, lift = R.palSpot(g, p.slot)
-    local half, off = math.abs(tx - g.x) * .6, math.abs(p.x - g.x)
-    if off < half then lift = lift + (p.slot % 2 == 0 and 34 or 14) * (1 - (off / half) ^ 2) end      -- 반대편으로 건너갈 때는 대장 머리 위로 넘어간다
-    p.side = g.palSide
-    local dx, dy = tx - p.x, ty - p.y
-    local far = dx * dx + dy * dy
-    p.lift = lift
-    if far > R.PAL_WARP ^ 2 then p.x, p.y, p.late, p.sway, p.pace = tx, ty, nil, nil, 0      -- 포탈·깨어남: 바로 제자리로
-    elseif p.sway then
-      p.late = p.late - dt
-      sway(p, tx, dt)
-      if p.late <= 0 then p.y = p.y + dy * min(1, dt * R.PAL_CHASE) end
-    elseif far < 1 then
-      p.x, p.y, p.pace = tx, ty, 0
-      if not g.moving then p.late = nil end                          -- 제자리에 섰다: 다음에 또 한 박자 늦게 출발
-    else
-      p.late = (p.late or R.PAL_LATE + R.PAL_LATE_EACH * (p.slot - 2)) - dt
-      if p.late <= 0 then
-        local f = min(1, dt * R.PAL_CHASE * min(1, .3 - p.late * 7))  -- .1초 동안 빨라진다
-        p.x, p.y, p.pace = p.x + dx * f, p.y + dy * f, dt > 0 and dx * f / dt or 0
-      end
-    end
-    p.face = far > 36 and math.abs(dx) > 4 and (dx > 0 and 1 or -1) or g.face      -- 쫓아갈 때는 가는 쪽, 서 있으면 나와 같은 쪽을 본다
+    if p.seat ~= p.slot then p.seat, p.jx, p.jy = p.slot, p.x - tx, p.y - ty end      -- 새 꼭짓점까지 남은 거리
+    local f = warp and 0 or max(0, 1 - dt * R.PAL_SEAT)
+    p.jx, p.jy = p.jx * f, p.jy * f
+    if p.jx * p.jx + p.jy * p.jy < 1 then p.jx, p.jy = 0, 0 end
+    p.x, p.y, p.lift = tx + p.jx, ty + p.jy, lift
+    -- 대장을 따라 달리는 동안은 대장과 같은 쪽, 그 밖에는 날아가는 쪽을 본다(앞쪽을 지날 때와 뒤쪽을 지날 때가 반대)
+    if g.moving or g.palFar > 36 then p.face = g.face
+    else local way = (g.palY or g.y) - ty; if math.abs(way) > 6 then p.face = way > 0 and 1 or -1 end end
     -- 자기 쿨타임대로 때린다. 못 때리는 동안에도 쿨타임은 돌아서, 물러났다가 다시 싸우면 다 같이 때린다
     local e = fight and palTarget(g, R.palReach(g, p.slot)) or nil      -- 대장 자리에서 잰 거리가 이 부하의 사거리 안인가
     p.cool = p.cool - dt * g.stats.haste * g.stats.palHaste * (g.cheer or 1)
@@ -1361,7 +1365,7 @@ local function scan(g, dt)
       p.dead = p.dead - .25
       if p.dead <= 0 then                                 -- 무리가 함께 다시 나온다
         p.dead = 0
-        for k = 1, #p.members do local e = p.members[k]; e.dead, e.hp, e.x, e.y, e.born, e.angry, e.moved = 0, e.maxHp, e.hx, e.hy, 0, 0, false end
+        for k = 1, #p.members do local e = p.members[k]; e.dead, e.hp, e.x, e.y, e.born, e.moved = 0, e.maxHp, e.hx, e.hy, 0, false; R.calm(e) end
       elseif p.dir == g.island and (p.hx - g.x) ^ 2 + (p.hy - g.y) ^ 2 < R.NEAR ^ 2 then waiting[#waiting + 1] = p end
     end
   end
@@ -1370,10 +1374,10 @@ local function scan(g, dt)
     if (e.pack or e.dun) and e.dead > 0 then              -- 무리 시계를 따른다 · 던전 괴물은 다시 나오지 않는다
     elseif e.dead > 0 then
       e.dead = e.dead - .25
-      if e.dead <= 0 then e.dead, e.hp, e.x, e.y, e.born, e.angry, e.moved = 0, e.maxHp, e.hx, e.hy, 0, 0, false
+      if e.dead <= 0 then e.dead, e.hp, e.x, e.y, e.born, e.moved = 0, e.maxHp, e.hx, e.hy, 0, false; R.calm(e)
       elseif e.dir == g.island and (e.hx - g.x) ^ 2 + (e.hy - g.y) ^ 2 < R.NEAR ^ 2 then waiting[#waiting + 1] = e end   -- 다시 나올 자리 표시용
     elseif e.dir == g.island and (e.x - g.x) ^ 2 + (e.y - g.y) ^ 2 < R.NEAR ^ 2 then near[#near + 1] = e
-    elseif e.moved or e.hp < e.maxHp then e.x, e.y, e.hp, e.moved, e.angry, e.cast = e.hx, e.hy, e.maxHp, false, 0, 0; e.venom, e.venomT = nil, nil end
+    elseif e.moved or e.hp < e.maxHp then e.x, e.y, e.hp, e.moved, e.cast = e.hx, e.hy, e.maxHp, false, 0; e.venom, e.venomT = nil, nil; R.calm(e) end
   end
 end
 -- 제자리 서성임(2027-01-01 사용자 요청): 1~2초 걷다가 1~2.5초 멈추기를 되풀이. 제자리에서 R.ROAM px 안에서만. 난수는 몬스터마다 따로(게임 난수를 쓰지 않는다)
@@ -1455,6 +1459,27 @@ local function bodies(g, dt, home)
     end
   end
 end
+function R.calm(e) e.angry, e.aggro, e.mad, e.give, e.back, e.tied = 0, 1, nil, nil, nil, nil end      -- 집에서 처음처럼
+-- 어그로 게이지 한 걸음. 돌려주는 값: 나에게 맞서는가. off = 내가 안전지대에 있거나 쓰러졌다
+local function temper(g, e, dt, d2, far, off)
+  local sight = R.sight(e)
+  e.tied = far >= R.LEASH ^ 2 or nil
+  if e.back and far < R.LEASH_BACK ^ 2 then e.back = nil end
+  local inside = d2 < sight * sight and not e.tied
+  if off then if e.mad then e.mad, e.give, e.aggro, e.angry = nil, true, 0, 0 end      -- 상대가 사라졌다: 바로 포기
+  elseif not e.mad and not e.back and (inside or e.angry > 0 and not e.tied) then
+    if e.angry > 0 then e.aggro = 1 end
+    e.mad, e.give = true, nil
+  end
+  if e.mad then
+    if inside then e.aggro = min(1, (e.aggro or 1) + dt / R.AGGRO_NEAR) else e.aggro = (e.aggro or 1) - dt / R.AGGRO_TIME end
+    if e.aggro <= 0 then e.mad, e.give, e.aggro, e.angry, e.back = nil, true, 0, 0, e.tied end
+  else
+    e.aggro = min(1, (e.aggro or 1) + dt / R.AGGRO_HOME)
+    if e.give and far <= 100 and e.aggro >= 1 then e.give = nil end      -- 집에 왔고 다 찼다
+  end
+  return e.mad
+end
 local function enemies(g, dt, home)
   local shooter = R.leadFar(g)
   for i = 1, #g.near do
@@ -1468,9 +1493,11 @@ local function enemies(g, dt, home)
       if e.venom then if e.back then e.venom, e.venomT = nil, nil else venom(g, e, dt) end end
       local far = (e.x - e.hx) ^ 2 + (e.y - e.hy) ^ 2
       local sight = R.sight(e)
-      if not e.dun and (e.kind == "wild" or e.kind == "lone") and d2 > R.LOSE ^ 2 then e.angry = 0 end   -- 멀어지면 놓친다
-      if e.back and far < R.LEASH_BACK ^ 2 then e.back = nil elseif far >= (e.dun and R.LEASH_DUN or R.LEASH) ^ 2 then e.back = true end
-      local chase = e.kind ~= "box" and not home and g.down <= 0 and (d2 < sight * sight or e.angry > 0) and not e.back   -- 상자는 쫓지 않는다
+      local chase = false                                  -- 상자는 쫓지 않는다
+      if e.dun then
+        if e.back and far < 300 ^ 2 then e.back = nil elseif far >= R.LEASH_DUN ^ 2 then e.back = true end
+        chase = e.kind ~= "box" and not home and g.down <= 0 and (d2 < sight * sight or e.angry > 0) and not e.back
+      elseif e.kind ~= "box" then chase = temper(g, e, dt, d2, far, home or g.down > 0) or false end
       if (e.kind == "elite" or e.kind == "boss") and chase and e.angry > 0 and shooter then e.rage = min(R.RAGE_MAX, (e.rage or 0) + R.RAGE * dt) else e.rage = 0 end
       local d = max(1, sqrt(d2))
       local reach = R.REACH

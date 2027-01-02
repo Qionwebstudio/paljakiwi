@@ -144,7 +144,7 @@ function X.init2(Art)                               -- 개·원숭이·돼지
     if r < 1 then return (x * 2 + y) % 11 == 0 and "d" or y < 7 and "l" or "w" end
     return dx > .62 and "d" or bricks(x, y)
   end, { k = INK, d = STONE.d, b = STONE.b, l = STONE.l, w = STONE.w, B = WATER.b, L = WATER.l, W = WATER.w }, Art)
-  G.whale, G.whale1 = Art.get("spirits/pig"), Art.sized("spirits/pig", 1120)      -- 물고래가 된 제 모습(대장, 부하)
+  G.whale, G.whale1 = Art.get("spirits/pig"), Art.sized("spirits/pig", Art.PAL_AREA)      -- 물고래가 된 제 모습(대장, 부하)
 end
 function X.init3(Art)                               -- 쥐·소·용·양·닭
   local function rock(w, h, seed)                     -- 모난 바위: 왼쪽 위가 밝고 금이 간 덩이

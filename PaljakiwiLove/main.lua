@@ -57,6 +57,7 @@ local function loadSave()
 end
 
 -- 확인용: 장면별 그림을 720×1280으로 저장 폴더에 남긴다(저장 파일은 건드리지 않는다)
+local PLENTY = 999999999                                           -- 연습 모드의 금전·다이아
 local practice, practiceSet, practiceSkill, practiceStep, practiceLevel, act       -- 연습 모드 · 단추 처리(아래)
 local function shots()
   local canvas = love.graphics.newCanvas(VIEW_W, VIEW_H)
@@ -256,7 +257,7 @@ local function shots()
   -- 동물 칸 손짓: 후보 줄(많음·대장 칸), 끌기(되는 칸·안 되는 칸), 프리셋
   R.savePreset(game, 1); game.presetA[8], game.presetA[7], game.presetT[7], game.presetT[8] = 0, game.animal, 3, 1
   V.strip.open(game, 3); V.strip.pop(9); shoot("bench"); V.strip.open(game, 1); shoot("bench-lead"); V.strip.close()
-  V.strip.press(game, "slot", 3, 320, 1160); V.strip.move(130, 1150); shoot("slot-drag"); V.strip.cancel()
+  V.strip.press(game, "slot", 3, 320, 1160); V.strip.move(130, 1150); shoot("slot-drag"); V.strip.move(300, 800); shoot("slot-out"); V.strip.cancel()
   V.strip.press(game, "slot", 1, 110, 1160); V.strip.move(330, 1130); game.team[3] = -1; shoot("slot-drag-no"); game.team[3] = 1; V.strip.cancel()
   do                                                          -- 손짓 전체를 입력 함수로: 누르기 → 후보 줄 → 바꾸기, 끌기, 넘기기, 프리셋
     local keepT, keepG, lv, animal, bad = {}, {}, {}, game.animal, 0
@@ -275,6 +276,7 @@ local function shots()
     touch(230, 1160); local c = V.strip.list[1]; touch(60, 1020); want("맨 왼쪽 = 가장 센 동물로 바뀜", game.team[2] == c.a and game.tgrade[2] == c.t and V.strip.slot == nil)
     local a2, a1 = game.team[2], game.team[1]
     touch(230, 1160, 120, 1150); want("부하를 대장 칸으로", game.animal == a2 and game.team[2] == a1)
+    touch(230, 1160, 300, 700); want("칸 밖으로 끌면 빠짐", game.team[2] == -1 and #game.pals < 5); touch(110, 1160, 300, 700); want("대장은 안 빠짐", game.team[1] >= 0)
     touch(216, 1072); want("프리셋 1", R.presetOn(game, 1) and game.animal == animal)
     touch(230, 1160); touch(360, 900); want("다른 곳을 누르면 닫힘", V.strip.slot == nil and game.team[2] == keepT[2])
     touch(360, 1072); want("빈 프리셋은 그대로", R.presetOn(game, 1))
@@ -346,6 +348,24 @@ local function shots()
       for _ = 1, 200 do run(1 / 60); local p = game.pals[1]
         if n % 3 == 1 or n % 3 == 2 and (p.wind or 0) > .8 or n % 3 == 0 and (p.recoil or 0) > .5 then break end end
       V.noticeTime, V.flash = 0, 0; shoot("volley" .. n)
+    end
+    for n = 1, 4 do                                           -- 원거리 부하 다섯: 대장과 몬스터가 나란히(왼쪽·오른쪽) · 몬스터가 위 · 아래
+      local all = { { 3, 2 }, { 0, 2 }, { 5, 3 }, { 4, 3 }, { 9, 4 }, { 3, 4 } }
+      for k = 1, 5 do local a, l = all[k][1], all[k][2]; game[R.LV[l]][a + 1] = math.max(1, game[R.LV[l]][a + 1]); game.team[k], game.tgrade[k] = a, l end
+      game.team[6], game.tgrade[6] = 4, 2; game.team[4], game.tgrade[4] = 9, 2; game.team[5], game.tgrade[5] = 9, 4
+      local dx, dy = ({ 225, -225, 20, -20 })[n], ({ 0, 10, -215, 215 })[n]
+      game.animal = game.team[1]; R.pals(game); R.refresh(game); game.arrows = {}; game.hits = 0
+      for _ = 1, 400 do run(1 / 60); foe.x, foe.y = game.x + dx, game.y + dy; if game.hits > 1 and #game.arrows > 1 then break end end
+      V.noticeTime, V.flash = 0, 0; shoot("range" .. n)
+    end
+    do                                                        -- 어그로 게이지: 맞서는 중 · 범위 밖이라 닳는 중 · 포기하고 집으로(다시 차는 중)
+      local hx, hy = foe.hx, foe.hy
+      foe.hx, foe.hy, game.target = game.x + 60, game.y - 330, nil
+      for n, v in ipairs({ 1, .45, .6 }) do
+        foe.x, foe.y, foe.mad, foe.give, foe.aggro, foe.angry, game.bite = game.x + 90, game.y - 120, n < 3 or nil, n == 3 or nil, v, 0, 9
+        V.noticeTime, V.flash = 0, 0; shoot("aggro" .. n)
+      end
+      R.calm(foe); foe.hx, foe.hy, game.bite = hx, hy, 0
     end
     do                                                        -- 날아가는 것 여섯 가지를 한 장에
       for page = 1, 2 do
@@ -673,6 +693,7 @@ function practice()
   local b = V.birth                                 -- 사주가 있어야 첫 화면(생일 고르기)을 건너뛴다(2027-01-02 연습 모드가 첫 화면에 막혔던 까닭)
   game = R.new(R.birth(V.birthPillars(), { b.year, b.month, b.day, b.hour }, 1), draw)
   for i = 1, 5 do game.absorb[i] = 2000 end         -- 넉넉한 힘: 어디든 다니며 볼 수 있게
+  game.gold, game.luck = PLENTY, PLENTY
   practiceSet(11, 1)
   game.island = 1; game.x, game.y = M.along(1, .3)
 end
@@ -815,6 +836,9 @@ function act(id, arg)
       V.strip.close(); V.strip.pop(to); save()
       if V.team then V.slot = to end
     else V.say(to > R.teamOpen(game) and "LV " .. R.TEAM_OPEN[to] or "대장 칸은 비울 수 없음") end
+  elseif id == "slotOut" then                    -- 소환 동물을 칸 밖으로 끌어냈다: 뺀다
+    ok = R.place(game, arg, -1)
+    if ok then V.strip.close(); V.strip.pop(arg); save() end
   elseif id == "cardPlace" then                  -- 십이지 창의 카드를 칸에 놓기: 빈 칸이면 넣고, 찬 칸이면 바꾼다
     local to, card = arg % 10, math.floor(arg / 10)
     local a, t = card % 100, math.floor(card / 100)
@@ -925,7 +949,7 @@ function love.update(dt)
       carry = carry + dt
       while carry >= STEP do carry = carry - STEP; if V.practice then practiceStep() end; R.step(game, STEP, mx, my) end
     end
-    if V.practice then game.hp = game.stats.hp end  -- 연습: 쓰러지지 않는다
+    if V.practice then game.hp, game.gold, game.luck = game.stats.hp, PLENTY, PLENTY end  -- 연습: 쓰러지지 않고, 금전·다이아는 아무리 써도 그대로(2027-01-02 사용자 요청)
     V.gain.play = Sfx.play
     V.consume(game, Sfx.play)
     clockTimer = clockTimer + dt

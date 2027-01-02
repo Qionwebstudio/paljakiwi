@@ -257,29 +257,30 @@ return function(check)
     local s = R.start(Save.decode("version=5\nanimal=11\nlevel=45\ngradeV=1\nalv=3,1,1,1,2,0,0,0,0,0,0,5\nteam=11,0,1,2,3,4\ntgrade=1,1,1,1,1,1\n"), rng(3))
     local function run(t, mx) for _ = 1, t * 60 do R.step(s, 1 / 60, mx or 0, 0); s.events = {} end end
     run(2)
-    local x, y, still = {}, {}, true
-    for i = 1, 5 do x[i], y[i] = s.pals[i].x, s.pals[i].y end
-    for _ = 1, 180 do run(1 / 60); for i = 1, 5 do if s.pals[i].x ~= x[i] or s.pals[i].y ~= y[i] then still = false end end end
-    check("요정: 서 있으면 한 자리에 가만히", still and #s.pals, 5)
-    local p, x0 = s.pals[1], s.x
-    run(.1, 1); check("요정: 내가 움직여도 한 박자 가만히", p.x == x[1] and s.x > x0 + 10, true)
-    local top = 0
-    for _ = 1, 60 do local px, hx = p.x, s.x; run(1 / 60, 1); top = math.max(top, (p.x - px) / math.max(1, s.x - hx)) end
-    check("요정: 나보다 빠르게 따라붙음", top > 1.3, true)
-    check("요정: 달리는 동안 바로 뒤에", s.x - 100 - p.x > 5 and s.x - 100 - p.x < 45, true)
-    run(.8); check("요정: 멈추면 제자리", math.abs(p.x - (R.palSpot(s, 2))) < 1, true)
-    local q, side, before = s.pals[2], s.face, p.x - s.x                -- 대장이 돌면 반대편 대칭 자리로(2027-01-01)
-    run(.05, -side); s.face = side; run(.5); check("요정: 잠깐 돌아본 것으로는 안 옮김", (p.x - s.x) * before > 0, true)
-    s.face = -side; run(.1); check("요정: 돌아선 바로 뒤에는 아직", (p.x - s.x) * before > 0, true)
-    local stay, over = 0, 0                                            -- 2027-01-02: 한 박자 늦게 출발해 살짝 지나쳤다 돌아온다
-    for i = 1, 72 do
-      run(1 / 60); local off = (p.x - s.x) * (before < 0 and 1 or -1)
-      if off < -99 then stay = i end
-      over = math.max(over, off - 100)
+    local five = 2 * R.PAL_R * math.sin(math.pi / 5)                    -- 정오각형 한 변
+    local function regular()                                            -- 하늘에서 내려다본 모습(기울기를 펴서)이 정오각형인가
+      local worst = 0
+      for i = 1, 5 do
+        local p, q = s.pals[i], s.pals[i % 5 + 1]
+        worst = math.max(worst, math.abs((((p.x - q.x)) ^ 2 + ((p.y - q.y) / R.PAL_TILT) ^ 2) ^ .5 - five), math.abs(((p.x - s.palX) ^ 2 + ((p.y - s.palY) / R.PAL_TILT) ^ 2) ^ .5 - R.PAL_R))
+      end
+      return worst < .5
     end
-    check("요정: 건너갈 때도 한 박자 늦게 출발", stay >= 8 and stay <= 14, true)
-    check("요정: 머무를 자리를 살짝 지나침(10~25px)", over > 10 and over < 25, true)
-    check("요정: 돌면 반대편 대칭 자리로", math.abs(p.x - s.x + before) < 1 and math.abs((q.x - s.x) - before) < 1, true)
+    check("소환 동물: 하늘에서 보면 정오각형", regular() and #s.pals, 5)
+    local low, moved, px = 1e9, 0, s.pals[1].x
+    for _ = 1, 60 * 13 do run(1 / 60); moved = math.max(moved, math.abs(s.pals[1].x - px)); for i = 1, 5 do local p = s.pals[i]; low = math.min(low, p.lift - (p.y - s.y)) end end
+    check("소환 동물: 대장 둘레를 천천히 돈다", moved > R.PAL_R and regular(), true)
+    check("소환 동물: 맨 앞에 와도 둥실거려도 대장 체력 막대보다 위", low - 7 >= R.heroSize(s) + 37, true)
+    local hi, x0 = s.palX, s.x
+    run(.1, 1); check("소환 동물: 내가 움직여도 한 박자 가만히", s.palX == hi and s.x > x0 + 10, true)
+    local top, round = 0, true
+    for _ = 1, 60 do local qx, hx = s.palX, s.x; run(1 / 60, 1); top = math.max(top, (s.palX - qx) / math.max(1, s.x - hx)); round = round and regular() end
+    check("소환 동물: 나보다 빠르게 따라붙음", top > 1.3, true)
+    check("소환 동물: 달리는 동안 바로 뒤에, 오각형 그대로", s.x - s.palX > 5 and s.x - s.palX < 45 and round, true)
+    run(.8); check("소환 동물: 멈추면 대장 머리 위", s.palX == s.x and regular(), true)
+    local a, b = s.pals[1], s.pals[3]; local ax, bx = a.x, b.x          -- 칸을 바꾸면 서로의 꼭짓점으로 날아간다
+    R.swapSlots(s, a.slot, b.slot); run(1 / 60); check("소환 동물: 칸을 바꾸면 선 자리에서 출발", math.abs(a.x - ax) < 30 and math.abs(b.x - bx) < 30, true)
+    run(1.5); local sx = R.palSpot(s, a.slot); check("소환 동물: 새 꼭짓점에 도착", math.abs(a.x - sx) < 1, true)
   end
   -- 전장 아래 동물 칸(2026-12-31): 끌어서 자리 바꾸기 · 후보 줄 · 프리셋
   do
@@ -1177,8 +1178,8 @@ return function(check)
       check("부하 사거리는 대장 자리에서 잰다(근거리 " .. near .. "·원거리 " .. far .. ")", bad, 0)
       u.x, u.y, u.bite, u.scan, u.target = e.hx - 80, e.hy, 0, 0, nil
     end
-    do                                                -- 원거리 부하가 쏘는 자리: 대장 곁(최대 R.FAR_LEASH, 체력 막대를 비키면 조금 더), 몬스터 몸 밖, 서로 겹치지 않게
-      local foe, wide, inside, close = {}, 0, 0, 0
+    do                                                -- 원거리 부하가 쏘는 자리: 대장 곁(최대 R.FAR_LEASH), 몬스터와 거리를 두고, 대장과 체력 막대를 가리지 않고, 서로 겹치지 않게
+      local foe, wide, inside, close, near, cover = {}, 0, 0, 0, 0, 0
       for _, size in ipairs({ 60, 100, 150 }) do for _, far in ipairs({ 90, 140, 245 }) do
         for deg = 0, 359, 3 do
           local a = deg * math.pi / 180
@@ -1187,13 +1188,16 @@ return function(check)
           for k = 2, 6 do
             local x, y = R.palFarSpot(u, k, foe)
             at[k] = { x, y }
-            if ((x - u.x) ^ 2 + (y - u.y + 30) ^ 2) ^ .5 > R.FAR_LEASH + 75 then wide = wide + 1 end
+            if ((x - u.x) ^ 2 + (y - u.y + 30) ^ 2) ^ .5 > R.FAR_LEASH + 1 then wide = wide + 1 end
+            if R.palCovers(u, x, y, 0) then cover = cover + 1 end
+            if ((x - foe.x) ^ 2 + ((y - foe.y + size * .35 - 14) / .6) ^ 2) ^ .5 < size * .5 + 110 then near = near + 1 end
             if math.abs(x - foe.x) < size * .3 and y > foe.y - size * .6 and y < foe.y then inside = inside + 1 end
             for j = 2, k - 1 do if math.abs(at[j][1] - x) < 20 and math.abs(at[j][2] - y) < 16 then close = close + 1 end end
           end
         end
       end end
       check("원거리 부하 자리: 대장 곁", wide, 0); check("원거리 부하 자리: 몬스터 몸 밖", inside, 0); check("원거리 부하 자리: 안 겹침", close, 0)
+      check("원거리 부하 자리: 대장·체력 막대를 안 가림", cover, 0); check("원거리 부하 자리: 몬스터와 거리를 둠", near, 0)
     end
     do                                                -- 원거리 부하는 대장이 가만히 서 있어야 쏜다(대장이 근거리여도)
       local shot, hit, far = 0, 0, nil
@@ -1268,9 +1272,25 @@ return function(check)
       local sums = {}
       for _, a in ipairs({ 1, 2, 3, 6 }) do b, o = duel(a, "lone"); o.element = G.branchElement(a); b.level = 1; local _, _, sum = go(b, 60, 0, function() b.hp = b.stats.hp; o.x, o.y, o.slow = b.x - 100, b.y, 0 end); sums[a] = sum / b.stats.atk end
       check("초당 피해: 호랑이는 말과 비슷, 토끼는 소보다 10% 약함", math.abs(sums[2] / sums[6] - 1) < .06 and math.abs(sums[3] / sums[1] - .9) < .06, true)
-      b, o = duel(3, "lone"); go(b, 1); o.hp = 5e8; o.x, o.angry = o.hx + 200, 4; b.x = o.x + R.LOSE + 40; go(b, .2)
-      check("보통 몬스터는 멀어지면 놓침", o.angry, 0); go(b, 6); check("돌아가 체력을 채움", o.hp > 9e8 and math.abs(o.x - o.hx) < 60, true)
-      b, o = duel(3, "lone"); o.x = o.hx + R.LEASH + 5; b.x = o.x + 100; go(b, .1); check("너무 끌려오면 돌아감", o.back, true)
+      do                                              -- 어그로 게이지(2027-01-02 사용자 결정)
+        local function away(d) return function() b.x, b.y = o.x + d, o.y end end
+        b, o = duel(3, "lone"); b.bite, o.angry = 9, 0; local see = R.sight(o)
+        check("범위 밖에서는 가만히", (go(b, .5, 0, function() away(see + 60)(); b.bite = 9 end)) >= 0 and not o.mad, true)
+        go(b, .2, 0, function() away(see - 20)(); b.bite = 9 end); check("범위 안에 들어오면 맞섬", o.mad and o.aggro, 1)
+        o.hp = 5e8; o.x = o.hx + 320
+        go(b, R.AGGRO_TIME * .5, 0, function() away(see + 60)(); b.bite = 9 end); check("범위 밖이면 게이지가 점점 닳음", o.mad and math.abs(o.aggro - .5) < .05, true)
+        go(b, .6, 0, function() away(see - 20)(); b.bite = 9 end); check("다시 들어오면 게이지가 참", o.mad and o.aggro, 1)
+        o.x = o.hx + 320; go(b, R.AGGRO_TIME + .1, 0, function() away(see + 60)(); b.bite = 9 end); check("다 닳으면 포기하고 집으로", not o.mad and o.give, true)
+        local far, was = math.abs(o.x - o.hx), o.aggro; go(b, .6, 0, function() away(see + 60)(); b.bite = 9 end)
+        check("돌아가며 게이지가 다시 참", o.give and math.abs(o.x - o.hx) < far - 40 and o.aggro > was + .2, true)
+        local hurt = 0; b.hp = b.stats.hp; o.atk = 1
+        for _ = 1, 90 do b.x, b.y, b.bite = o.x + 90, o.y, 9; R.step(b, 1 / 60, 0, 0); for _, ev in ipairs(b.events) do if ev.kind == "hurt" then hurt = hurt + 1 end end; b.events = {} end
+        check("돌아가는 중에 들어오면 다시 맞서 공격", o.mad and hurt >= 1, true)
+        o.x = o.hx + 320; o.mad, o.give, o.aggro, o.angry = nil, true, .1, 4; go(b, .05, 0, function() away(see + 60)(); b.bite = 9 end); check("돌아가는 중에 맞아도 다시 맞섬", o.mad and o.aggro > .9, true)
+        go(b, 12, 0, function() away(see + 60)(); b.bite = 9 end); check("집에 와서 체력을 채움", o.hp > 9e8 and math.abs(o.x - o.hx) < 60 and not o.give and not o.mad and o.aggro, 1)
+        b, o = duel(3, "lone"); o.mad, o.x = true, o.hx + R.LEASH + 400; go(b, R.AGGRO_TIME + .2, 0, function() o.y = o.hy; away(60)(); o.angry, b.bite = 4, 9; if not o.back then o.x = o.hx + R.LEASH + 400 end end)
+        check("집에서 너무 멀면 곁에 있어도 포기", o.back and not o.mad, true)
+      end
       -- 동물마다 특징: 초당 피해는 비슷하고, 저마다 다른 일이 일어난다
       do
         local lo, hi, names = 9, 0, {}

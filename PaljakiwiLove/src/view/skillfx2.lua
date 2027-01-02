@@ -81,7 +81,7 @@ return function(X, T)
     G.cheer = Art.glyph({ "....k....", "...klk...", "..klwlk..", ".klwbwlk.", "klwbbbwlk", "kkkbbbkkk", "..kbbbk..", "..kkkkk.." }, C.WATER)
     G.scale = Art.glyph({ "..kkkk...", ".krrook..", "kroyyook.", "krowwwyyk", "kroyyook.", ".krrook..", "..kkkk..." }, C.FIRE)
     G.rat = Art.get("cubs/rat")
-    for _, id in ipairs({ "monkey", "dog" }) do G[id] = Art.sized("spirits/" .. id, 1120) end      -- 분신·땅굴에서 튀어나오는 몸: 지금의 제 모습(2027-01-02)
+    for _, id in ipairs({ "monkey", "dog" }) do G[id] = Art.sized("spirits/" .. id, Art.PAL_AREA) end      -- 분신·땅굴에서 튀어나오는 몸: 지금의 제 모습(2027-01-02)
   end
   local function mini(a, x, y, right, angle)          -- 작은 동물(부하와 같은 크기). 그림은 왼쪽을 본다
     lg.setColor(1, 1, 1)

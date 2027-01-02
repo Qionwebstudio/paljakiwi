@@ -260,6 +260,7 @@ end
 -- 몸 넓이를 area칸에 맞춘 그림(소환 동물, 2027-01-01 사용자 결정: 등급이 올라도 크기는 그대로). 한 칸 = 화면 1px로 그린다.
 -- 키울 때는 먼저 계단을 다듬어 두 배로 늘리고(Scale2x), 그다음 겹치는 칸의 평균에 가장 가까운 원래 색으로 줄인다(가장 넓은 색으로 고르면 얼굴과 무늬가 지글거린다)
 local sizes = {}
+Art.PAL_AREA = 1500                                -- 소환 동물의 몸 넓이(px², 2027-01-02 사용자 요청으로 1120에서 키움: 길이 약 1.16배). tools/art/motion_sheet.py PAL_AREA와 같은 값
 function Art.sized(path, area)
   local h = sizes[path]
   if h then return h end

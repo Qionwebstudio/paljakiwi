@@ -2,7 +2,7 @@
 #   python tools/art/motion_sheet.py [--show 확인용폴더] [동물단계 …]      (저장소 루트에서)
 # 원본: ArtConcepts/2027-01-02_걷기공격동작/원본/<동물><단계>.png   기준: 게임의 지금 그림(assets/art/<단계>/<이름>.png)과 그 고화질(최종/)
 # 결과: PaljakiwiLove/assets/art/motion/<단계>/<이름>.png      8장면 한 줄(대장·몬스터, 한 칸 = 화면 2px). 칸 너비 = 그림 너비 / 8, 기준점 = 칸 가로 가운데 · 아래에서 UNDER칸 위가 발끝
-#       PaljakiwiLove/assets/art/motion/pal-<단계>/<이름>.png  부하용(몸 넓이 1120칸, art.lua Art.sized와 같은 방법. 발끝은 아래에서 PAL_UNDER칸 위)
+#       PaljakiwiLove/assets/art/motion/pal-<단계>/<이름>.png  부하용(몸 넓이 1500칸, art.lua Art.sized와 같은 방법. 발끝은 아래에서 PAL_UNDER칸 위)
 # 지키는 것: 서 있는 그림과 같은 색표·같은 몸 크기·같은 외곽선. 얼굴이 덜 깜빡이게 칸을 나누는 자리(1/4칸)를 서 있는 그림과 가장 닮게 고른다.
 import os, sys
 import numpy as np, cv2
@@ -11,7 +11,7 @@ from concurrent.futures import ProcessPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zodiac_pixel import NAMES, DIRS
 SRC, HI, ART = "ArtConcepts/2027-01-02_걷기공격동작/원본/", "ArtConcepts/2027-01-01_12동물새디자인/최종/", "PaljakiwiLove/assets/art/"
-UNDER, PAL_UNDER, PAL_AREA = 6, 10, 1120
+UNDER, PAL_UNDER, PAL_AREA = 6, 10, 1500
 FLY = {"소4", "용4", "원숭이4", "돼지4"}          # 공중에 뜬 영수: 발끝이 아니라 몸통 높이를 맞춘다
 MIRROR = {}                                        # 이름: 뒤집을 장면(오른쪽을 보게 그려진 것)
 def read(p): return np.asarray(Image.open(p).convert("RGBA")).copy()

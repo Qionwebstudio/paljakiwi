@@ -1,5 +1,5 @@
 -- 전장 아래 동물 칸의 손짓(2026-12-31 사용자 요청)
---  · 끌기: 동물을 다른 칸에 놓으면 자리를 바꾼다(대장 칸과 바꾸면 대장이 바뀐다)
+--  · 끌기: 동물을 다른 칸에 놓으면 자리를 바꾼다(대장 칸과 바꾸면 대장이 바뀐다). 소환 동물을 칸 밖에 놓으면 빠진다(2027-01-02 사용자 요청)
 --  · 누르기: 칸 바로 위에 소환하지 않은 동물이 전투력 높은 차례로 왼쪽부터 가로로 나온다. 누르면 바로 바뀐다
 --  · 프리셋 1~5: 동물 칸 바로 위 작은 숫자. 저장은 십이지 창의 "프리셋 저장"
 -- 규칙은 rules.lua(R.swapSlots·R.bench·R.usePreset·R.savePreset), 여기는 그리기와 손짓만 한다.
@@ -132,6 +132,7 @@ function S.release()                               -- → 할 일 이름, 값
     local to = slotAt(T.x, T.y)
     if T.far <= DRAG or to == T.arg and T.far < 40 then return "slot", T.arg end
     if T.can and to and to ~= T.arg then return "slotSwap", T.arg * 10 + to end
+    if T.can and not to and T.arg > 1 then return "slotOut", T.arg end
   elseif T.id == "card" then                       -- 십이지 창 목록에서 든 동물: 칸에 놓으면 넣기, 그 자리에서 떼면 그냥 누른 것
     local to = slotAt(T.x, T.y)
     if T.far <= DRAG then return "pick", T.arg elseif to then return "cardPlace", T.arg * 10 + to end
@@ -164,7 +165,12 @@ function S.drawDrag(g)
     local c = to <= R.teamOpen(g) and not (not held and T.arg == 1 and g.team[to] < 0) and K.GOLD or K.RED
     color(c, .4); K.prect(bx, by, s, s, 12); color(c); K.pframe(bx - 6, by - 6, s + 12, s + 12, 14, 6)
   end
-  tile(held and held % 100 or g.team[T.arg], held and floor(held / 100) or max(1, R.slotGrade(g, T.arg)), floor(T.x - 42), floor(T.y - 72), 84, .95)       -- 손가락에 가리지 않게 조금 위로
+  local tx, ty = floor(T.x - 42), floor(T.y - 72)                -- 손가락에 가리지 않게 조금 위로
+  tile(held and held % 100 or g.team[T.arg], held and floor(held / 100) or max(1, R.slotGrade(g, T.arg)), tx, ty, 84, .95)
+  if not held and not to and T.arg > 1 then                     -- 칸 밖: 여기서 놓으면 빠진다
+    color(K.RED); K.pframe(tx - 4, ty - 4, 92, 92, 14, 6)
+    K.outlined("빼기", tx - 20, ty - 38, 124, "center", 24, K.RED)
+  end
 end
 
 return S

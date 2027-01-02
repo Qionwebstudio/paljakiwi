@@ -315,7 +315,9 @@ function V.consume(g, play)
     local e = g.events[i]
     local k = e.kind
     if k == "hit" then                            -- 색 = 강약(강함 청록 · 약함 빨강 · 관련 없음 하양), 크기 = 대장 크게·부하 작게, 치명타 한 단계 크게 + "!"
-      V.pushDmg(e.c or g, V.number(e.a) .. (e.b and "!" or ""), (e.rel or 0) > 0 and V.STRONG or (e.rel or 0) < 0 and V.WEAK or WHITE, e.b, e.small, e.el)
+      -- 2027-01-02 사용자 결정: 강한 속성으로 때리면 숫자와 그 왼쪽 한자가 모두 체력 막대 옆 강한 속성 한자와 같은 색(청록). 치명타는 노란 숫자 + 느낌표(한자는 강약 그대로)
+      local strong = (e.rel or 0) > 0
+      V.pushDmg(e.c or g, V.number(e.a) .. (e.b and "!" or ""), e.b and V.CRIT or strong and V.STRONG or (e.rel or 0) < 0 and V.WEAK or WHITE, e.b, e.small, e.el, strong and V.STRONG or nil)
       if not e.small then play("hit") end
     elseif k == "bite" then
       if not R.leadFar(g) or g.animal == 5 then V.motion.struck(g) end      -- 원거리의 bite는 쏜 것이 닿은 때라 몸은 움직이지 않는다
@@ -822,6 +824,15 @@ local function drawEnemy(g, e)
   if e.slow > 0 then lg.setColor(.6, .8, 1) else lg.setColor(1, 1, 1) end
   Art.stand(art, e.x + l * e.face * 24, e.y - bob, Art.fixed(art, e.size) * s * (e.king and 2 or 1), e.face > 0 and not turned, 1, 1 + .02 * sin(V.time * 4 + e.hx))
 end
+-- 어그로 게이지(2027-01-02 사용자 결정): 체력 막대 바로 아래 가는 막대. 나에게 맞서는 동안 주황(범위 밖이면 닳으며 깜빡), 포기하고 집으로 가는 동안 회색으로 다시 찬다. 평소에는 안 보인다
+function V.aggroBar(e, x, y, w)
+  if not (e.mad or e.give) or e.dead > 0 then return end
+  local v = max(0, min(1, e.aggro or 1))
+  lg.setColor(0, 0, 0); lg.rectangle("fill", x - 4, y - 4, w + 8, 14)
+  lg.setColor(.2, .18, .22); lg.rectangle("fill", x, y, w, 6)
+  if e.give then lg.setColor(.62, .64, .7) elseif v < .999 and floor(V.time * 8) % 2 == 0 then lg.setColor(1, .86, .5) else lg.setColor(1, .6, .16) end
+  lg.rectangle("fill", x, y, floor(w * v / 2 + .5) * 2, 6)
+end
 -- 체력 막대·글자는 픽셀 화면 위에 원래 해상도로 얹는다
 local function enemyTop(g, e)
   if e.rock then return end                        -- 바위의 체력은 위쪽 큰 막대로
@@ -830,6 +841,7 @@ local function enemyTop(g, e)
     -- 크기(2026-12-30 사용자 결정): 내 동물·몬스터·상자 모두 같은 막대(V.BAR_W × 24, 테두리 4, 숫자 18px). 우두머리·신수만 몸 크기에 맞춰 길게
     local w = V.barW(e)
     hpBar(e.x - w / 2, top - 10, w, 24, e.hp / e.maxHp, RED, hpText(e), true)
+    V.aggroBar(e, e.x - w / 2, top + 18, w)
     V.gainMark(e, e.x - w / 2 - 6, top - 40)               -- 잡으면 오르는 능력치: 체력 막대 위 왼쪽에 숫자 + 오행 아이콘
     if not e.town then V.matchup(e, e.x + w / 2 + 13, top - 10) end   -- 배꽃 마을 상대는 강·약 없음                -- 체력 막대 바로 오른쪽(한자 가운데 = 체력 숫자 가운데): 이 상대에게 강한 오행(청록)·약한 오행(빨강)
   end
@@ -865,7 +877,7 @@ function V.gainMark(e, x, y)
 end
 -- 상극 표시(2026-12-30 사용자 결정): 이 상대를 이기는 오행 공격은 강하고(청록, 피해 ×1.2), 이 상대가 이기는 오행 공격은 약하다(빨강, ×0.8).
 -- 예) 수 몬스터: 토극수라 土 청록, 수극화라 火 빨강. 글씨는 명식판과 같은 붓글씨에 짙은 테두리(hanja.lua, 2027-01-02 사용자 요청)
-V.STRONG, V.WEAK = { .2, .9, .82 }, { 1, .3, .26 }
+V.STRONG, V.WEAK, V.CRIT = { .2, .9, .82 }, { 1, .3, .26 }, { 1, .86, .16 }      -- 강함·약함·치명타
 function V.matchup(e, left, y)
   if not e.strong then
     for a = 0, 4 do
@@ -925,6 +937,7 @@ function V.barDrop(g)
   local a = lookArt(R.heroTier(g), g.animal + 1, "side")
   local size = V.heroSize(g)
   local head = a.h * Art.fixed(a, size) / max(a.w, a.h)
+  g.bodyHalf = a.w * Art.fixed(a, size) / max(a.w, a.h) / 2        -- 소환 동물이 비켜 설 대장 그림의 반 너비(R.palCovers)
   return max(0, floor(size - 5 - head - V.BAR_GAP - (V.GAUGED[g.animal] and V.BAR_GAUGE or 0)))
 end
 function V.barBase(g) return V.heroSize(g) - (g.barDrop or 0) end      -- 발끝에서 잰 막대 기준 높이
@@ -972,12 +985,12 @@ V.DMG_LINES, V.DMG_LIFE = 8, .9
 V.GOLD_DMG, V.CREAM_DMG, V.RED_DMG = GOLD, CREAM, RED   -- 스크린샷용
 -- small: 부하의 숫자(작게). f 22 = V.hpFont
 -- el: 때린 오행 1~5(숫자 왼쪽에 그 한자를 그 오행 색으로, 2027-01-02 사용자 요청). 내가 맞은 숫자에는 없다
-function V.pushDmg(owner, s, c, crit, small, el)
+function V.pushDmg(owner, s, c, crit, small, el, elColor)      -- elColor: 한자 색(없으면 그 오행 색)
   local list = V.stacks[owner]
   if not list then list = {}; V.stacks[owner] = list end
   local f, h = crit and 48 or 24, crit and 40 or 28
   if small then f, h = crit and 24 or 22, crit and 26 or 20 end
-  table.insert(list, 1, { s = s, c = c, f = f, h = h, t = 0, at = -h * .5, el = el, w = font[f]:getWidth(s) })
+  table.insert(list, 1, { s = s, c = c, f = f, h = h, t = 0, at = -h * .5, el = el, ec = elColor, w = font[f]:getWidth(s) })
   for k = #list, V.DMG_LINES + 1, -1 do list[k] = nil end
 end
 function V.dmgUpdate(dt)
@@ -1012,8 +1025,8 @@ function V.drawStacks(g)
         lg.push(); lg.translate(o.x + floor(sin(d.t * 90) * 5 * pop + .5), cy); lg.scale(sc, sc)   -- 터질 때 좌우로 떨린다
         local k = d.el and (d.f == 48 and 3 or d.f == 22 and 2 or 1)
         local hw = k and V.hanja.SIZE[k] or 0       -- 한자와 숫자를 한 덩어리로 가운데에
-        if k then V.hanja.draw(d.el, k, -(d.w + hw) / 2 - 1, -hw / 2, nil, a) end
-        outlined(d.s, -200 + hw / 2 + 1, -(d.f == 48 and 24 or d.f == 22 and 11 or 16), 400, "center", d.f, pop > .6 and CREAM or d.c, a)
+        if k then V.hanja.draw(d.el, k, -(d.w + hw) / 2 - 1, -hw / 2, d.ec, a) end
+        outlined(d.s, -200 + hw / 2 + 1, -(d.f == 48 and 24 or d.f == 22 and 11 or 16), 400, "center", d.f, pop > .6 and d.f ~= 48 and CREAM or d.c, a)
         lg.pop()
       end
     end
@@ -1177,7 +1190,9 @@ local function world(g)
     if thing ~= V.shading then V.nightShade(not thing); V.sky.shade(thing) end
     V.shading = thing
     lg.push(); lg.translate(0, -((o == g or o.pal) and heroZ or o.drop and heroZ or o.prop and o.z or o.kind and rise(o, g.island, o.x, o.y) or 0))
-    if o == g then drawHero(g) 
+    if o == g then
+      if g.down <= 0 then for k = 1, #g.pals do local p = g.pals[k]; p.under = V.pv.under(g, p); if p.under then V.pv.draw(g, p) end end end      -- 대장과 겹친 부하는 대장 뒤로 지나간다
+      drawHero(g)
     elseif o.drop then V.drop.draw(o)
     elseif o.stand then if o.stand == "cave" then V.dv.draw(o) else V.dv.drawSign(o) end
     elseif o.prop then drawProp(g, o) elseif o.gate then portal(o.x, o.y, o.to)
@@ -1197,7 +1212,7 @@ local function world(g)
       color(INK, .6); lg.setLineWidth(6); lg.line(x1, y1, x2, y2)
       color(SYN_COLOR[p[3]], .75 + .25 * sin(V.time * 4)); lg.setLineWidth(3); lg.line(x1, y1, x2, y2)
     end
-    for i = 1, n do V.pv.draw(g, palOrder[i]) end
+    for i = 1, n do if not palOrder[i].under then V.pv.draw(g, palOrder[i]) end end
   end
   for i = 1, #g.arrows do local a = g.arrows[i]; if a.animal == 3 or a.animal == 4 then V.sx.shot(a, g) else V.fx.shot(a.animal, a.x, a.y, a.e.x > a.x, nil, g.tgrade[a.slot]) end end
   for i = 1, #rings do
