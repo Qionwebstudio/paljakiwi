@@ -609,7 +609,8 @@ function R.absorbAmount(ring, kind) return ring * (kind == "boss" and 25 or kind
 -- 가운데 마을 몬스터(2026-12-30 사용자 요청으로 더 많이·더 세게): { 종류, 수, 세기·보상 배율, 가운데에서 거리 시작, 끝 }
 -- 광장 가까이는 아주 약하고, 바깥으로 갈수록 세다. 맨 바깥 물가 쪽에는 센 요괴(lone)
 -- 가운데 마을 몬스터(2026-12-30 사용자 결정): 순례길 앞(t 0)에서 뒤(t 1)로 약한 것부터. { 종류, 수, 세기 배율, 구간 시작 t, 끝 t }
-R.TOWN_BANDS = { { "wild", 8, .2, .04, .25 }, { "wild", 10, .45, .28, .58 }, { "wild", 6, .8, .6, .75 }, { "lone", 4, 1, .77, .95 } }
+-- 2027-01-02 사용자 결정 "동물 개수를 훨씬 줄여도 된다, 주는 능력치는 그대로": 마을 28 → 14마리, 섬마다 약 31 → 16마리, 굴 한 층 약 31 → 14마리. 한 마리의 세기·보상은 안 바꿨다
+R.TOWN_BANDS = { { "wild", 4, .2, .04, .25 }, { "wild", 5, .45, .28, .58 }, { "wild", 3, .8, .6, .75 }, { "lone", 2, 1, .77, .95 } }
 -- 한 걸음: 못이면 밀어내고, 가운데 마을에서 길 둘레 밖이면 막혀서 미끄러진다(가로·세로 따로)
 function R.move(i, x, y, dx, dy)
   local nx, ny = M.push(i, M.clamp(i, x + dx, y + dy))
@@ -745,6 +746,9 @@ function R.fillDens(g)
     end
   end
 end
+-- 섬의 큰길 토막(고리 1~6)마다 세우는 수. 한 마리가 주는 능력치·경험치·금화와 세기는 수와 상관없다
+R.ISLE_WILD = { .42 }                  -- 혼자 있는 동물: 토막 안의 자리(0 시작 ~ 1 끝)마다 하나
+R.ISLE_LONE = { 0, 1, 0, 1, 0, 1 }     -- 센 몬스터: 짝수 토막 = 우두머리 바로 앞, 홀수 토막 = 토막 끝 길가
 function R.populate(g)
   g.enemies, g.bosses, g.near, g.scan, g.timed, g.waiting, g.packs, g.gifts = {}, {}, {}, 0, {}, {}, {}, {}
   local function open(dir, x, y) return not M.nearDoor(dir, x, y, 420) and not M.nearGate(dir, x, y, R.GATE_CLEAR) and M.inside(dir, x, y, 260 * M.S) and not M.safeAt(dir, x, y, 420 * M.S) and not M.lakeAt(dir, x, y, 270 * M.S) and not (M.WOODED[dir] and M.forest(dir, x, y) >= M.FOREST) end   -- 숲 속에는 두지 않는다(가려짐). 나무 없는 섬(토·금·수)은 안 따진다
@@ -812,20 +816,21 @@ function R.populate(g)
         if not x then x, y = spot(dir, ring, off, 9999, 380, spots) end
         if x then pack(dir, ring, x, y) end
       end
-      for k = 1, 3 do
-        local x, y = beside(dir, main, from + long * ({ .14, .42, .7 })[k], (ring + k) % 2 == 0 and 1 or -1, off, long * .3, 260, spots, free)
+      for k = 1, #R.ISLE_WILD do
+        local x, y = beside(dir, main, from + long * R.ISLE_WILD[k], (ring + k) % 2 == 0 and 1 or -1, off, long * .3, 260, spots, free)
         if not x then x, y = spot(dir, ring, off, off + 220, 260, spots) end
         if not x then x, y = spot(dir, ring, off, 9999, 260, spots) end
         if x then place(g, "wild", ring, dir, x, y, animals[g.draw(#animals) + 1]) end
       end
       local x, y
-      if ring % 2 == 0 then                                 -- 우두머리 바로 앞 샛길 위(큰길에서는 떨어져 있어 지나가는 사람에게 덤비지 않는다)
+      local lone = R.ISLE_LONE[ring] > 0
+      if lone and ring % 2 == 0 then                        -- 우두머리 바로 앞 샛길 위(큰길에서는 떨어져 있어 지나가는 사람에게 덤비지 않는다)
         local side = M.paths[dir][ring / 2 + 1]
         x, y = beside(dir, side, M.roadAt(side) - min(330, M.roadAt(side) * .6), 1, 0, 60, 260, spots)
       end
-      if not x then x, y = beside(dir, main, from + long * .94, ring % 2 == 0 and 1 or -1, off, long * .3, 260, spots, free) end
-      if not x then x, y = spot(dir, ring, off, off + 220, 260, spots) end
-      if not x then x, y = spot(dir, ring, off, 1600 * M.S, 260, spots) end
+      if lone and not x then x, y = beside(dir, main, from + long * .94, ring % 2 == 0 and 1 or -1, off, long * .3, 260, spots, free) end
+      if lone and not x then x, y = spot(dir, ring, off, off + 220, 260, spots) end
+      if lone and not x then x, y = spot(dir, ring, off, 1600 * M.S, 260, spots) end
       if x then place(g, "lone", ring, dir, x, y, animals[g.draw(#animals) + 1]) end
       if ring % 2 == 0 then
         local at = M.elites[dir][ring / 2]

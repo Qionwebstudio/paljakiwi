@@ -500,7 +500,7 @@ return function(check)
       end
     end
     for i = 1, 5 do for ring = 1, R.RINGS do few = math.min(few, count[i * 10 + ring] or 0) end end
-    check("포탈 둘레 비움·토막마다 몬스터(씨앗 " .. seed .. ")", tostring(near >= R.GATE_CLEAR - 120) .. "/" .. tostring(few >= 3), "true/true")
+    check("포탈 둘레 비움·토막마다 몬스터(씨앗 " .. seed .. ")", tostring(near >= R.GATE_CLEAR - 120) .. "/" .. tostring(few >= 1), "true/true")
   end
   do                                                 -- 열두 동물 굴(den.lua)
     local per = {}
@@ -540,7 +540,7 @@ return function(check)
     local function ring(a) return M.dens[M.denId(a, 1)].ring * 10 + M.dens[M.denId(a, 2)].ring end
     check("토 굴: 개가 가장 쉽고 소·양은 같고 용이 가장 어려움", ring(10) < ring(1) and ring(1) == ring(7) and ring(7) < ring(4), true)
     local few, area = 99, 0; for i = M.TOWN + 1, M.TOWN + 24 do few = math.min(few, #M.dens[i].marks); local d = M.dens[i]; area = math.max(area, d.w * d.h) end
-    check("큰 굴: 넓이 4배, 층마다 몬스터 18 넘음", area >= 15 * 22 * 3.8 and few >= 18, true)
+    check("큰 굴: 넓이 4배, 층마다 몬스터 10 넘음(2027-01-02 줄임)", area >= 15 * 22 * 3.8 and few >= 11, true)
     check("굴 안 모든 자리와 문에 걸어갈 수 있음", lost .. "/" .. doors, "0/36"); check("깊은 굴일수록 셈", rise, true)
     local w, out = R.new(0, rng(3)), 0
     for i = 1, 5 do for _, o in ipairs(M.doors[i]) do
