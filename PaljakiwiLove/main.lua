@@ -587,7 +587,7 @@ local function shots()
     end
     -- 설정 창 단추로 들어갔다 나오기: 내 저장 글이 한 자도 안 바뀌고, 나오면 그 저장의 대장·레벨로 돌아오는지(진짜 저장은 건드리지 않게 이름을 잠깐 바꿔 시험한다)
     local file, can, lv = SAVE_FILE, V.canPractice, game.level
-    SAVE_FILE, V.canPractice, readOnly = "practice-check.txt", true, false
+    SAVE_FILE, V.canPractice, readOnly = "practice-check" .. part .. ".txt", true, false      -- 나눠 찍는 셋이 서로 지우지 않게 파일을 따로
     act("practiceOn"); local wrote, inside = love.filesystem.read(SAVE_FILE), V.practice and not choosing() and not V.settings
     run(.3); V.settings = true; shoot("settings-practice"); V.settings = false; save()
     local same = love.filesystem.read(SAVE_FILE) == wrote

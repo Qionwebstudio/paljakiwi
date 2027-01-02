@@ -2108,6 +2108,7 @@ function V.load()
   V.barFont = require("src.view.barfont")()
   V.lvFont = require("src.view.barfont")(true)       -- 체력 막대 아래 내 레벨(14px)
   V.hpFont = lg.newFont("assets/fonts/neodgm.ttf", 22, "mono"); V.hpFont:setFilter("nearest", "nearest")
+  V.signFont = lg.newFont("assets/fonts/neodgm.ttf", 16, "mono"); V.signFont:setFilter("nearest", "nearest")      -- 굴 표지판의 권장 레벨(글꼴의 원래 격자 크기라 또렷하다)
   font[22] = V.hpFont                                -- 부하 피해 숫자
   Skin.face(font[24], 28, 32); Skin.face(font[36], 30, 32); Skin.face(font[48], 42, 48); Skin.face(font[72], 58, 64); Skin.face(V.tagFont, 21, 26); Skin.face(V.hpFont, 20, 22)
   V.hanja = require("src.view.hanja"); V.hanja.load()      -- 강·약, 데미지 숫자의 오행 한자
@@ -2137,7 +2138,7 @@ function V.load()
   V.pv = require("src.view.palview"); V.pv.init({ ART = ART, ELEMENT = ELEMENT, fx = V.fx })      -- 소환 동물(요정)
   V.sx = require("src.view.skillfx"); V.sx.init({ Art = Art, pv = V.pv })      -- 호랑이·토끼·뱀·말의 공격 모습
   V.sky = require("src.view.sky"); V.sky.load()
-  V.dv = require("src.view.denview"); V.dv.init({ outlined = outlined, face = V.face, time = function() return V.time end, ELEMENT = ELEMENT, CREAM = CREAM, GOLD = GOLD, LANDS = LANDS, base = V.tiles.base })   -- 열두 동물 굴
+  V.dv = require("src.view.denview"); V.dv.init({ outlined = outlined, bold = V.boldOutlined, signFont = V.signFont, face = V.face, time = function() return V.time end, ELEMENT = ELEMENT, CREAM = CREAM, GOLD = GOLD, LANDS = LANDS, base = V.tiles.base })   -- 열두 동물 굴
   V.av = require("src.view.animalview")
   V.sv = require("src.view.sajuview")               -- 내 사주(시작·프로필)·오늘의 운세
   V.sv.init({ skin = Skin, sheet = V.sheet, small = V.tagFont, font = font, pillar = Board.small, pillarH = Board.smallH, hourSpan = V.hourSpan, sex = function() return V.birth.sex end, birthDate = function() local b = V.birth; return { b.year, b.month, b.day, b.hour } end, button = button, text = text, outlined = outlined, box = box, memo = memo, veil = veil, prect = prect, pframe = pframe, pring = pring, natalChips = V.natalChips, birth = V.birthPillars, time = function() return V.time end,
