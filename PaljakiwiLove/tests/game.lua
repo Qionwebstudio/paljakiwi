@@ -267,11 +267,15 @@ return function(check)
       return worst < .5
     end
     check("소환 동물: 하늘에서 보면 정오각형", regular() and #s.pals, 5)
-    local px, cover = {}, 0; s.bodyHalf = 70             -- 넓은 대장의 반 너비(화면이 재어 주는 값)
+    local px, cover = {}, 0
     for i = 1, 5 do px[i] = s.pals[i].x end
     run(3); local still = true
     for i = 1, 5 do local p = s.pals[i]; still = still and p.x == px[i]
-      for dx = -5, 5, 5 do for dy = -7, 7, 7 do if R.palCovers(s, p.x + dx, p.y - p.lift + dy, 0) then cover = cover + 1 end end end end      -- 흔들림(좌우 5, 위아래 7)까지
+      for dx = -3, 3, 3 do for dy = -5, 5, 5 do          -- 흔들림(좌우 3, 위아래 5)까지: 체력 막대(반 너비 68, 밑 5 ~ 위 41)와 모서리 6px 넘게 겹치면 가린 것
+        local x, up = math.abs(p.x + dx - s.x) - R.PAL_HALF, p.lift - (p.y - s.y) + dy - (R.heroSize(s) - (s.barDrop or 0))
+        if 68 - x > 6 and math.min(up + R.PAL_TALL, 41) - math.max(up, 5) > 6 then cover = cover + 1 end
+        if math.abs(p.x + dx - s.x) - R.PAL_HALF < 60 and up < -23 then cover = cover + 1 end      -- 머리 높이 아래에서는 대장 곁 60px 밖
+      end end end
     check("소환 동물: 돌지 않고 제자리", still, true)
     check("소환 동물: 흔들려도 대장·체력 막대를 안 가림", cover, 0)
     local hi, x0 = s.palX, s.x

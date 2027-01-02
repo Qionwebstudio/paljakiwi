@@ -1122,7 +1122,7 @@ end
 -- 하늘에서 내려다보면 정오각형이고, 대장 밑 하얀 고리와 같은 기울기(PAL_TILT = 고리의 세로 ÷ 가로)로 비스듬히 보여 준다.
 -- 칸 2 = 뒤 가운데(체력 막대 위), 3·6 = 오른쪽·왼쪽, 4·5 = 앞 오른쪽·앞 왼쪽. 앞의 둘은 대장 머리 양옆에 떠서 막대와 대장을 가리지 않는다(그래서 반지름이 막대보다 넓다).
 -- 돌려주는 값: 땅 자리(그림자), 떠 있는 높이
-R.PAL_R, R.PAL_TILT, R.PAL_UP = 170, .34, -10      -- 반지름, 기울기, 오각형 가운데의 높이(체력 막대 밑에서 위로. 더 낮추면 뒤 가운데 한 마리가 막대를 가린다)
+R.PAL_R, R.PAL_TILT, R.PAL_UP = 146, .34, -3      -- 반지름, 기울기, 오각형 가운데의 높이(체력 막대 밑에서 위로. 더 낮추면 뒤 가운데 한 마리가 막대를 가린다)
 function R.palSpot(g, slot)
   local a = (slot - 2) * math.pi * .4 - math.pi / 2
   return (g.palX or g.x) + math.cos(a) * R.PAL_R, (g.palY or g.y) + math.sin(a) * R.PAL_R * R.PAL_TILT,
@@ -1278,11 +1278,11 @@ end
 R.FAR_GAP, R.FAR_LEASH = 165, 230
 R.PAL_HALF, R.PAL_TALL, R.BAR_HALF = 22, 44, 68     -- 부하 그림의 반 너비·키, 대장 체력 막대의 반 너비
 -- 발끝이 (x, y)인 부하가 대장 그림이나 체력 막대를 가리는가. bodyHalf·barDrop은 화면(V.barDrop)이 실제 그림에서 재어 준다
-function R.palCovers(g, x, y, pad)
+function R.palCovers(g, x, y, pad, body)              -- body: 대장 그림만 본다(막대는 늘 맨 위에 그려져 가려지지 않는다)
   local top = R.heroSize(g) - (g.barDrop or 0)
   local dx, up = math.abs(x - g.x) - R.PAL_HALF - pad, g.y - y            -- up: 대장 발끝보다 얼마나 위인가
   if up + R.PAL_TALL + pad < 0 or up > top + 37 + pad then return false end      -- 발밑보다 아래, 막대보다 위
-  return dx < (g.bodyHalf or top * .5) and up < top - 20 + pad or dx < R.BAR_HALF and up + R.PAL_TALL + pad > top - 12      -- 머리는 막대보다 20쯤 아래
+  return dx < (g.bodyHalf or top * .5) and up < top - 20 + pad or not body and dx < R.BAR_HALF and up + R.PAL_TALL + pad > top - 12      -- 머리는 막대보다 20쯤 아래
 end
 local FAN = { [2] = -32, [3] = 32, [4] = -64, [5] = 64, [6] = 95 }
 local spotX, spotY = {}, {}
