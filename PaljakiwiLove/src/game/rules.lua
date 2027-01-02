@@ -521,6 +521,7 @@ function R.start(g, draw)
   end
   g.powerV = 1
   g.x, g.y = M.fixDen(g.island, g.x, g.y)
+  if g.island == M.TOWN and not M.walk(M.TOWN, g.x, g.y) then g.x, g.y = 0, 90 end   -- 마을이 바뀌어 막힌 자리에 선 저장: 광장으로
   if g.restAt ~= M.TOWN then g.restAt, g.restX, g.restY = M.TOWN, 0, 90 end   -- 옛 저장: 쓰러지면 가운데 마을에서 깬다(섬 쉼터는 없앴다)
   for t = 2, 4 do
     local k, s = R.LV[t], R.SH[t]
@@ -892,14 +893,14 @@ function R.populate(g)
       end
     end
   end
-  for b = 0, R.BOX_TOWN - 1 do                       -- 마을 상자: 막다른 샛길 끝 둘 + 순례길 옆 셋
+  for b = 0, R.BOX_TOWN - 1 do                       -- 마을 상자: 샛길 둘(M.TOWN_BOX) + 순례길 옆 셋
     for _ = 1, 60 do
       local x, y
-      if b < #M.TOWN_SIDES then
-        local s = M.TOWN_SIDES[b + 1]
-        x, y = s[#s - 1] + g.draw(160) - 80, s[#s] + g.draw(160) - 80
+      if b < #M.TOWN_BOX then
+        local s = M.TOWN_BOX[b + 1]
+        x, y = s[1] + g.draw(160) - 80, s[2] + g.draw(160) - 80
       else
-        local px, py, dx, dy = M.routeAt((b - #M.TOWN_SIDES + .5) / (R.BOX_TOWN - #M.TOWN_SIDES) + (g.draw(40) - 20) / 1000)
+        local px, py, dx, dy = M.routeAt((b - #M.TOWN_BOX + .5) / (R.BOX_TOWN - #M.TOWN_BOX) + (g.draw(40) - 20) / 1000)
         local side = b % 2 == 0 and 1 or -1
         x, y = px - dy * side * (170 + g.draw(80)), py + dx * side * (170 + g.draw(80))
       end

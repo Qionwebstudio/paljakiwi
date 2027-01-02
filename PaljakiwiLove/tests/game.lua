@@ -768,6 +768,16 @@ return function(check)
   local want = 0; for _, b in ipairs(R.TOWN_BANDS) do want = want + b[2] end
   for _, e in ipairs(g.enemies) do if e.town and e.kind == "wild" and (e.hx * e.hx + e.hy * e.hy) ^ .5 < 1300 and e.maxHp > R.enemyStats(1, "wild", 1) * .5 then town = -99 end end
   check("가운데 마을 몬스터 수·오행 골고루·광장 가까이는 약함", town == want and els[1] and els[2] and els[3] and els[4] and els[5], true)
+  -- 2027-01-02: 결투장 오른쪽 위 ↔ 동쪽 들머리 샛길, 넓어진 광장
+  check("샛길로 들머리 → 결투장까지 걸어감", (function()
+    local x, y = 1504, 64
+    for _, to in ipairs({ { 1504, 1312 }, { 400, 1312 } }) do
+      for _ = 1, 200 do local dx, dy = to[1] - x, to[2] - y; local d = (dx * dx + dy * dy) ^ .5; if d < 12 then break end; x, y = R.move(M.TOWN, x, y, dx / d * 10, dy / d * 10) end
+    end
+    return math.abs(x - 400) < 20 and math.abs(y - 1312) < 20 and M.onRoad(M.TOWN, 1000, 1312)
+  end)(), true)
+  check("광장 북쪽은 막힘(성·돌담)", (function() for x = -700, 700, 20 do local open = true; for y = -860, -600, 10 do if not M.walk(M.TOWN, x, y) then open = false end end; if open then return x end end return "막힘" end)(), "막힘")
+  check("막힌 자리에 선 옛 저장은 광장으로", (function() local o = R.new(0, rng(3)); o.island, o.x, o.y = M.TOWN, 0, -500; o = R.start(Save.decode(Save.encode(o, 1)), rng(3)); return o.x .. "/" .. o.y end)(), "0/90")
   local tg = R.new(0, rng(8)); tg.gold = 1e12; R.refresh(tg)
   check("새 게임은 가운데 마을 광장에서", tg.island == M.TOWN and M.safeAt(M.TOWN, tg.x, tg.y).heal, true)
   tg.island = 1; check("마을 밖에선 못 삼", R.buy(tg, "incense"), false); tg.island = M.TOWN

@@ -681,7 +681,7 @@ local function ground(g)
     for cx = x0, x1 do
       local h = hash(cx, cy, i + 20)
       local x, y = (cx + .15 + .7 * hash(cx, cy, 21)) * size, (cy + .15 + .7 * hash(cx, cy, 22)) * size
-      if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) and not nearGate(i, x, y) and not PROPS.nearMark(i, x, y) and not M.nearDoor(i, x, y + 90, 290) then
+      if M.inside(i, x, y, 70) and not M.safeAt(i, x, y, 50) and not nearGate(i, x, y) and not (i == M.TOWN and PROPS.nearHouse(x, y)) and not PROPS.nearMark(i, x, y) and not M.nearDoor(i, x, y + 90, 290) then
         local up, flip = M.tier(i, x, y), hash(cx, cy, 23) < .5
         local flat = up == M.tier(i, x - 50, y) and up == M.tier(i, x + 50, y) and up == M.tier(i, x, y + 24) and up == M.tier(i, x, y - 24)
         local wood = i == M.TOWN and (M.townDeep(x, y) and 1 or 0) or M.WOODED[i] and M.forest(i, x, y) or 0   -- 마을: 돌담 바깥 먼 곳은 배나무 숲
@@ -760,8 +760,20 @@ local function totem(x, y, flip)
   local a = Art.field("field/jangseung")
   shadow(a, x, y); lg.setColor(1, 1, 1); still(a, x, y, flip)
 end
-local HOUSES = { { M.SMITH.x - 20, M.SMITH.y - 40, 1, "town/smith" }, { M.NPC.x + 30, M.NPC.y - 40, 1, "town/guild" }, { -350, 190, .9, "town/house1" }, { 350, 190, .9, "town/house2" },
-  { 0, M.CASTLE.y, 1, "town/castle" }, { -330, 400, 1, "town/stall" }, { 330, 410, 1, "town/fountain" }, { -150, 420, 1, "town/lamp" }, { 150, 420, 1, "town/lamp" }, { -290, -330, 1, "town/flag" }, { 300, -330, 1, "town/flag" } }   -- 가운데 마을: 대장간·의뢰소·민가 둘
+-- 배꽃 마을 건물(2027-01-02 사용자 요청: 다닥다닥 붙지 않게 사이를 넓힘). 건물끼리 그림이 겹치지 않고, 모두 돌담(M.PLAZA_WALK) 안쪽
+local HOUSES = { { M.SMITH.x - 20, M.SMITH.y - 40, 1, "town/smith" }, { M.NPC.x + 30, M.NPC.y - 40, 1, "town/guild" }, { -500, 270, .9, "town/house1" }, { 425, 350, .9, "town/house2" },
+  { 0, M.CASTLE.y, 1, "town/castle" }, { -340, 540, 1, "town/stall" }, { 300, 550, 1, "town/fountain" }, { -165, 500, 1, "town/lamp" }, { 165, 500, 1, "town/lamp" }, { -330, -450, 1, "town/flag" }, { 330, -450, 1, "town/flag" } }
+-- 마을 건물 둘레에는 나무·나무통 같은 장식을 두지 않는다(건물이 가려지거나 붙어 보이지 않게)
+function PROPS.nearHouse(x, y)
+  if x * x + y * y > M.PLAZA_WALK * M.PLAZA_WALK then return false end
+  for k = 1, #HOUSES do
+    local h = HOUSES[k]
+    local dx, dy = abs(x - h[1]), y - h[2]
+    local wide = h[4] == "town/castle" and 330 or k <= 4 and 210 or 150
+    if dx < wide and dy > (h[4] == "town/castle" and -460 or -260) and dy < 130 then return true end
+  end
+  return false
+end
 local function yard(g)
   local i = g.island
   for k = 1, #M.safe[i] do

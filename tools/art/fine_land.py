@@ -97,7 +97,7 @@ def disc(tex, r, rings, name):
     mix = al + sh * (1 - al); rgb = a * al[..., None] / np.maximum(mix, 1e-3)[..., None]
     im = Image.fromarray(np.concatenate([rgb, mix[..., None] * 255], -1).clip(0, 255).astype(np.uint8)); resize(im, n, n).save(OUT + "ground/%s.png" % name, optimize=True)
 big = tile(3).resize((306, 306), Image.LANCZOS)
-disc(big, 286, [(277, 18, (214, 196, 164), .8), (285, 3, (104, 84, 62), 1), (267, 2.4, (134, 110, 80), .9), (236, 5, (220, 168, 74), .9), (228, 2, (166, 118, 48), .9)], "plaza")
+disc(big, 378, [(369, 18, (214, 196, 164), .8), (377, 3, (104, 84, 62), 1), (359, 2.4, (134, 110, 80), .9), (314, 5, (220, 168, 74), .9), (306, 2, (166, 118, 48), .9)], "plaza")      # 2027-01-02 넓힘(전 반지름 286)
 # 통나무다리: 세로로 걷는 것(통나무가 가로로 누움) · 가로로 걷는 것. 큰길 너비 212, 샛길은 가운데를 덜어 148. 통나무 둘레에 물 그늘
 w = Image.open(W + "원본-연못통나무.png").convert("RGBA")
 v = w.crop((76, 513, 436, 1023)); h = w.crop((513, 588, 1023, 936))
